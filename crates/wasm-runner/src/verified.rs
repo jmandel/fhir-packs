@@ -10,24 +10,75 @@ use std::{
 
 const CAP: usize = 8 * 1024 * 1024;
 type Digest = [u8; 32];
+enum TreeProofs {
+    Flat(Vec<Digest>),
+    Paged {
+        leaf_count: u64,
+        group_roots: Vec<Digest>,
+        pages: BTreeMap<u32, Vec<Digest>>,
+    },
+}
+
 struct Tree {
     chunk: usize,
     sha: Digest,
     root: Digest,
     len: u64,
-    leaves: Vec<Digest>,
+    proofs: TreeProofs,
 }
 impl Tree {
-    fn valid(&self, index: u64, bytes: &[u8]) -> bool {
+    fn leaf_count(&self) -> u64 {
+        match &self.proofs {
+            TreeProofs::Flat(leaves) => leaves.len() as u64,
+            TreeProofs::Paged { leaf_count, .. } => *leaf_count,
+        }
+    }
+    fn leaf_hash(&self, index: u64) -> Result<Digest, String> {
+        match &self.proofs {
+            TreeProofs::Flat(leaves) => leaves
+                .get(index as usize)
+                .copied()
+                .ok_or_else(|| format!("chunk index {index} out of range")),
+            TreeProofs::Paged {
+                leaf_count, pages, ..
+            } => {
+                if index >= *leaf_count {
+                    return Err(format!("chunk index {index} out of range"));
+                }
+                let group_idx = (index >> trust::B3TOP_GROUP_DEPTH) as u32;
+                let offset = (index as usize) & (trust::B3TOP_GROUP_LEAVES - 1);
+                let Some(page) = pages.get(&group_idx) else {
+                    return Err(format!(
+                        "missing b3tree proof page {group_idx} (call wasm_provide_b3page first)"
+                    ));
+                };
+                page.get(offset)
+                    .copied()
+                    .ok_or_else(|| format!("chunk index {index} missing from proof page {group_idx}"))
+            }
+        }
+    }
+    fn valid(&self, index: u64, bytes: &[u8]) -> Result<(), String> {
         let Some(off) = index
             .checked_mul(self.chunk as u64)
             .filter(|&n| n < self.len)
         else {
-            return false;
+            return Err(format!("chunk index {index} out of range"));
         };
-        bytes.len() as u64 == (self.len - off).min(self.chunk as u64)
-            && trust::merkle::hash_leaf(&self.sha, index, bytes)
-                .is_ok_and(|d| d == self.leaves[index as usize])
+        let expected_len = (self.len - off).min(self.chunk as u64);
+        if bytes.len() as u64 != expected_len {
+            return Err(format!(
+                "chunk {index} length {} != expected {expected_len}",
+                bytes.len()
+            ));
+        }
+        let expected_hash = self.leaf_hash(index)?;
+        let actual_hash =
+            trust::merkle::hash_leaf(&self.sha, index, bytes).map_err(|e| e.to_string())?;
+        if actual_hash != expected_hash {
+            return Err(format!("BLAKE3 block mismatch at chunk {index}"));
+        }
+        Ok(())
     }
 }
 struct Entry {
@@ -155,10 +206,124 @@ pub extern "C" fn wasm_set_b3tree(
                     sha,
                     root,
                     len,
-                    leaves,
+                    proofs: TreeProofs::Flat(leaves),
                 },
             );
             Ok(json!({"handle":h,"blocks":count}))
+        })
+    })())
+}
+
+/// M1-style reply helper returning `1` on success, `0` on failure.
+fn reply_m1(r: Result<Value, String>) -> i32 {
+    match r {
+        Ok(v) => {
+            set_out_str(v.to_string());
+            1
+        }
+        Err(e) => {
+            set_out_str(json!({"error":e}).to_string());
+            0
+        }
+    }
+}
+
+/// Install a verified 2-level `.b3top` upper-level Merkle tree on `handle` (returns `1` on ok, `0` on error).
+/// Leaf-hash pages (4 KiB = 128 leaves from flat `.b3tree` at offset `group_idx * 4096`) are then loaded
+/// lazily via `wasm_provide_b3page` before SQLite reads chunks in that group.
+#[unsafe(no_mangle)]
+pub extern "C" fn wasm_set_b3top(
+    h: u32,
+    f: *const u8,
+    fn_: usize,
+    len: i64,
+    chunk: u32,
+    r: *const u8,
+    rn: usize,
+    b: *const u8,
+    n: usize,
+) -> i32 {
+    reply_m1((|| {
+        if h == 0
+            || vfs::stats(h).is_some()
+            || !trust::ALLOWED_CHUNK_BYTES.contains(&chunk)
+            || len <= 0
+            || n > 16 << 20
+        {
+            return Err("invalid b3top binding".into());
+        }
+        let sha = digest(bytes(f, fn_))?;
+        let root = digest(bytes(r, rn))?;
+        let len = len as u64;
+        let parsed = trust::verify_b3top(bytes(b, n), &sha, len, chunk, &root)
+            .map_err(|e| e.to_string())?;
+        let blocks = parsed.leaf_count;
+        let groups = parsed.group_count;
+        TREES.with_borrow_mut(|trees| {
+            if trees.contains_key(&h) || trees.len() >= 128 {
+                return Err("duplicate or excessive tree binding".into());
+            }
+            trees.insert(
+                h,
+                Tree {
+                    chunk: chunk as usize,
+                    sha,
+                    root,
+                    len,
+                    proofs: TreeProofs::Paged {
+                        leaf_count: parsed.leaf_count,
+                        group_roots: parsed.group_roots,
+                        pages: BTreeMap::new(),
+                    },
+                },
+            );
+            Ok(json!({"ok":true,"handle":h,"blocks":blocks,"groups":groups}))
+        })
+    })())
+}
+
+/// Verify and install one 4 KiB (or short tail) leaf-hash page from `merkle/{fileSha}.b3tree`
+/// at offset `group_idx * 4096` onto a handle backed by `wasm_set_b3top` (returns `1` on ok, `0` on error).
+#[unsafe(no_mangle)]
+pub extern "C" fn wasm_provide_b3page(
+    h: u32,
+    group_idx: u32,
+    page_ptr: *const u8,
+    page_len: usize,
+) -> i32 {
+    reply_m1((|| {
+        if h == 0 || page_len == 0 || page_len > trust::B3TOP_PAGE_BYTES {
+            return Err("invalid b3page arguments".into());
+        }
+        let page_bytes = bytes(page_ptr, page_len);
+        TREES.with_borrow_mut(|trees| {
+            let tree = trees
+                .get_mut(&h)
+                .ok_or_else(|| format!("unknown handle {h}"))?;
+            let TreeProofs::Paged {
+                leaf_count,
+                group_roots,
+                pages,
+            } = &mut tree.proofs
+            else {
+                return Err(format!("handle {h} is not backed by b3top"));
+            };
+            let group_root = group_roots
+                .get(group_idx as usize)
+                .ok_or_else(|| format!("group_idx {group_idx} out of range"))?;
+            let start_leaf = u64::from(group_idx) * (trust::B3TOP_GROUP_LEAVES as u64);
+            let leaves_in_group = leaf_count
+                .saturating_sub(start_leaf)
+                .min(trust::B3TOP_GROUP_LEAVES as u64) as usize;
+            let leaves = trust::verify_b3leaf_page(
+                group_idx,
+                page_bytes,
+                group_root,
+                leaves_in_group,
+            )
+            .map_err(|e| e.to_string())?;
+            pages.insert(group_idx, leaves);
+            Ok(json!({"ok":true,"handle":h,"groupIdx":group_idx,"leaves":leaves_in_group}))
         })
     })())
 }
@@ -182,15 +347,20 @@ pub fn check(h: u32, raw: &[u8]) -> Result<(), String> {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn wasm_verify_block(h: u32, index: i64, p: *const u8, n: usize) -> i32 {
-    if TREES.with_borrow(|trees| {
-        trees
-            .get(&h)
-            .is_some_and(|t| t.valid(index as u64, bytes(p, n)))
-    }) {
-        0
-    } else {
-        set_out_str("BLAKE3 block mismatch");
-        -1
+    if index < 0 {
+        set_out_str("negative block index");
+        return -1;
+    }
+    let res = TREES.with_borrow(|trees| match trees.get(&h) {
+        Some(t) => t.valid(index as u64, bytes(p, n)),
+        None => Err("unknown handle".into()),
+    });
+    match res {
+        Ok(()) => 0,
+        Err(msg) => {
+            set_out_str(msg);
+            -1
+        }
     }
 }
 #[unsafe(no_mangle)]
@@ -205,64 +375,76 @@ pub fn discard_pending() {
     TREES.with_borrow_mut(|trees| trees.retain(|h, _| vfs::stats(*h).is_some()))
 }
 
-// No imported call may reenter the module. Evict before allocation and reuse
-// the buffer even for a short last block. Count only authenticated cache hits.
+// Evict before allocation and reuse the buffer even for a short last block.
+// Release TREES and HOT RefCell borrows across host::read_at so the host can
+// lazily invoke wasm_provide_b3page(handle, group_idx, ptr, len) before returning
+// a cold chunk on a b3top-backed handle. Count only authenticated cache hits.
 pub fn read(h: u32, mut off: u64, mut out: &mut [u8]) -> Result<(u64, u64), ()> {
-    TREES.with_borrow(|trees| {
-        let Some(tree) = trees.get(&h) else {
-            return if unsafe { crate::host::read_at(h, off as i64, out.as_mut_ptr(), out.len()) }
-                == 0
-            {
-                Ok((0, 0))
-            } else {
-                Err(())
-            };
+    let Some((chunk, file_len)) =
+        TREES.with_borrow(|trees| trees.get(&h).map(|t| (t.chunk, t.len)))
+    else {
+        return if unsafe { crate::host::read_at(h, off as i64, out.as_mut_ptr(), out.len()) } == 0
+        {
+            Ok((0, 0))
+        } else {
+            Err(())
         };
-        HOT.with_borrow_mut(|q| {
-            let (mut hits, mut verified) = (0, 0);
-            while !out.is_empty() {
-                let index = off / tree.chunk as u64;
-                let start = index * tree.chunk as u64;
-                let entry =
-                    if let Some(i) = q.iter().position(|e| e.handle == h && e.index == index) {
-                        hits += 1;
-                        q.remove(i).unwrap()
-                    } else {
-                        let mut used: usize = q.iter().map(|e| e.bytes.capacity()).sum();
-                        let mut reuse = None;
-                        while used + tree.chunk > CAP {
-                            let old = q.pop_front().unwrap();
-                            used -= old.bytes.capacity();
-                            if old.bytes.capacity() == tree.chunk {
-                                reuse = Some(old.bytes)
-                            }
-                        }
-                        let mut bytes = reuse.unwrap_or_else(|| Vec::with_capacity(tree.chunk));
-                        bytes.resize((tree.len - start).min(tree.chunk as u64) as usize, 0);
-                        if unsafe {
-                            crate::host::read_at(h, start as i64, bytes.as_mut_ptr(), bytes.len())
-                        } != 0
-                            || !tree.valid(index, &bytes)
-                        {
-                            return Err(());
-                        }
-                        verified += 1;
-                        Entry {
-                            handle: h,
-                            index,
-                            bytes,
-                        }
-                    };
-                let b = &entry.bytes[(off - start) as usize..];
-                let n = out.len().min(b.len());
-                out[..n].copy_from_slice(&b[..n]);
-                out = std::mem::take(&mut out).split_at_mut(n).1;
-                off += n as u64;
-                q.push_back(entry);
+    };
+    let (mut hits, mut verified) = (0u64, 0u64);
+    while !out.is_empty() {
+        let index = off / chunk as u64;
+        let start = index * chunk as u64;
+        let hit_entry = HOT.with_borrow_mut(|q| {
+            q.iter()
+                .position(|e| e.handle == h && e.index == index)
+                .map(|i| q.remove(i).unwrap())
+        });
+        let entry = if let Some(e) = hit_entry {
+            hits += 1;
+            e
+        } else {
+            let reuse = HOT.with_borrow_mut(|q| {
+                let mut used: usize = q.iter().map(|e| e.bytes.capacity()).sum();
+                let mut reuse = None;
+                while used + chunk > CAP {
+                    let old = q.pop_front().unwrap();
+                    used -= old.bytes.capacity();
+                    if old.bytes.capacity() == chunk {
+                        reuse = Some(old.bytes);
+                    }
+                }
+                reuse
+            });
+            let mut bytes = reuse.unwrap_or_else(|| Vec::with_capacity(chunk));
+            bytes.resize((file_len - start).min(chunk as u64) as usize, 0);
+            if unsafe { crate::host::read_at(h, start as i64, bytes.as_mut_ptr(), bytes.len()) }
+                != 0
+            {
+                return Err(());
             }
-            Ok((hits, verified))
-        })
-    })
+            let valid_res = TREES.with_borrow(|trees| match trees.get(&h) {
+                Some(tree) => tree.valid(index, &bytes),
+                None => Err("tree released during read".into()),
+            });
+            if let Err(msg) = valid_res {
+                set_out_str(msg);
+                return Err(());
+            }
+            verified += 1;
+            Entry {
+                handle: h,
+                index,
+                bytes,
+            }
+        };
+        let b = &entry.bytes[(off - start) as usize..];
+        let n = out.len().min(b.len());
+        out[..n].copy_from_slice(&b[..n]);
+        out = std::mem::take(&mut out).split_at_mut(n).1;
+        off += n as u64;
+        HOT.with_borrow_mut(|q| q.push_back(entry));
+    }
+    Ok((hits, verified))
 }
 
 // Download-only streaming SHA-256, one file at a time in an isolated instance.
@@ -288,7 +470,7 @@ pub extern "C" fn wasm_download_block(h: u32, index: i64, p: *const u8, n: usize
         let count = *next;
         TREES.with_borrow(|trees| {
             let tree = &trees[&h];
-            if count != tree.leaves.len() as u64 {
+            if count != tree.leaf_count() {
                 return 0;
             }
             let actual = stream.take().unwrap().2.finalize();

@@ -188,7 +188,7 @@ const form = {
 }
 
 export const examples = []
-function add(guide, id, title, suffix, valid, change, path, note, editions = []) {
+function add(guide, id, title, suffix, valid, change, path, note) {
   const g = guides[guide === 7 ? 0 : guide],
     broken = structuredClone(valid)
   change(broken)
@@ -201,7 +201,6 @@ function add(guide, id, title, suffix, valid, change, path, note, editions = [])
     broken,
     path,
     note,
-    editions,
   })
 }
 const drop = (key) => (r) => delete r[key]
@@ -213,8 +212,7 @@ add(
   condition,
   (r) => (r.code.coding[0].code = absent),
   'Condition.code',
-  'Is a heart attack a disease or a procedure? Check SNOMED CT 22298006 below.',
-  ['sct-us']
+  'Is a heart attack a disease or a procedure? Check SNOMED CT 22298006 below.'
 )
 add(
   0,
@@ -234,8 +232,7 @@ add(
   lab,
   drop('status'),
   'Observation.status',
-  'This hemoglobin result uses LOINC 718-7 and reports the value in g/dL.',
-  ['loinc']
+  'This hemoglobin result uses LOINC 718-7 and reports the value in g/dL.'
 )
 add(
   0,
@@ -245,8 +242,7 @@ add(
   med,
   (r) => (r.medicationCodeableConcept.coding[0].code = absent),
   'MedicationRequest.medicationCodeableConcept',
-  'Switch to Broken to see how the validator handles a missing RxNorm code.',
-  ['rxnorm']
+  'Switch to Broken to see how the validator handles a missing RxNorm code.'
 )
 add(
   1,
@@ -305,8 +301,7 @@ add(
   bundle,
   (r) => r.entry.unshift(r.entry.splice(1, 1)[0]),
   'Bundle.entry[0]',
-  'The first entry in a document Bundle must be a Composition.',
-  ['loinc', 'sct-us', 'rxnorm']
+  'The first entry in a document Bundle must be a Composition.'
 )
 add(
   5,
@@ -346,8 +341,7 @@ add(
   cancer,
   drop('subject'),
   'Condition.subject',
-  'Breast cancer with a coded body site.',
-  ['sct-us']
+  'Breast cancer with a coded body site.'
 )
 add(
   7,
@@ -404,9 +398,9 @@ export const probes = [
 // browser save. Cache just the public, static UI for disconnected reloads.
 // The validator worker owns all pack files, trust checks and block caching.
 if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWorkerGlobalScope) {
-  const cacheName = 'fhir-packs-ui-v3'
+  const cacheName = 'fhir-packs-ui-pq4'
   const urls = ['./', './packs.css', './examples.mjs', './app.mjs', './worker.mjs'].map(
-    (name) => new URL(name === './' ? name : name + '?v=prod1', self.location.href).href
+    (name) => new URL(name === './' ? name : name + '?v=pq4', self.location.href).href
   )
   self.addEventListener('install', (event) => {
     event.waitUntil(
@@ -421,7 +415,11 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
     event.waitUntil(
       (async () => {
         await self.clients.claim()
-        await Promise.all(['fhir-packs-ui-v1', 'fhir-packs-ui-v2'].map((name) => caches.delete(name)))
+        await Promise.all(
+          ['fhir-packs-ui-v1', 'fhir-packs-ui-v2', 'fhir-packs-ui-v3', 'fhir-packs-ui-pq3'].map((name) =>
+            caches.delete(name)
+          )
+        )
       })()
     )
   })

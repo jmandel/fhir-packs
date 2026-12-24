@@ -16,7 +16,8 @@ use pack_compose::{
     LeafGraphInput,
 };
 use pack_trust::merkle::{
-    build_tree_from_leaves, encode_b3tree, hash_leaf, DEFAULT_CHUNK_BYTES, LEAF_CHUNK_BYTES,
+    build_tree_from_leaves, compute_b3top, encode_b3tree, hash_leaf, B3TOP_MIN_LEAVES,
+    DEFAULT_CHUNK_BYTES, LEAF_CHUNK_BYTES,
 };
 use pack_trust::{
     hex_encode, sha256_bytes, sha256_hex, HybridSigningKey, LeafDescriptor, MerkleInfo,
@@ -256,6 +257,9 @@ pub struct LeafBuildReport {
     pub merkle_root: Option<String>,
     pub b3tree_path: Option<String>,
     pub b3tree_bytes: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub b3top_path: Option<String>,
+    pub b3top_bytes: u64,
     pub bytes: u64,
     pub gzip_bytes: u64,
     pub entries: usize,
@@ -651,6 +655,38 @@ pub fn hash_file_streaming(
     compute_gzip_size: bool,
 ) -> Result<([u8; 32], u64, Option<MerkleInfo>, Option<Vec<u8>>, u64), String> {
     hash_file_streaming_chunked(path, compute_merkle, DEFAULT_CHUNK_BYTES, compute_gzip_size)
+}
+
+/// Atomically publish `<merkle_dir>/<file_sha>.b3tree`, and when `leaf_count > B3TOP_MIN_LEAVES` (512),
+/// also emit the depth-7 upper-level Merkle proof index `<merkle_dir>/<file_sha>.b3top` right beside it.
+pub fn publish_b3tree_and_top(
+    merkle_dir: &Path,
+    file_sha_hex: &str,
+    b3_bytes: &[u8],
+    file_bytes: u64,
+    chunk_bytes: u32,
+) -> Result<(PathBuf, Option<(PathBuf, u64)>), String> {
+    let b3tree_path = publish_b3tree(merkle_dir, file_sha_hex, b3_bytes)?;
+    let leaf_count = b3_bytes.len() / 32;
+    if leaf_count > B3TOP_MIN_LEAVES && b3_bytes.len() % 32 == 0 {
+        let mut leaves = Vec::with_capacity(leaf_count);
+        for chunk in b3_bytes.chunks_exact(32) {
+            let mut h = [0u8; 32];
+            h.copy_from_slice(chunk);
+            leaves.push(h);
+        }
+        let tree = build_tree_from_leaves(leaves, file_bytes, chunk_bytes)
+            .map_err(|e| format!("rebuild merkle tree for b3top: {e}"))?;
+        let b3top = compute_b3top(&tree);
+        let top_dest = merkle_dir.join(format!("{file_sha_hex}.b3top"));
+        let top_tmp = merkle_dir.join(format!(".{file_sha_hex}.b3top.tmp"));
+        fs::write(&top_tmp, &b3top).map_err(|e| format!("write {}: {e}", top_tmp.display()))?;
+        fs::rename(&top_tmp, &top_dest)
+            .map_err(|e| format!("rename {}: {e}", top_dest.display()))?;
+        Ok((b3tree_path, Some((top_dest, b3top.len() as u64))))
+    } else {
+        Ok((b3tree_path, None))
+    }
 }
 
 /// Atomically publish `<merkle_dir>/<file_sha>.b3tree`.
@@ -1136,11 +1172,16 @@ pub fn build_package_leaf_into_opt(
     let file_sha_hex = hex_encode(&file_sha_raw);
     let cas_path = publish_cas_file(cas_dir, &tmp_path, &file_sha_hex)?;
 
-    let (b3tree_path, b3tree_bytes) = if let Some(ref b3) = b3_opt {
-        let p = publish_b3tree(merkle_dir, &file_sha_hex, b3)?;
-        (Some(p.display().to_string()), b3.len() as u64)
+    let (b3tree_path, b3tree_bytes, b3top_path, b3top_bytes) = if let Some(ref b3) = b3_opt {
+        let (p, top_opt) =
+            publish_b3tree_and_top(merkle_dir, &file_sha_hex, b3, bytes, chunk_bytes)?;
+        let (tp, tb) = match top_opt {
+            Some((tp, tb)) => (Some(tp.display().to_string()), tb),
+            None => (None, 0),
+        };
+        (Some(p.display().to_string()), b3.len() as u64, tp, tb)
     } else {
-        (None, 0)
+        (None, 0, None, 0)
     };
     let merkle_root = merkle.as_ref().map(|m| m.root.clone());
 
@@ -1191,6 +1232,8 @@ pub fn build_package_leaf_into_opt(
         merkle_root,
         b3tree_path,
         b3tree_bytes,
+        b3top_path,
+        b3top_bytes,
         bytes,
         gzip_bytes,
         entries: entry_count,
@@ -1277,11 +1320,16 @@ pub fn build_edition_descriptor(
     if merkle.is_some() {
         capabilities.push("blake3-tree-v1".to_string());
     }
-    let (b3tree_path, b3tree_bytes) = if let Some(ref b3) = b3_opt {
-        let p = publish_b3tree(merkle_dir, &file_sha_hex, b3)?;
-        (Some(p.display().to_string()), b3.len() as u64)
+    let (b3tree_path, b3tree_bytes, b3top_path, b3top_bytes) = if let Some(ref b3) = b3_opt {
+        let (p, top_opt) =
+            publish_b3tree_and_top(merkle_dir, &file_sha_hex, b3, bytes, chunk_bytes)?;
+        let (tp, tb) = match top_opt {
+            Some((tp, tb)) => (Some(tp.display().to_string()), tb),
+            None => (None, 0),
+        };
+        (Some(p.display().to_string()), b3.len() as u64, tp, tb)
     } else {
-        (None, 0)
+        (None, 0, None, 0)
     };
     let merkle_root = merkle.as_ref().map(|m| m.root.clone());
 
@@ -1331,6 +1379,8 @@ pub fn build_edition_descriptor(
         merkle_root,
         b3tree_path,
         b3tree_bytes,
+        b3top_path,
+        b3top_bytes,
         bytes,
         gzip_bytes: 0,
         entries: 0,
@@ -1755,11 +1805,16 @@ pub fn build_compact_derivative_leaf(
     let file_sha_hex = hex_encode(&file_sha_raw);
     let cas_path = publish_cas_file(cas_dir, &tmp_path, &file_sha_hex)?;
 
-    let (b3tree_path, b3tree_bytes) = if let Some(ref b3) = b3_opt {
-        let p = publish_b3tree(merkle_dir, &file_sha_hex, b3)?;
-        (Some(p.display().to_string()), b3.len() as u64)
+    let (b3tree_path, b3tree_bytes, b3top_path, b3top_bytes) = if let Some(ref b3) = b3_opt {
+        let (p, top_opt) =
+            publish_b3tree_and_top(merkle_dir, &file_sha_hex, b3, bytes, chunk_bytes)?;
+        let (tp, tb) = match top_opt {
+            Some((tp, tb)) => (Some(tp.display().to_string()), tb),
+            None => (None, 0),
+        };
+        (Some(p.display().to_string()), b3.len() as u64, tp, tb)
     } else {
-        (None, 0)
+        (None, 0, None, 0)
     };
     let merkle_root = merkle.as_ref().map(|m| m.root.clone());
 
@@ -1807,6 +1862,8 @@ pub fn build_compact_derivative_leaf(
         merkle_root,
         b3tree_path,
         b3tree_bytes,
+        b3top_path,
+        b3top_bytes,
         bytes,
         gzip_bytes,
         entries: new_rid as usize,

@@ -1395,16 +1395,6 @@ impl Edition {
             property_uris,
             search_tie_break,
             filter_rows,
-            inactive_items: super::ItemProbe::new(
-                &db,
-                path,
-                "SELECT EXISTS(SELECT 1 FROM item WHERE active=0)",
-            )?,
-            items_without_use: super::ItemProbe::new(
-                &db,
-                path,
-                "SELECT EXISTS(SELECT 1 FROM item WHERE kind=0 AND use_id IS NULL)",
-            )?,
             hierarchy_is_tree: meta.get("ix.ix_set.hierarchyIsTree").and_then(|v| {
                 match v.as_str() {
                     "true" => Some(true),

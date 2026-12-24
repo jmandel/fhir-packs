@@ -91,7 +91,7 @@ enum Commands {
         #[arg(long, default_value_t = false)]
         merkle: bool,
 
-        /// Chunk size in bytes for `--merkle` (default: 32768 for package leaves, 131072 for --edition)
+        /// Chunk size in bytes for `--merkle` (default: 32768 for both package leaves and --edition)
         #[arg(long)]
         chunk_bytes: Option<u32>,
 
@@ -418,9 +418,13 @@ enum Commands {
         #[arg(long)]
         descriptors_dir: Option<PathBuf>,
 
-        /// Output merkle `.b3tree` directory
+        /// Output merkle `.b3tree` / `.b3top` directory
         #[arg(long)]
         merkle_dir: Option<PathBuf>,
+
+        /// Optional existing `fhir-registry/1` snapshot JSON; already-published `(pkg, ver)` entries are skipped before `--max-builds`
+        #[arg(long)]
+        base_snapshot: Option<PathBuf>,
 
         /// Allowlist of package IDs/prefixes (comma-separated or path to newline-separated file)
         #[arg(long)]
@@ -688,7 +692,7 @@ fn run() -> Result<(), String> {
                     release.as_deref().unwrap_or("R4"),
                     &rights,
                     merkle,
-                    chunk_bytes.unwrap_or(pack_trust::DEFAULT_CHUNK_BYTES),
+                    chunk_bytes.unwrap_or(pack_trust::LEAF_CHUNK_BYTES),
                     copy_to_cas,
                 )?
             } else {
@@ -1036,6 +1040,7 @@ fn run() -> Result<(), String> {
             cas,
             descriptors_dir,
             merkle_dir,
+            base_snapshot,
             allowlist,
             shard,
             release,
@@ -1084,6 +1089,7 @@ fn run() -> Result<(), String> {
                 descriptors_dir: descriptors_dir.unwrap_or_else(|| cas.join("descriptors")),
                 merkle_dir: merkle_dir.unwrap_or_else(|| cas.join("merkle")),
                 cas_dir: cas,
+                base_snapshot,
                 allowlist: allow_vec,
                 shard: shard_parsed,
                 release,

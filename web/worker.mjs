@@ -1,14 +1,20 @@
 // Dedicated module worker. Each attempted mount gets a private instance of the
-// same compiled module. No call back into WASM while SQLite is on the stack.
+// same compiled module. Paged engines explicitly allow proof delivery during read_at.
 const DEFAULT_BASE = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname)
   ? self.location.origin + "/catalog-v2"
   : "https://packs.fhir.me";
-const ENGINE = "620d4016f2a02758108f2baf2aaa4d55bee8a9483dbf059d2a11b53820a9a041";
+const ENGINE = "e7f4d241de7b8a7fe24f9b1bc1e2f9d670363db5f5ea49df7a02a6fbbc2300db";
 const PINNED_COMPOSERS = new Map([
-  ["7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8", "f6fc2c2dd32beba1c50792ca173c4a8efeec14cc7bfc1cfa609d044bdb27331e"],
+  [
+    "7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8",
+    "f6fc2c2dd32beba1c50792ca173c4a8efeec14cc7bfc1cfa609d044bdb27331e",
+  ],
 ]);
 const PINNED_LEAF_SIGNERS = new Map([
-  ["48e799f98e2299510f50fd715233d12e4bf50f83b1e87d8140759764601017f7", "1328f58fad0f670d55d30fdf1780e9519ee89aa77304b95ad613f6be0fc25da4"],
+  [
+    "48e799f98e2299510f50fd715233d12e4bf50f83b1e87d8140759764601017f7",
+    "1328f58fad0f670d55d30fdf1780e9519ee89aa77304b95ad613f6be0fc25da4",
+  ],
 ]);
 // Keep post-quantum hybrid production sequence and signatures independent of prior releases.
 const META_CACHE = "fhir-packs-meta-pq1";
@@ -66,108 +72,236 @@ async function pool(tasks, fn) {
   );
   if (failed) throw failed;
 }
-// Dense OPFS ring. Persist the key only after the data. Reauthenticate every
-// disk read in Rust. Quota, tab contention or private mode degrade to RAM.
+// Data slots and the compact directory are separate so opening a 1 GiB
+// cache only reads its directory. Rust authenticates every reused block.
+const MiB = 1 << 20,
+  SLOT = 32768,
+  ROW = 96,
+  RAM_LIMIT = 16 * MiB;
 const hot = new Map(),
   index = new Map(),
-  stride = MAX_BLOCK + 88,
-  capacity = 511;
+  free = new Set();
 let disk,
-  seq = 0,
-  metadata;
+  directory,
+  metadata,
+  stamp = 0,
+  slots = 0,
+  hotBytes = 0;
+let cacheLimit = RAM_LIMIT,
+  preference = 0;
 function closeDisk() {
-  try {
-    disk?.close();
-  } catch {}
-  disk = null;
+  for (const handle of [disk, directory]) {
+    try {
+      handle?.close();
+    } catch {}
+  }
+  disk = directory = null;
   index.clear();
-  seq = 0;
+  free.clear();
+  slots = stamp = 0;
+  cacheLimit = RAM_LIMIT;
 }
-async function cacheInit() {
-  if (!metadata)
+function cacheBytes() {
+  return disk ? disk.getSize() + directory.getSize() : hotBytes;
+}
+function writeAt(handle, bytes, at) {
+  if (handle.write(bytes, { at }) !== bytes.length) throw Error("Short cache write");
+}
+// One row per slot. A legacy block owns up to four slots and is always
+// promoted or evicted as one entry, even if its slots are noncontiguous.
+function writeRow(entry, part) {
+  const row = new Uint8Array(ROW);
+  const view = new DataView(row.buffer);
+  view.setFloat64(0, entry.stamp);
+  view.setUint32(8, entry.length);
+  row[12] = part;
+  row.set(enc.encode(entry.key), 16);
+  writeAt(directory, row, entry.ids[part] * ROW);
+}
+function touch(entry) {
+  index.delete(entry.key);
+  index.set(entry.key, entry);
+  entry.stamp = ++stamp;
+  writeRow(entry, 0);
+}
+function evict() {
+  const oldest = index.values().next().value;
+  index.delete(oldest.key);
+  for (const id of oldest.ids) {
+    writeAt(directory, new Uint8Array(ROW), id * ROW);
+    free.add(id);
+  }
+}
+function readSlot(id, bytes) {
+  if (disk.read(bytes, { at: id * SLOT }) !== bytes.length) throw Error("Short cache read");
+}
+function resizeCache() {
+  const capacity = Math.floor(cacheLimit / (SLOT + ROW));
+  while (slots - free.size > capacity) evict();
+  if (slots <= capacity && !free.size) return;
+  // On an explicit shrink, move only surviving slots above the new end.
+  const end = slots - free.size;
+  const holes = [...free].filter((i) => i < end);
+  for (const entry of index.values()) {
+    entry.ids.forEach((id, part) => {
+      if (id < end) return;
+      const b = new Uint8Array(Math.min(SLOT, entry.length - part * SLOT));
+      readSlot(id, b);
+      entry.ids[part] = holes.pop();
+      writeAt(disk, b, entry.ids[part] * SLOT);
+      writeRow(entry, part);
+    });
+  }
+  disk.truncate(end * SLOT);
+  directory.truncate(end * ROW);
+  slots = end;
+  free.clear();
+}
+function restoreCache() {
+  slots = Math.floor(directory.getSize() / ROW);
+  if (slots > 32768 || disk.getSize() > 1024 * MiB) return invalidate();
+  const rows = new Uint8Array(slots * ROW);
+  if (slots && directory.read(rows, { at: 0 }) !== rows.length) return invalidate();
+  const view = new DataView(rows.buffer),
+    pending = new Map();
+  const size = disk.getSize();
+  for (let i = 0; i < slots; i++) {
+    free.add(i);
+    const pos = i * ROW,
+      age = view.getFloat64(pos),
+      length = view.getUint32(pos + 8);
+    const part = rows[pos + 12];
+    if (
+      !Number.isSafeInteger(age) ||
+      age <= 0 ||
+      !length ||
+      length > MAX_BLOCK ||
+      part * SLOT >= length ||
+      i * SLOT + Math.min(SLOT, length - part * SLOT) > size
+    )
+      continue;
+    const key = dec.decode(rows.subarray(pos + 16, pos + ROW)).replace(/\0+$/, "");
+    if (!/^[a-f0-9]{64}:[ps]:\d+$/.test(key)) continue;
+    const entry = pending.get(key) || { key, length, ids: [], stamp: 0 };
+    if (entry.length !== length) continue;
+    if (!part) entry.stamp = age;
+    entry.ids[part] = i;
+    pending.set(key, entry);
+  }
+  for (const entry of [...pending.values()].sort((a, b) => a.stamp - b.stamp)) {
+    if (!entry.stamp || entry.ids.filter(Number.isInteger).length !== Math.ceil(entry.length / SLOT))
+      continue;
+    index.set(entry.key, entry);
+    stamp = entry.stamp;
+    for (const id of entry.ids) free.delete(id);
+  }
+}
+async function cacheInit(requested = req.cacheLimitBytes) {
+  if (!metadata) {
     try {
       metadata = await caches.open(META_CACHE);
     } catch {}
-  if (disk) return;
+  }
+  if (requested !== undefined) {
+    requireOk([0, 128, 256, 512, 1024].includes(requested / MiB), "Unsupported cache limit");
+    preference = requested;
+  }
+  if (disk && requested === undefined) return;
   try {
-    const root = await navigator.storage.getDirectory();
-    disk = await (await root.getFileHandle("fhir-blocks-v2", { create: true })).createSyncAccessHandle();
-    const header = new Uint8Array(88),
-      view = new DataView(header.buffer);
-    for (let i = 0; i < Math.min(capacity, Math.ceil(disk.getSize() / stride)); i++) {
-      if (disk.read(header, { at: i * stride }) !== 88) continue;
-      const k = dec.decode(header.subarray(8)).replace(/\0+$/, "");
-      const stamp = view.getFloat64(0);
-      if (/^[0-9a-f]{64}:[sp]:\d+$/.test(k) && Number.isSafeInteger(stamp) && stamp > 0) {
-        if (stamp > (index.get(k)?.stamp || 0)) index.set(k, { i, stamp });
-        seq = Math.max(seq, stamp);
+    if (!disk) {
+      const root = await navigator.storage.getDirectory();
+      disk = await (await root.getFileHandle("fhir-blocks-v3", { create: true })).createSyncAccessHandle();
+      directory = await (
+        await root.getFileHandle("fhir-blocks-v3.idx", { create: true })
+      ).createSyncAccessHandle();
+      await root.removeEntry("fhir-blocks-v2").catch(() => {});
+      try {
+        restoreCache();
+      } catch {
+        invalidate();
       }
     }
-  } catch {
-    closeDisk();
-  }
-}
-function remember(k, b, persist = true) {
-  hot.delete(k);
-  hot.set(k, b);
-  if (hot.size > 128) {
-    let total = 0;
-    for (const x of hot.values()) total += x.length;
-    while (total > 16 * 1024 * 1024) {
-      const first = hot.keys().next().value;
-      total -= hot.get(first).length;
-      hot.delete(first);
+    const estimate = await navigator.storage.estimate().catch(() => null);
+    const available =
+      estimate?.quota != null && estimate?.usage != null
+        ? Math.max(0, estimate.quota - estimate.usage) + cacheBytes()
+        : 640 * MiB;
+    const auto = Math.min(
+      512 * MiB,
+      Math.max(available >= 64 * MiB ? 64 * MiB : 0, Math.floor(available / 10))
+    );
+    cacheLimit = Math.min(available, preference || auto);
+    if (cacheLimit < RAM_LIMIT) {
+      invalidate();
+      closeDisk();
+      return;
     }
-  }
-  if (!disk || !persist || index.has(k)) return;
-  try {
-    const i = seq++ % capacity,
-      at = i * stride,
-      header = new Uint8Array(88);
-    for (const [key, entry] of index) if (entry.i === i) index.delete(key);
-    new DataView(header.buffer).setFloat64(0, seq);
-    header.set(enc.encode(k), 8);
-    if (disk.write(b, { at: at + 88 }) !== b.length || disk.write(header, { at }) !== 88)
-      throw Error("short cache write");
-    index.set(k, { i, stamp: seq });
+    resizeCache();
   } catch {
     closeDisk();
   }
 }
-const blockKey = (h, i) => h.fileSha + (h.chunk === 32768 ? ":p:" : ":s:") + i;
+function remember(key, b) {
+  hotBytes += b.length - (hot.get(key)?.length || 0);
+  hot.delete(key);
+  hot.set(key, b);
+  while (hotBytes > RAM_LIMIT) {
+    const first = hot.keys().next().value;
+    hotBytes -= hot.get(first).length;
+    hot.delete(first);
+  }
+  if (!disk) return;
+  try {
+    if (index.has(key)) return touch(index.get(key));
+    const count = Math.ceil(b.length / SLOT);
+    while ((slots - free.size + count) * (SLOT + ROW) > cacheLimit) evict();
+    const entry = { key, length: b.length, ids: [], stamp: ++stamp };
+    for (let part = 0; part < count; part++) {
+      const id = free.size ? free.values().next().value : slots++;
+      free.delete(id);
+      entry.ids.push(id);
+      writeAt(disk, b.subarray(part * SLOT, (part + 1) * SLOT), id * SLOT);
+      writeRow(entry, part);
+    }
+    index.set(key, entry);
+  } catch {
+    closeDisk();
+  }
+}
+const blockKey = (h, i) => h.fileSha + (h.chunk === SLOT ? ":p:" : ":s:") + i;
 function cached(h, i) {
+  const length = Math.min(h.chunk, h.signedBytes - i * h.chunk);
   if (h.local) {
-    const b = new Uint8Array(Math.min(h.chunk, h.signedBytes - i * h.chunk));
-    requireOk(h.local.read(b, { at: i * h.chunk }) === b.length, "Saved file truncated", "SAVED_IO");
+    const b = new Uint8Array(length);
+    requireOk(h.local.read(b, { at: i * h.chunk }) === length, "Saved file truncated", "SAVED_IO");
     h.diskHits++;
     return cacheHit(h, i, b);
   }
   const key = blockKey(h, i);
   let b = hot.get(key);
-  if (b) {
-    h.memHits++;
-    remember(key, b, false);
-    return cacheHit(h, i, b);
-  }
-  const slot = index.get(key);
-  if (slot && disk)
+  if (b) h.memHits++;
+  else {
+    const entry = index.get(key);
+    if (!entry || entry.length !== length) return;
     try {
-      b = new Uint8Array(Math.min(h.chunk, h.signedBytes - i * h.chunk));
-      if (disk.read(b, { at: slot.i * stride + 88 }) === b.length) {
-        h.diskHits++;
-        remember(key, b, false);
-        return cacheHit(h, i, b);
-      }
-      index.delete(key);
+      b = new Uint8Array(length);
+      entry.ids.forEach((id, part) => readSlot(id, b.subarray(part * SLOT, (part + 1) * SLOT)));
+      h.diskHits++;
     } catch {
       closeDisk();
+      return;
     }
+  }
+  remember(key, b);
+  return cacheHit(h, i, b);
 }
 function invalidate() {
   hot.clear();
   index.clear();
-  seq = 0;
+  free.clear();
+  hotBytes = slots = stamp = 0;
   try {
+    directory?.truncate(0);
     disk?.truncate(0);
   } catch {
     closeDisk();
@@ -182,9 +316,9 @@ function cacheHit(h, i, b) {
   }
   return b;
 }
-async function bytes(url, offline = false, mutable = false, engine) {
+async function bytes(url, offline = false, mutable = false, engine, cacheKey = url) {
   const get = async () => {
-    const hit = await metadata?.match(url);
+    const hit = await metadata?.match(cacheKey);
     if (hit && engine) engine.encoding = hit.headers.get("X-Original-Encoding") || "identity";
     return hit && new Uint8Array(await hit.arrayBuffer());
   };
@@ -200,7 +334,7 @@ async function bytes(url, offline = false, mutable = false, engine) {
   try {
     r = await fetch(url, {
       signal: saving?.controller.signal,
-      cache: mutable || url.endsWith(".sig") ? "no-cache" : "default",
+      cache: mutable || cacheKey !== url || url.endsWith(".sig") ? "no-cache" : "default",
       credentials: "omit",
       redirect: "error",
     });
@@ -225,7 +359,7 @@ async function bytes(url, offline = false, mutable = false, engine) {
       }
     }
     await metadata?.put(
-      url,
+      cacheKey,
       new Response(b, engine ? { headers: { "X-Original-Encoding": engine.encoding } } : undefined)
     );
   } catch {}
@@ -242,7 +376,8 @@ function checkTrust(raw) {
     for (const { keyId, algorithm, publicKeyHex, mlDsa65PublicKeyHex, revoked: disabled } of entries) {
       if (seen.has(keyId) || disabled || revoked.has(keyId)) return false;
       if (algorithm !== "ed25519+ml-dsa-65") return false;
-      if (typeof mlDsa65PublicKeyHex !== "string" || !/^[0-9a-f]{3904}$/.test(mlDsa65PublicKeyHex)) return false;
+      if (typeof mlDsa65PublicKeyHex !== "string" || !/^[0-9a-f]{3904}$/.test(mlDsa65PublicKeyHex))
+        return false;
       if (!pins.has(keyId) || pins.get(keyId) !== publicKeyHex) return false;
       seen.add(keyId);
     }
@@ -368,6 +503,7 @@ async function init(m) {
   dispose(active);
   active = null;
   engine.decodedBytes = wasm.length;
+  resumeMount = null;
   env = { module, wasm, engine, engineSha, base, syncXhrSupported };
   const release = await readRegistry(instance(), saved, m.snapshotSha);
   env.release = release;
@@ -389,6 +525,190 @@ async function init(m) {
     syncXhrSupported,
   };
 }
+// Reserve *before* starting I/O. Concurrent prefetch lanes, proof pages and
+// synchronous misses all spend from the same per-operation allowance.
+const DEFAULT_BUDGET = 16 * MiB;
+function checkBudget(bytes, breakdown, residual = true) {
+  if (req.budgetConfirmed === true || run.reserved + bytes <= (req.budgetWarnBytes ?? DEFAULT_BUDGET)) return;
+  const reason = "More data is needed to finish this check.";
+  throw Object.assign(Error(reason), {
+    warning: {
+      type: "budgetConfirm",
+      reason,
+      breakdown,
+      plannedBytes: bytes,
+      residual,
+    },
+  });
+}
+function reserve(h, bytes) {
+  checkBudget(bytes, [{ label: h.label, bytes }]);
+  run.reserved += bytes;
+}
+
+// A proof page authenticates 128 consecutive block hashes. Offline saves
+// and portable archives always carry the full tree for disconnected use.
+const GROUP = 128,
+  PAGE = 4096,
+  TREE_HEADER = 48;
+const proofPages = new Map();
+const inFlight = new Map();
+const noTop = new Set();
+const treeHeaders = new Map();
+// Some publishers serve a 48-byte prefix. The current flat-tree encoder
+// emits exactly 32 bytes per leaf. Only these two lengths are supported.
+async function treeHeader(h) {
+  if (!treeHeaders.has(h.proofScope)) {
+    const probe = fetch(h.proofUrl, { method: "HEAD", credentials: "omit", redirect: "error" })
+      .then((r) => {
+        const length = r.headers.get("Content-Length");
+        if (r.status === 405 || r.status === 501 || (r.ok && !length)) return TREE_HEADER;
+        const prefix = Number(length) - h.totalBlocks * 32;
+        requireOk(r.ok && (prefix === 0 || prefix === TREE_HEADER), "Unexpected proof file length");
+        return prefix;
+      })
+      .catch((e) => {
+        treeHeaders.delete(h.proofScope);
+        throw e;
+      });
+    treeHeaders.set(h.proofScope, probe);
+  }
+  return treeHeaders.get(h.proofScope);
+}
+function pageKey(h, group) {
+  return h.proofScope + h.fileSha + ":b3p:" + group;
+}
+function pageRange(h, group) {
+  const length = h.header + h.totalBlocks * 32;
+  const start = h.header + group * PAGE;
+  const stop = Math.min(start + PAGE, length) - 1;
+  const size = stop - start + 1;
+  requireOk(size > 0 && !h.offline, "Invalid proof page request");
+  reserve(h, size);
+  return {
+    size,
+    range: "bytes=" + start + "-" + stop,
+    content: "bytes " + start + "-" + stop + "/" + length,
+  };
+}
+function validPage(response, request, get) {
+  return (
+    response.status === 206 &&
+    get("Content-Range") === request.content &&
+    (!get("Content-Encoding") || get("Content-Encoding") === "identity")
+  );
+}
+function provide(world, h, group, data, request) {
+  const key = pageKey(h, group);
+  if (world.pages.has(key)) return;
+  if (request) {
+    requireOk(data.length === request.size, "Truncated proof page");
+    run.downloadedBytes += data.length;
+    run.proofBytes += data.length;
+  }
+  try {
+    world.call("provide_b3page", h.handle, group, data);
+  } catch (error) {
+    proofPages.delete(key);
+    metadata?.delete(key).catch(() => {});
+    throw error;
+  }
+  world.pages.add(key);
+  proofPages.set(key, data);
+  h.b3treeBytes += data.length;
+  if (request && metadata) run.writes.push(metadata.put(key, new Response(data)).catch(() => {}));
+}
+// Restore only the pages already stored for these signed files. The Cache
+// API is asynchronous and cannot be consulted inside a SQLite read.
+async function restorePages(world, h) {
+  if (!metadata) return;
+  world.pageIndex ??= metadata
+    .keys()
+    .then((keys) => keys.map((k) => k.url))
+    .catch(() => []);
+  const prefix = pageKey(h, "");
+  for (const key of await world.pageIndex) {
+    if (!key.startsWith(prefix) || proofPages.has(key)) continue;
+    const group = Number(key.slice(prefix.length));
+    if (!Number.isInteger(group) || group < 0 || group * GROUP >= h.totalBlocks) continue;
+    const hit = await metadata.match(key).catch(() => null);
+    if (hit) provide(world, h, group, new Uint8Array(await hit.arrayBuffer()));
+  }
+}
+async function ensurePage(world, h, group) {
+  const key = pageKey(h, group);
+  if (world.pages.has(key)) return;
+  if (proofPages.has(key)) return provide(world, h, group, proofPages.get(key));
+  if (inFlight.has(key)) return inFlight.get(key);
+  const load = async () => {
+    const request = pageRange(h, group);
+    const response = await fetch(h.proofUrl, {
+      headers: { Range: request.range },
+      credentials: "omit",
+      redirect: "error",
+    });
+    if (!validPage(response, request, (k) => response.headers.get(k))) {
+      await response.body?.cancel();
+      throw Error("Invalid range for proof page " + group);
+    }
+    provide(world, h, group, new Uint8Array(await response.arrayBuffer()), request);
+  };
+  const task = load();
+  inFlight.set(key, task);
+  try {
+    await task;
+  } finally {
+    inFlight.delete(key);
+  }
+}
+function syncPage(world, h, group) {
+  const key = pageKey(h, group);
+  if (world.pages.has(key)) return;
+  if (proofPages.has(key)) return provide(world, h, group, proofPages.get(key));
+  requireOk(env.syncXhrSupported, "Synchronous worker XHR unavailable", "NO_SYNC_XHR");
+  const request = pageRange(h, group);
+  const x = new XMLHttpRequest();
+  x.open("GET", h.proofUrl, false);
+  x.responseType = "arraybuffer";
+  x.setRequestHeader("Range", request.range);
+  x.send();
+  requireOk(
+    validPage(x, request, (k) => x.getResponseHeader(k)),
+    "Invalid proof page range",
+    "RANGE"
+  );
+  provide(world, h, group, new Uint8Array(x.response), request);
+}
+async function loadTree(world, h, get, saved) {
+  const stem = "merkle/" + h.fileSha;
+  const top = stem + ".b3top";
+  const flat = stem + ".b3tree";
+  const online = !saved && (["mount", "compose"].includes(req.type) || run.restoring);
+  if (
+    online &&
+    h.totalBlocks > 512 &&
+    typeof world.w.wasm_set_b3top === "function" &&
+    typeof world.w.wasm_provide_b3page === "function" &&
+    !noTop.has(env.base + top)
+  ) {
+    try {
+      h.tree = await get(top, h);
+      h.proofUrl = env.base + "/" + flat;
+      h.proofScope = h.proofUrl + "/" + h.chunk + "/" + h.desc.merkle.root + "/";
+    } catch (e) {
+      if (e.code !== "HTTP" || !e.message.startsWith("HTTP 404 ")) throw e;
+      noTop.add(env.base + top);
+    }
+  }
+  h.tree ??= await get(flat, h);
+  h.b3treeBytes = h.tree.length;
+  bind(world, h);
+  if (h.proofUrl) {
+    h.header = await treeHeader(h);
+    await restorePages(world, h);
+  }
+}
+
 function checkRange(h, first, last, status, header, b) {
   const end = Math.min((last + 1) * h.chunk, h.signedBytes) - 1;
   requireOk(
@@ -400,12 +720,15 @@ function checkRange(h, first, last, status, header, b) {
     "RANGE"
   );
   run.downloadedBytes += b.length;
+  if (h.format === "tx-terminology/1") run.terminologyBytes += b.length;
+  else run.guideBytes += b.length;
   for (let i = first; i <= last; i++) run.touched.add(blockKey(h, i));
   h.http206Count++;
   h.wireBytes += b.length;
   return b;
 }
 async function range(h, i, j = i) {
+  reserve(h, Math.min((j + 1) * h.chunk, h.signedBytes) - i * h.chunk);
   const r = await fetch(h.url, {
     headers: { Range: "bytes=" + i * h.chunk + "-" + (Math.min((j + 1) * h.chunk, h.signedBytes) - 1) },
     credentials: "omit",
@@ -420,6 +743,7 @@ async function range(h, i, j = i) {
 function syncRange(h, i) {
   requireOk(!h.offline, "Uncached " + h.label + " block " + i, "OFFLINE_MISS");
   requireOk(env.syncXhrSupported, "Synchronous worker XHR unavailable", "NO_SYNC_XHR");
+  reserve(h, Math.min(h.chunk, h.signedBytes - i * h.chunk));
   const x = new XMLHttpRequest();
   x.open("GET", h.url, false);
   x.responseType = "arraybuffer";
@@ -433,6 +757,7 @@ function syncRange(h, i) {
 function instance() {
   const world = {
     handles: new Map(),
+    pages: new Set(),
     stages: {
       manifest: 0,
       signature: 0,
@@ -468,6 +793,10 @@ function instance() {
             h && Number.isSafeInteger(i) && i >= 0 && n === Math.min(h.chunk, h.signedBytes - i * h.chunk),
             "Unaligned verified read"
           );
+          if (world.fault) return 1;
+          // Paged engines release their tree borrow around read_at. Supply
+          // the authenticated proof before returning any bytes to SQLite.
+          if (h.proofUrl) syncPage(world, h, Math.floor(i / GROUP));
           let b = cached(h, i);
           if (!b) {
             b = syncRange(h, i);
@@ -480,7 +809,7 @@ function instance() {
           progress("sqlOpen", h.label, undefined, undefined, wire(world));
           return 0;
         } catch (e) {
-          world.fault = e;
+          world.fault ??= e;
           if (h) h.faults++;
           return 1;
         }
@@ -501,8 +830,17 @@ function instance() {
         free.push([p, x.length]);
         return [p, x.length];
       });
-      const rc = w["wasm_" + name](...params);
+      let rc;
+      try {
+        rc = w["wasm_" + name](...params);
+      } catch (e) {
+        throw world.fault || e;
+      }
       if (world.fault) throw world.fault;
+      if (name === "set_b3top" || name === "provide_b3page") {
+        requireOk(rc === 1, "Proof verification failed (" + name + ")");
+        return;
+      }
       if (rc >= 0 && (name === "verify_block" || name === "download_block")) return rc;
       const raw = dec.decode(mem(w.wasm_last_result_ptr(), w.wasm_last_result_len()));
       const m1 = /^(verify_registry_|compose_|init_local_composed)/.test(name);
@@ -518,7 +856,21 @@ function instance() {
 const wire = (w) => Array.from(w.handles.values()).reduce((n, h) => n + h.wireBytes, 0);
 function bind(world, h) {
   const d = h.desc;
-  world.call("set_b3tree", h.handle, d.fileSha, BigInt(d.bytes), h.chunk, d.merkle.root, h.tree);
+  world.call(
+    h.proofUrl ? "set_b3top" : "set_b3tree",
+    h.handle,
+    d.fileSha,
+    BigInt(d.bytes),
+    h.chunk,
+    d.merkle.root,
+    h.tree
+  );
+  if (h.proofUrl) {
+    for (let g = 0; g < Math.ceil(h.totalBlocks / GROUP); g++) {
+      const page = proofPages.get(pageKey(h, g));
+      if (page) provide(world, h, g, page);
+    }
+  }
 }
 function selection(m, registry) {
   const input = m.selection || m.request || m;
@@ -581,8 +933,11 @@ async function prepare(m) {
       [path, raw],
       [path + ".sig", sig],
     ]);
-    const get = async (key) => {
-      const data = saved ? await savedBytes(saved, key) : await bytes(env.base + "/" + key);
+    const get = async (key, proof) => {
+      const url = env.base + "/" + key;
+      // An unchanged database can acquire a new signed chunk geometry.
+      const cacheKey = proof ? url + "?chunk=" + proof.chunk + "&root=" + proof.desc.merkle.root : url;
+      const data = saved ? await savedBytes(saved, key) : await bytes(url, false, false, undefined, cacheKey);
       world.metadata.set(key, data);
       return data;
     };
@@ -636,9 +991,7 @@ async function prepare(m) {
     }
     const tb = now();
     await pool([...handles.values()], async (h) => {
-      h.tree = await get("merkle/" + h.fileSha + ".b3tree");
-      h.b3treeBytes = h.tree.length;
-      bind(world, h);
+      await loadTree(world, h, get, saved);
       if (saved) {
         requireOk(
           saved.files.some((f) => f.key === h.fileSha && f.sha === h.fileSha && f.bytes === h.signedBytes),
@@ -655,8 +1008,7 @@ async function prepare(m) {
     while (step.step === "needGraphs") {
       const items = step.items;
       const hints = new Map(items.map((x) => [x.fileSha, x.composeGraphSpans]));
-      const warning = await warm(world, null, hints);
-      if (warning) throw Object.assign(Error(warning.reason), { warning });
+      await warm(world, hints);
       for (const item of items) {
         const h = handles.get(item.fileSha);
         step = world.call("compose_provide_graph_handle", item.fileSha, h.handle);
@@ -689,7 +1041,9 @@ async function prepare(m) {
       );
     }
     const roots = lock.roots.map((slot) => all.find((h) => h.slot === slot).label);
-    const editions = registry.editions.filter((e) => handles.has(e.fileSha)).map((e) => e.key);
+    const editions = registry.editions
+      .filter((e) => handles.get(e.fileSha)?.descSha === e.descSha)
+      .map((e) => e.key);
     world.metadata.set("pack.export.json", enc.encode(JSON.stringify({ ...exportEnvelope, lockSha })));
     world.stages.compose = now() - t;
     Object.assign(world, {
@@ -751,97 +1105,20 @@ function accept(world, h, i, b) {
   h.seen.add(i);
   if (!h.local) remember(blockKey(h, i), b);
 }
-// Release-specific verified-page traces. Never use hints from a different
-// layout or signature granularity.
-const observed = {
-  "c00f0d899a40423ab9cad4ba7550bcd013d0413c3bbebb3c6fcab44e1df1f333@32768": "0,2",
-  "8101f8cbf1d632d265dc19ee26e0c3bcb0f6c3c7d83cd307941957557ee5933b@32768": "0,2",
-  "b2b9238b0f7a8449ce666ef139217ca07b3d30933c74c9df0f6809a7c0bc5820@32768": "0,2",
-  "42bda6951809f00baf99c3712cd2c099ec344cc6f7578f1297a499ede1e9f2b8@32768": "0,2",
-  "4359671e2afb86548fe8df29f30d6e2cd5670ef293e9976608146588797e29e5@32768": "0,2",
-  "04b044826b2ad336258c72b79cfeb508f358f848de560b624c8ca568617ce3b0@32768": "0,2",
-  "98843ae5df434a9f0a4a63a7856ab3fa73569a0690ab7a5152cdcde70a2d42ec@32768": "0,2",
-  "391bd10af9fa6fdd7e8ad5034512a59190f9e7cea55c4ab4bedb4ca7b3d4579a@32768": "0,2",
-  "99f49302f640ef4a8609d2db9053dc5157a15f1ae025068e99398c14b287305c@32768": "0,2",
-  "6b6a06e3a945bd21b8ad7743e759106559664904e7df9b50716d0d728c3381f3@32768": "0,2",
-  "304a9c73fd0f23558eba67a364c00f01fa9f4ba3c4e20642262b8076b942c199@32768": "0,2",
-  "2d26acba3e179668208e6e47ca05d484ac9dce4f50d1b160fe09562922cf0eac@32768": "0,2",
-  "bfef8e82861626309cb84c7b0ef0739c942a910a84dc5ddf91d577ed7081efe7@131072":
-    "0,1,16,157,162,219,228,306,321,3853,3854,3856,3858,3864,3878,4224",
-  "80d6ff7f871b6c693ab9e5563da1cff89b3b69a4ce5e65db5f23558a998d44ed@131072":
-    "0,1,16,57,62,169,170,212,226,1080,1312,1313,1314,1315,1318,1324,1329,1332,1335",
+// Edition-open roots only. Each list is specific to the file and chunk
+// geometry, never to the selected profile or a resource's clinical codes.
+const editionRoots = {
+  "bfef8e82861626309cb84c7b0ef0739c942a910a84dc5ddf91d577ed7081efe7@131072": [
+    0, 1, 16, 157, 162, 219, 228, 306, 321, 3853, 3854, 3856, 3858, 3864, 3878, 4224,
+  ],
+  "80d6ff7f871b6c693ab9e5563da1cff89b3b69a4ce5e65db5f23558a998d44ed@131072": [
+    0, 1, 16, 57, 62, 169, 170, 212, 226, 1080, 1312, 1313, 1314, 1315, 1318, 1324, 1329, 1332, 1335,
+  ],
 };
 function planned(h) {
-  const ids = new Set([0]);
-  for (const span of (observed[h.fileSha + "@" + h.chunk] || "").split(",")) {
-    const [i, j = i] = span.split("-").map(Number);
-    for (let k = i; k <= j; k++) ids.add(k);
-  }
-  return [...ids].sort((a, b) => a - b);
+  return editionRoots[h.fileSha + "@" + h.chunk] ?? [0];
 }
-// The featured Condition has a repeatable first-use trace too. Do not
-// derive URLs or hints from clinical fields. Fetch once per generation.
-const validationHints = {
-  "http://hl7.org.au/fhir/core/StructureDefinition/au-core-patient": {
-    "c00f0d899a40423ab9cad4ba7550bcd013d0413c3bbebb3c6fcab44e1df1f333@32768": [
-      1, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 236, 237, 238,
-      239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259,
-      260, 261, 262, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 277, 278, 279, 280, 281, 282, 283, 284,
-      285, 286, 287, 288, 289, 290, 291, 292, 294, 296, 297, 298, 344, 364, 371, 381,
-    ],
-    "8101f8cbf1d632d265dc19ee26e0c3bcb0f6c3c7d83cd307941957557ee5933b@32768": [27, 28, 30, 33, 36],
-    "b2b9238b0f7a8449ce666ef139217ca07b3d30933c74c9df0f6809a7c0bc5820@32768": [
-      1, 4, 5, 30, 31, 33, 34, 35, 37, 39, 46, 47, 48, 56,
-    ],
-    "42bda6951809f00baf99c3712cd2c099ec344cc6f7578f1297a499ede1e9f2b8@32768": [8, 9, 10],
-    "4359671e2afb86548fe8df29f30d6e2cd5670ef293e9976608146588797e29e5@32768": [
-      13, 14, 15, 20, 27, 28, 29, 32, 33,
-    ],
-    "04b044826b2ad336258c72b79cfeb508f358f848de560b624c8ca568617ce3b0@32768": [1, 3, 27, 28],
-  },
-  "http://hl7.org/fhir/us/core/StructureDefinition/us-core-condition-encounter-diagnosis": {
-    "c00f0d899a40423ab9cad4ba7550bcd013d0413c3bbebb3c6fcab44e1df1f333@32768": [
-      1, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 190, 236, 237,
-      238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258,
-      259, 260, 261, 262, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 277, 278, 279, 280, 281, 282, 283,
-      284, 285, 286, 287, 288, 289, 290, 291, 292, 294, 296, 297, 298, 349, 364, 372, 381, 387,
-    ],
-    "98843ae5df434a9f0a4a63a7856ab3fa73569a0690ab7a5152cdcde70a2d42ec@32768": [
-      1, 27, 29, 35, 36, 81, 133, 270, 291, 1063, 1199,
-    ],
-    "391bd10af9fa6fdd7e8ad5034512a59190f9e7cea55c4ab4bedb4ca7b3d4579a@32768": [4],
-    "99f49302f640ef4a8609d2db9053dc5157a15f1ae025068e99398c14b287305c@32768": [12, 20, 26, 27, 33],
-    "6b6a06e3a945bd21b8ad7743e759106559664904e7df9b50716d0d728c3381f3@32768": [19],
-    "304a9c73fd0f23558eba67a364c00f01fa9f4ba3c4e20642262b8076b942c199@32768": [
-      29, 38, 39, 50, 51, 63, 64, 69, 70, 82,
-    ],
-    "2d26acba3e179668208e6e47ca05d484ac9dce4f50d1b160fe09562922cf0eac@32768": [1, 4, 5, 43, 44, 69],
-    "bfef8e82861626309cb84c7b0ef0739c942a910a84dc5ddf91d577ed7081efe7@131072": [
-      55, 57, 139, 144, 161, 249, 255, 258, 261, 263, 272, 273, 277, 279, 294, 299, 524, 910, 911, 1494, 1498,
-      1550, 1556, 1792, 1795, 2052, 2053, 2496, 2499, 2574, 2575, 2713, 2714, 2790, 2792, 3028, 3245, 4243,
-      4256,
-    ],
-  },
-  "http://hl7.org/fhir/us/core/StructureDefinition/us-core-medicationrequest": {
-    "c00f0d899a40423ab9cad4ba7550bcd013d0413c3bbebb3c6fcab44e1df1f333@32768": [
-      1, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 236, 237, 238,
-      239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259,
-      260, 261, 262, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 277, 278, 279, 280, 281, 282, 283, 284,
-      285, 286, 287, 288, 289, 290, 291, 292, 294, 296, 297, 298, 355, 364, 381, 382,
-    ],
-    "98843ae5df434a9f0a4a63a7856ab3fa73569a0690ab7a5152cdcde70a2d42ec@32768": [
-      1, 27, 29, 35, 36, 133, 141, 374, 386,
-    ],
-    "391bd10af9fa6fdd7e8ad5034512a59190f9e7cea55c4ab4bedb4ca7b3d4579a@32768": [4],
-    "99f49302f640ef4a8609d2db9053dc5157a15f1ae025068e99398c14b287305c@32768": [12, 20, 26, 27, 33],
-    "6b6a06e3a945bd21b8ad7743e759106559664904e7df9b50716d0d728c3381f3@32768": [19],
-    "304a9c73fd0f23558eba67a364c00f01fa9f4ba3c4e20642262b8076b942c199@32768": [
-      1, 29, 38, 39, 50, 51, 63, 64, 69, 70, 82, 120, 125, 191, 253, 1784, 1928, 11647, 11656, 11659, 13204,
-    ],
-    "2d26acba3e179668208e6e47ca05d484ac9dce4f50d1b160fe09562922cf0eac@32768": [1, 4, 5, 52, 53],
-  },
-};
-async function warm(world, operation = false, graphs = null) {
+async function warm(world, graphs = null) {
   const t = now(),
     runs = [];
   let total = 0,
@@ -854,11 +1131,10 @@ async function warm(world, operation = false, graphs = null) {
         requireOk(a >= 0 && a < b && b <= h.signedBytes, "Invalid graph span");
         for (let i = Math.floor(a / h.chunk); i < Math.ceil(b / h.chunk); i++) blocks.push(i);
       }
-    for (const i of graphs
-      ? blocks
-      : operation
-      ? validationHints[operation]?.[h.fileSha + "@" + h.chunk] || []
-      : planned(h)) {
+    const indices = graphs ? [...new Set(blocks)].sort((a, b) => a - b) : planned(h);
+    if (h.proofUrl)
+      await pool([...new Set(indices.map((i) => Math.floor(i / GROUP)))], (g) => ensurePage(world, h, g));
+    for (const i of indices) {
       const b = cached(h, i);
       if (b) {
         accept(world, h, i, b);
@@ -884,16 +1160,9 @@ async function warm(world, operation = false, graphs = null) {
     item.bytes += bytes;
   }
   const plannedBytes = breakdown.reduce((n, x) => n + x.bytes, 0);
-  if (!req.budgetConfirmed && plannedBytes > (req.budgetWarnBytes ?? 8 * 1024 * 1024)) {
-    return {
-      type: "budgetConfirm",
-      plannedBytes,
-      breakdown,
-      reason: "Planned uncached verified blocks exceed the download budget",
-    };
-  }
+  checkBudget(plannedBytes, breakdown, false);
   // Prioritize headers, then scattered root pages. Limit each wave to 12 MiB
-  // and each GET to 512 KiB. Spill later metadata waves to the OPFS ring only.
+  // and each GET to 512 KiB. Spill later metadata waves to OPFS only.
   runs.sort((a, b) => Number(a.i !== 0) - Number(b.i !== 0) || a.j - a.i - (b.j - b.i));
   while (runs.length) {
     const wave = [];
@@ -973,7 +1242,7 @@ function report(world) {
     pages,
     wasmBytes: pages * 65536,
     peakWasmBytes: pages * 65536,
-    jsCacheBytes: [...hot.values()].reduce((n, b) => n + b.length, 0),
+    jsCacheBytes: hotBytes,
   };
   return {
     generation,
@@ -994,6 +1263,9 @@ function report(world) {
       run: {
         composeMs: world.stages.compose,
         downloadedBytes: run.downloadedBytes,
+        proofBytes: run.proofBytes,
+        guideBytes: run.guideBytes,
+        terminologyBytes: run.terminologyBytes,
         fromCacheBytes: run.fromCacheBytes,
         validationMs: run.validationMs,
         totalMs: now() - start,
@@ -1019,11 +1291,7 @@ function dispose(world) {
 async function mount(m) {
   const w = await prepare(m);
   try {
-    const warning = await warm(w);
-    if (warning) {
-      dispose(w);
-      return warning;
-    }
+    await warm(w);
     w.call("init_local_composed", w.mountToken, w.lockJson, w.request.language);
     delete w.mountToken;
     w.w.wasm_set_clock(BigInt(w.request.clock.epoch ?? Math.floor(Date.now() / 1000)));
@@ -1032,7 +1300,9 @@ async function mount(m) {
     const result = report(w);
     dispose(active);
     active = w;
-    generation++;
+    w.mountRequest = { ...m, type: "mount", lockSha: w.lockSha };
+    resumeMount = null;
+    if (!run.restoring) generation++;
     return {
       type: "mounted",
       source: w.savedPackId ? "saved-offline" : m.source || "range",
@@ -1055,10 +1325,12 @@ async function tamper() {
     b = await range(h, 0);
   }
   // Verify the original, then test a changed copy with the same tree in a disposable instance.
+  if (h.proofUrl) await ensurePage(active, h, 0);
   accept(active, h, 0, b);
   const w = instance();
   w.handles.set(h.handle, h);
   bind(w, h);
+  if (h.proofUrl) await ensurePage(w, h, 0);
   const bad = b.slice();
   bad[bad.length - 1] ^= 1;
   try {
@@ -1287,8 +1559,9 @@ async function storageState(records) {
   return {
     savedPacks: records.map((p) => summary(p, records)),
     opfsSupported: !!savedDir && !!navigator.locks,
-    tempCacheBytes: disk?.getSize() ?? [...hot.values()].reduce((n, b) => n + b.length, 0),
-    tempCacheLimitBytes: disk ? stride * capacity : 16 * 1024 * 1024,
+    tempCacheBytes: cacheBytes(),
+    tempCacheLimitBytes: cacheLimit,
+    tempCacheMode: disk ? "disk" : "memory",
     storageEstimate: (await navigator.storage?.estimate?.().catch(() => null)) ?? null,
   };
 }
@@ -1487,6 +1760,8 @@ async function savePack(m, controller) {
 }
 async function handle(m) {
   if (m.type === "cancelSave") return { type: "saveCanceled", packId: m.packId };
+  if (["listStorage", "clearTempCache", "setCacheLimit"].includes(m.type)) await cacheInit();
+  if (m.type === "setCacheLimit") return { type: "storageState", ...(await storageState()) };
   if (m.type === "listStorage" && !savedDir) {
     try {
       savedDir = await (
@@ -1524,6 +1799,9 @@ async function handle(m) {
   if (m.type === "clearCache") {
     invalidate();
     active?.w.wasm_clear_blocks();
+    proofPages.clear();
+    noTop.clear();
+    treeHeaders.clear();
     metadata = null;
     try {
       await caches.delete(META_CACHE);
@@ -1569,12 +1847,6 @@ async function handle(m) {
       ),
     };
   } else if (m.type === "validate") {
-    const key = m.profile?.split("|")[0];
-    if (key && validationHints[key] && !active.warmed?.has(key)) {
-      const warning = await warm(active, key);
-      if (warning) return warning;
-      (active.warmed ??= new Set()).add(key);
-    }
     active.w.wasm_set_clock(BigInt(m.clock ?? active.request.clock.epoch ?? Math.floor(Date.now() / 1000)));
     result = {
       type: "validated",
@@ -1586,19 +1858,55 @@ async function handle(m) {
   run.validationMs = active.stages.validate = durationMs;
   return { ...result, durationMs, ...report(active) };
 }
+// A failed SQLite read may leave the instance in a fatal state. Rebuild the
+// exact same lock on retry, retaining authenticated data and logical generation.
+let resumeMount;
+async function execute(m) {
+  if (resumeMount && ["validate", "validateCode", "resolve", "tamperTest"].includes(m.type)) {
+    run.restoring = true;
+    try {
+      await mount(resumeMount);
+    } finally {
+      run.restoring = false;
+    }
+  }
+  return handle(m);
+}
 let queue = Promise.resolve();
 self.onmessage = ({ data: m }) => {
   if (m.type === "cancelSave" && saving?.packId === m.packId) saving?.controller.abort();
   queue = queue.then(async () => {
     req = m;
     start = now();
-    run = { touched: new Set(), downloadedBytes: 0, fromCacheBytes: 0, validationMs: 0 };
+    run = {
+      writes: [],
+      reserved: 0,
+      proofBytes: 0,
+      guideBytes: 0,
+      terminologyBytes: 0,
+      touched: new Set(),
+      downloadedBytes: 0,
+      fromCacheBytes: 0,
+      validationMs: 0,
+    };
     try {
-      const result = await handle(m);
+      const result = await execute(m).finally(() => Promise.all(run.writes));
       postMessage({ id: m.id, ...result });
     } catch (e) {
       if (e.warning) {
-        postMessage({ id: m.id, ...e.warning });
+        if (active?.fault) {
+          resumeMount = active.mountRequest;
+          dispose(active);
+          active = null;
+        }
+        postMessage({
+          id: m.id,
+          ...e.warning,
+          downloadedBytes: run.downloadedBytes,
+          proofBytes: run.proofBytes,
+          guideBytes: run.guideBytes,
+          terminologyBytes: run.terminologyBytes,
+        });
         return;
       }
       if (

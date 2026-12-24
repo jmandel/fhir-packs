@@ -13,7 +13,7 @@ use crate::metrics;
 use flate2::read::GzDecoder;
 use pack_trust::{
     decode_and_verify_b3tree, hex_decode_exact, hex_encode, parse_strict_descriptor, sha256_bytes,
-    HybridSigningKey, LEAF_CHUNK_BYTES,
+    verify_b3top, HybridSigningKey, RegistrySnapshot, LEAF_CHUNK_BYTES,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -42,6 +42,7 @@ pub struct FeedSyncConfig {
     pub signing_key: Option<HybridSigningKey>,
     pub rights: String,
     pub dry_run: bool,
+    pub base_snapshot: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -64,6 +65,7 @@ pub struct FeedSyncReport {
     pub matched_filter: usize,
     pub built: usize,
     pub skipped: usize,
+    pub skipped_already_published: usize,
     pub failed: usize,
     pub unsigned: bool,
     pub items: Vec<FeedItemStatus>,
@@ -358,8 +360,26 @@ pub fn run_feed_sync(cfg: &FeedSyncConfig) -> Result<FeedSyncReport, String> {
     }
     let matched_filter = matched.len();
 
+    let mut published_ok: BTreeSet<(String, String)> = BTreeSet::new();
+    if let Some(ref snap_path) = cfg.base_snapshot {
+        if snap_path.is_file() {
+            let raw = fs::read(snap_path)
+                .map_err(|e| format!("read base snapshot {}: {e}", snap_path.display()))?;
+            let snap: RegistrySnapshot = serde_json::from_slice(&raw)
+                .map_err(|e| format!("parse base snapshot {}: {e}", snap_path.display()))?;
+            for v in &snap.versions {
+                if v.status == "ok" {
+                    if let Some(pid) = snap.pkg_ids.get(v.id_idx as usize) {
+                        published_ok.insert((pid.clone(), v.version.clone()));
+                    }
+                }
+            }
+        }
+    }
+
     let mut built = 0usize;
     let mut skipped = 0usize;
+    let mut skipped_already_published = 0usize;
     let mut failed = 0usize;
     let mut statuses = Vec::new();
 
@@ -367,6 +387,11 @@ pub fn run_feed_sync(cfg: &FeedSyncConfig) -> Result<FeedSyncReport, String> {
     fs::create_dir_all(&work_root).map_err(|e| format!("mkdir {}: {e}", work_root.display()))?;
 
     for item in matched {
+        if published_ok.contains(&(item.pkg_id.clone(), item.version.clone())) {
+            skipped_already_published += 1;
+            skipped += 1;
+            continue;
+        }
         if let Some(limit) = cfg.max_builds {
             if built >= limit {
                 break;
@@ -495,6 +520,7 @@ pub fn run_feed_sync(cfg: &FeedSyncConfig) -> Result<FeedSyncReport, String> {
         matched_filter,
         built,
         skipped,
+        skipped_already_published,
         failed,
         unsigned: cfg.unsigned,
         items: statuses,
@@ -583,6 +609,19 @@ pub fn run_sign_batch(
                 .map_err(|e| format!("invalid merkle root: {e}"))?;
             decode_and_verify_b3tree(&b3_bytes, desc.bytes, m.chunk_bytes, &expected_root)
                 .map_err(|e| format!("b3tree verify failed for {}: {e}", desc.file_sha))?;
+            let b3top_path = merkle_dir.join(format!("{}.b3top", desc.file_sha));
+            if b3top_path.is_file() {
+                let b3top_bytes = fs::read(&b3top_path)
+                    .map_err(|e| format!("read {}: {e}", b3top_path.display()))?;
+                verify_b3top(
+                    &b3top_bytes,
+                    &actual_sha_raw,
+                    desc.bytes,
+                    m.chunk_bytes,
+                    &expected_root,
+                )
+                .map_err(|e| format!("b3top verify failed for {}: {e}", desc.file_sha))?;
+            }
             verified_merkle += 1;
         }
 

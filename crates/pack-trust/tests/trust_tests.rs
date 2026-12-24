@@ -1147,3 +1147,94 @@ fn hybrid_ed25519_mldsa65_roundtrip_and_adversarial_tests() {
         "SIGNATURE_INVALID"
     );
 }
+
+#[test]
+fn b3top_two_level_paged_merkle_proofs_and_negatives() {
+    use pack_trust::{
+        compute_b3top, encode_b3tree, verify_b3leaf_page, verify_b3top, B3TOP_GROUP_LEAVES,
+        B3TOP_HEADER_LEN, B3TOP_PAGE_BYTES, LEAF_CHUNK_BYTES,
+    };
+
+    let chunk_bytes = LEAF_CHUNK_BYTES; // 32 KiB
+    for leaf_count in [1usize, 127, 128, 129, 513, 1000] {
+        // Build synthetic leaf hashes directly for exact `leaf_count` (with short tail chunk!)
+        let file_bytes = ((leaf_count - 1) as u64) * u64::from(chunk_bytes) + 12345;
+        let file_sha = sha256_bytes(format!("b3top-test-{leaf_count}").as_bytes());
+        let leaves: Vec<[u8; 32]> = (0..leaf_count)
+            .map(|i| {
+                let mut h = blake3::Hasher::new();
+                h.update(&file_sha);
+                h.update(&(i as u64).to_le_bytes());
+                *h.finalize().as_bytes()
+            })
+            .collect();
+
+        let tree =
+            pack_trust::merkle::build_tree_from_leaves(leaves.clone(), file_bytes, chunk_bytes)
+                .unwrap();
+        let flat_b3tree = encode_b3tree(&tree.levels[0]);
+        let root = tree.root();
+
+        let b3top = compute_b3top(&tree);
+        let expected_groups = leaf_count.div_ceil(B3TOP_GROUP_LEAVES);
+        assert_eq!(b3top.len(), B3TOP_HEADER_LEN + expected_groups * 32);
+
+        let parsed =
+            verify_b3top(&b3top, &file_sha, file_bytes, chunk_bytes, &root).unwrap();
+        assert_eq!(parsed.group_count as usize, expected_groups);
+        assert_eq!(parsed.leaf_count as usize, leaf_count);
+        assert_eq!(parsed.root, root);
+
+        // Verify EVERY 4 KiB (or short tail) leaf page sliced directly from flat `.b3tree`
+        for g in 0..parsed.group_count {
+            let n_in_g = parsed.leaves_in_group(g).unwrap();
+            let start = (g as usize) * B3TOP_PAGE_BYTES;
+            let end = start + n_in_g * 32;
+            let page = &flat_b3tree[start..end];
+            let decoded_leaves =
+                verify_b3leaf_page(g, page, &parsed.group_roots[g as usize], n_in_g).unwrap();
+            let leaf_start = (g as usize) * B3TOP_GROUP_LEAVES;
+            assert_eq!(decoded_leaves, leaves[leaf_start..leaf_start + n_in_g]);
+
+            // Negative 1: 1-bit flip in leaf page -> MUST FAIL
+            let mut bad_page = page.to_vec();
+            let mid = bad_page.len() / 2;
+            bad_page[mid] ^= 0x01;
+            assert_eq!(
+                verify_b3leaf_page(g, &bad_page, &parsed.group_roots[g as usize], n_in_g)
+                    .unwrap_err()
+                    .code,
+                "B3PAGE_ROOT_MISMATCH"
+            );
+
+            // Negative 2: truncated tail page -> MUST FAIL
+            assert_eq!(
+                verify_b3leaf_page(g, &page[..page.len() - 1], &parsed.group_roots[g as usize], n_in_g)
+                    .unwrap_err()
+                    .code,
+                "B3PAGE_LENGTH_MISMATCH"
+            );
+
+            // Negative 3: wrong group index against another group's root -> MUST FAIL
+            if parsed.group_count > 1 {
+                let other = (g + 1) % parsed.group_count;
+                assert_eq!(
+                    verify_b3leaf_page(g, page, &parsed.group_roots[other as usize], n_in_g)
+                        .unwrap_err()
+                        .code,
+                    "B3PAGE_ROOT_MISMATCH"
+                );
+            }
+        }
+
+        // Negative 4: 1-bit flip in `.b3top` group root -> MUST FAIL
+        let mut bad_b3top = b3top.clone();
+        bad_b3top[B3TOP_HEADER_LEN] ^= 0x80;
+        assert_eq!(
+            verify_b3top(&bad_b3top, &file_sha, file_bytes, chunk_bytes, &root)
+                .unwrap_err()
+                .code,
+            "B3TOP_ROOT_MISMATCH"
+        );
+    }
+}

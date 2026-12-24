@@ -182,11 +182,7 @@ fn resolve_target<'a>(view: &View, p: &'a Value) -> Tx<LookupTarget<'a>> {
     let with_designations = all || has_req("designation");
     let no_langs = !projected.names_languages() && string(p, "displayLanguage").is_none();
     let no_supplements = projected.lookup_supplements(s, &version).is_empty();
-    let has_status_desigs = projected
-        .edition_config(s, &version)
-        .map(|c| c.inactive_items.get())
-        .transpose()?
-        .unwrap_or(false);
+    let has_status_desigs = projected.has_status_designations_for(s, ver(&version), code)?;
     let skip_designations = no_langs && no_supplements && (!with_designations || has_status_desigs);
     // Narrow the single target-code fact read while keeping `projected` (`FactProjection::Full`)
     // as `target.view` so subsequent `coding_details` / relative lookups still see full facts:
@@ -949,9 +945,10 @@ fn collect_properties<'a>(
             // edition's own included
             && (s == crate::procedural::URI && f.display().is_none()
                 || (s == crate::procedural::LANG && f.display().is_none())
-                || view
+                || (view
                     .edition_config(s, version)
-                    .map(|c| c.every_designation_has_use()).transpose()?.unwrap_or(false)
+                    .is_some_and(|c| c.every_designation_has_use_config())
+                    && !view.concept_has_item_without_use(s, ver(version), f.code().unwrap_or(code))?)
                 || (resource_system && original_display.is_none())
                 || !covered(default))
             && !f.designations().iter().any(|d| {

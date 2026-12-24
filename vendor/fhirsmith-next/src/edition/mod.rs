@@ -221,44 +221,6 @@ pub(crate) struct T1 {
     language_refsets: Vec<(i64, String)>,
 }
 
-/// Two exact item predicates can each walk hundreds of MB. On the immutable
-/// wasm VFS defer them until a lookup needs designation status/use. Only
-/// successful answers survive, and only for the life of this edition.
-#[derive(Clone, Default)]
-pub(crate) struct ItemProbe {
-    path: std::path::PathBuf,
-    sql: &'static str,
-    answer: std::sync::Arc<std::sync::OnceLock<bool>>,
-}
-impl ItemProbe {
-    fn new(db: &Connection, path: &Path, sql: &'static str) -> Result<Self> {
-        let probe = Self {
-            path: path.into(),
-            sql,
-            ..Self::default()
-        };
-        if !cfg!(target_arch = "wasm32") {
-            probe.read(db)?;
-        }
-        Ok(probe)
-    }
-    fn read(&self, db: &Connection) -> Result<bool> {
-        let value = db.query_row(self.sql, [], |r| r.get(0)).map_err(err)?;
-        let _ = self.answer.set(value);
-        Ok(value)
-    }
-    pub(crate) fn get(&self) -> Result<bool> {
-        if let Some(v) = self.answer.get() {
-            return Ok(*v);
-        }
-        if self.sql.is_empty() {
-            return Ok(false);
-        }
-        let db = reader(&self.path).map_err(err)?;
-        set_read_only(&db, false).map_err(err)?;
-        self.read(&db)
-    }
-}
 /// How the edition is presented, from its file (`Edition::open_t1`: catalog, the FHIR
 /// reading of its meta keys, `code_system.resource`, meta).
 #[derive(Clone, Default)]
@@ -376,10 +338,6 @@ pub(crate) struct Config {
     pub(crate) display_language: String,
     /// The file's `filter` rows: the filters the code system understands.
     pub(crate) filter_rows: filter_rows::FilterRows,
-    /// The file has designation items without a use.
-    pub(crate) items_without_use: ItemProbe,
-    /// The file has inactive items (listed with status inactive, retired displays: 5.2.1).
-    pub(crate) inactive_items: ItemProbe,
     /// Whether `ix.ix_set.hierarchyIsTree` is stated in `meta` (PR #520: polyhierarchies
     /// set `false` and never nest expansion rows).
     pub(crate) hierarchy_is_tree: Option<bool>,
@@ -388,6 +346,12 @@ pub(crate) struct Config {
 }
 
 impl Config {
+    /// Whether this edition declares any `item_use` row with role `fsn` or `synonym`.
+    pub(crate) fn has_fsn_or_synonym_role(&self) -> bool {
+        self.use_roles
+            .iter()
+            .any(|(_, role)| matches!(role.as_str(), "fsn" | "synonym"))
+    }
     /// The (reported name, value) pairs of the literal values that read `deprecated`.
     pub(crate) fn deprecated_values(&self) -> impl Iterator<Item = (&str, &str)> {
         self.deprecated.iter().filter_map(|(pid, value)| {
@@ -405,17 +369,16 @@ impl Config {
     pub(crate) fn status_never_reported(&self) -> bool {
         self.property_names.status_row_never_reported
     }
-    /// No designation is a display: the display is not listed as a designation
-    /// (`compatibility.displayDesignation` `none`), the uses are reported
-    /// (`designationUse` `source`) and every designation item has one (SNOMED CT).
-    pub(crate) fn every_designation_has_use(&self) -> Result<bool> {
+    /// Edition-level prerequisite for `every_designation_has_use`: the display is not listed as
+    /// a designation (`compatibility.displayDesignation` `none` or `universal` with SNOMED) and
+    /// uses are reported (`designationUse` `source`). Concept-local `use_id IS NULL` is checked
+    /// via `Edition::concept_has_item_without_use` (indexed on `concept_id`, never a full scan).
+    pub(crate) fn every_designation_has_use_config(&self) -> bool {
         let c = &self.reading.compatibility;
         let no_display_desig = c.display_designation == reading::DisplayDesignation::None
             || (c.display_designation == reading::DisplayDesignation::Universal
                 && self.snomed_grammar);
-        Ok(no_display_desig
-            && c.designation_use == reading::DesignationUse::Source
-            && !self.items_without_use.get()?)
+        no_display_desig && c.designation_use == reading::DesignationUse::Source
     }
     /// Whether a `display regex` filter reads the designations (the `display` filter row
     /// reads `designations`), not the display.
@@ -723,6 +686,32 @@ impl Edition {
         let code = self.term_concept(code);
         let code = code.as_ref();
         self.db.query_row(self.sql("SELECT EXISTS(SELECT 1 FROM item d JOIN concept c ON c.id=d.concept_id WHERE c.cs_id={cs} AND c.code=? AND d.cs_id={cs} AND (d.kind=0 OR d.use_id IS NOT NULL) AND d.active=0 AND d.text=? COLLATE NOCASE)"),params![code,term],|r|r.get(0)).map_err(err)
+    }
+    /// Concept-local indexed check (`item_concept`): whether `code` has any inactive `item` rows.
+    pub(crate) fn concept_has_inactive_items(&self, code: &str) -> Result<bool> {
+        let code = self.term_concept(code);
+        let code = code.as_ref();
+        self.db
+            .prepare_cached(self.sql(
+                "SELECT EXISTS(SELECT 1 FROM item d JOIN concept c ON c.id=d.concept_id \
+                 WHERE c.cs_id={cs} AND c.code=? AND d.cs_id={cs} AND d.active=0)",
+            ))
+            .map_err(err)?
+            .query_row([code], |r| r.get(0))
+            .map_err(err)
+    }
+    /// Concept-local indexed check (`item_concept`): whether `code` has any `kind=0` term without `use_id`.
+    pub(crate) fn concept_has_item_without_use(&self, code: &str) -> Result<bool> {
+        let code = self.term_concept(code);
+        let code = code.as_ref();
+        self.db
+            .prepare_cached(self.sql(
+                "SELECT EXISTS(SELECT 1 FROM item d JOIN concept c ON c.id=d.concept_id \
+                 WHERE c.cs_id={cs} AND c.code=? AND d.cs_id={cs} AND d.kind=0 AND d.use_id IS NULL)",
+            ))
+            .map_err(err)?
+            .query_row([code], |r| r.get(0))
+            .map_err(err)
     }
     /// The canonical code of each listed code written as an alias (an identifier that resolves).
     /// Canonical and unknown codes are absent.

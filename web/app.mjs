@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=prod1'
+import { examples, guides, probes } from './examples.mjs?v=pq4'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -91,10 +91,16 @@ const base = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
   : 'https://packs.fhir.me'
 const digest = /^[0-9a-f]{64}$/
 // The builder is a draft. Saving it never changes the active validation session.
-const build = { roots: [0], lab: false, mask: [] }
+const build = { roots: [0], mask: [] }
 let offline = null
-const cacheLimit = 64 * 1024 * 1024
-const storage = { savedPacks: [], tempCacheLimitBytes: cacheLimit }
+const storage = { savedPacks: [] }
+const cacheKey = 'fhir-packs:cache-limit-mib'
+let cacheMiB = 0
+try {
+  const value = Number(localStorage.getItem(cacheKey))
+  if ([128, 256, 512, 1024].includes(value)) cacheMiB = value
+} catch {}
+$('cacheLimit').value = String(cacheMiB)
 let transfer = null,
   completedPack = null,
   storageBusy = false
@@ -116,8 +122,8 @@ let fixture = examples[0],
   drafts = {},
   edited = false
 let roots = [0],
-  lab = false,
-  mask = ['sct-us'],
+  mask = [],
+  autoMask = true,
   tab = 0
 let previous,
   baseline,
@@ -167,6 +173,8 @@ function acceptRegistry(response) {
       guides.push({ spec, version: v.version, roots: [index], title: known?.title || id })
     }
   }
+  if (autoMask && !offline) mask = defaultMask(roots)
+  exampleHint()
   renderPackages()
   controls()
 }
@@ -202,7 +210,7 @@ function shareState() {
   $('share').title = message
   set('shareNote', message)
 }
-const currentEngine = '478a8a9b79db9ae390315b7e1db0877c7e7c5e21b7cc914d44191c06e0fca0b8'
+const currentEngine = 'e7f4d241de7b8a7fe24f9b1bc1e2f9d670363db5f5ea49df7a02a6fbbc2300db'
 let routing = false,
   view = '',
   navigation = 0,
@@ -379,8 +387,8 @@ click('copyLink', () => {
     await mount()
     ensure(publishedPack(mounted), 'Sharing requires published versions for every package.')
     const { snapshotSha, lockSha } = mounted
-    const editions = mask.map((id) => {
-      const e = catalog.editions.find((e) => e.id === id && e.availability === 'available')
+    const pinnedEditions = mask.map((id) => {
+      const e = editions().find((e) => e.id === id)
       ensure(e, 'This vocabulary version is unavailable.')
       return { system: e.system, version: e.version, descriptorSha: e.descSha }
     })
@@ -391,7 +399,7 @@ click('copyLink', () => {
       composerRevision: 1,
       release: 'R4',
       roots: mounted.roots,
-      editions,
+      editions: pinnedEditions,
       lang: $('lang').value,
       clock: { mode: 'fixed', epoch: activeClock() },
       lockSha,
@@ -433,35 +441,83 @@ click('copyLink', () => {
 })
 function matchEditions(v) {
   return v.editions.map((e) => {
-    const matches = catalog.editions.filter(
-      (r) =>
-        r.system === e.system &&
-        r.version === e.version &&
-        r.descSha === e.descriptorSha &&
-        r.availability === 'available'
+    const matches = editions().filter(
+      (r) => r.system === e.system && r.version === e.version && r.descSha === e.descriptorSha
     )
     ensure(matches.length === 1, 'Couldn’t identify the vocabulary version in this link.')
     return matches[0].id
   })
 }
-const editionDefaults = [
-  ['sct-us', 'SNOMED CT US', '20250901', 948609024],
-  ['loinc', 'LOINC', '2.83', 992493568],
-  ['rxnorm', 'RxNorm', '03022026', 311365632],
-  ['sct-sct', 'SNOMED Test', '20250909', 4001792],
-]
+// Labels only. Availability, versions and preferences come from the verified snapshot.
+const systemNames = new Map([
+  ['http://snomed.info/sct', 'SNOMED CT'],
+  ['http://loinc.org', 'LOINC'],
+  ['http://www.nlm.nih.gov/research/umls/rxnorm', 'RxNorm'],
+  ['http://id.who.int/icd/release/11/mms', 'ICD-11 MMS'],
+  ['http://hl7.org/fhir/sid/ndc', 'NDC'],
+  ['http://www.ama-assn.org/go/cpt', 'CPT'],
+  ['http://fdasis.nlm.nih.gov', 'UNII'],
+  ['https://fhir-terminology.ohdsi.org', 'OMOP'],
+])
+function systemName(e) {
+  return systemNames.get(e.system) || e.editionId || URL.parse(e.system)?.hostname || e.system
+}
+function testEdition(e) {
+  return [e.key, e.version, e.editionId, ...(e.aliases || [])].some((s) =>
+    /\/xsct\/|(?:^|[-_])test(?:$|[-_])/i.test(s)
+  )
+}
+function versionLabel(e) {
+  const region = [e.key, ...(e.aliases || [])]
+    .map((s) => s?.match(/[-_]([a-z]{2}|intl)$/i)?.[1])
+    .find(Boolean)
+  const prefix = testEdition(e) ? 'Test · ' : region ? region.toUpperCase() + ' ' : ''
+  return prefix + e.version.split('/').pop()
+}
 function editions() {
-  return editionDefaults.map(([id, name, version, bytes]) => ({
-    id,
-    name,
-    version,
-    bytes,
-    ...catalog?.editions.find((e) => e.id === id),
-  }))
+  return (catalog?.editions || []).filter(
+    (e) =>
+      e.availability === 'available' &&
+      e.release === 'R4' &&
+      digest.test(e.descSha) &&
+      e.version &&
+      !/(?:^|[#/])(latest|current|[\d.]+\.x)$/i.test(e.version) &&
+      (!e.channel || ['published', 'stable'].includes(e.channel))
+  )
+}
+function vocabularyGroups() {
+  const groups = new Map()
+  for (const e of editions()) {
+    if (!groups.has(e.system)) groups.set(e.system, [])
+    groups.get(e.system).push(e)
+  }
+  for (const list of groups.values())
+    list.sort(
+      (a, b) =>
+        Number(testEdition(a)) - Number(testEdition(b)) ||
+        (a.defaultRank ?? Infinity) - (b.defaultRank ?? Infinity) ||
+        a.key.localeCompare(b.key)
+    )
+  return groups
 }
 function editionName(id) {
-  const e = editions().find((x) => x.id === id)
-  return e ? e.name + (id === 'loinc' ? ' ' + e.version : '') : id
+  const e = editions().find((e) => e.id === id)
+  return e ? systemName(e) + ' ' + versionLabel(e) : id
+}
+function exampleEditions(resources) {
+  const systems = new Set()
+  function visit(item) {
+    if (!item || typeof item !== 'object') return
+    if (typeof item.system === 'string') systems.add(item.system)
+    Object.values(item).forEach(visit)
+  }
+  visit(resources)
+  return [...vocabularyGroups()]
+    .filter(([system, list]) => systems.has(system) && !testEdition(list[0]))
+    .map(([, list]) => list[0].id)
+}
+function defaultMask(ids) {
+  return exampleEditions(ids.map((id) => examples.find((e) => e.guide === id)?.valid))
 }
 function fileLabel(label) {
   const edition = editions().find((e) => e.system + '#' + e.version === label || e.id === label)
@@ -469,34 +525,170 @@ function fileLabel(label) {
   const guide = guides.find((g) => g.spec === label)
   return guide ? guide.title + ' ' + guide.version : label
 }
-function switches(config, builder) {
-  return editions()
-    .filter((e) => (e.id === 'sct-sct') === config.lab)
-    .map((e) => {
-      const missing = !builder && offline && !offline.editions.includes(e.id)
-      return `<label title="${esc(e.version)}"><input type="checkbox" value="${e.id}" ${
-        config.mask.includes(e.id) ? 'checked' : ''
-      } ${config.lab || missing || busy ? 'disabled' : ''}>${esc(editionName(e.id))}${
-        builder
-          ? ' <small>' + Math.round(e.bytes / 1048576) + ' MiB</small>'
-          : missing
-          ? ' <small>Not saved</small>'
-          : ''
-      }</label>`
+// Compose without optional editions so enabling a switch never promotes it into this group.
+const references = new Map(),
+  checking = new Set(),
+  choices = [new Map(), new Map()]
+function referenceKey(ids) {
+  return JSON.stringify([ready?.snapshotSha, ids.map(specOf)])
+}
+function referencedSystems(lock) {
+  const inheritedRoutes = new Set(),
+    direct = new Set()
+  const base = new Set(lock.slots.filter((s) => s.master && !lock.roots.includes(s.slot)).map((s) => s.slot))
+  const systems = vocabularyGroups()
+  function include(target, slot, route = false) {
+    if (!target || (!route && base.has(slot))) return
+    for (const [uri, list] of systems) {
+      if (
+        target === uri ||
+        (target.startsWith(uri) && '|/?#'.includes(target[uri.length])) ||
+        list.some((e) => e.aliases?.includes(target))
+      )
+        (base.has(slot) ? inheritedRoutes : direct).add(uri)
+    }
+  }
+  for (const gap of lock.gaps) include(gap.target, gap.scope)
+  for (const route of lock.routes) if (route[1] === 'CodeSystem') include(route[2], route[4], true)
+  // Base FHIR contributes clinical references even to guides that only define forms.
+  return direct.size ? new Set([...direct, ...inheritedRoutes]) : direct
+}
+async function checkReferences(ids, key) {
+  checking.add(key)
+  const session = ready
+  try {
+    const result = await request('compose', {
+      ...selection({ roots: ids, mask: [] }),
+      savedPackId: offline?.packId,
     })
-    .join(' ')
+    if (ready === session) references.set(key, result.lock ? referencedSystems(result.lock) : null)
+  } catch {
+    if (ready === session) references.set(key, null)
+  } finally {
+    checking.delete(key)
+    if (key === referenceKey(roots)) renderVocabs(false)
+    if (key === referenceKey(build.roots)) renderVocabs(true)
+  }
+}
+function renderVocabs(builder) {
+  const host = $(builder ? 'companions' : 'editions'),
+    ids = builder ? build.roots : roots,
+    enabled = builder ? build.mask : mask
+  const key = referenceKey(ids),
+    used = references.get(key)
+  const sourceReady = offline
+    ? offline.snapshotSha === ready?.snapshotSha && offline.roots.join() === ids.map(specOf).join()
+    : navigator.onLine
+  if (
+    !builder &&
+    ready &&
+    !busy &&
+    sourceReady &&
+    !routing &&
+    !sharePin &&
+    view === 'try' &&
+    !$('workspace').hidden &&
+    !references.has(key) &&
+    !checking.has(key)
+  )
+    checkReferences(ids, key)
+  const saved = !builder && offline,
+    unavailable = (e) => saved && !saved.editions.includes(e.id)
+  const main = [],
+    more = []
+  let extra = 0
+  for (const [system, list] of vocabularyGroups()) {
+    const on = list.find((e) => enabled.includes(e.id))
+    const current =
+      on ||
+      list.find((e) => e.id === choices[+builder].get(system) && !unavailable(e)) ||
+      list.find((e) => !unavailable(e)) ||
+      list[0]
+    const missing = unavailable(current),
+      disabled = busy || missing ? 'disabled' : ''
+    const name = systemName(list[0])
+    const options = list
+      .map((e) => {
+        const label = versionLabel(e)
+        const duplicate = list.some((x) => x !== e && versionLabel(x) === label)
+        return (
+          '<option value="' +
+          esc(e.id) +
+          '" ' +
+          (e === current ? 'selected ' : '') +
+          (unavailable(e) ? 'disabled' : '') +
+          '>' +
+          esc(label + (duplicate ? ' · ' + e.key : '') + (unavailable(e) && !missing ? ' · Not saved' : '')) +
+          '</option>'
+        )
+      })
+      .join('')
+    const picker =
+      list.length > 1
+        ? '<select aria-label="' + esc(name) + ' edition" ' + disabled + '>' + options + '</select>'
+        : ''
+    const row =
+      '<div class="vocab-control" title="' +
+      esc(system + ' · ' + current.version) +
+      '"><label><input type="checkbox" value="' +
+      esc(current.id) +
+      '" ' +
+      (on ? 'checked ' : '') +
+      disabled +
+      '>' +
+      esc(picker ? name : editionName(current.id)) +
+      '</label>' +
+      picker +
+      (builder
+        ? '<small>' + quantity(current.bytes) + '</small>'
+        : missing
+        ? '<small>Not saved</small>'
+        : '') +
+      '</div>'
+    if (used?.has(system)) main.push(row)
+    else {
+      more.push(row)
+      if (on) extra++
+    }
+  }
+  const opened = host.querySelector('details')?.open
+  const focus = host.contains(document.activeElement) ? document.activeElement : null
+  const message = !ids.length
+    ? 'Select a guide to see its vocabularies.'
+    : used === null
+    ? 'Guide references unavailable.'
+    : !used
+    ? 'Checking guide references…'
+    : "This guide doesn't reference external clinical vocabularies."
+  host.innerHTML =
+    '<div class="vocab-used"><strong>' +
+    (ids.length > 1 ? 'Used by these guides' : 'Used by this guide') +
+    '</strong>' +
+    (main.join('') || '<span>' + message + '</span>') +
+    '</div>' +
+    (more.length
+      ? '<details ' +
+        (opened ? 'open' : '') +
+        '><summary>More vocabularies' +
+        (extra ? ' · ' + extra + ' enabled' : '') +
+        '</summary><div class="vocab-list">' +
+        more.join('') +
+        '</div></details>'
+      : '') +
+    (builder
+      ? ''
+      : '<small class="caption">' +
+        (offline
+          ? 'Only saved vocabularies are available offline.'
+          : 'Only the parts needed to check your codes are downloaded.') +
+        '</small>')
+  if (focus)
+    Array.from(host.querySelectorAll(focus.localName))
+      .find((x) => x.value === focus.value)
+      ?.focus({ preventScroll: true })
 }
 function editionBar() {
-  html(
-    'editions',
-    '<strong>Clinical vocabularies</strong> ' +
-      switches({ lab, mask }, false) +
-      ' <small class="caption">' +
-      (offline
-        ? 'Offline. Only saved vocabularies are available.'
-        : 'Only the parts needed to check your codes are downloaded.') +
-      '</small>'
-  )
+  renderVocabs(false)
   packOptions()
   set('connection', offline ? '● Saved offline ▾' : '● On demand ▾')
   $('reverse').disabled = busy || !!offline
@@ -505,21 +697,31 @@ function editionBar() {
   $('graph').hidden = !!offline
   $('onDemand').innerHTML = (offline ? '' : '✓ ') + 'On demand <small>Download data as needed</small>'
 }
-$('editions').onchange = () => {
-  resetPin()
-  mask = all('#editions input:checked').map((x) => x.value)
-  exampleHint()
-  if (previous || probeRun) status('Vocabularies changed. Run again to compare results.')
+for (const builder of [true, false]) {
+  $(builder ? 'companions' : 'editions').onchange = ({ target }) => {
+    const e = editions().find((e) => e.id === target.value)
+    if (!e) return
+    choices[+builder].set(e.system, e.id)
+    const checked = target.closest('.vocab-control').querySelector('input').checked
+    if (target.matches('select') && !checked) return renderVocabs(builder)
+    const siblings = vocabularyGroups().get(e.system)
+    const next = (builder ? build.mask : mask).filter((id) => !siblings.some((x) => x.id === id))
+    if (checked) next.push(e.id)
+    if (builder) {
+      build.mask = next
+      plan()
+    } else {
+      resetPin()
+      autoMask = false
+      mask = next
+      exampleHint()
+      if (previous || probeRun) status('Vocabularies changed. Run again to compare results.')
+    }
+    renderVocabs(builder)
+  }
 }
-$('companions').onchange = () => {
-  build.mask = all('#companions input:checked').map((x) => x.value)
-  plan()
-}
-function changeRoots(ids, test = false) {
+function changeRoots(ids) {
   roots = [...ids]
-  lab = test
-  if (lab) mask = ['sct-sct']
-  else mask = mask.filter((v) => v !== 'sct-sct')
   set('winners', 'Compare the default Patient profile with the version each guide uses.')
   controls()
 }
@@ -529,9 +731,8 @@ function controls() {
   $('reverse').checked = duo() && roots[0] === 6
   $('order').hidden = !duo(build.roots)
   $('flip').checked = duo(build.roots) && build.roots[0] === 6
-  $('test').checked = build.lab
   all('#roots input').forEach((x, i) => (x.checked = build.roots.includes(i)))
-  html('companions', switches(build, true))
+  renderVocabs(true)
   editionBar()
   orderedRoots()
   shareState()
@@ -601,7 +802,14 @@ function showDraft() {
   exampleHint()
 }
 function exampleHint() {
-  const missing = (fixture.editions || []).filter((id) => !mask.includes(id))
+  const enabled = new Set(
+    editions()
+      .filter((e) => mask.includes(e.id))
+      .map((e) => e.system)
+  )
+  const missing = exampleEditions(fixture.valid).filter(
+    (id) => !enabled.has(editions().find((e) => e.id === id).system)
+  )
   set(
     'hint',
     (missing.length ? 'For full code checks, include ' + missing.map(editionName).join(', ') + '. ' : '') +
@@ -626,13 +834,13 @@ function reset() {
 // Pack selection owns the guide order and initial editions. A fixture only owns editor content.
 const custom = { id: 'custom', profile: '', note: 'Paste a FHIR resource and optionally specify a profile.' }
 const composed = new Map()
-const packKey = (ids, test) => ids.join('+') + (test ? ':test' : '')
+const packKey = (ids) => ids.join('+')
 const showcase = new Map(guides.map((g) => [packKey(g.roots), g]))
 function packOptions() {
   const select = $('active')
-  const key = packKey(roots, lab)
+  const key = packKey(roots)
   if (!offline && !showcase.has(key) && !composed.has(key))
-    composed.set(key, { roots: [...roots], lab, mask: [...mask] })
+    composed.set(key, { roots: [...roots], mask: [...mask] })
   const saved = storage.savedPacks.filter((p) => p.ready)
   if (offline && !saved.some((p) => p.packId === offline.packId)) saved.push(offline)
   function group(title, items) {
@@ -645,7 +853,7 @@ function packOptions() {
       '</optgroup>'
     )
   }
-  const label = (g) => guideLabel(g.roots) + (g.lab ? ' · SNOMED Test' : '')
+  const label = (g) => guideLabel(g.roots)
   const markup =
     group(
       'On demand',
@@ -683,16 +891,16 @@ function openPack(config) {
   offline = mounted = null
   clearInspector()
   $('tamper').disabled = true
-  const defaults = config.roots.flatMap((id) => examples.find((x) => x.guide === id)?.editions || [])
-  mask = config.mask ? [...config.mask] : [...new Set(defaults)]
-  if (config === build && !showcase.has(packKey(config.roots, config.lab)))
-    composed.set(packKey(config.roots, config.lab), {
+  choices[0].clear()
+  autoMask = !config.mask
+  mask = config.mask ? [...config.mask] : defaultMask(config.roots)
+  if (config === build && !showcase.has(packKey(config.roots)))
+    composed.set(packKey(config.roots), {
       roots: [...config.roots],
-      lab: config.lab,
       mask: [...mask],
     })
   const language = $('lang').value
-  changeRoots(config.roots, !!config.lab)
+  changeRoots(config.roots)
   scopeExamples(true)
   if (config === build) $('lang').value = language
   plan()
@@ -822,7 +1030,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq2', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq4', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -849,7 +1057,9 @@ function request(type, args = {}, progress) {
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject, progress })
     try {
-      worker.postMessage({ type, id, ...args })
+      const settings =
+        type === 'init' || type === 'listStorage' ? { cacheLimitBytes: cacheMiB * 1048576 } : {}
+      worker.postMessage({ type, id, ...settings, ...args })
     } catch (e) {
       pending.delete(id)
       reject(e)
@@ -864,37 +1074,57 @@ const activityLabels = {
   resolve: 'Checking guide versions',
   tamperTest: 'Testing integrity',
 }
+const downloadBudget = 16 * 1048576
+let spent = 0,
+  approvedRun = false
 async function send(type, args = {}) {
-  const metered = !offline && ['mount', 'validate', 'validateCode'].includes(type)
-  const payload = metered ? { ...args, budgetWarnBytes: 8 * 1024 * 1024 } : args
-  const report = (d) =>
-    status(
-      [d.stage, d.detail, d.total ? d.completed + ' / ' + d.total : '', ms(d.elapsedMs)]
-        .filter(Boolean)
-        .join(' · '),
-      'busy'
-    )
-  status(activityLabels[type] || 'Working…', 'busy')
+  const metered = !offline && type !== 'init'
+  const payload = metered
+    ? { ...args, budgetWarnBytes: Math.max(0, downloadBudget - spent), budgetConfirmed: approvedRun }
+    : args
+  const report = storageBusy
+    ? undefined
+    : (d) =>
+        status(
+          [d.stage, d.detail, d.total ? d.completed + ' / ' + d.total : '', ms(d.elapsedMs)]
+            .filter(Boolean)
+            .join(' · '),
+          'busy'
+        )
+  if (report) status(activityLabels[type] || 'Working…', 'busy')
   const d = await request(type, payload, report)
+  if (metered) spent += d.downloadedBytes || 0
   if (d.type !== 'budgetConfirm') return d
   if (!metered) throw Error('Offline mode blocks network requests.')
   const approved = await ask(
     'On demand',
-    'Download ' + quantity(d.plannedBytes) + ' to continue?',
-    '<p>The validator needs additional data from these files.</p>' +
+    'Continue past the 16 MiB download limit?',
+    pair('Downloaded so far', quantity(spent)) +
+      '<p>The next step needs at least ' +
+      quantity(d.plannedBytes) +
+      ' more.</p>' +
       d.breakdown.map((item) => pair(fileLabel(item.label), quantity(item.bytes))).join('') +
-      '<p>This check needs more than 8 MiB. Continuing won’t save anything for offline use.</p>',
+      '<p>The final size depends on which files the validator reads. Continuing allows the rest of this check to download as needed. Nothing will be saved for offline use.</p>',
     'Continue download'
   )
   if (!approved) throw Error('Download cancelled.')
+  approvedRun = true
   const result = await request(type, { ...payload, budgetConfirmed: true }, report)
   if (result.type === 'budgetConfirm') throw Error('Download size changed. Please try again.')
+  spent += result.downloadedBytes || 0
+  if (result.telemetry?.run) {
+    for (const key of ['downloadedBytes', 'proofBytes', 'guideBytes', 'terminologyBytes']) {
+      result.telemetry.run[key] += d[key] || 0
+    }
+  }
   return result
 }
 async function run(job) {
   if (busy) return
   if (transfer || storageBusy) return toast('Finish or cancel the current storage operation first.')
   const ticket = navigation
+  spent = 0
+  approvedRun = false
   busy = true
   $('activity').hidden = false
   $('cancel').disabled = false
@@ -913,6 +1143,8 @@ async function run(job) {
     $('runSummary').hidden = true
   } finally {
     busy = false
+    approvedRun = false
+    spent = 0
     $('activity').hidden = true
     locked.forEach((x) => (x.disabled = false))
     $('cancel').disabled = true
@@ -996,26 +1228,19 @@ function clearInspector() {
   set('memory', 'Run a check to see details.')
   set('blocked', '')
 }
-// Worker run totals exclude initial engine setup. File counters are cumulative
-// within a mount, so subtract the preceding snapshot only for the same handle.
-function reportRun(d, control, before, code, elapsed, openedPack) {
+// Per-request counters include downloads made before a confirmed retry.
+function reportRun(d, control, code, elapsed, openedPack) {
   const final = control?.telemetry || d.telemetry
   const run = d.telemetry.run
   const engineInfo = final.engine || {}
   const wire = engineFresh && !engineInfo.cached ? engineInfo.wireBytes ?? ready.engineWireBytes : 0
   const decoded = engineInfo.decodedBytes ?? ready.engineDecodedBytes ?? ready.engineBytes
-  const totals = [0, 0]
-  for (const h of final.handles) {
-    const last =
-      !openedPack && before?.telemetry.handles.find((x) => x.handle === h.handle && x.fileSha === h.fileSha)
-    const edition = h.format === 'tx-terminology/1' || catalog.editions.some((x) => x.fileSha === h.fileSha)
-    totals[+edition] += Math.max(0, h.wireBytes - (last?.wireBytes || 0))
-  }
-  // Include each worker operation once, and keep engine startup separate.
   const calls = [openedPack ? mounted.telemetry.run : null, run, control?.telemetry.run].filter(Boolean)
-  const downloaded = calls.length ? sum(calls, 'downloadedBytes') : totals[0] + totals[1]
+  const downloaded = sum(calls, 'downloadedBytes')
+  const totals = [sum(calls, 'guideBytes'), sum(calls, 'terminologyBytes')]
+  const proofs = sum(calls, 'proofBytes')
   const duration = run?.validationMs ?? d.durationMs
-  const cached = calls.length ? sum(calls, 'fromCacheBytes') : undefined
+  const cached = sum(calls, 'fromCacheBytes')
   status(code ? '✓ Code check complete' : '✓ Validation complete')
   $('runSummary').hidden = false
   html(
@@ -1040,6 +1265,7 @@ function reportRun(d, control, before, code, elapsed, openedPack) {
           ['Validator engine' + (wire === 0 ? ' (already loaded)' : ''), size(wire), size(decoded)],
           ['Guide data', quantity(totals[0]), quantity(totals[0])],
           ['Terminology', quantity(totals[1]), quantity(totals[1])],
+          ...(proofs ? [['Verification pages', quantity(proofs), quantity(proofs)]] : []),
         ]
       ) +
       '<p>Totals include setup and any separate code check. Guide and vocabulary files are read without compression.</p>'
@@ -1120,7 +1346,7 @@ function inspect(d) {
     'trust',
     `${flag(tr.engineShaVerified)} Engine SHA-256<br>${flag(
       tr.registryVerified
-    )} Ed25519 registry signatures · ${esc(tr.composerKeyId?.slice(0, 10))}<br>
+    )} Ed25519 + ML-DSA-65 registry signatures · ${esc(tr.composerKeyId?.slice(0, 10))}<br>
     ${flag(tr.descriptorsVerified === tr.descriptorsTotal)} File signatures · ${tr.descriptorsVerified}/${
       tr.descriptorsTotal
     } · ${esc(tr.leafSignerKeyIds.map((id) => id.slice(0, 10)).join(', '))}<br>
@@ -1318,8 +1544,7 @@ function execute(replay = false, probe = null) {
       }
   const code = !!args.system
   run(async (start) => {
-    const before = lastReport,
-      priorMount = mounted
+    const priorMount = mounted
     await mount(replay)
     if (!code && /^\s*</.test(args.resource) && /<!DOCTYPE|<!ENTITY/i.test(args.resource))
       throw Error('External XML declarations are unsupported.')
@@ -1396,7 +1621,7 @@ function execute(replay = false, probe = null) {
           }
         : d
     )
-    reportRun(d, control, before, code, performance.now() - start, priorMount !== mounted)
+    reportRun(d, control, code, performance.now() - start, priorMount !== mounted)
     if (duo()) {
       const timing = $('status').textContent
       await resolveScopes()
@@ -1412,6 +1637,7 @@ click('replay', () => execute(true))
 click('probeEdit', () => go('editions'))
 click('probeReplay', () => execute(true))
 click('restore', () => {
+  autoMask = false
   mask = [...baseline.mask]
   exampleHint()
   controls()
@@ -1614,10 +1840,6 @@ function editRoots(next) {
     return
   }
   build.roots = next
-  if (build.lab) {
-    build.lab = false
-    build.mask = []
-  }
   controls()
 }
 click('addRoot', () => {
@@ -1654,11 +1876,6 @@ $('roots').onchange = (e) => {
   const i = +e.target.value
   tags.delete(i)
   editRoots(e.target.checked ? [...build.roots, i] : build.roots.filter((x) => x !== i))
-}
-$('test').onchange = (e) => {
-  build.lab = e.target.checked
-  build.mask = build.lab ? ['sct-sct'] : []
-  controls()
 }
 function selectedExample(ids = build.roots) {
   if (duo(ids)) return examples.find((e) => e.guide === 7)
@@ -1741,7 +1958,7 @@ function plan() {
           const d = await request('compose', args)
           if (key !== previewKey || offline) return
           if (d.type === 'budgetConfirm') {
-            planError = 'Checking these guides requires a ' + quantity(d.plannedBytes) + ' download.'
+            planError = 'Checking these guides needs at least ' + quantity(d.plannedBytes) + ' more.'
             if (
               await ask(
                 'Check guide versions',
@@ -1762,6 +1979,15 @@ function plan() {
         }
       }, 260)
     return
+  }
+  const refKey = referenceKey(build.roots)
+  if (references.get(refKey) === null && !build.mask.length) references.delete(refKey)
+  if (!references.has(refKey) && !checking.has(refKey)) {
+    if (build.mask.length) checkReferences(build.roots, refKey)
+    else {
+      references.set(refKey, referencedSystems(preview.lock))
+      renderVocabs(true)
+    }
   }
   const packages = preview.slots.filter((s) => s.format !== 'tx-terminology/1')
   const data = sum(packages, 'bytes'),
@@ -1911,13 +2137,13 @@ function recipes() {
   const options = selection()
   const browser = `// Console on https://packs.fhir.me/
 {
-  const w = new Worker('/worker.mjs?v=pq1', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq4', {type:'module'})
   const sample = ${JSON.stringify(sample)}
   let request, id = 1
   const send = args => w.postMessage(request = {...args, id:++id})
   w.onmessage = ({data:d}) => {
     if (d.type === 'budgetConfirm') {
-      if (confirm('Download '+d.plannedBytes+' bytes?')) send({...request,budgetConfirmed:true})
+      if (confirm('Download at least '+d.plannedBytes+' more bytes to complete this check?')) send({...request,budgetConfirmed:true})
       else w.terminate()
     }
     if (d.type === 'ready') send({type:'mount',lockSha:'${entry.lockSha}',snapshotSha:'${entry.snapshotSha}',
@@ -2056,8 +2282,9 @@ function useSaved(pack) {
   run(async () => {
     await init()
     const ids = rootIds(pack)
+    autoMask = false
     mask = [...pack.editions]
-    changeRoots(ids, mask.includes('sct-sct'))
+    changeRoots(ids)
     scopeExamples(true)
     $('lang').value = pack.request.language
     pinnedClock = pack.request.clock.epoch
@@ -2096,12 +2323,32 @@ function displayStorage() {
       : '<p>Browser storage estimates are unavailable.</p>'
   )
   set('packCount', packs.length)
+  const cap = storage.tempCacheLimitBytes
+  const used = storage.tempCacheBytes
+  const known = Number.isFinite(cap) && Number.isFinite(used)
+  const memoryOnly = storage.tempCacheMode === 'memory'
+  const limitLabel =
+    cap === 1024 * 1048576 ? '1 GiB' : cap % 1048576 === 0 ? cap / 1048576 + ' MiB' : quantity(cap)
   set(
     'cacheUsage',
-    (Number.isFinite(storage.tempCacheBytes) ? quantity(storage.tempCacheBytes) + ' used · ' : '') +
-      Math.round(Math.min(storage.tempCacheLimitBytes, cacheLimit) / 1048576) +
-      ' MiB limit'
+    known
+      ? quantity(used) +
+          ' of ' +
+          limitLabel +
+          ' used' +
+          (memoryOnly
+            ? ' · Memory only in this tab'
+            : cap < cacheMiB * 1048576
+            ? ' · Limited by available space'
+            : '')
+      : 'Checking cache size…'
   )
+  $('cacheMeter').hidden = !known
+  if (known) {
+    $('cacheMeter').max = cap
+    $('cacheMeter').value = used
+  }
+  $('cacheLimit').disabled = !known || memoryOnly || busy || storageBusy || !!transfer
   const empty =
     storage.opfsSupported === false
       ? 'This browser doesn’t support offline packs. You can download a .fhirpack file instead.'
@@ -2198,6 +2445,7 @@ function updateStorage(d) {
     'opfsSupported',
     'tempCacheBytes',
     'tempCacheLimitBytes',
+    'tempCacheMode',
     'storageEstimate',
   ]) {
     if (d[key] != null) storage[key] = d[key]
@@ -2211,12 +2459,6 @@ async function refreshStorage(report = true) {
   try {
     let d = await request('listStorage')
     if (d.type !== 'storageState') return
-    // Older V2 workers have a larger disk ring. Bound what is retained
-    // between runs, using only the temporary-cache operation.
-    if (!busy && !transfer && d.tempCacheBytes > cacheLimit) {
-      d = await request('clearTempCache')
-      if (d.type !== 'tempCacheCleared') throw Error('Couldn’t free space in the temporary cache.')
-    }
     // Some workers only open OPFS during init. Bootstrap those workers
     // from a previously confirmed pack, without fetching a remote engine.
     if (!ready && d.opfsSupported === false && navigator.storage?.getDirectory && navigator.locks) {
@@ -2265,6 +2507,8 @@ function ask(kind, title, content, confirmText, disabled = false) {
 async function storageTask(action) {
   if (busy || storageBusy || transfer) return
   storageBusy = true
+  spent = 0
+  approvedRun = false
   $('finish').hidden = true
   displayStorage()
   plan()
@@ -2276,6 +2520,8 @@ async function storageTask(action) {
     toast(message)
   } finally {
     storageBusy = false
+    spent = 0
+    approvedRun = false
     displayStorage()
     plan()
     refreshStorage(false)
@@ -2315,6 +2561,23 @@ function deletePack(pack) {
     toast('Deleted · ' + quantity(result.reclaimedBytes) + ' freed')
   })
 }
+$('cacheLimit').onchange = () => {
+  const value = Number($('cacheLimit').value)
+  storageTask(async () => {
+    try {
+      const state = await request('setCacheLimit', { cacheLimitBytes: value * 1048576 })
+      cacheMiB = value
+      updateStorage(state)
+      try {
+        localStorage.setItem(cacheKey, String(value))
+      } catch {
+        toast('This browser can only remember the limit for this tab.')
+      }
+    } finally {
+      $('cacheLimit').value = String(cacheMiB)
+    }
+  })
+}
 click('clear', () =>
   storageTask(async () => {
     const d = await request('clearTempCache')
@@ -2351,7 +2614,7 @@ function downloadDetails(estimate) {
 }
 click('saveCurrent', () => {
   showChoices(false)
-  reviewSave({ roots, lab, mask })
+  reviewSave({ roots, mask })
 })
 click('savePack', () => reviewSave(build))
 click('download', () => reviewSave(build, true))
@@ -2366,13 +2629,13 @@ function reviewSave(config, file = false) {
     let args,
       body,
       disabled = false
-    const label = guideLabel(snapshot.roots) + (snapshot.lab ? ' · SNOMED Test' : '')
+    const label = guideLabel(snapshot.roots)
     try {
       await init()
       args = selection(snapshot, config === build ? 1750000000 : activeClock())
       args.snapshotSha = ready.snapshotSha
       if (file) {
-        const { bytes, slots, lockSha } = await request('estimateArchive', args)
+        const { bytes, slots, lockSha } = await send('estimateArchive', args)
         args.lockSha = lockSha
         const extras = editions().filter((e) => snapshot.mask.includes(e.id))
         body =
@@ -2386,7 +2649,7 @@ function reviewSave(config, file = false) {
               )
             )
           ) +
-          extras.map((e) => pair(e.name, quantity(e.bytes))).join('') +
+          extras.map((e) => pair(editionName(e.id), quantity(e.bytes))).join('') +
           pair('File size', exact(bytes)) +
           '<p>' +
           quantity(bytes) +
@@ -2396,7 +2659,7 @@ function reviewSave(config, file = false) {
       } else {
         if (storage.opfsSupported === false)
           throw Error('Browser storage unavailable. Choose Download .fhirpack instead.')
-        const d = await request('estimateOfflinePack', args)
+        const d = await send('estimateOfflinePack', args)
         args.lockSha = d.lockSha
         if (d.type !== 'offlineEstimate') throw Error('Could not verify the size of this pack.')
         const duplicate = storage.savedPacks.some(
@@ -2563,7 +2826,7 @@ async function startTransfer(args, label, file) {
     if (file) await init()
     const type = file ? 'downloadCompact' : 'saveOfflinePack'
     const params = file ? args : { ...args, label, packId }
-    const response = request(type, params, (d) => {
+    const response = request(type, { ...params, budgetConfirmed: true }, (d) => {
       if (task !== transfer || (d.packId && d.packId !== packId)) return
       if (file && d.stage !== 'download') return
       drawTransfer(d)
@@ -2675,6 +2938,7 @@ function showTry() {
     displayView('try')
     $('workspace').hidden = false
     $('preview').hidden = true
+    if (!offline) renderVocabs(false)
   } else {
     resetScroll()
   }
@@ -2698,7 +2962,8 @@ click('clearReplay', () => {
   terminate()
   clearReplay()
   changeRoots([0])
-  mask = ['sct-us']
+  autoMask = true
+  mask = defaultMask([0])
   scopeExamples(false)
   controls()
   init().catch((e) => toast(e.message))
@@ -2709,18 +2974,7 @@ function previewReplay(v) {
     ['Guides in priority order', v.roots.map((spec) => fileLabel(spec)).join(' → ')],
     [
       'Terminology',
-      v.editions
-        .map(
-          (e) =>
-            (({
-              'http://snomed.info/sct': 'SNOMED CT',
-              'http://loinc.org': 'LOINC',
-              'http://www.nlm.nih.gov/research/umls/rxnorm': 'RxNorm',
-            }[e.system] || e.system) +
-            ' · ' +
-            e.version.split('/').pop())
-        )
-        .join(', ') || 'Guides only',
+      v.editions.map((e) => systemName(e) + ' · ' + versionLabel(e)).join(', ') || 'Guides only',
     ],
     ['Profile', v.profile || 'Base resource'],
     [
@@ -2785,8 +3039,9 @@ async function launchReplay(v, migrate) {
       'The validator or guide list differs from the shared setup.'
     )
     ensure(v.roots.every(published), 'The requested guide versions are unavailable.')
+    autoMask = false
     mask = matchEditions(v)
-    changeRoots(v.roots.map(bySpec), mask.includes('sct-sct'))
+    changeRoots(v.roots.map(bySpec))
     scopeExamples(false)
     if (!all('#lang option').some((o) => o.value === v.lang)) $('lang').add(new Option(v.lang, v.lang))
     $('lang').value = v.lang
@@ -2866,7 +3121,8 @@ async function route() {
   if (replay || leaving) {
     routing = true
     clearReplay()
-    mask = ['sct-us']
+    autoMask = true
+    mask = defaultMask([0])
     changeRoots([0])
     if (!replay) scopeExamples(false)
     routing = false
@@ -2905,6 +3161,7 @@ async function route() {
       const pack = storage.savedPacks.find((p) => p.ready && p.packId === saved)
       if (pack) useSaved(pack)
     }
+    if (next === 'try') renderVocabs(false)
     if (next === 'build' || next === 'learn') plan()
   } catch (e) {
     if (ticket !== navigation) return
@@ -2914,7 +3171,18 @@ async function route() {
   }
 }
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
-const VIEW_HASHES = new Set(['', '#', '#overview', '#try', '#build', '#manage', '#learn', '#verify', '#run', '#inspector'])
+const VIEW_HASHES = new Set([
+  '',
+  '#',
+  '#overview',
+  '#try',
+  '#build',
+  '#manage',
+  '#learn',
+  '#verify',
+  '#run',
+  '#inspector',
+])
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="#"]')
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return

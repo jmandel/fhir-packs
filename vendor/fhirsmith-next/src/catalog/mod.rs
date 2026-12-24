@@ -1414,50 +1414,85 @@ impl View {
         };
         self.edition(src)?.refset_codes().map_err(TxError::from)
     }
-    /// A SNOMED CT concept's own designations for `$lookup`, retired ones included.
-    /// The edition, when it has inactive items: they are listed with status inactive and are
-    /// retired displays (5.2.1).
-    fn status_designations(
+    /// Whether `$lookup` should load designations via `status_lookup_designations` for `code`:
+    /// always on SNOMED CT (`snomed_grammar`), or when `code` itself has inactive `item` rows
+    /// (indexed by `item_concept`, never a global `SCAN item`).
+    pub(crate) fn has_status_designations_for(
         &self,
         system: &str,
         v: Option<&str>,
-    ) -> Result<Option<&Source>, TxError> {
+        code: &str,
+    ) -> Result<bool, TxError> {
         let Some(src) = self.specialized(system, v) else {
-            return Ok(None);
+            return Ok(false);
         };
-        Ok(src.config.inactive_items.get()?.then_some(src))
+        if src.config.snomed_grammar {
+            return Ok(true);
+        }
+        self.edition(src)?
+            .concept_has_inactive_items(code)
+            .map_err(TxError::from)
+    }
+    /// Concept-local indexed check for `item(kind=0, use_id IS NULL)` on `code` (never a global scan).
+    pub(crate) fn concept_has_item_without_use(
+        &self,
+        system: &str,
+        v: Option<&str>,
+        code: &str,
+    ) -> Result<bool, TxError> {
+        let Some(src) = self.specialized(system, v) else {
+            return Ok(false);
+        };
+        self.edition(src)?
+            .concept_has_item_without_use(code)
+            .map_err(TxError::from)
     }
     /// A concept's designations as `$lookup` lists them where inactive ones are listed with
-    /// their status (`status_designations`; `Edition::lookup_designations`).
+    /// their status (`Edition::lookup_designations`), using concept-local indexed checks.
     pub(crate) fn status_lookup_designations(
         &self,
         system: &str,
         v: Option<&str>,
         code: &str,
     ) -> Result<Option<Vec<Designation>>, TxError> {
-        let Some(src) = self.status_designations(system, v)? else {
+        let Some(src) = self.specialized(system, v) else {
             return Ok(None);
         };
-        self.edition(src)?
-            .lookup_designations(code)
-            .map_err(TxError::from)
+        let ed = self.edition(src)?;
+        if !src.config.snomed_grammar
+            && !ed
+                .concept_has_inactive_items(code)
+                .map_err(TxError::from)?
+        {
+            return Ok(None);
+        }
+        ed.lookup_designations(code).map_err(TxError::from)
     }
-    /// Every name of a concept, retired ones included, in display order, where inactive ones
-    /// are listed with their status (`status_designations`); empty otherwise.
+    /// Every name of a concept, retired ones included, in display order, where FSN/synonym roles
+    /// exist and inactive ones are listed with their status; empty otherwise (zero `SCAN item`).
     pub(crate) fn status_display_terms(
         &self,
         system: &str,
         v: Option<&str>,
         code: &str,
     ) -> Result<Vec<Designation>, TxError> {
-        let Some(src) = self.status_designations(system, v)? else {
+        let Some(src) = self.specialized(system, v) else {
             return Ok(vec![]);
         };
-        self.edition(src)?
-            .display_terms(code)
-            .map_err(TxError::from)
+        if !src.config.has_fsn_or_synonym_role() {
+            return Ok(vec![]);
+        }
+        let ed = self.edition(src)?;
+        if !src.config.snomed_grammar
+            && !ed
+                .concept_has_inactive_items(code)
+                .map_err(TxError::from)?
+        {
+            return Ok(vec![]);
+        }
+        ed.display_terms(code).map_err(TxError::from)
     }
-    /// Whether `term` is a retired name of the concept (`status_designations`).
+    /// Whether `term` is a retired name of the concept (indexed by `item_concept` on `code`).
     pub(crate) fn retired_status_term(
         &self,
         system: &str,
@@ -1465,7 +1500,7 @@ impl View {
         code: &str,
         term: &str,
     ) -> Result<bool, TxError> {
-        let Some(src) = self.status_designations(system, v)? else {
+        let Some(src) = self.specialized(system, v) else {
             return Ok(false);
         };
         self.edition(src)?

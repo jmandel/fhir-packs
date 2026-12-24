@@ -14,8 +14,10 @@ pub use crypto::{
     verify_hybrid_raw_sig, verify_raw64_sig, HybridSigningKey,
 };
 pub use merkle::{
-    compute_merkle_tree, decode_and_verify_b3tree, encode_b3tree, verify_chunk_proof, MerkleTree,
-    ALLOWED_CHUNK_BYTES, DEFAULT_CHUNK_BYTES, LEAF_CHUNK_BYTES,
+    compute_b3top, compute_merkle_tree, decode_and_verify_b3tree, encode_b3tree,
+    verify_b3leaf_page, verify_b3top, verify_chunk_proof, MerkleTree, ParsedB3Top,
+    ALLOWED_CHUNK_BYTES, B3TOP_GROUP_DEPTH, B3TOP_GROUP_LEAVES, B3TOP_HEADER_LEN, B3TOP_MAGIC,
+    B3TOP_MIN_LEAVES, B3TOP_PAGE_BYTES, B3TOP_VERSION, DEFAULT_CHUNK_BYTES, LEAF_CHUNK_BYTES,
 };
 pub use strict_json::{
     parse_strict_descriptor, parse_strict_lock, parse_strict_registry_head_envelope,

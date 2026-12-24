@@ -5,7 +5,7 @@
 ## Start here
 
 - [Try](https://packs.fhir.me/#try) for local validation, direct terminology queries and read counters
-- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=prod1) exports examples, guides and probes
+- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=pq4) exports examples, guides and probes
 - [Learn](https://packs.fhir.me/#learn) for US Core 8.0.1, AU Core 2.0.0, CH Core 6.0.0, DE Basisprofil 1.5.4, IPS 2.0.0, SDC 3.0.0 and mCODE 4.0.0
 - [Build](https://packs.fhir.me/#build) for guide selections, dependencies, size estimates and offline downloads
 - [Manage](https://packs.fhir.me/#manage) for saved packs and temporary data
@@ -24,19 +24,15 @@ Base URL https://packs.fhir.me/
 - merkle/{fileSha}.b3tree authenticates SQLite blocks from cas/sha256/{first two hex digits}/{fileSha}.
 - engine/{engineSha}/fhir-validator.wasm is the ABI 2 engine. Verify decoded SHA-256 before compiling.
 
-Production stable uses trust epoch 2026-12-24-prod1, starts at sequence 1 and accepts only ABI 2 engine SHA-256 620d4016f2a02758108f2baf2aaa4d55bee8a9483dbf059d2a11b53820a9a041. Verify the stable head and use its snapshot digest for live discovery. Keep the production sequence watermark separate from development data.
+Production stable uses trust epoch 2026-12-24-pq1, starts at sequence 1 and accepts only ABI 2 engine SHA-256 e7f4d241de7b8a7fe24f9b1bc1e2f9d670363db5f5ea49df7a02a6fbbc2300db. Verify the stable head and use its snapshot digest for live discovery. Keep the production sequence watermark separate from development data.
 
-Production Ed25519 public keys
-- Registry / composer key ID 02e6b55454236cb248ea8a5d9fd5bd4b533e8aca02b702a46c40404a83177d22 with public key 18ad99ca8eea1c7fc3fe8e622abc05b87e56e91215fdf1712ef338483397e879
-- Leaf signer key ID 826af98d867878c8e3006c8f49db56be3edcd13c773ed0db1bc68ed3b61e2be3 with public key 363b297091f6f1b765c389a657db2c5985419ee4eb574d64ebd5bf5b6df4d074
-
-Require a nonempty set of approved, unrevoked key ID and public key pairs for each role. A rotation can overlap only when both pairs are explicitly pinned. Development signatures are not accepted. Save older offline setups again using production releases.
+Production signatures use Ed25519 and ML-DSA-65 together. Check both with the engine. Use the independently pinned hybrid key IDs and Ed25519 keys in web/worker.mjs for each role. The signed release must match the engine and trust epoch above.
 
 Resolve pkgIds[version.idIdx] and packages[].latestIdx against the verified versions array. Read presets and edition keys from the snapshot. Root order determines precedence.
 
 ## Dedicated browser worker
 
-Create new Worker('/worker.mjs?v=prod1', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error. A budgetConfirm requires explicit consent before retrying the same request with budgetConfirmed:true.
+Create new Worker('/worker.mjs?v=pq4', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error. A budgetConfirm requires explicit consent before retrying the same request with budgetConfirmed:true. The default limit is 16 MiB. Set budgetWarnBytes to the remaining allowance across related requests. The worker checks planned ranges, proof pages and unexpected reads before sending them. downloadedBytes counts completed transfers. plannedBytes is the next known amount, which can be less than the total still needed. A stopped read produces no validation or terminology answer.
 
 1. Send {type:'init',id:1}. The ready reply contains registry, snapshotSha, engineSha, engineWireBytes, engineDecodedBytes and savedPacks. Pass engineSha and snapshotSha together to pin a replay. Local development serves the same static tree via baseUrl.
 2. Send {type:'compose',id:2,roots:['hl7.fhir.us.core#8.0.1','hl7.fhir.us.mcode#4.0.0'],release:'R4',editions:{mode:'explicit',use:['sct-us']},language:'en-US',clock:{mode:'fixed',epoch:1750000000},allowCI:false}. Alternatively provide preset:'au-core'. Use editions:{mode:'none',use:[]} for guide data only. Composition leaves any active validator in place.
@@ -44,6 +40,8 @@ Create new Worker('/worker.mjs?v=prod1', {type:'module'}). Send messages with a 
 4. Send {type:'validate',id:4,resource:JSON.stringify({resourceType:'Patient'}),profile:'',clock:1750000000}. Read outcome, coverage, composeMs, validationMs, downloadedBytes and fromCacheBytes. Block counts are separate from engine startup. Use validateCode for terminology, resolve for scoped profiles, and tamperTest for a one-byte negative control in an isolated instance.
 
 ## Permalinks
+
+Discover available R4 vocabularies from the verified registry.editions list. Group by system URI, prefer production editions with the lowest defaultRank, and pass the selected keys in editions.use. To identify guide references, compose with editions.mode set to "none" and inspect lock.gaps and CodeSystem routes. Try and Build omit base FHIR gaps and show inherited routes only when a guide or dependency supplies a clinical reference. Other vocabularies stay selectable under More vocabularies.
 
 Share link defaults to configuration only. Include synthetic example is explicit opt-in. Never share PHI. Copy creates #share=<base64url(raw-DEFLATE(UTF-8 JSON))> with no padding. Accept no query-string equivalent. The JSON fields are v (1), engineSha, snapshotSha, composerRevision (1), release ("R4"), roots (ordered id#version strings), editions (array of objects containing system, version and descriptorSha), lang, clock ({"mode":"fixed","epoch":1750000000}), lockSha, profile (versioned canonical or null), syntax ("json" or "xml") and optional resource (the exact editor text). Omit resource for configuration only. Resolve latest first. Require exact published versions and verify every dependency against the signed snapshot.
 
@@ -57,7 +55,7 @@ Fragments stay out of HTTP requests. They can appear in browser history, clipboa
 
 Use estimateOfflinePack with the same composition request. Display additional bytes, shared files and available storage. After explicit approval send saveOfflinePack with a new packId and the estimated lockSha. Watch saveProgress or send cancelSave for that packId. OPFS commits the saved index only after files verify. Saved objects include the engine, trust store, signed head and snapshot, descriptors and signatures, trees, CAS files and pack.export.json. The static UI is cached on explicit save.
 
-Send init and mount with savedPackId for disconnected use. The worker verifies and recomposes from saved files only. Use listStorage, previewDeletePack, deleteSavedPack and clearTempCache. The temporary cache is separate from saved packs. Extract a browser .fhirpack ZIP before using the CLI with its local registry directory. Supply the trusted runtime independently.
+Send init and mount with savedPackId for disconnected use. The worker verifies and recomposes from saved files only. Use listStorage, previewDeletePack, deleteSavedPack and clearTempCache. The temporary cache is separate from saved packs. The fhir-blocks-v3 cache uses 32 KiB slots and least-recently-used eviction. The default is 10% of available space up to 512 MiB, with a minimum of 64 MiB when space permits. Send setCacheLimit with cacheLimitBytes (0 for automatic, or 128, 256, 512 or 1024 MiB expressed in bytes). Read tempCacheBytes, tempCacheLimitBytes and tempCacheMode from storageState. The browser remembers the selection locally. Extract a browser .fhirpack ZIP before using the CLI with its local registry directory. Supply the trusted runtime independently.
 
 ## Node.js SDK and CLI
 
@@ -111,6 +109,7 @@ The module has no WASI dependencies. Use a separate instance per concurrent oper
 - **Lifecycle & memory:** `memory`, `wasm_abi_version() -> u32` (returns `2`), `wasm_alloc(len: i32) -> i32`, `wasm_dealloc(ptr: i32, len: i32)`, `wasm_last_result_ptr() -> i32`, `wasm_last_result_len() -> i32`, `wasm_memory_pages() -> i32`, `wasm_set_clock(unix_seconds: i64)`, `wasm_unmount()`.
 - **In-WASM cryptographic verification (`pack-trust` + BLAKE3):**
   - `wasm_set_b3tree(handle: i32, sha_ptr, sha_len, file_bytes: i64, chunk_bytes: i32, root_ptr, root_len, b3tree_ptr, b3tree_len) -> i32` — binds a verified `.b3tree` to `handle`. Once bound, every `xRead` on `handle` fetches aligned blocks of the size specified in the descriptor via `env.read_at`, caches them in an 8 MiB in-WASM LRU, and verifies each block's BLAKE3 hash **before** SQLite sees any byte. Any 1-byte mismatch latches a fatal I/O fault.
+  - For engines exporting both wasm_set_b3top and wasm_provide_b3page, online files over 512 chunks may use merkle/{fileSha}.b3top. Both calls return 1 on success. Authenticate the top against the signed root. Supply groups of 128 leaf hashes from the flat tree using 4 KiB ranges, clipping the final group. Add 48 to the byte offset only for trees with a 48-byte prefix. A missing top (HTTP 404) uses the full tree. Invalid proofs stop validation.
   - `wasm_verify_block(handle: i32, block_index: i64, ptr, len) -> i32`, `wasm_download_block(handle: i32, block_index: i64, ptr, len) -> i32`, `wasm_clear_blocks()`.
 - **Validation, terminology & diagnostics:**
   - `wasm_validate(res_ptr, res_len, profile_ptr, profile_len) -> i32` — validates JSON or XML FHIR resource against comma/newline-separated profile canonicals (`""` uses declared profiles/resourceType); returns FHIR `OperationOutcome` JSON.
