@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq9'
+import { examples, guides, probes } from './examples.mjs?v=pq10'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -567,7 +567,11 @@ function fileLabel(label) {
   const guide = guides[bySpec(label)]
   if (!guide) return label
   const id = label.split('#')[0]
-  return (infrastructure.get(id) || packageNames.get(id) || guide.title) + ' ' + guide.version
+  return (
+    (infrastructure.get(id) || popularGuides.get(id) || packageNames.get(id) || guide.title) +
+    ' ' +
+    guide.version
+  )
 }
 // Older snapshots need a lock without optional editions to distinguish guide references from user choices.
 const references = new Map(),
@@ -1360,9 +1364,25 @@ function pacedText(node) {
   }
   function update(message) {
     clearTimeout(timer)
-    if (node.textContent === message) return
+    const { stage, file, count } = typeof message === 'string' ? { stage: message } : message
+    const text = [stage, count, file].filter(Boolean).join(' · ')
+    if (node.textContent === text) return
     const paint = () => {
-      node.textContent = message
+      const part = (name, value) => {
+        const span = document.createElement('span')
+        span.className = name
+        span.textContent = value
+        return span
+      }
+      const parts = [part('progressStage', stage)]
+      if (count) parts.push(part('counter', count))
+      if (file) parts.push(part('fileName', file))
+      for (const element of parts.slice(1)) {
+        const separator = part('separator', ' · ')
+        element.prepend(separator)
+      }
+      node.replaceChildren(...parts)
+      node.title = text
       next = performance.now() + 225
     }
     const wait = next - performance.now()
@@ -1380,6 +1400,7 @@ function planProgress(message) {
 function stopPlanProgress() {
   planText.reset()
   $('plan').classList.remove('loading')
+  $('plan').removeAttribute('title')
 }
 let progressHost
 function inViewport(node) {
@@ -1406,6 +1427,7 @@ function endProgress() {
   $('activity').hidden = true
   $('activity').prepend(progressText)
   progressText.textContent = ''
+  progressText.removeAttribute('title')
 }
 function showProgress(message, host = $('status')) {
   if (progressHost !== host) {
@@ -1425,7 +1447,10 @@ function showProgress(message, host = $('status')) {
   liveText.update(message)
 }
 function status(message, kind = '') {
-  if (progressHost === $('status')) endProgress()
+  if (progressHost === $('status')) {
+    endProgress()
+    $('runSummary').hidden = true
+  }
   set('status', message)
   $('status').className = kind
 }
@@ -1448,7 +1473,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq9', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq10', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -1511,24 +1536,20 @@ function progressMessage(type, d = {}, prior = 0) {
   const edition = d.format === 'tx-terminology/1'
   const label = d.detail ? fileLabel(d.detail) : ''
   const amount = prior + (d.wireBytes || 0)
-  const parts = []
-  if (composing) parts.push('Looking up guide versions')
+  let stage = composing
+    ? 'Looking up guide versions'
+    : (activityLabels[type] || 'Preparing download').replace(/…$/, '')
+  let count = amount > 0 ? transferred(amount) : ''
   if (d.stage === 'signature') {
-    const count = d.completed && d.total ? ' (' + d.completed + ' of ' + d.total + ')' : ''
-    parts.push((composing ? 'Verifying files' : 'Verifying guides') + count, label)
-  } else if (d.stage === 'descriptors') {
-    if (label) parts.push('Checking ' + label)
-    else if (!composing) parts.push('Finding required files')
-  } else if (reading) {
-    if (composing) parts.push('Reading ' + label)
-    else if (edition) parts.push(type === 'mount' ? 'Loading vocabulary' : 'Checking codes', label)
-    else if (type === 'validate' || type === 'validateCode')
-      parts.push(type === 'validate' ? 'Checking resource' : 'Checking code', 'Reading ' + label)
-    else parts.push(type === 'mount' ? 'Loading guide data' : activityLabels[type]?.replace('…', ''), label)
-  } else if (!composing) parts.push((activityLabels[type] || 'Preparing download…').replace(/…$/, ''))
-  if (amount > 0) parts.push(transferred(amount))
-  const line = parts.filter(Boolean).join(' · ')
-  return line.includes(' · ') || line.endsWith('…') ? line : line + '…'
+    stage = composing ? 'Verifying files' : 'Verifying guides'
+    if (d.completed && d.total) count = d.completed + ' of ' + d.total
+  } else if (d.stage === 'descriptors') stage = 'Finding required files'
+  else if (reading) {
+    if (edition) stage = type === 'mount' || composing ? 'Loading vocabulary' : 'Checking codes'
+    else if (type === 'mount' || composing) stage = 'Loading guide data'
+  }
+  const file = reading || d.stage === 'signature' || d.stage === 'descriptors' ? label : ''
+  return { stage: file || count ? stage : stage + '…', file, count }
 }
 const downloadBudget = 16 * 1048576
 let spent = 0,
@@ -1575,10 +1596,9 @@ async function run(job) {
   approvedRun = false
   busy = true
   $('finish').hidden = true
-  $('runSummary').hidden = true
   $('inspector').classList.add('checking')
   $('cancel').disabled = false
-  if (!ready) showProgress(progressText.textContent || 'Preparing validator…')
+  if (!ready && !progressHost) showProgress('Preparing validator…')
   const locked = all('main button,main select,main input,textarea').filter(
     (x) => !x.disabled && x.id !== 'cancel' && !x.dataset.copy
   )
@@ -2397,7 +2417,11 @@ function plan() {
   for (const id of ['here', 'savePack', 'download', 'cli', 'exportLock'])
     $(id).disabled = busy || !available || !!transfer || storageBusy || !!offline
   $('savePack').disabled ||= storage.opfsSupported === false
-  $('lockDetails').hidden = !available
+  $('lockDetails').inert = !available
+  if (!available) {
+    $('lockDetails').open = false
+    html('cost', offlineCost(null))
+  }
   for (const b of all('[data-copy="recipe"],[data-copy="verification"]')) b.disabled = !available
   if (offline) {
     html(
@@ -2408,7 +2432,7 @@ function plan() {
     return
   }
   if (!available) {
-    for (const id of ['cost', 'verification', 'recipe', 'recipeInfo']) set(id, '')
+    for (const id of ['verification', 'recipe', 'recipeInfo']) set(id, '')
     if (!build.roots.length) return set('plan', 'Select at least one guide.')
     if (planError) {
       set('plan', planError + ' ')
@@ -2479,7 +2503,9 @@ function plan() {
   const packages = preview.slots.filter((s) => s.format !== 'tx-terminology/1')
   html(
     'plan',
-    '<strong>' +
+    '<strong title="' +
+      esc(guideLabel(build.roots)) +
+      '">' +
       esc(guideLabel(build.roots)) +
       '</strong><p>' +
       packages.length +
@@ -2616,7 +2642,7 @@ function recipes() {
   const options = selection()
   const browser = `// Console on https://packs.fhir.me/
 {
-  const w = new Worker('/worker.mjs?v=pq9', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq10', {type:'module'})
   const sample = ${JSON.stringify(sample)}
   let request, id = 1
   const send = args => w.postMessage(request = {...args, id:++id})
@@ -3108,14 +3134,15 @@ function sizeGroups(files, roots) {
   return Object.entries(groups).map(([id, group]) => ({ id, ...group }))
 }
 function offlineCost(pack) {
-  const files = slotFiles(pack.slots)
-  files.push({ role: 'engine', totalBytes: pack.engineDecodedBytes })
-  const rows = sizeGroups(files, pack.roots)
-    .filter((group) => group.items.length || group.id === 'clinical')
-    .map((group) => pair(group.name, quantity(sum(group.items, 'totalBytes'))))
+  const files = pack ? slotFiles(pack.slots) : []
+  if (pack) files.push({ role: 'engine', totalBytes: pack.engineDecodedBytes })
+  const estimate = (items) => (pack ? quantity(sum(items, 'totalBytes')) : '—')
+  const rows = sizeGroups(files, pack?.roots ?? build.roots).map((group) =>
+    pair(group.name, estimate(group.items))
+  )
   return (
     rows.join('') +
-    pair('Estimated total', quantity(sum(files, 'totalBytes'))) +
+    pair('Estimated total', estimate(files)) +
     '<small>Your browser saves shared files once and reuses them across guides.</small>'
   )
 }
@@ -3272,17 +3299,15 @@ function drawTransfer(d) {
   else $('meter').value = value
   set('percent', value == null ? '' : value + '%')
   const item = d.currentItem || d.detail
-  set('currentItem', item && item !== transfer.label ? fileLabel(item) : '')
+  const current = item && item !== transfer.label ? fileLabel(item) : ''
+  set('currentItem', current)
+  $('currentItem').title = current
   set('transferStage', stageName(d.stage))
+  set('volume', total ? quantity(done) + ' of ' + quantity(total) : '')
   set(
     'speed',
     total
-      ? quantity(done) +
-          ' of ' +
-          quantity(total) +
-          (rate ? ' · ' + quantity(Math.round(rate)) + '/s' : '') +
-          ' · ' +
-          (value === 100 ? 'Finishing…' : remaining(eta))
+      ? (rate ? quantity(Math.round(rate)) + '/s · ' : '') + (value === 100 ? 'Finishing…' : remaining(eta))
       : ''
   )
   set(
@@ -3387,7 +3412,7 @@ async function startTransfer(args, label, file) {
       success('✓ File ready · ' + quantity(d.bytes))
     } else if (d.type === 'offlineSaved' && d.pack.ready) {
       updateStorage(d)
-      set('transferStage', 'Saving the validator page for offline use')
+      set('transferStage', 'Saving the page offline')
       $('abortSave').disabled = $('cancelPill').disabled = true
       const pageSaved = await prepareOfflinePage().catch(() => false)
       success(
