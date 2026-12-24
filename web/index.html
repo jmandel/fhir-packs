@@ -28,8 +28,8 @@
         height: auto;
       }
     </style>
-    <link rel="stylesheet" href="./packs.css?v=pq18" />
-    <script type="module" src="./app.mjs?v=pq18"></script>
+    <link rel="stylesheet" href="./packs.css?v=pq19" />
+    <script type="module" src="./app.mjs?v=pq19"></script>
   </head>
   <body>
     <header>
@@ -98,7 +98,7 @@
             </div>
             <div class="paths">
               <div>
-                <h3>On demand</h3>
+                <h3>Online · On demand</h3>
                 <svg
                   width="340"
                   height="30"
@@ -117,7 +117,7 @@
                     <rect x="250" y="10" width="10" height="10" />
                   </g>
                 </svg>
-                <p>Download just enough to check your resource.</p>
+                <p>Read small slices of compressed .sqz files.</p>
               </div>
               <span>or</span>
               <div>
@@ -139,7 +139,7 @@
                     <rect x="130" y="10" width="31" height="10" />
                   </g>
                 </svg>
-                <p>Save your guides once. Validate without internet access.</p>
+                <p>Save guides and selected vocabularies for offline checks.</p>
               </div>
             </div>
             <div class="station">
@@ -189,11 +189,12 @@
               >Your FHIR data stays on your device.</strong
             >
             <span
-              >The validator verifies the engine, guides and terminology before use. Published examples are
-              separate public files.</span
+              >Online, the validator usually reads 1–4 MiB of compressed guide and vocabulary data on the
+              first check. Offline, it uses the same files saved on your device.</span
             >
           </figcaption>
         </figure>
+        <p><a href="./fhir-packs-file-formats.pdf">How the static file formats work (1-page PDF)</a></p>
         <div class="actionsGrid">
           <a href="#try"
             ><svg
@@ -263,11 +264,9 @@
               <strong>Validation stays in this tab.</strong>
               <details>
                 <summary>What gets downloaded?</summary>
-                Fast mode requests parts of static validation packs as needed. Private mode uses the same
-                compact vocabulary files for every code. Disconnected mode reads only saved data. Saving a
-                case keeps a copy of the resource in this browser. Official examples come from separate public
-                files. The server can see your IP address and which files you read. Use synthetic data online.
-                For real records, use the command line offline.
+                Online, the validator reads small slices of static .sqz files as needed. The server sees your
+                IP address and which slices you request. Your resource stays on this device. Use synthetic
+                data online or a saved pack offline.
               </details>
             </div>
           </div>
@@ -291,29 +290,13 @@
               </div>
               <div id="picker">
                 <label for="connection">Mode</label>
-                <button id="connection" aria-expanded="false" aria-controls="choices">● Fast ▾</button>
+                <button id="connection" aria-expanded="false" aria-controls="choices">● Online ▾</button>
                 <div id="choices" hidden>
                   <button id="onDemand">
-                    Fast · On demand<small
-                      >Your resource stays here. The server sees which 32 KiB blocks you request.</small
-                    >
+                    Online · On demand<small>Download only the data needed for this check.</small>
                   </button>
-                  <button id="privateMode">
-                    Private<small
-                      >Download the same compact files for every code. Full lookups require your
-                      permission.</small
-                    >
-                  </button>
-                  <div id="privateOptions" hidden>
-                    <label
-                      >Check<select id="privateTier">
-                        <option value="codes">Codes &amp; hierarchies</option>
-                        <option value="displays">Include default displays</option>
-                      </select></label
-                    ><small id="privateInfo"></small>
-                  </div>
                   <button id="disconnectMode" aria-controls="localChoices" aria-expanded="false">
-                    Disconnected<small>No network requests. Choose a saved pack or case below.</small>
+                    Offline<small>No network requests. Choose a saved pack or case below.</small>
                   </button>
                   <div id="localChoices" hidden></div>
                   <button id="saveCurrent">+ Save this setup offline…</button>
@@ -396,7 +379,6 @@
                   </div>
                   <div class="resultActions">
                     <button id="save" disabled>↓ Download</button>
-                    <button id="receipt" disabled>Export receipt</button>
                     <button
                       id="clearCheck"
                       disabled
@@ -408,14 +390,16 @@
                   <button id="saveCase" disabled>Save this case offline…</button>
                 </div>
                 <div id="status" role="status" aria-atomic="true">○ Ready to validate</div>
-                <div id="outcome" tabindex="0"></div>
-                <div id="editDelta" role="status" hidden></div>
-                <div id="handoff" class="row" hidden>
-                  <button id="fromCheck">Build from this check</button
-                  ><button id="getCommands">Get commands for this check</button>
+                <div class="checkBody">
+                  <div id="outcome" tabindex="0"></div>
+                  <div id="editDelta" role="status" hidden></div>
+                  <div id="handoff" class="row" hidden>
+                    <button id="fromCheck">Build from this check</button
+                    ><button id="getCommands">Get commands for this check</button>
+                  </div>
+                  <div id="runSummary" hidden></div>
+                  <div id="diff"></div>
                 </div>
-                <div id="runSummary" hidden></div>
-                <div id="diff"></div>
                 <div class="row">
                   <button id="replay" disabled>↻ Run again &amp; compare</button>
                   <button id="restore" hidden>Restore vocabularies</button>
@@ -436,7 +420,7 @@
             <p>
               Choose a code below to check it against your selected vocabularies. <b>Known</b> means the
               validator can answer the question. <b>ProvenAbsent</b> means the code is missing from that
-              version. <b>Uncovered</b> means there isn’t enough data to tell.
+              version. <b>Unchecked (U)</b> means there isn’t enough data to tell.
             </p>
             <div id="probes" class="row"></div>
             <details>
@@ -548,10 +532,11 @@
               <strong>✓ Included with your guides</strong>
               <p>Each guide includes its profiles and the value sets they reference.</p>
             </div>
-            <small>Sizes below are for full editions. Choose how much to save in step 3.</small>
+            <small
+              >Each saved release supports the same checks as online. Missing sources appear as Unchecked
+              (U).</small
+            >
             <div id="companions"></div>
-            <h3>3. Offline checks</h3>
-            <div id="ladder"></div>
           </div>
           <div class="pane packSummary">
             <h3>Your setup</h3>
@@ -564,7 +549,7 @@
             <small>A lock file records the exact versions so you can repeat these checks.</small>
             <button id="exportLock" disabled>Export pack.lock</button>
             <div class="destination">
-              <h3>On demand</h3>
+              <h3>Online · On demand</h3>
               <p>Validate now without saving anything offline.</p>
               <button class="primary" id="here">Use in Try →</button>
             </div>
@@ -589,12 +574,12 @@
         </details>
       </section>
       <section hidden id="storage" data-view="manage">
-        <div class="kicker">This browser</div>
+        <div class="kicker">Manage</div>
         <div class="row">
           <h2>Offline storage</h2>
           <span class="push"></span> <button id="refresh">Refresh</button>
         </div>
-        <div id="usage"></div>
+        <div id="usage" class="panel pad" data-location></div>
         <div class="panel pad">
           <div class="row">
             <h3>Saved for offline use</h3>
@@ -606,10 +591,13 @@
             validator won’t go online to look up codes.
           </p>
           <div id="packs" aria-live="polite">Checking this browser…</div>
-          <h3>Replay capsules</h3>
+          <h3>Saved cases</h3>
           <p>Each case includes the resource you chose to save and the data needed to repeat that check.</p>
           <div id="capsules"></div>
-          <small id="retention">Clearing this site’s browser data also removes your offline downloads.</small>
+          <small id="retention"
+            >Clearing site data removes browser downloads and saved cases. Files in a connected folder stay on
+            disk.</small
+          >
         </div>
         <div class="panel pad row">
           <div class="grow">
@@ -621,22 +609,13 @@
               anything saved for offline use.</small
             >
           </div>
-          <label
-            >Cache limit
-            <select id="cacheLimit">
-              <option value="0">Automatic</option>
-              <option value="128">128 MiB</option>
-              <option value="256">256 MiB</option>
-              <option value="512">512 MiB</option>
-              <option value="1024">1 GiB</option>
-            </select>
-          </label>
           <button id="clear">Clear cache</button>
         </div>
       </section>
       <section hidden id="run" data-view="learn">
         <div class="kicker">Integration</div>
         <h2>Use the command line or your own code</h2>
+        <p><a href="./fhir-packs-file-formats.pdf">How the static file formats work (1-page PDF)</a></p>
         <p id="recipeOrigin">
           Choose guides and vocabularies in <a href="#build">Build</a> to update these examples.
         </p>
@@ -703,23 +682,6 @@
       </div>
       <div id="browseList" aria-label="Matching guides" role="group"></div>
     </dialog>
-    <dialog id="receiptDialog" aria-labelledby="receiptTitle">
-      <h2 id="receiptTitle">Validation receipt</h2>
-      <p>
-        The receipt records the validation settings and counts. It leaves out the resource, issue paths and
-        messages. Review the guide and profile names before sharing.
-      </p>
-      <p id="receiptProfile" class="mono"></p>
-      <p>
-        Keep the private opening separate. Someone with the opening and the original resource can check that
-        the bytes match. The receipt is unsigned.
-      </p>
-      <button id="saveOpening">Download private opening (nonce)</button>
-      <div class="row actions">
-        <button id="closeReceipt">Close</button
-        ><button id="saveReceipt" class="primary">Download receipt</button>
-      </div>
-    </dialog>
     <dialog id="shareDialog" aria-labelledby="shareTitle">
       <h2 id="shareTitle">Share this setup</h2>
       <p id="shareMode">The link includes your settings only.</p>
@@ -747,7 +709,6 @@
       <div class="kicker" id="reviewKind"></div>
       <h2 id="reviewTitle"></h2>
       <div id="reviewBody" aria-live="polite"></div>
-      <button id="budgetPrivate" hidden></button>
       <div class="row actions">
         <button id="dismiss">Cancel</button> <button class="primary" id="confirm">Download and save</button>
       </div>

@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq18'
+import { examples, guides, probes } from './examples.mjs?v=pq19'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -91,23 +91,19 @@ click('theme', () => {
 })
 scheme.onchange = theme
 theme()
-const base = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-  ? location.origin + '/catalog-v2'
-  : 'https://packs.fhir.me'
+import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq19'
+import {
+  openOpfsStore,
+  connectLocalFolder,
+  restoreSavedFolder,
+  disconnectLocalFolder,
+  supportsLocalFolder,
+} from './cache-store.mjs?v=pq19'
 const digest = /^[0-9a-f]{64}$/
 // The builder is a draft. Saving it never changes the active validation session.
 const build = { roots: [0], mask: [] }
-let offline = null,
-  privateMode = false,
-  privateTier = 'codes'
+let offline = null
 const storage = { savedPacks: [] }
-const cacheKey = 'fhir-packs:cache-limit-mib'
-let cacheMiB = 0
-try {
-  const value = Number(localStorage.getItem(cacheKey))
-  if ([128, 256, 512, 1024].includes(value)) cacheMiB = value
-} catch {}
-$('cacheLimit').value = String(cacheMiB)
 let transfer = null,
   completedPack = null,
   storageBusy = false
@@ -167,7 +163,7 @@ function acceptRegistry(response) {
     ...r,
     hasExternalSystems: r.versions.some((v) => Array.isArray(v.externalSystems)),
     engineSha: response.engineSha,
-    editions: r.editions.map((e) => ({ ...e, id: e.key, bytes: e.fileSize })),
+    editions: r.editions.map((e) => ({ ...e, id: e.key, bytes: r.artifacts[e.descSha]?.sqz.sqzBytes })),
   }
   versions.clear()
   for (const v of r.versions) {
@@ -180,6 +176,18 @@ function acceptRegistry(response) {
       const known = guides.slice(0, 7).find((g) => g.spec.startsWith(id + '#'))
       guideIndices.set(spec, index)
       guides.push({ spec, version: v.version, roots: [index], title: known?.title || id })
+    }
+  }
+  const fallback = guides.findIndex(
+    (g, i) => i < 7 && versions.has(g.spec) && versions.get(g.spec).ready !== false
+  )
+  const first = fallback >= 0 ? fallback : bySpec([...versions].find(([, v]) => v.ready !== false)?.[0])
+  if (first >= 0 && !sharePin && !offline) {
+    if (build.roots.some((i) => !versions.has(specOf(i)))) build.roots = [first]
+    if (roots.some((i) => !versions.has(specOf(i)))) {
+      roots = [first]
+      mask = []
+      scopeExamples(edited)
     }
   }
   enableDetectedVocabs()
@@ -209,6 +217,7 @@ function publishedPack(pack) {
     pack.slots.every(
       (s) =>
         s.format === 'tx-terminology/1' ||
+        catalog.ambientTx?.leaves.some((l) => l.descSha === s.descriptorSha) ||
         (published(s.label) && versions.get(s.label).descSha === s.descriptorSha)
     )
   )
@@ -216,7 +225,7 @@ function publishedPack(pack) {
 function shareState() {
   if (offline?.capsuleId) {
     $('share').disabled = true
-    set('shareNote', 'Replay capsules stay in this browser.')
+    set('shareNote', 'Saved cases stay in this browser.')
     return
   }
   const blocked = roots.map(specOf).find((spec) => !published(spec))
@@ -232,7 +241,6 @@ function shareState() {
   $('share').title = message
   set('shareNote', message)
 }
-const currentEngine = '1768bf9583e7a604bb7ed82c6cbcca161538a04e779a342b5fd77d6299715e2c'
 let routing = false,
   view = '',
   navigation = 0,
@@ -667,13 +675,7 @@ function enableDetectedVocabs() {
   for (const system of resourceSystems(groups)) {
     const list = groups.get(system)
     if (resourceOptOuts.has(system) || list.some((e) => mask.includes(e.id))) continue
-    const available = list.filter(
-      (e) =>
-        !testEdition(e) &&
-        (!privateMode ||
-          (Number.isFinite(e.compact?.codesBytes) &&
-            (privateTier !== 'displays' || Number.isFinite(e.compact.displaysBytes))))
-    )
+    const available = list.filter((e) => !testEdition(e))
     const edition = available.find((e) => e.id === choices[0].get(system)) || available[0]
     if (edition) mask.push(edition.id)
   }
@@ -724,7 +726,7 @@ function renderVocabs(builder) {
       list.find((e) => !unavailable(e)) ||
       list[0]
     const missing = unavailable(current),
-      disabled = busy || missing ? 'disabled' : ''
+      disabled = busy || saved || missing ? 'disabled' : ''
     const name = systemName(list[0])
     const options = list
       .map((e) => {
@@ -759,7 +761,7 @@ function renderVocabs(builder) {
       '</label>' +
       picker +
       (builder
-        ? '<small>' + quantity(current.bytes) + '</small>'
+        ? '<small title="' + exact(current.bytes) + '">' + quantity(current.bytes) + '</small>'
         : missing
         ? '<small>Not saved</small>'
         : '') +
@@ -778,7 +780,7 @@ function renderVocabs(builder) {
     : used === null
     ? 'Guide references unavailable.'
     : !used
-    ? 'Checking guide references…'
+    ? 'Loading guide references…'
     : "This guide doesn't reference external clinical vocabularies."
   const guideHeading = builder
     ? ids.length > 1
@@ -818,8 +820,6 @@ function renderVocabs(builder) {
       : '<small class="caption">' +
         (offline
           ? 'Only saved vocabularies are available offline.'
-          : privateMode
-          ? 'Compact files are the same for every code.'
           : 'Only the parts needed to check your codes are downloaded.') +
         '</small>')
   if (focus)
@@ -833,6 +833,7 @@ function editionBar() {
   renderMode()
   $('reverse').disabled = busy || !!offline
   $('cold').disabled = busy || !!offline
+  $('lang').disabled = busy || !!offline
   $('saveCurrent').hidden = !!offline
   $('graph').hidden = !!offline
 }
@@ -953,7 +954,7 @@ function exampleHint() {
   const savedCase = offline?.capsuleId && fixture === custom
   $('caseCaption').hidden = !savedCase
   if (savedCase) {
-    set('caseCaption', 'Replay capsule · ' + dateSaved(offline.savedAt))
+    set('caseCaption', 'Saved case · ' + dateSaved(offline.savedAt))
     $('sampleInfo').hidden = true
     $('hint').hidden = false
     set('hint', 'This case repeats the saved check. Choose another pack to validate edits.')
@@ -965,8 +966,6 @@ function exampleHint() {
       : 'Edited example'
     : fixture.official
     ? fixture.note
-    : fixture === exampleScope?.starter && exampleScope.loading
-    ? 'Looking for guide examples…'
     : ''
   set('sampleInfo', caption)
   $('sampleInfo').hidden = !caption
@@ -1232,7 +1231,13 @@ function packOptions() {
   const markup =
     group(
       'Featured guides · Valid / Broken',
-      [...showcase].map(([id, g]) => [id, label(g)])
+      [...showcase]
+        .filter(
+          ([, g]) =>
+            !catalog ||
+            g.roots.every((i) => versions.has(specOf(i)) && versions.get(specOf(i)).ready !== false)
+        )
+        .map(([id, g]) => [id, label(g)])
     ) +
     group('Popular guides with IG examples', popular) +
     group(
@@ -1259,12 +1264,12 @@ $('active').onchange = (event) => {
   if (pack) return useSaved(pack)
   if (offline) {
     packOptions()
-    return toast('Choose Fast or Private mode before opening an online guide.')
+    return toast('Go online before opening an online guide.')
   }
   pickGuide(key)
 }
 function openPack(config) {
-  if (offline) return toast('Choose Fast or Private mode before opening an online guide.')
+  if (offline) return toast('Go online before opening an online guide.')
   if (busy || storageBusy || transfer) return toast('Finish or cancel the current operation first.')
   resetPin()
   showChoices(false)
@@ -1803,7 +1808,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq18', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq19', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -1819,17 +1824,7 @@ function request(type, args = {}, progress) {
       if (d.type === 'unsupported' || d.type === 'unsupportedFeature')
         call.reject(Error('This feature isn’t available in this validator yet.'))
       else if (d.type === 'error')
-        call.reject(Object.assign(Error(friendlyMessage(d.message || 'Request failed')), { code: d.code }))
-      // A blocked private read has no completed validation or generation.
-      else if (
-        mounted?.args?.privacyMode === 'private' &&
-        ['validated', 'codeValidated'].includes(d.type) &&
-        d.generation == null &&
-        !d.telemetry &&
-        d.coverage?.complete === false &&
-        d.coverage.runtimeGaps?.some((g) => g.reason === 'private-fallback-blocked')
-      )
-        call.resolve({ type: 'privateBlocked', coverage: d.coverage })
+        call.reject(Object.assign(Error(d.message || 'Request failed'), { code: d.code }))
       else if (
         ['validated', 'codeValidated', 'resolved'].includes(d.type) &&
         d.generation !== mounted?.generation
@@ -1842,9 +1837,7 @@ function request(type, args = {}, progress) {
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject, progress })
     try {
-      const settings =
-        type === 'init' || type === 'listStorage' ? { cacheLimitBytes: cacheMiB * 1048576 } : {}
-      worker.postMessage({ type, id, ...settings, ...args })
+      worker.postMessage({ type, id, staged: currentEngine, ...args })
     } catch (e) {
       pending.delete(id)
       reject(e)
@@ -1893,24 +1886,9 @@ function progressMessage(type, d = {}, prior = 0) {
   const file = reading || d.stage === 'signature' || d.stage === 'descriptors' ? label : ''
   return { stage: file || count ? stage : stage + '…', file, count }
 }
-const downloadBudget = 16 * 1048576
-let spent = 0,
-  approvedRun = false
-const retryPrivate = Symbol('Retry with compact codes')
-async function send(type, args = {}, canRetry = false) {
-  if (['mount', 'validate', 'validateCode', 'resolve'].includes(type)) {
-    args = { ...args, ...modeSettings() }
-    if (type === 'mount' && args.privacyMode === 'private') {
-      const ids = args.editions.use
-      const info = tierInfo(ids, privateTier)
-      if (ids.length && info.reason)
-        throw Error(info.reason + '. Private mode did not request a full lookup.')
-    }
-  }
-  const metered = !offline && type !== 'init'
-  const payload = metered
-    ? { ...args, budgetWarnBytes: Math.max(0, downloadBudget - spent), budgetConfirmed: approvedRun }
-    : args
+let spent = 0
+async function send(type, args = {}) {
+  const payload = args
   const update = storageBusy
     ? undefined
     : (event) => {
@@ -1920,41 +1898,8 @@ async function send(type, args = {}, canRetry = false) {
       }
   update?.()
   const d = await request(type, payload, update)
-  if (metered) spent += d.downloadedBytes || 0
-  if (d.type === 'fallbackConfirm')
-    throw Error('Full lookup blocked. Switch to Fast mode to allow on-demand checks.')
-  if (d.type !== 'budgetConfirm') return d
-  if (!metered) throw Error('Offline mode blocks network requests.')
-  const codes = canRetry && payload.privacyMode === 'fast' ? tierInfo(mask, 'codes') : null
-  const offer = codes && !codes.reason ? codes.bytes : null
-  const approved = await ask(
-    'On demand',
-    'Continue past the 16 MiB download limit?',
-    pair('Downloaded so far', quantity(spent)) +
-      '<p>The next step needs at least ' +
-      quantity(d.plannedBytes) +
-      ' more.</p>' +
-      d.breakdown.map((item) => pair(fileLabel(item.label), quantity(item.bytes))).join('') +
-      '<p>Continue to download data as needed for this check. Nothing is saved for offline use.</p>' +
-      (offer == null
-        ? ''
-        : '<p>Private mode retries with compact vocabularies. Display text stays unchecked. Guide data may need additional downloads.</p>'),
-    'Continue download',
-    false,
-    offer
-  )
-  if (approved === 'private') throw retryPrivate
-  if (!approved) throw Error('Download cancelled.')
-  approvedRun = true
-  const result = await request(type, { ...payload, budgetConfirmed: true }, update)
-  if (result.type === 'budgetConfirm') throw Error('Download size changed. Please try again.')
-  spent += result.downloadedBytes || 0
-  if (result.telemetry?.run) {
-    for (const key of ['downloadedBytes', 'proofBytes', 'guideBytes', 'terminologyBytes']) {
-      result.telemetry.run[key] += d[key] || 0
-    }
-  }
-  return result
+  spent += d.downloadedBytes || 0
+  return d
 }
 async function run(job, host = $('status')) {
   if (busy) return
@@ -1962,7 +1907,7 @@ async function run(job, host = $('status')) {
   const ticket = navigation
   const started = performance.now()
   spent = 0
-  approvedRun = false
+
   busy = true
   $('finish').hidden = true
   $('inspector').classList.add('checking')
@@ -1984,7 +1929,7 @@ async function run(job, host = $('status')) {
     $('runSummary').hidden = true
   } finally {
     busy = false
-    approvedRun = false
+
     spent = 0
     if (progressHost) status('○ Ready to validate')
     $('inspector').classList.remove('checking')
@@ -2021,8 +1966,10 @@ async function init(savedPackId = offline?.packId, localOnly = false) {
       {
         baseUrl: base,
         savedPackId,
-        ...(savedPackId || localOnly ? { privacyMode: 'disconnected' } : {}),
-        snapshotSha: localOnly ? offline?.snapshotSha : sharePin?.snapshotSha ?? replayRelease?.snapshotSha,
+        localOnly,
+        snapshotSha: localOnly
+          ? offline?.snapshotSha
+          : sharePin?.snapshotSha ?? replayRelease?.snapshotSha ?? configuredSnapshot,
         engineSha: localOnly ? offline?.engineSha : sharePin?.engineSha ?? replayRelease?.engineSha,
       },
       startup
@@ -2052,7 +1999,6 @@ async function mount(fresh = false, lockSha, canRetry = false) {
   const args = offline
     ? { savedPackId: offline.packId, editions: [...mask], language: $('lang').value, clock: activeClock() }
     : { ...selection({ roots, mask }, activeClock()), snapshotSha: ready.snapshotSha }
-  Object.assign(args, modeSettings())
 
   const key = json(args)
   if (!fresh && mounted?.key === key) return
@@ -2061,8 +2007,6 @@ async function mount(fresh = false, lockSha, canRetry = false) {
   mounted = null
   lockSha ??= replayRelease?.lockSha
   const reply = await send('mount', { ...args, lockSha }, canRetry)
-  if (args.privacyMode === 'private' && reply.privacyMode !== 'private')
-    throw Error('Private mode was not confirmed. The resource was not checked.')
   if (reply.type !== 'mounted' || (lockSha && reply.lockSha !== lockSha))
     throw Error('The downloaded versions don’t match your settings.')
   mounted = { ...reply, key, args }
@@ -2075,7 +2019,7 @@ click('cancel', () => {
 click('stop', () => $('cancel').click())
 click('cold', () => {
   if (transfer || storageBusy || offline)
-    return toast('Switch to Fast mode and finish storage operations before restarting.')
+    return toast('Go online and finish storage operations before restarting.')
   terminate()
   peak = 0
   clearResults()
@@ -2106,7 +2050,6 @@ function reportRun(d, control, code, elapsed, openedPack, setup, verdict) {
   const calls = [openedPack ? mounted.telemetry.run : null, run, control?.telemetry.run].filter(Boolean)
   const downloaded = sum(calls, 'downloadedBytes')
   const totals = [sum(calls, 'guideBytes'), sum(calls, 'terminologyBytes')]
-  const proofs = sum(calls, 'proofBytes')
   const duration = run.validationMs ?? d.durationMs
   const network = run.networkMs ?? d.networkMs ?? 0
   const local = run.computeMs ?? d.computeMs ?? Math.max(0, duration - network)
@@ -2142,9 +2085,8 @@ function reportRun(d, control, code, elapsed, openedPack, setup, verdict) {
         ['Component', 'Downloaded', 'Uncompressed'],
         [
           ['Validator engine' + (wire === 0 ? ' (already loaded)' : ''), size(wire), size(decoded)],
-          ['Guide data', quantity(totals[0]), quantity(totals[0])],
-          ['Terminology', quantity(totals[1]), quantity(totals[1])],
-          ...(proofs ? [['Verification pages', quantity(proofs), quantity(proofs)]] : []),
+          ['Guide data', quantity(totals[0]), '—'],
+          ['Terminology', quantity(totals[1]), '—'],
         ]
       ) +
       '<p>Local time excludes waits for data and verification files during the check. The full run includes setup and any separate code check.</p>'
@@ -2155,8 +2097,7 @@ function inspect(d) {
   const { handles, totals: t, memory: m, stagesMs } = d.telemetry
   lastReport = { fixture: fixture.id, lockSha: mounted.lockSha, telemetry: d.telemetry }
   $('export').disabled = false
-  const chunks = sum(handles, 'totalBlocks'),
-    tr = d.trust || mounted.trust
+  const tr = d.trust || mounted.trust
   peak = Math.max(peak, m.peakWasmBytes || m.wasmBytes)
   const bar = (n, total) =>
     `<progress value="${Number(n)}" max="${Number(total) || 1}" aria-label="Share of total"></progress>`
@@ -2166,20 +2107,19 @@ function inspect(d) {
       t.totalSignedBytes
     )} · ${size(t.wireBytes)} downloaded · ${t.http206Count} range requests · ${
       t.cacheHits
-    } cache hits · ${size(sum(handles, 'b3treeBytes'))} verification data</div>` +
+    } cache hits</div>` +
       table(
         [
           'Slot / handle',
           'Package or edition',
           'File SHA',
           'Signed bytes',
-          'Verified blocks',
+          'Compressed data read',
           'xReads',
           'Logical bytes',
           '206',
           'RAM / disk hits',
           'Downloaded bytes',
-          'Proof bytes',
           'Faults',
         ],
         handles.map((h) => [
@@ -2187,19 +2127,12 @@ function inspect(d) {
           esc(h.label),
           esc(h.fileSha.slice(0, 12)),
           h.signedBytes.toLocaleString('en-US'),
-          h.uniqueBlocks +
-            ' / ' +
-            h.totalBlocks +
-            ' · ' +
-            ((100 * h.uniqueBlocks) / h.totalBlocks).toFixed(2) +
-            '%' +
-            bar(h.uniqueBlocks, h.totalBlocks),
+          quantity(h.readBytes) + bar(h.readBytes, h.signedBytes),
           h.xReadCalls,
           h.xReadBytes,
           h.http206Count,
           h.memHits + ' / ' + h.diskHits,
           h.wireBytes,
-          h.b3treeBytes,
           h.faults,
         ])
       ) +
@@ -2231,17 +2164,13 @@ function inspect(d) {
     } · ${esc(tr.leafSignerKeyIds.map((id) => id.slice(0, 10)).join(', '))}<br>
     Snapshot · <code>${esc(mounted.snapshotSha.slice(0, 16))}</code><br>Lock · <code>${esc(
       mounted.lockSha.slice(0, 16)
-    )}</code><br>◇ BLAKE3 · ${tr.chunksVerified}/${chunks} blocks<br>Whole-file SHA-256 · ${
-      tr.wholeFileVerifiedHandles?.length || 0
-    }/${handles.length} files`
+    )}</code><br>✓ BLAKE3 checks each slice before use`
   )
   html(
     'memory',
     `<b>${size(m.wasmBytes)}</b> WebAssembly memory · peak ${size(peak)}<br>${
       m.pages
-    } pages × 65,536 bytes<br>JS cache · ${size(m.jsCacheBytes)}<br>On disk · ${size(
-      m.persistedBytes
-    )}<br><small>The browser also uses memory outside WebAssembly.</small>`
+    } pages × 65,536 bytes<br>Temporary cache · ${size(m.jsCacheBytes)}`
   )
 }
 click('export', () => {
@@ -2457,16 +2386,7 @@ function issueDelta(before, after) {
 function verdictFor(d) {
   const issues = d.outcome.issue || []
   const gaps = d.coverage?.runtimeGaps ?? d.coverage?.gaps ?? []
-  const incomplete = gaps.some((g) => {
-    const reason = typeof g === 'string' ? g : g.reason ?? g.code
-    return (
-      Object.hasOwn(gapLabels, reason) &&
-      !(
-        d.unknowablesPolicy === 'warn-display' &&
-        ['compact-display-unchecked', 'compact-synonym-unchecked'].includes(reason)
-      )
-    )
-  })
+  const incomplete = gaps.length > 0 || d.control?.result?.coverage === 'Uncovered'
   const errors = issues.filter((i) => ['error', 'fatal'].includes(i.severity)).length
   const warnings = issues.filter((i) => i.severity === 'warning').length
   return {
@@ -2480,7 +2400,7 @@ function verdictFor(d) {
 function syncResultActions() {
   syncCase()
   const active = !!previous && !stale
-  $('save').disabled = $('receipt').disabled = !active
+  $('save').disabled = !active
   $('clearCheck').disabled = !previous
   $('issueNav').hidden = issueLocations.length < 2
   $('prevIssue').disabled = $('nextIssue').disabled = !active
@@ -2540,7 +2460,7 @@ function outcome(d) {
         <button class="link" data-line="${issueLocations.length - 1}">${esc(
             path || 'Resource'
           )}${` · line ${line}${location.approximate ? ' (approx.)' : ''}`} ↗</button>
-        <div>${esc(friendlyMessage(i.details?.text || i.diagnostics || i.code))}</div></div>`
+        <div>${esc(i.details?.text || i.diagnostics || i.code)}</div></div>`
         })
         .join('')
   )
@@ -2554,63 +2474,6 @@ function outcome(d) {
   return summary
 }
 click('save', () => save('OperationOutcome.json', previous.d.outcome))
-// Only allow known public profile names into the receipt. Never export an
-// arbitrary URL pasted into the profile field or values from the resource.
-async function receiptProfile(check) {
-  const profile = check.profile
-  if (!profile) return null
-  const [url, version, ...extra] = profile.split('|')
-  if (extra.length || (version !== undefined && !check.roots.some((i) => guides[i].version === version)))
-    return null
-  if (profileTypes.has(url)) return profile
-  const publicIndex = await canonicalIndexes.get(check.snapshotSha)
-  return publicIndex?.has(url) ? profile : null
-}
-const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
-click('receipt', async () => {
-  const result = previous
-  if (!result || stale || busy) return
-  const check = result.check
-  try {
-    // Use the exact validation input, including whitespace. Reopening this
-    // dialog for the same run offers the same pair of files.
-    const nonce = (result.nonce ??= crypto.getRandomValues(new Uint8Array(32)))
-    const bytes = new TextEncoder().encode(result.args.resource)
-    const input = new Uint8Array(nonce.length + bytes.length)
-    input.set(nonce)
-    input.set(bytes, nonce.length)
-    const resourceCommitment = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', input)))
-    const profile = await receiptProfile(check)
-    if (result !== previous || stale || busy || view !== 'try') return
-    const receipt = {
-      schema: 'fhir-validation-receipt/1',
-      resourceCommitment,
-      commitmentAlg: 'sha256(nonce||bytes)',
-      engineSha: check.engineSha,
-      snapshotSha: check.snapshotSha,
-      lockSha: check.lockSha,
-      roots: check.roots.map(specOf),
-      editions: check.mask,
-      clock: { mode: 'fixed', epoch: check.clock },
-      language: check.lang,
-      profile,
-      verdict: verdictFor(result.d),
-    }
-    set(
-      'receiptProfile',
-      profile || (check.profile ? 'Unrecognized profile omitted for privacy.' : 'No explicit profile.')
-    )
-    click('saveReceipt', () => save('validation-receipt.json', receipt))
-    click('saveOpening', () => save('private-opening.json', { nonce: hex(nonce) }))
-    $('receiptDialog').showModal()
-  } catch {
-    toast('Could not create the receipt in this browser.')
-  }
-})
-click('closeReceipt', () => $('receiptDialog').close())
-$('receiptDialog').onclose = () => {
-  $('saveReceipt').onclick = $('saveOpening').onclick = null
-}
 
 function evidence(d) {
   const result = d.result || d.control?.result || {}
@@ -2625,7 +2488,7 @@ function evidence(d) {
           ...(d.coverage?.gaps || []).flatMap((g) => [g.reason, g.witness || g.target]),
         ]
           .filter(Boolean)
-          .map((x) => (typeof x === 'object' ? json(x) : Object.hasOwn(gapLabels, x) ? gapLabels[x] : x))
+          .map((x) => (typeof x === 'object' ? json(x) : x))
       ),
     ].join(' · ') || (d.coverage?.complete ? 'Complete' : 'No further details')
   )
@@ -2651,8 +2514,7 @@ function compare(old, current) {
   )
   $('restore').hidden = same
 }
-// Compare a frozen editor input on the same worker. The on-demand budget
-// spans the whole experiment. The main check remains independently exportable.
+// Keep the main check independently exportable while comparing versions.
 let upgradeKey = '',
   comparisonStep = '',
   upgradeSnapshot
@@ -2696,7 +2558,7 @@ function upgradeEditions() {
 }
 function prepareUpgrade() {
   if (!$('upgradeScope').open || busy) return
-  const key = json([ready?.snapshotSha ?? upgradeSnapshot, roots, mask, !!offline, privateMode])
+  const key = json([ready?.snapshotSha ?? upgradeSnapshot, roots, mask, !!offline])
   if (key !== upgradeKey) {
     upgradeKey = key
     upgradeSnapshot = ready?.snapshotSha
@@ -2718,18 +2580,17 @@ function prepareUpgrade() {
   }
   const guide = $('guideBefore').value !== $('guideAfter').value
   const edition = $('editionBefore').value !== $('editionAfter').value
-  const reason =
-    offline || privateMode
-      ? 'Switch to Fast mode to compare versions.'
-      : !upgradeSnapshot
-      ? 'Load the guide catalog first.'
-      : !editorText().trim()
-      ? 'Enter a resource in the editor first.'
-      : !$('guideBefore').value || !$('guideAfter').value
-      ? 'No ready release for this guide.'
-      : !guide && !edition
-      ? 'Select two different versions or editions.'
-      : ''
+  const reason = offline
+    ? 'Go online to compare versions.'
+    : !upgradeSnapshot
+    ? 'Load the guide catalog first.'
+    : !editorText().trim()
+    ? 'Enter a resource in the editor first.'
+    : !$('guideBefore').value || !$('guideAfter').value
+    ? 'No ready release for this guide.'
+    : !guide && !edition
+    ? 'Select two different versions or editions.'
+    : ''
   $('compareVersions').disabled = !!reason
   set(
     'upgradeNote',
@@ -2830,7 +2691,7 @@ click('compareVersions', () =>
     const results = []
     const snapshotSha = upgradeSnapshot
     const ticket = navigation
-    if (offline || privateMode || !snapshotSha) return
+    if (offline || !snapshotSha) return
     set('upgradeResults', '')
     $('cancelUpgrade').disabled = false
     try {
@@ -2897,20 +2758,7 @@ function execute(replay = false, probe = null) {
         clock: activeClock(),
       }
   const code = !!args.system
-  run(async (start) => {
-    try {
-      await check(start)
-    } catch (error) {
-      if (error !== retryPrivate) throw error
-      // Keep the input, clock and control lock. Never approve the original Fast request.
-      privateMode = true
-      privateTier = 'codes'
-      mounted = null
-      spent = 0
-      renderMode()
-      await check(performance.now())
-    }
-  })
+  run(check)
   async function check(start) {
     const priorMount = mounted
     const capsule = offline?.capsuleId ? offline : null
@@ -2922,7 +2770,6 @@ function execute(replay = false, probe = null) {
     let control
     if (
       !offline &&
-      !privateMode &&
       !code &&
       !edited &&
       ['condition-valid', 'medication-listed', 'lab'].includes(fixture.id)
@@ -2934,30 +2781,20 @@ function execute(replay = false, probe = null) {
     const d = capsule
       ? await replayCase(capsule, args)
       : await send(code ? 'validateCode' : 'validate', args, true)
-    if (d.type === 'privateBlocked') {
-      if (!code) clearResults()
-      const target = code ? 'answer' : 'outcome'
-      set(target, '')
-      coverageNotes(d, target, code ? { args } : null)
-      status('△ Check incomplete · Private mode blocked a lookup')
-      $('runSummary').hidden = true
-      if (code || matchMedia('(max-width:820px)').matches) go(target)
-      return
-    }
-    d.unknowablesPolicy ??= modeSettings().unknowablesPolicy
     if (control) d.control = control
     const paint = performance.now()
     const current = { args, d, mask: [...mask] }
     if (code) {
       const r = d.result
-      current.summary = String(r.result) + ' · ' + (r.coverage || '—')
+      current.summary =
+        r.coverage === 'Uncovered'
+          ? 'Unchecked (U) · ' + args.system
+          : String(r.result) + ' · ' + (r.coverage || '—')
       html(
         'answer',
         `<div class="note"><b>${esc(r.domain || 'Code')} · ${esc(args.code)} · result ${esc(
           current.summary
-        )}</b> · display ${esc(r.display)} · version ${esc(r.version)}<br>${esc(
-          friendlyMessage(evidence(d))
-        )}</div>` +
+        )}</b> · display ${esc(r.display)} · version ${esc(r.version)}<br>${esc(evidence(d))}</div>` +
           raw('Code check request and result', 'probeJson', { args, result: r, coverage: d.coverage })
       )
       coverageNotes(d, 'answer')
@@ -3014,7 +2851,7 @@ function execute(replay = false, probe = null) {
                 : r.coverage === 'ProvenAbsent'
                 ? 'Code not found in this version'
                 : r.coverage === 'Uncovered'
-                ? 'Not enough data to check this code'
+                ? 'Unchecked (U) · ' + control.result.system
                 : 'Code check · ' + r.coverage
             ) +
             ' · ' +
@@ -3168,7 +3005,7 @@ function indexPackages() {
   for (const p of catalog.packages) {
     const id = catalog.pkgIds[p.idIdx],
       rank = featured.indexOf(id)
-    const title = rank >= 0 ? guides[rank].title : p.title || id
+    const title = id === 'hl7.fhir.r4.core' ? 'FHIR R4 Core' : rank >= 0 ? guides[rank].title : p.title || id
     const releases = byId.get(p.idIdx) || []
     const latest = releases.find((r) => r.row === catalog.versions[p.latestIdx])
     const search = [id, title, p.title, p.canonical, ...releases.map((r) => r.version)]
@@ -3198,7 +3035,11 @@ function indexPackages() {
 }
 const packageId = (i) => specOf(i).split('#')[0]
 function dependencyProblem(row) {
-  return row?.ready === false ? row.unresolvableReason || 'An upstream dependency is unavailable.' : ''
+  if (row?.ready !== false) return ''
+  const missing = row.unresolvableReason?.match(/Package '([^']+)'/)
+  return missing
+    ? 'Requires ' + missing[1] + ', which is missing from this catalog.'
+    : 'A required package is unavailable.'
 }
 function renderPackages() {
   if (!catalog) return
@@ -3214,9 +3055,9 @@ function renderPackages() {
       const match = query && releases.find((r) => r.version === query)
       const choice = match || latest || releases[0]
       const problem = dependencyProblem(choice?.row)
-      const state = added ? '✓ Added' : choice ? '+ Add' : 'Unavailable'
+      const state = added ? '✓ Added' : choice && !problem ? '+ Add' : 'Unavailable'
       return `<button class="guideResult" data-add="${choice?.index ?? ''}" ${
-        added || busy || !choice ? 'disabled' : ''
+        added || busy || !choice || problem ? 'disabled' : ''
       } ${added ? 'data-added' : ''} ${!match && latest ? 'data-latest' : ''}>
     <span><strong>${esc(title)}</strong>${title === id ? '' : '<small>' + esc(id) + '</small>'}${
         problem ? '<small class="dependencyProblem">' + esc(problem) + '</small>' : ''
@@ -3373,8 +3214,7 @@ function plan() {
   const available = !!preview && !!build.roots.length
   for (const id of ['here', 'savePack', 'download', 'cli', 'exportLock'])
     $(id).disabled = busy || !available || !!transfer || storageBusy || !!offline
-  $('savePack').disabled ||= storage.opfsSupported === false
-  if (view === 'build') buildLadder()
+  $('savePack').disabled ||= storage.opfsSupported === false && !supportsLocalFolder()
   $('lockDetails').inert = !available
   if (!available) {
     $('lockDetails').open = false
@@ -3382,10 +3222,7 @@ function plan() {
   }
   for (const b of all('[data-copy="recipe"],[data-copy="verification"]')) b.disabled = !available
   if (offline) {
-    html(
-      'plan',
-      'Switch online to look up other guides. <button id="backOnline">Switch to Fast mode</button>'
-    )
+    html('plan', 'Switch online to look up other guides. <button id="backOnline">Go online</button>')
     click('backOnline', onDemand)
     return
   }
@@ -3426,22 +3263,7 @@ function plan() {
         try {
           const d = await request('compose', args, update)
           if (key !== previewKey || offline) return
-          if (d.type === 'budgetConfirm') {
-            planError = 'Checking these guides needs at least ' + quantity(d.plannedBytes) + ' more.'
-            if (
-              await ask(
-                'Check guide versions',
-                planError,
-                'Download the required package data?',
-                'Download and continue'
-              )
-            ) {
-              const result = await request('compose', { ...args, budgetConfirmed: true }, (event) =>
-                update(event, d.downloadedBytes)
-              )
-              if (key === previewKey) preview = result
-            }
-          } else preview = d
+          preview = d
         } catch (e) {
           if (key === previewKey) planError = e.message
         } finally {
@@ -3461,6 +3283,14 @@ function plan() {
     }
   }
   const packages = preview.slots.filter((s) => s.format !== 'tx-terminology/1')
+  const files = slotFiles(preview.slots)
+  html(
+    'cost',
+    pair('Compressed .sqz files', quantity(sum(files, 'totalBytes'))) +
+      '<details><summary>Sizes by file</summary>' +
+      downloadDetails({ slots: preview.slots, bytes: sum(files, 'totalBytes') }, args.roots, true) +
+      '</details>'
+  )
   html(
     'plan',
     '<strong title="' +
@@ -3652,14 +3482,10 @@ function recipes() {
 {
   const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
   if (!resource) throw Error('Load your resource in Try first.')
-  const w = new Worker('/worker.mjs?v=pq18', {type:'module'})
-  let request, id = 0
-  const send = args => w.postMessage(request = {...args, id:++id})
+  const w = new Worker('/worker.mjs?v=pq19', {type:'module'})
+  let id = 0
+  const send = args => w.postMessage({...args, id:++id})
   w.onmessage = ({data:d}) => {
-    if (d.type === 'budgetConfirm') {
-      if (confirm('Download at least '+d.plannedBytes+' more bytes to complete this check?')) send({...request,budgetConfirmed:true})
-      else w.terminate()
-    }
     if (d.type === 'ready') send({type:'mount',lockSha:'${entry.lockSha}',snapshotSha:'${entry.snapshotSha}',
       ...${JSON.stringify(options)}})
     if (d.type === 'mounted') send({type:'validate',
@@ -3781,122 +3607,38 @@ bind('tabs', (i) => {
 })
 
 // Storage controls are independent from the active editor and validation result.
-function modeSettings() {
-  return {
-    privacyMode: offline ? 'disconnected' : privateMode ? 'private' : 'fast',
-    compactTier: offline
-      ? offline.compactTier ?? offline.request?.compactTier ?? 'none'
-      : privateMode
-      ? privateTier
-      : 'none',
-    unknowablesPolicy: offline?.unknowablesPolicy ?? offline?.request?.unknowablesPolicy ?? 'strict',
-  }
-}
 function renderMode() {
-  $('connection').title = offline ? 'Saved ' + dateSaved(offline.savedAt) : ''
-  set('connection', '● ' + (offline ? 'Disconnected' : privateMode ? 'Private' : 'Fast') + ' ▾')
-  $('onDemand').setAttribute('aria-pressed', String(!offline && !privateMode))
-  $('privateMode').setAttribute('aria-pressed', String(!offline && privateMode))
+  $('connection').title = offline ? 'Saved ' + dateSaved(offline.savedAt) : 'Download data as needed'
+  set('connection', '● ' + (offline ? 'Offline' : 'Online') + ' ▾')
+  $('onDemand').setAttribute('aria-pressed', String(!offline))
   $('disconnectMode').setAttribute('aria-pressed', String(!!offline))
-  $('privateOptions').hidden = !!offline || !privateMode
-  $('privateTier').value = privateTier
-  const info = tierInfo(mask, privateTier)
-  set(
-    'privateInfo',
-    mask.length
-      ? info.reason || quantity(info.bytes) + ' · Same files for every lookup.'
-      : 'No external vocabularies selected.'
-  )
 }
-function changeMode(usePrivate, tier = privateTier) {
-  if (transfer || busy || storageBusy) return
-  showChoices(false)
-  if (offline) onDemand()
-  privateMode = usePrivate
-  privateTier = tier
-  if (!sharePin && !replayRelease) mask = [...exampleScope.mask]
-  enableDetectedVocabs()
-  exampleHint()
-  mounted = null
-  if (previous) {
-    retainResult()
-    status('Mode changed. Validate again.', 'staleStatus')
-  }
-  controls()
-  if (!previous) status('○ Ready to validate')
-}
-click('privateMode', () => changeMode(true))
-$('privateTier').onchange = () => changeMode(true, $('privateTier').value)
 click('disconnectMode', () => {
   const box = $('localChoices')
   box.hidden = !box.hidden
   $('disconnectMode').setAttribute('aria-expanded', String(!box.hidden))
   if (!box.hidden) box.scrollIntoView({ block: 'nearest' })
 })
-const gapLabels = {
-  'compact-display-unchecked': 'Display text wasn’t checked. The compact codes file contains no names.',
-  'compact-synonym-unchecked':
-    'This name may be a synonym or translation. Only preferred names were checked.',
-  'compact-filter-unsupported': 'This filter needs a hierarchy or property outside the compact file.',
-  'compact-ecl-unsupported': 'This expression needs the full SNOMED edition.',
-  'private-fallback-blocked': 'Private mode blocked a lookup that could reveal which code you checked.',
-}
-function friendlyMessage(message) {
-  return String(message).replace(
-    /compact-(?:display-unchecked|synonym-unchecked|filter-unsupported|ecl-unsupported)|private-fallback-blocked/g,
-    (code) => gapLabels[code]
+function coverageNotes(d, id) {
+  const gaps = d.coverage?.runtimeGaps ?? d.coverage?.gaps ?? []
+  const sources = new Set(
+    gaps.map((g) => g.system || g.url || g.witness || g.source || g.reason).filter(Boolean)
   )
-}
-function coverageNotes(d, id, blockedProbe) {
-  const gaps = [
-    ...(d.coverage?.runtimeGaps || []),
-    ...(d.coverage?.gaps || []),
-    ...(d.coverage?.notes || []),
-    d.result,
-  ].filter(Boolean)
-  const messages = new Set()
-  let display = false
-  for (const g of gaps) {
-    const reason = typeof g === 'string' ? g : g.reason ?? g.code
-    if (!Object.hasOwn(gapLabels, reason)) continue
-    const edition = editions().find(
-      (e) => e.id === g.editionId || (mask.includes(e.id) && e.system === g.system)
-    )
-    messages.add((edition ? editionName(edition.id) + ' · ' : '') + gapLabels[reason])
-    display ||= reason === 'compact-display-unchecked'
+  if (offline && gaps.length) {
+    for (const system of resourceSystems(vocabularyGroups())) {
+      if (!editions().some((e) => e.system === system && mask.includes(e.id))) sources.add(system)
+    }
   }
-  if (!messages.size) return
-  const info = tierInfo(mask, 'displays')
-  const upgrade = display && !info.reason && modeSettings().compactTier !== 'displays'
-  const extra = info.bytes - tierInfo(mask, 'codes').bytes
-  const button = upgrade
-    ? 'Check default displays (+' + quantity(extra) + ')'
-    : 'Check full edition on demand'
-  const box = document.createElement('div')
-  box.className = 'note coverageNote'
-  box.innerHTML =
-    [...messages].map((s) => '<p>' + esc(s) + '</p>').join('') +
-    (offline
-      ? '<small>Switch to an online mode to check more.</small>'
-      : '<button>' + esc(button) + '</button>')
-  $(id).prepend(box)
-  if (offline) return
-  box.querySelector('button').onclick = async () => {
-    if (busy || transfer || storageBusy) return
-    if (
-      !upgrade &&
-      !(await ask(
-        'Full lookup',
-        'Switch to Fast mode?',
-        '<p>The server will see which blocks you request. This may reveal the code. Your resource stays in this tab.</p>',
-        'Switch and check'
-      ))
-    )
-      return
-    const probe = id === 'answer' ? blockedProbe ?? probeRun : null
-    changeMode(upgrade, upgrade ? 'displays' : privateTier)
-    execute(false, probe)
-  }
+  for (const result of [d.result, d.control?.result])
+    if (result?.coverage === 'Uncovered')
+      sources.add(result.system || result.witness || 'Vocabulary unavailable')
+  if (!sources.size) return
+  $(id).insertAdjacentHTML(
+    'afterbegin',
+    '<div class="note coverageNote"><b>Unchecked (U)</b> · ' +
+      [...sources].map((x) => esc(typeof x === 'string' ? x : json(x))).join(', ') +
+      '</div>'
+  )
 }
 function showChoices(open) {
   $('choices').hidden = !open
@@ -3916,14 +3658,13 @@ $('picker').onkeydown = (e) => {
   }
 }
 click('manageLink', () => showChoices(false))
-click('onDemand', () => changeMode(false))
+click('onDemand', onDemand)
 function onDemand() {
   if (transfer || busy || storageBusy) return
   showChoices(false)
-  privateMode = false
   if (!offline) return
   resetPin()
-  if (ready && (ready.engineSha !== ready.stableEngineSha || ready.archival)) terminate()
+  terminate()
   offline = null
   mounted = null
   clearInspector()
@@ -3949,7 +3690,7 @@ function featureError(e) {
 }
 async function localRequest(type, args = {}) {
   try {
-    const d = await request(type, { ...args, privacyMode: 'disconnected' })
+    const d = await request(type, args)
     if (d.type === 'unsupported') throw Error('Unsupported')
     return d
   } catch (e) {
@@ -3985,10 +3726,10 @@ click('saveCase', () =>
     if (!item || probeRun || stale || item.d.generation !== mounted?.generation) return
     const { args, check, d } = item
     const ok = await ask(
-      'Replay capsule',
+      'Saved case',
       'Save this case in this browser?',
       '<p>This saves the entire resource, including any personal information, plus the profile and settings. Anyone using this browser profile could open it. Only save data you’re allowed to keep here.</p>' +
-        pair('Verified data used', exact(d.lastRunTouchBytes)) +
+        pair('Compressed data read', exact(d.lastRunTouchBytes)) +
         '<p>Saved files are reused. The resource and settings take extra space.</p><label>Case name<input id="caseName" maxlength="80" autocomplete="off" value="' +
         esc(guideLabel(check.roots).slice(0, 80)) +
         '"></label>',
@@ -4074,7 +3815,7 @@ function renderCases() {
           esc(dateSaved(c.savedAt)) +
           '</p><div class="row"><button data-open-case="' +
           i +
-          '">Open in Try (Disconnected)</button>' +
+          '">Open in Try offline</button>' +
           testMarkup(c) +
           '<button class="danger push" data-remove-case="' +
           i +
@@ -4091,7 +3832,7 @@ function renderCases() {
           i +
           '">' +
           esc(c.label) +
-          '<small>Replay capsule · ' +
+          '<small>Saved case · ' +
           quantity(c.bytes) +
           '</small></button>'
       )
@@ -4108,7 +3849,7 @@ function deleteCase(c) {
   storageTask(async () => {
     if (
       !(await ask(
-        'Replay capsule',
+        'Saved case',
         'Delete ' + c.label + '?',
         '<p>This removes the saved resource and its replay settings from this browser.</p>',
         'Delete case'
@@ -4170,8 +3911,6 @@ async function openCase(c) {
     pack = {
       ...c,
       profileUrl: record.operation?.profile ?? c.profileUrl,
-      compactTier: record.compactTier,
-      unknowablesPolicy: record.unknowablesPolicy,
       engineSha: record.engineSha,
       snapshotSha: record.snapshotSha,
       ready: true,
@@ -4198,7 +3937,6 @@ function useSaved(pack) {
   $('finish').hidden = true
   // Set offline before resolving the lock. Failures must never choose a remote pack.
   resetPin()
-  privateMode = false
   offline = pack
   mounted = null
   clearInspector()
@@ -4236,61 +3974,28 @@ function dateSaved(n) {
     day: 'numeric',
   })
 }
-const names = (p) => {
-  const tier = p.compactTier ?? p.request?.compactTier
-  return (
-    (compact(tier) ? tiers[tier][0] + ' · ' : '') + (p.editions.map(editionName).join(', ') || 'Guides only')
-  )
-}
+const names = (p) => p.editions.map(editionName).join(', ') || 'Guides only'
 function displayStorage() {
   packOptions()
   const packs = storage.savedPacks
-  const estimate = storage.storageEstimate
-  const available =
-    Number.isFinite(estimate?.quota) && Number.isFinite(estimate?.usage)
-      ? Math.max(0, estimate.quota - estimate.usage)
-      : null
-  html(
-    'usage',
-    available != null
-      ? '<p>Site storage · About ' +
-          quantity(estimate.usage) +
-          ' used · ' +
-          quantity(available) +
-          ' available</p>'
-      : '<p>Browser storage estimates are unavailable.</p>'
-  )
+  if (view === 'manage' && !$('review').open) locationInfo().catch((e) => set('usage', e.message))
   set('packCount', packs.length)
   const cap = storage.tempCacheLimitBytes
   const used = storage.tempCacheBytes
   const known = Number.isFinite(cap) && Number.isFinite(used)
-  const memoryOnly = storage.tempCacheMode === 'memory'
-  const limitLabel =
-    cap === 1024 * 1048576 ? '1 GiB' : cap % 1048576 === 0 ? cap / 1048576 + ' MiB' : quantity(cap)
   set(
     'cacheUsage',
-    known
-      ? quantity(used) +
-          ' of ' +
-          limitLabel +
-          ' used' +
-          (memoryOnly
-            ? ' · Memory only in this tab'
-            : cap < cacheMiB * 1048576
-            ? ' · Limited by available space'
-            : '')
-      : 'Checking cache size…'
+    known ? quantity(used) + ' of ' + quantity(cap) + ' · In this tab' : 'Checking cache size…'
   )
   $('cacheMeter').hidden = !known
   if (known) {
     $('cacheMeter').max = cap
     $('cacheMeter').value = used
   }
-  $('cacheLimit').disabled = !known || memoryOnly || busy || storageBusy || !!transfer
   const empty =
     storage.opfsSupported === false
       ? 'This browser doesn’t support offline packs. You can download a .fhirpack file instead.'
-      : storage.error || 'You haven’t saved any guides in this browser yet.'
+      : storage.error || 'No packs saved here yet.'
   html(
     'localChoices',
     packs
@@ -4343,7 +4048,8 @@ function displayStorage() {
       })
   )
   all('[data-delete]').forEach((btn) => (btn.onclick = () => deletePack(packs[btn.dataset.delete])))
-  $('saveCurrent').disabled = busy || storageBusy || storage.opfsSupported === false
+  $('saveCurrent').disabled =
+    busy || storageBusy || (storage.opfsSupported === false && !supportsLocalFolder())
   $('clear').disabled = $('refresh').disabled = busy || storageBusy
 }
 let estimateId = 0
@@ -4410,28 +4116,6 @@ async function refreshStorage(report = true) {
       }
     }
     if (d.type !== 'storageState') return
-    // Some workers only open OPFS during init. Bootstrap those workers
-    // from a previously confirmed pack, without fetching a remote engine.
-    if (
-      !offline?.capsuleId &&
-      !ready &&
-      d.opfsSupported === false &&
-      navigator.storage?.getDirectory &&
-      navigator.locks
-    ) {
-      const id = rememberedPack()
-      if (id) {
-        try {
-          await init(id)
-          return
-        } catch {
-          forgetPack()
-        }
-      }
-      displayStorage()
-      measureStorage()
-      return
-    }
     updateStorage(d)
   } catch (e) {
     if (report) toast(e.message)
@@ -4443,7 +4127,7 @@ async function refreshStorage(report = true) {
   }
 }
 click('refresh', () => refreshStorage())
-function ask(kind, title, content, confirmText, disabled = false, privateBytes = null) {
+function ask(kind, title, content, confirmText, disabled = false) {
   const dialog = $('review')
   set('reviewKind', kind)
   set('reviewTitle', title)
@@ -4451,20 +4135,10 @@ function ask(kind, title, content, confirmText, disabled = false, privateBytes =
   set('confirm', confirmText)
   $('confirm').disabled = disabled
   $('confirm').classList.toggle('destructive', confirmText === 'Delete pack')
-  const alternative = $('budgetPrivate')
-  alternative.hidden = privateBytes == null
-  if (!alternative.hidden) {
-    alternative.textContent = 'Switch to Private mode (' + quantity(privateBytes) + ')'
-    alternative.title = exact(privateBytes) + ' of compact vocabulary data'
-    alternative.onclick = () => dialog.close('private')
-  }
   dialog.returnValue = ''
   return new Promise((resolve) => {
     dialog.onclose = () => {
-      const retry = !alternative.hidden && dialog.returnValue === 'private'
-      alternative.hidden = true
-      alternative.onclick = null
-      resolve(retry ? 'private' : dialog.returnValue === 'yes')
+      resolve(dialog.returnValue === 'yes')
     }
     click('dismiss', () => dialog.close('no'))
     click('confirm', () => dialog.close('yes'))
@@ -4477,7 +4151,7 @@ async function storageTask(action) {
   if (busy || storageBusy || transfer) return
   storageBusy = true
   spent = 0
-  approvedRun = false
+
   $('finish').hidden = true
   displayStorage()
   plan()
@@ -4490,7 +4164,7 @@ async function storageTask(action) {
   } finally {
     storageBusy = false
     spent = 0
-    approvedRun = false
+
     displayStorage()
     plan()
     refreshStorage(false)
@@ -4511,7 +4185,9 @@ function deletePack(pack) {
           '</p>' +
           pair('Space freed', exact(d.reclaimedBytes)) +
           pair('Shared files kept', exact(d.sharedKeptBytes)) +
-          '<p>Other packs will keep their files.' +
+          (folderState.store
+            ? '<p>Only the pack record is removed. Shared files stay on disk for the command line.'
+            : '<p>Other packs will keep their files.') +
           (active ? ' This ends your offline session. No data will be downloaded.' : '') +
           '</p>',
         'Delete pack'
@@ -4520,6 +4196,7 @@ function deletePack(pack) {
       return
     const result = await request('deleteSavedPack', args)
     if (result.type !== 'packDeleted') throw Error('Could not delete this pack.')
+    if (result.releasedMount) mounted = null
     if (active) {
       offline = mounted = null
       clearResults()
@@ -4528,23 +4205,6 @@ function deletePack(pack) {
     }
     updateStorage(result)
     toast('Deleted · ' + quantity(result.reclaimedBytes) + ' freed')
-  })
-}
-$('cacheLimit').onchange = () => {
-  const value = Number($('cacheLimit').value)
-  storageTask(async () => {
-    try {
-      const state = await request('setCacheLimit', { cacheLimitBytes: value * 1048576 })
-      cacheMiB = value
-      updateStorage(state)
-      try {
-        localStorage.setItem(cacheKey, String(value))
-      } catch {
-        toast('This browser can only remember the limit for this tab.')
-      }
-    } finally {
-      $('cacheLimit').value = String(cacheMiB)
-    }
   })
 }
 click('clear', () =>
@@ -4561,6 +4221,8 @@ const infrastructure = new Map([
   ['hl7.fhir.r4.core', 'FHIR R4 core'],
   ['hl7.terminology.r4', 'HL7 Terminology'],
   ['hl7.fhir.uv.extensions.r4', 'FHIR extensions'],
+  ['fhir.tx.support', 'Terminology support'],
+  ['fhir.tx.state', 'Terminology settings'],
 ])
 function slotFiles(slots) {
   const files = new Map()
@@ -4596,247 +4258,132 @@ function sizeGroups(files, roots) {
   }
   return Object.entries(groups).map(([id, group]) => ({ id, ...group }))
 }
-function codesDescription(ids) {
-  const rows = vocabularyGroups().get('http://snomed.info/sct') || []
-  const edition = rows.find((e) => ids.includes(e.id)) || rows.find((e) => e.compact?.coveredRoots?.length)
-  const count = edition?.compact?.coveredRoots?.length
-  const scope = count
-    ? count + ' SNOMED ' + (count === 1 ? 'hierarchy' : 'hierarchies')
-    : 'top-level SNOMED hierarchies'
-  return (
-    'Checks codes, active status, LOINC classes and ' + scope + '. Display text and synonyms stay unchecked.'
-  )
-}
-const tiers = {
-  guides: [
-    'Guides only',
-    'Structure, required fields, rules and bundled codes. External codes stay unchecked.',
-  ],
-  codes: ['Compact · Codes & hierarchies', codesDescription],
-  displays: [
-    'Compact · Add default displays',
-    'Also checks preferred names. Other languages and synonyms stay unchecked.',
-  ],
-  full: [
-    'Full clinical editions',
-    'All available displays, synonyms, languages, hierarchies and ECL filters.',
-  ],
-}
-const compact = (tier) => tier === 'codes' || tier === 'displays'
-const offlineChoice = { tier: 'full', policy: 'strict' }
-function tierInfo(ids, tier) {
-  if (tier === 'guides') return { bytes: 0 }
-  const rows = editions()
-  let bytes = 0
-  const missing = []
-  for (const id of ids) {
-    const row = rows.find((e) => e.id === id),
-      c = row?.compact
-    const amount =
-      tier === 'full' ? row?.bytes : tier === 'codes' ? c?.codesBytes : c?.codesBytes + c?.displaysBytes
-    if (!Number.isFinite(amount)) missing.push(editionName(id))
-    else bytes += amount
+let folderState = { permission: 'none', store: null },
+  locationVersion = 0
+async function locationInfo() {
+  const version = ++locationVersion
+  const state = await restoreSavedFolder().catch(() => ({ permission: 'none', store: null }))
+  const folder = state.store
+  const info = folder
+    ? await folder.storageInfo()
+    : await openOpfsStore()
+        .then((s) => s.storageInfo())
+        .catch(() => null)
+  if (version !== locationVersion) return info
+  folderState = state
+  const saved = reviewLocation ? null : storage.savedPacks.find((p) => p.ready)
+  const roots = (saved?.roots || reviewLocation?.selection.roots || build.roots.map(specOf)).join(',')
+  const use = saved?.editions || reviewLocation?.selection.editions.use || build.mask
+  const settings = saved?.request || reviewLocation?.selection
+  const command =
+    'npx @fhir-me/packs validate ' +
+    shellQuote(roots) +
+    ' --cache "$folder" --offline --editions ' +
+    shellQuote(use.join(',') || 'none') +
+    (settings
+      ? ' --lang ' + shellQuote(settings.language) + ' --clock ' + Number(settings.clock.epoch)
+      : '') +
+    ' --input resource.json'
+  for (const node of all('[data-location]')) {
+    node.innerHTML =
+      '<h3>Storage location</h3><strong>' +
+      esc(folder ? folder.label : 'Browser storage (OPFS)') +
+      '</strong><p>' +
+      (info
+        ? quantity(info.usageBytes) +
+          ' used · ' +
+          (folder ? 'No browser storage limit (OS disk)' : quantity(info.quotaBytes) + ' site quota')
+        : 'Browser storage unavailable.') +
+      '</p>' +
+      (supportsLocalFolder()
+        ? '<div class="row">' +
+          (!folder && folderState.handle
+            ? '<button data-action="resume">Reconnect ' + esc(folderState.handle.name) + '</button>'
+            : '') +
+          '<button data-action="connect">Connect local folder…</button>' +
+          (folderState.handle ? '<button data-action="disconnect">Disconnect</button>' : '') +
+          '</div>'
+        : '') +
+      (folder
+        ? '<p>Disconnecting leaves files on disk. To use this folder from the command line, set <code>folder</code> to its full path.</p><code>' +
+          esc(command) +
+          '</code><button data-command>Copy CLI command</button>'
+        : '')
+    node.querySelector('[data-command]')?.addEventListener('click', () => copy(command))
+    for (const b of node.querySelectorAll('[data-action]')) b.onclick = () => switchLocation(b.dataset.action)
   }
-  return {
-    bytes,
-    reason: !ids.length
-      ? 'Select a vocabulary first'
-      : missing.length
-      ? 'Coming soon · ' + missing.join(', ')
-      : '',
-  }
+  return info
 }
-function offlineArgs(args, choice) {
-  return {
-    ...args,
-    editions: choice.tier === 'guides' ? { mode: 'none', use: [] } : args.editions,
-    compactTier: compact(choice.tier) ? choice.tier : 'none',
-    unknowablesPolicy: choice.tier === 'full' ? 'strict' : choice.policy,
-  }
-}
-const estimates = new Map()
-function estimateKey(args) {
-  return JSON.stringify([args, storage.savedPacks.map((p) => p.packId)])
-}
-function renderLadder(host, args, choice, update) {
-  const ids = args.editions.use
-  const selected = ids.length ? choice.tier : 'guides'
-  const blocked = tierInfo(ids, selected).reason
-  const rows = Object.entries(tiers).map(([tier, [name, description]]) => {
-    const { bytes, reason } = tierInfo(ids, tier)
-    return (
-      '<label class="tier"><input type="radio" name="' +
-      host.id +
-      'Depth" value="' +
-      tier +
-      '" ' +
-      (tier === selected ? 'checked ' : '') +
-      (reason ? 'disabled' : '') +
-      '><span><strong>' +
-      esc(name) +
-      '</strong><small>' +
-      esc(typeof description === 'function' ? description(ids) : description) +
-      '</small><b>' +
-      esc(reason || quantity(bytes) + ' of vocabularies') +
-      '</b><small data-estimate="' +
-      tier +
-      '" ' +
-      (reason ? 'hidden' : '') +
-      '>Download and storage calculated before saving</small></span></label>'
-    )
-  })
-  host.innerHTML =
-    '<fieldset class="tiers"><legend>How much vocabulary data should we save?</legend>' +
-    rows.join('') +
-    '</fieldset>' +
-    (blocked ? '<p class="error">Choose an available option to continue.</p>' : '') +
-    (selected === 'full'
-      ? ''
-      : '<label>When a check is unavailable<select class="policy"><option value="strict">Strict (recommended)</option><option value="warn-display">Note unchecked displays</option></select></label><small class="policyNote"></small>')
-  const policy = host.querySelector('.policy')
-  if (policy) {
-    policy.value = choice.policy
-    host.querySelector('.policyNote').textContent =
-      choice.policy === 'strict'
-        ? 'Any unchecked item leaves coverage incomplete.'
-        : 'Unchecked names appear as notes. Missing codes or filters still leave coverage incomplete.'
-  }
-  host.onchange = ({ target }) => {
-    if (target === policy) choice.policy = policy.value
-    else choice.tier = target.value
-    update()
-    host.querySelector(target === policy ? '.policy' : 'input:checked')?.focus({ preventScroll: true })
-  }
-  return !blocked
-}
-function showEstimate(host, tier, d) {
-  const field = host.querySelector('[data-estimate="' + tier + '"]')
-  if (field)
-    field.textContent = d
-      ? exact(d.downloadBytes) + ' download · ' + exact(d.storageBytes) + ' more storage'
-      : 'Size unavailable'
-}
-function validEstimate(d, args) {
-  return (
-    d.type === 'offlineEstimate' &&
-    Number.isFinite(d.downloadBytes) &&
-    Number.isFinite(d.storageBytes) &&
-    (args.compactTier === 'none' || d.compactTier === args.compactTier)
-  )
-}
-async function priceTiers(host, args, choice) {
-  const stamp = Symbol()
-  host.pricing = stamp
-  const selected = args.editions.use.length ? choice.tier : 'guides'
-  for (const tier of new Set([selected, ...Object.keys(tiers)])) {
-    if (
-      host.pricing !== stamp ||
-      offline ||
-      busy ||
-      transfer ||
-      !host.isConnected ||
-      (host.id === 'ladder' ? view !== 'build' || storageBusy : !$('review').open)
-    )
-      return
-    if (tierInfo(args.editions.use, tier).reason) continue
-    const spec = offlineArgs(args, { ...choice, tier })
-    const key = estimateKey(spec)
-    let d = estimates.get(key)
-    if (!d) {
-      try {
-        const response = await request('estimateOfflinePack', { ...spec, budgetWarnBytes: downloadBudget })
-        if (validEstimate(response, spec)) {
-          d = response
-          if (estimates.size >= 24) estimates.clear()
-          estimates.set(key, d)
-        }
-      } catch {}
-    }
-    if (host.pricing !== stamp) return
-    showEstimate(host, tier, d)
-    if (host.id === 'ladder' && tier === selected)
-      html(
-        'cost',
-        d
-          ? pair('Estimated download', quantity(d.downloadBytes)) +
-              pair('Additional storage', quantity(d.storageBytes))
-          : 'Check sizes in the save dialog.'
-      )
+async function switchLocation(action) {
+  const reviewing = $('review').open
+  if (busy || transfer || (storageBusy && !reviewing)) return
+  if (reviewing) $('confirm').disabled = true
+  try {
+    if (action === 'connect') await connectLocalFolder()
+    else if (action === 'resume') {
+      const state = await restoreSavedFolder({ requestPermission: true })
+      if (!state.store) throw Error('Allow read and write access to reconnect.')
+    } else await disconnectLocalFolder()
+    terminate()
+    offline = null
+    completedPack = null
+    $('finish').hidden = true
+    offlineTests.clear()
+    forgetPack()
+    updateStorage(await request('listStorage'))
+    if (reviewing && reviewLocation) await reviewLocation()
+    else await locationInfo()
+  } catch (e) {
+    if (e.name !== 'AbortError') toast(e.message)
+    if (reviewing && reviewLocation) await reviewLocation()
   }
 }
-function buildLadder() {
-  const args = { ...selection(), snapshotSha: ready?.snapshotSha }
-  const host = $('ladder')
-  host.pricing = null
-  const valid = renderLadder(host, args, offlineChoice, plan)
-  $('savePack').disabled ||= !valid
-  if (!valid) {
-    set('cost', 'Choose an available offline option.')
-    if (preview) priceTiers(host, args, offlineChoice)
-  }
-  if (preview && valid && !storageBusy && !transfer && !offline) {
-    html('cost', '<small>Checking download and storage…</small>')
-    priceTiers(host, args, offlineChoice)
-  }
-}
-async function confirmOffline(baseArgs, label, choice) {
-  const dialog = ask(
-    'Offline storage',
-    'Save ' + label + ' offline?',
-    '<div id="reviewTiers"></div><div id="reviewTotals" role="status"></div>',
+let reviewLocation
+async function confirmOffline(args, label) {
+  args = { ...args, label, packId: crypto.randomUUID() }
+  const answer = ask(
+    'Save offline',
+    label,
+    '<div data-location></div><div id="reviewTotals" role="status"></div>',
     'Download and save',
     true
   )
-  const host = $('reviewTiers')
-  let confirmed,
-    revision = 0
-  async function update() {
+  let revision = 0
+  reviewLocation = async () => {
     const current = ++revision
     $('confirm').disabled = true
-    set('reviewTotals', 'Checking file sizes…')
-    host.pricing = null
-    if (!renderLadder(host, baseArgs, choice, update)) {
-      priceTiers(host, baseArgs, choice)
-      return set('reviewTotals', 'Select an available option.')
-    }
-    const args = offlineArgs(baseArgs, baseArgs.editions.use.length ? choice : { ...choice, tier: 'guides' })
+    set('reviewTotals', 'Checking files…')
     try {
-      const d = await request('estimateOfflinePack', { ...args, budgetWarnBytes: downloadBudget })
-      if (!host.isConnected || !$('review').open || current !== revision) return
-      if (!validEstimate(d, args))
-        throw Error(
-          d.type === 'budgetConfirm'
-            ? 'This estimate exceeds the automatic download limit.'
-            : 'This validator can’t save that option yet. Choose guides only or full editions.'
-        )
-      estimates.set(estimateKey(args), d)
-      confirmed = { ...args, lockSha: d.lockSha }
-      const duplicate = storage.savedPacks.some(
-        (p) =>
-          p.ready &&
-          p.lockSha === d.lockSha &&
-          (p.compactTier ?? p.request?.compactTier ?? 'none') === args.compactTier &&
-          (p.unknowablesPolicy ?? p.request?.unknowablesPolicy ?? 'strict') === args.unknowablesPolicy &&
-          [...p.editions].sort().join() === [...args.editions.use].sort().join()
-      )
-      const short = Number.isFinite(d.availableBytes) && d.storageBytes > d.availableBytes
-      $('confirm').disabled = short || duplicate
+      const info = await locationInfo()
+      if (!info) throw Error('Connect a folder or download a .fhirpack file.')
+      await init()
+      const d = await request('estimateOfflinePack', args)
+      if (current !== revision || !$('review').open) return
+      args.lockSha = d.lockSha
+      args.approvedBytes = d.downloadBytes
+      const available = info.quotaBytes == null ? null : Math.max(0, info.quotaBytes - info.usageBytes)
+      const full = available != null && available < d.storageBytes
+      const precise = (n) => (n ? quantity(n) + ' (' + exact(n) + ')' : '0 B')
       html(
         'reviewTotals',
-        pair('Download', quantity(d.downloadBytes)) +
-          pair('Additional storage', quantity(d.storageBytes)) +
-          pair('Available in browser', quantity(d.availableBytes)) +
-          (short ? '<p class="error">Not enough space. Choose a smaller option.</p>' : '') +
-          (duplicate ? '<p class="good">✓ Already saved</p>' : '') +
+        pair('Download', precise(d.downloadBytes)) +
+          pair('Additional storage', precise(d.storageBytes)) +
+          (available == null ? '' : pair('Available', quantity(available))) +
+          (full ? '<p>Not enough space. Choose another location or fewer vocabularies.</p>' : '') +
+          '<p>Each new .sqz file downloads once. Missing vocabularies are reported as Unchecked.</p>' +
           downloadDetails(d, args.roots)
       )
+      $('confirm').disabled = full
     } catch (e) {
-      if (current === revision && host.isConnected) set('reviewTotals', e.message)
+      set('reviewTotals', e.message)
     }
-    if (current === revision) priceTiers(host, baseArgs, choice)
   }
-  update()
-  return (await dialog) ? confirmed : null
+  reviewLocation.selection = args
+  reviewLocation()
+  const approved = await answer
+  revision++
+  reviewLocation = null
+  return approved ? args : null
 }
 function reviewFile(file, archive) {
   const engine = file.role === 'engine'
@@ -4851,7 +4398,7 @@ function reviewFile(file, archive) {
   </div>`
 }
 function downloadDetails(estimate, roots, archive = false) {
-  // The browser estimate includes a separate aggregate for manifests, signatures and proofs.
+  // The manifest and signatures are separate from compressed guide data.
   const files = archive ? slotFiles(estimate.slots) : estimate.items.filter((item) => item.fileSha)
   const measure = archive ? 'totalBytes' : 'additionalBytes'
   const overhead = (archive ? estimate.bytes : estimate.storageBytes) - sum(files, measure)
@@ -4865,7 +4412,7 @@ function downloadDetails(estimate, roots, archive = false) {
         ? '<small class="good">' + saved + ' of ' + items.length + ' already saved</small>'
         : ''
       const note =
-        archive && id === 'core'
+        archive && estimate.bytes !== sum(files, measure) && id === 'core'
           ? '<div class="file"><div><strong>FHIR validator</strong><small>Shared across all guides</small></div><span>Installed with the CLI</span></div>'
           : ''
       return `<details class="items" ${selected ? 'open' : ''}>
@@ -4874,6 +4421,7 @@ function downloadDetails(estimate, roots, archive = false) {
     </details>`
     })
     .join('')
+  if (archive && !overhead) return details
   const label = archive ? 'Signatures and archive data' : 'Signatures and pack records'
   return (
     details +
@@ -4892,7 +4440,7 @@ click('saveCurrent', () => {
 click('savePack', () => reviewSave(build))
 click('download', () => reviewSave(build, true))
 function reviewSave(config, file = false) {
-  if (offline) return toast('Switch to Fast mode before downloading a pack.')
+  if (offline) return toast('Go online before downloading a pack.')
   const snapshot = structuredClone(config)
   storageTask(async () => {
     showProgress('Checking file sizes…', $('downloadStatus'))
@@ -4922,11 +4470,7 @@ function reviewSave(config, file = false) {
         await startTransfer(args, label, true)
       return
     }
-    if (storage.opfsSupported === false)
-      throw Error('Browser storage unavailable. Choose Download .fhirpack instead.')
-    const choice =
-      config === build ? { ...offlineChoice } : { tier: privateMode ? privateTier : 'full', policy: 'strict' }
-    const confirmed = await confirmOffline(args, label, choice)
+    const confirmed = await confirmOffline(args, label)
     if (confirmed) await startTransfer(confirmed, label, false)
   })
 }
@@ -5041,7 +4585,7 @@ async function prepareOfflinePage() {
   })
 }
 async function startTransfer(args, label, file) {
-  const packId = crypto.randomUUID()
+  const packId = args.packId || crypto.randomUUID()
   const task = (transfer = { packId, label, file })
   const cancelled = new Promise((resolve) => (task.cancel = resolve))
   $('abortSave').disabled = $('cancelPill').disabled = false
@@ -5057,9 +4601,9 @@ async function startTransfer(args, label, file) {
   }
   try {
     if (file) await init()
-    const type = file ? 'downloadCompact' : 'saveOfflinePack'
+    const type = file ? 'downloadArchive' : 'saveOfflinePack'
     const params = file ? args : { ...args, label, packId }
-    const response = request(type, { ...params, budgetConfirmed: true }, (d) => {
+    const response = request(type, params, (d) => {
       if (task !== transfer || (d.packId && d.packId !== packId)) return
       // Preparation events count files, while transfer events count bytes.
       if (file ? d.stage !== 'download' : d.type !== 'saveProgress') return
@@ -5074,6 +4618,8 @@ async function startTransfer(args, label, file) {
       save(d.filename, d.blob)
       success('✓ File ready · ' + quantity(d.bytes))
     } else if (d.type === 'offlineSaved' && d.pack.ready) {
+      // Reopen on the next check so online sessions also use newly saved files.
+      if (mounted) mounted.key = null
       updateStorage(d)
       set('transferStage', 'Saving the page offline')
       $('abortSave').disabled = $('cancelPill').disabled = true
@@ -5350,7 +4896,6 @@ async function route() {
     terminate()
   }
   if ($('shareDialog').open) $('shareDialog').close()
-  if ($('receiptDialog').open) $('receiptDialog').close()
   if ($('guideBrowser').open) $('guideBrowser').close()
   if (replay || leaving) {
     routing = true

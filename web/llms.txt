@@ -5,7 +5,7 @@
 ## Start here
 
 - [Try](https://packs.fhir.me/#try) for local validation, direct terminology queries and read counters
-- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=pq18) exports examples, guides and probes
+- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=pq19) exports examples, guides and probes
 - [Official guide examples](https://packs.fhir.me/samples/index.json) lists resource types by exact package ID and version. Try searches by name, package ID or resource type. Learn links to the same guide browser.
 - [Learn](https://packs.fhir.me/#learn) for US Core 8.0.1, AU Core 2.0.0, CH Core 6.0.0, DE Basisprofil 1.5.4, IPS 2.0.0, SDC 3.0.0 and mCODE 4.0.0
 - [Build](https://packs.fhir.me/#build) for guide selections, dependencies, size estimates and offline downloads
@@ -27,11 +27,10 @@ Base URL https://packs.fhir.me/
 - releases/v1/registry.json is the signed fhir-registry-head/1 envelope for stable.
 - releases/v1/trust.json supplies the trust store. Check it against independently pinned engine, composer and leaf signer keys. Do not derive trust anchors from the registry.
 - registry/{snapshotSha}.json and registry/{snapshotSha}.json.sig are the exact fhir-registry/1 bytes and binary signature.
-- descriptors/{descriptorSha}.json and descriptors/{descriptorSha}.json.sig identify signed immutable leaves.
-- merkle/{fileSha}.{chunkBytes}.b3tree and merkle/{fileSha}.{chunkBytes}.b3top authenticate SQLite blocks from cas/sha256/{first two hex digits}/{fileSha} (geometry-versioned per chunk size; legacy merkle/{fileSha}.b3tree is also retained).
-- engine/{engineSha}/fhir-validator.wasm is the ABI 2 engine. Verify decoded SHA-256 before compiling.
-
-Production stable uses trust epoch 2026-12-24-pq1, starts at sequence 1 and accepts only ABI 2 engine SHA-256 1768bf9583e7a604bb7ed82c6cbcca161538a04e779a342b5fd77d6299715e2c. Verify the stable head and use its snapshot digest for live discovery. Keep the production sequence watermark separate from development data.
+- The signed snapshot embeds each artifact under artifacts[descSha]. Its sqz object gives sha256, sqzBytes, frameBytes and prefixBytes. Use sqzBytes for compressed size estimates.
+- Read sqz/{sha256}.sqz?edge=1 with HTTP Range. Require exact 206 responses and Content-Range. The engine verifies each compressed slice before decoding it in memory.
+- engine/{engineSha}/fhir-validator.wasm is the ABI 2 engine. Verify its SHA-256 against the release pin in config.js before compiling.
+- [How the static file formats work (1-page PDF)](https://packs.fhir.me/fhir-packs-file-formats.pdf)
 
 Production signatures use Ed25519 and ML-DSA-65 together. Check both with the engine. Use the independently pinned hybrid key IDs and Ed25519 keys in web/worker.mjs for each role. The signed release must match the engine and trust epoch above.
 
@@ -39,14 +38,14 @@ Resolve pkgIds[version.idIdx] and packages[].latestIdx against the verified vers
 
 ## Dedicated browser worker
 
-Create new Worker('/worker.mjs?v=pq18', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error. A budgetConfirm requires explicit consent before retrying the same request with budgetConfirmed:true. The default limit is 16 MiB. Set budgetWarnBytes to the remaining allowance across related requests. The worker checks planned ranges, proof pages and unexpected reads before sending them. downloadedBytes counts completed transfers. plannedBytes is the next known amount, which can be less than the total still needed. A stopped read produces no validation or terminology answer.
+Create new Worker('/worker.mjs?v=pq19', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error.
 
-Progress events share the request id. Startup stages include engineDownload, engineStart, catalogCheck, catalogDownload and catalogVerify. Cached files can skip download events. During composition and mounting, signature counts verified files against the complete file list. For prefetch and sqlOpen, detail identifies the package or edition and format identifies terminology files (tx-terminology/1). wireBytes is cumulative for the current request, including verification pages. Add only completed requests' downloadedBytes to show a running total. For downloadCompact the download stage tracks archive data instead. Use saveProgress for offline saves. Avoid displaying raw stage names or elapsed timers.
+Progress messages report a stage and byte counts. Show final local and network times from computeMs and networkMs. The latter measures synchronous range waits during validation.
 
 1. Send {type:'init',id:1}. The ready reply contains registry, snapshotSha, engineSha, engineWireBytes, engineDecodedBytes and savedPacks. Pass engineSha and snapshotSha together to pin a replay. Local development serves the same static tree via baseUrl.
 2. Send {type:'compose',id:2,roots:['hl7.fhir.us.core#8.0.1','hl7.fhir.us.mcode#4.0.0'],release:'R4',editions:{mode:'explicit',use:['sct-us']},language:'en-US',clock:{mode:'fixed',epoch:1750000000},allowCI:false}. Alternatively provide preset:'au-core'. Use editions:{mode:'none',use:[]} for guide data only. Composition leaves any active validator in place.
 3. Send the same selection with type:'mount', optionally including snapshotSha and lockSha. Composition runs in WASM. The mounted reply includes the exact lockJson, lockSha, snapshotSha, exportEnvelope and generation. Export pack.lock using the original UTF-8 lockJson bytes. The lock is generated locally from verified inputs. No prebuilt lock service is used.
-4. Send {type:'validate',id:4,resource:JSON.stringify({resourceType:'Patient'}),profile:'',clock:1750000000}. Read outcome, coverage, composeMs, validationMs, downloadedBytes and fromCacheBytes. For validate and validateCode, networkMs measures time blocked in synchronous data and proof requests. computeMs is validationMs minus networkMs, clamped at zero. This estimates local elapsed time, including cache reads and verification. Both fields are also in telemetry.run and exclude setup. Block counts are separate from engine startup. Use validateCode for terminology, resolve for scoped profiles, and tamperTest for a one-byte negative control in an isolated instance.
+4. Send {type:'validate',id:4,resource:JSON.stringify({resourceType:'Patient'}),profile:'',clock:1750000000}. Inspect outcome, coverage and telemetry.run. For a single code send validateCode with system, code and optional vs, version, display and displayLanguage. Uncovered means Unchecked (U). Show the missing source or witness, never infer that the code is valid or invalid.
 
 ## Debugging in Try
 
@@ -54,19 +53,7 @@ Jump to a finding from its path or use Previous and Next. JSON and XML locations
 
 Editing marks the previous resource check stale. Revalidate to compare issue counts by rule identifier or code, source, normalized path and severity. Duplicate findings count separately. Clear discards the in-memory baseline and results without clearing the current editor. No editor text is written to browser storage by these features.
 
-The vocabulary groups distinguish systems in the resource, other guide references and additional available systems. Finding a system in the editor does not switch on a vocabulary. A comparison uses the selected baseline and changes each axis independently. Two checks vary one factor. Four checks vary both, with every result compared against Before. The worker mounts then validates each combination sequentially using the same snapshot, clock, language, input and cache. Changing guide versions removes the version suffix from the explicit profile argument for all comparison runs. The original document stays intact, including meta.profile. The panel uses on-demand data and requires Fast mode. It leaves the main result and selected versions unchanged.
-
-## Validation receipts
-
-Export receipt after a resource check. validation-receipt.json uses schema "fhir-validation-receipt/1" and commitmentAlg "sha256(nonce||bytes)". It includes resourceCommitment, engineSha, snapshotSha, lockSha, exact ordered roots, edition keys, fixed clock, language and a recognized public profile or null. The verdict includes errors, warnings, notes, complete and gapsCount (runtime coverage gaps). The receipt excludes resource contents, diagnostics, issue paths, raw coverage and unsalted resource digests. Check the remaining metadata before sharing.
-
-Each run gets a fresh cryptographically random 32-byte nonce on first export. Repeated downloads for the same result use the same opening. Download private-opening.json separately if later verification is needed. Keep its nonce private. Decode nonce from hex, concatenate those 32 bytes with the exact UTF-8 text passed to validation, hash with SHA-256 and compare the lowercase hex digest with resourceCommitment. Changing whitespace, formatting or line endings can break the match. Receipts are unsigned and do not independently prove that a validator ran or that its verdict is correct.
-
-## Offline size estimates
-
-Build counts each data file once by fileSha. Selected guides match exact root coordinates. Core infrastructure includes the decoded validator, hl7.fhir.r4.core, hl7.terminology.r4 and hl7.fhir.uv.extensions.r4. Other packages are shared dependencies. Clinical vocabularies are separate.
-
-Use estimateOfflinePack for the actual download and additional browser storage, including verification files and reuse across saved packs. Use estimateArchive for the complete .fhirpack size. The archive includes all selected data regardless of browser storage and uses the separately installed CLI validator.
+Online checks enable available production vocabularies detected in the input, respecting manual opt-outs until the resource is replaced. Saved packs use their fixed editions. Use externalSystems on each selected version to suggest additional vocabularies.
 
 ## Permalinks
 
@@ -80,29 +67,23 @@ The current engine can verify a signed historical snapshot by digest. Display th
 
 Fragments stay out of HTTP requests. They can appear in browser history, clipboard and sync. Anyone with the link can read its contents.
 
-## Privacy and offline checks (pq17)
+## Offline storage and shared folders
 
-For a Fast validation that reaches budgetConfirm, Try offers a Private retry only if all enabled editions have compact codes. The displayed size sums compact.codesBytes for those editions. Guide downloads are separate. Retry the same input with privacyMode:"private" and compactTier:"codes" under the normal budget. Never treat this choice as budgetConfirmed:true. Show the SNOMED hierarchy count from the selected edition’s compact.coveredRoots.length when available.
+Manage defaults to browser storage (OPFS). Chromium desktop can connect a local folder after a user gesture. The directory handle is stored in IndexedDB. Restore permission before use and reconnect from a button if necessary. Disconnecting leaves the directory intact.
 
-Pass privacyMode ("fast", "private", "disconnected"), compactTier ("none", "codes", "displays") and unknowablesPolicy ("strict", "warn-display") to mount, validate and validateCode. Fast permits verified block reads. Private requests fixed compact files and never authorizes a full lookup silently. Check that mounted.privacyMode is "private" before validating. A user can explicitly switch to Fast and recheck. Disconnected requires saved data and prohibits network access.
+The browser and CLI share the same relative paths. Store whole compressed files at sqz/{sha256}.sqz with no query string. Keep the signed registry, trust store, engine and optional canonicals/{snapshotSha}.json at the paths above. The commit record packs/{lockSha}.lock.json includes the request, lock, pin and file paths. Browser-only case replays always stay in OPFS.
 
-For guides only send editions:{mode:"none",use:[]} and compactTier:"none". Full editions use explicit edition keys and compactTier:"none". Compact selection requires edition.compact.codesBytes and optionally the additive displaysBytes for every chosen edition. Get downloadBytes and storageBytes from estimateOfflinePack for each option. Require the compact tier echoed in offlineEstimate before authorizing a compact save. Forward the same settings and lockSha to saveOfflinePack. The portable archive uses the original selection with full editions.
+1. Send estimateOfflinePack with the selection and label. Present downloadBytes, storageBytes and items, including alreadySaved files.
+2. After confirmation send saveOfflinePack with the same selection, lockSha, approvedBytes equal to downloadBytes and a fresh packId for cancellation. Track saveProgress. Use cancelSave while saving. Use the resulting pack.packId for all subsequent calls.
+3. Use listStorage to find savedPacks. For strict offline operation send init with savedPackId and then mount with savedPackId. offlineSelfTest accepts packId and reports passed, networkCalls and elapsedMs. Require zero calls.
+4. previewDeletePack reports reclaimedBytes and sharedKeptBytes. Confirm before deleteSavedPack. In a connected folder, removing a pack keeps shared binaries for other tools. clearTempCache clears temporary reads only.
+5. To download a portable .fhirpack instead, confirm estimateArchive before downloadArchive. The archive contains pack.lock, pack.export.json, registry files and compressed data. Install the validator engine separately.
 
-Display compact-display-unchecked and compact-synonym-unchecked as unchecked names, even under warn-display. compact-filter-unsupported, compact-ecl-unsupported and private-fallback-blocked indicate incomplete checks. Never infer membership from a missing answer.
+Only save a case after explicit consent. saveCaseCapsule stores the exact resource and settings with the data needed to repeat the check. listCapsules, exportCaseCapsule, offlineSelfTest and deleteCapsule use the local browser store. Never share a case containing patient data.
 
-## Replay capsules
+Run the same validation from a folder you trust. Substitute the exact roots, editions, display language and clock from the saved pack.
 
-Only after explicit approval, saveCaseCapsule {label,guideSpec,profileUrl,resourceText,format,lockSha} persists the resource itself. Use format "json" or "xml". The last operation must be that same validation. lastRunTouchBytes measures verified blocks and proofs touched by the run. The saved bytes also include replay metadata. Keep names and profile URLs free of private information.
-
-Send local operations with privacyMode:"disconnected". listCapsules returns {capsules:[{capsuleId,label,guideSpec,profileUrl,bytes,blocks,savedAt,lockSha}]}. deleteCapsule {capsuleId} returns {ok:true}. exportCaseCapsule {capsuleId} returns a local capsule with request, operation, snapshotSha, engineSha and lockSha. Keep the exported data private. Restore operation.resource and operation.profile in Try. Only replay the original input and settings.
-
-offlineSelfTest takes either {packId} or {capsuleId}. Require passed:true and networkCalls:0, otherwise surface error. Show elapsedMs on success. For replay, require output to be an OperationOutcome and use coverage from the same reply. A successful self-test confirms offline execution, not clinical validity. Cold starts require the pinned engine and registry metadata locally.
-
-## Offline storage
-
-Use estimateOfflinePack with the same composition request. Display additional bytes, shared files and available storage. After explicit approval send saveOfflinePack with a new packId and the estimated lockSha. Watch saveProgress or send cancelSave for that packId. OPFS commits the saved index only after files verify. Saved objects include the engine, trust store, signed head and snapshot, descriptors and signatures, trees, CAS files and pack.export.json. The static UI is cached on explicit save.
-
-Send init and mount with savedPackId for disconnected use. The worker verifies and recomposes from saved files only. Use listStorage, previewDeletePack, deleteSavedPack and clearTempCache. The temporary cache is separate from saved packs. The fhir-blocks-v3 cache uses 32 KiB slots and least-recently-used eviction. The default is 10% of available space up to 512 MiB, with a minimum of 64 MiB when space permits. Send setCacheLimit with cacheLimitBytes (0 for automatic, or 128, 256, 512 or 1024 MiB expressed in bytes). Read tempCacheBytes, tempCacheLimitBytes and tempCacheMode from storageState. The browser remembers the selection locally. Extract a browser .fhirpack ZIP before using the CLI with its local registry directory. Supply the trusted runtime independently.
+    npx @fhir-me/packs validate 'hl7.fhir.r4.core#4.0.1' --cache "$folder" --offline --editions none --lang en-US --clock 1750000000 --input resource.json
 
 ## Node.js SDK and CLI
 
@@ -132,24 +113,18 @@ try { console.log(await pack.validate({resourceType:'Patient'}, {profile:''})) }
 finally { await pack.close() }
 ```
 
-## Hosting the M1 composer in any language
+## Hosting the ABI 2 composer
 
-The module has no WASI dependencies. Use a separate instance per concurrent operation. The following eight exports return 1 on success and 0 on failure. Copy the JSON result or error immediately. All byte inputs are pointer/length pairs. Pass identical trust bytes at every step.
-
-1. wasm_verify_registry_head(head, trust, options) checks expectedChannel stable, time and the engine pin. Persist sequence and head digest, reject rollback and forks, and enforce minimumHostRevision and trustEpoch.
-2. wasm_verify_registry_snapshot(snapshot, signature, snapshotSha, trust) authenticates the snapshot against that head.
-3. wasm_compose_begin(snapshot, snapshotSha, engineSha, request) returns a step.
-4. For needDescriptors fetch signed inputs with six concurrent lanes. Call wasm_compose_provide_descriptor(descSha, descriptor, signature, trust) for each item.
-5. Bind each tree with wasm_set_b3tree and install nonzero immutable read handles. Prefetch composeGraphSpans as half-open byte ranges. For needGraphs call wasm_compose_provide_graph_handle(fileSha, handle). Editions need trees but have no graph.
-6. At ready call wasm_compose_finish(). Keep the export envelope. Never persist or send the ephemeral mountToken.
-7. wasm_init_local_composed(mountToken, lockJson, language) consumes the exact lock string. Set the requested clock before validating.
-8. wasm_compose_abort() discards pending state. Rebind trees before retrying.
+1. Verify the signed head with wasm_verify_registry_head (stable channel), then the exact snapshot and detached signature with wasm_verify_registry_snapshot.
+2. Call wasm_compose_begin(snapshotBytes, snapshotSha, engineSha, requestJson). Preserve ambientTx and defaultCodeSystemVersions. For needDescriptors call wasm_compose_provide_descriptor(descSha, JSON.stringify(snapshot.artifacts[descSha])).
+3. For needGraphs allocate one nonzero handle per file. Call wasm_bind_sqz(handle, descriptorJson), then wasm_compose_provide_graph_handle(fileSha, handle). Call wasm_compose_finish at ready.
+4. Bind remaining selected terminology and ambient files. Check lockSha on replay. Call wasm_init_local_composed(mountToken, lockJson, language) and set the clock. Release handles when unmounting.
 
 ### Required Host Imports (5 functions in module `"env"`)
 
 | Import | WASM Signature | Semantics |
 |---|---|---|
-| `env.read_at` | `(handle: i32, offset: i64, dst: i32, len: i32) -> i32` | Copy exactly `len` bytes from backing file `handle` starting at byte `offset` into linear memory `memory[dst..dst+len]`. Return `0` on success, nonzero on I/O error. Backing store may be a local `pread`/file descriptor, an extent inside a STORE `.fhirpack` ZIP, an in-memory buffer, or a block-cached HTTP `206` Range client for static packs. |
+| env.read_at | (handle: i32, offset: i64, dst: i32, len: i32) -> i32 | Copy exactly len bytes at the compressed offset. Return 0 on success and 1 on failure. |
 | `env.now_ms` | `() -> i64` | Current Unix epoch time in milliseconds (wall clock for SQLite). |
 | `env.sleep_us` | `(us: i32) -> ()` | Sleep `us` microseconds (may be a no-op for read-only single-threaded hosts). |
 | `env.random_fill` | `(dst: i32, len: i32) -> i32` | Fill `memory[dst..dst+len]` with cryptographically random bytes. Return `0` on success. |
@@ -158,23 +133,8 @@ The module has no WASI dependencies. Use a separate instance per concurrent oper
 ### Memory & Output Calling Convention
 
 1. Copy input bytes/UTF-8 strings into WASM via `ptr = wasm_alloc(len)`, write into `memory[ptr..ptr+len]`, invoke the export, then `wasm_dealloc(ptr, len)`. (Always re-read the `memory` buffer slice after any call that might grow memory.)
-2. Existing verification and validation calls including wasm_set_b3tree retain zero on success. Block verification and download calls also report completion.
+2. Registry verification, composition, bind_sqz and init_local_composed return 1 on success. Validation, stats and coverage return 0 on success.
 3. Immediately read the result/error UTF-8 JSON from `memory[wasm_last_result_ptr() .. +wasm_last_result_len()]` **before** calling another export (including `wasm_coverage` or `wasm_stats`, which overwrite `last_result`).
-
-### Supporting ABI 2 exports
-
-- **Lifecycle & memory:** `memory`, `wasm_abi_version() -> u32` (returns `2`), `wasm_alloc(len: i32) -> i32`, `wasm_dealloc(ptr: i32, len: i32)`, `wasm_last_result_ptr() -> i32`, `wasm_last_result_len() -> i32`, `wasm_memory_pages() -> i32`, `wasm_set_clock(unix_seconds: i64)`, `wasm_unmount()`.
-- **In-WASM cryptographic verification (`pack-trust` + BLAKE3):**
-  - `wasm_set_b3tree(handle: i32, sha_ptr, sha_len, file_bytes: i64, chunk_bytes: i32, root_ptr, root_len, b3tree_ptr, b3tree_len) -> i32` — binds a verified `.b3tree` to `handle`. Once bound, every `xRead` on `handle` fetches aligned blocks of the size specified in the descriptor via `env.read_at`, caches them in an 8 MiB in-WASM LRU, and verifies each block's BLAKE3 hash **before** SQLite sees any byte. Any 1-byte mismatch latches a fatal I/O fault.
-  - For engines exporting both wasm_set_b3top and wasm_provide_b3page, online files over 512 chunks may use merkle/{fileSha}.b3top. Both calls return 1 on success. Authenticate the top against the signed root. Supply groups of 128 leaf hashes from the flat tree using 4 KiB ranges, clipping the final group. Add 48 to the byte offset only for trees with a 48-byte prefix. A missing top (HTTP 404) uses the full tree. Invalid proofs stop validation.
-  - `wasm_verify_block(handle: i32, block_index: i64, ptr, len) -> i32`, `wasm_download_block(handle: i32, block_index: i64, ptr, len) -> i32`, `wasm_clear_blocks()`.
-- **Validation, terminology & diagnostics:**
-  - `wasm_validate(res_ptr, res_len, profile_ptr, profile_len) -> i32` — validates JSON or XML FHIR resource against comma/newline-separated profile canonicals (`""` uses declared profiles/resourceType); returns FHIR `OperationOutcome` JSON.
-  - `wasm_validate_code(vs_ptr, vs_len, sys_ptr, sys_len, code_ptr, code_len, disp_ptr, disp_len) -> i32` — direct `$validate-code`.
-  - `wasm_validate_code_ex(req_ptr, req_len) -> i32` — direct `$validate-code` taking JSON `{"vs":null|"url","system":"url","version":null|"ver","code":"c","display":null|"d","displayLanguage":null|"fr-CH"}`. Returns `{"coverage":"Known"|"ProvenAbsent"|"Uncovered","result":true|false|null,"display":...,"version":...,"reason":...,"witness":...}`.
-  - `wasm_resolve(req_ptr, req_len) -> i32` — takes JSON `[scope, kind, url, version|null]` and returns `[handle, rid]` or `null` (proves scoped multi-version resolution).
-  - `wasm_coverage() -> i32` — returns `{"complete":bool,"staticGaps":[...],"missingEditions":[...],"runtimeGaps":[...]}`.
-  - `wasm_stats() -> i32` — returns handle read/byte counters, stage timings, and memory pages.
 
 ### Concrete Host Sketches
 
@@ -222,7 +182,3 @@ _, _ = r.NewHostModuleBuilder("env").
     }).Export("random_fill").
     Instantiate(ctx)
 ```
-
-### Concurrency & Reuse Notes
-- One compiled `WebAssembly.Module` can be shared across threads/workers; create one `Instance` per concurrent thread/worker (each instance holds its own SQLite connections and 8 MiB verified block cache).
-- Backing `.sqlite` leaves and `tx-terminology/1` editions are strictly read-only and immutable, so any number of instances/processes can safely share the exact same local CAS files or HTTP Range block cache concurrently without locks.

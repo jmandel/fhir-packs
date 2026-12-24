@@ -36,16 +36,18 @@ upload_immutable_dir() {
     echo "[sync-r2] uploading immutable $src -> $R2_REMOTE/$dst"
     rclone copy "$src" "$R2_REMOTE/$dst" \
       "${RCLONE_FLAGS[@]}" \
-      --ignore-existing \
+      --include "$4" --ignore-existing \
       --header-upload "Cache-Control: public, max-age=31536000, immutable" \
       --header-upload "Content-Type: $ctype"
   fi
 }
 
+if [[ -n "$CATALOG_DIR" && -z "$ENGINE_DIR" && -d "$CATALOG_DIR/engine" ]]; then ENGINE_DIR="$CATALOG_DIR/engine"; fi
 if [[ -n "$ENGINE_DIR" && -d "$ENGINE_DIR" ]]; then
   for sha_dir in "$ENGINE_DIR"/*; do
     [[ -d "$sha_dir" ]] || continue
     sha="$(basename "$sha_dir")"
+    [[ $sha =~ ^[a-f0-9]{64}$ ]] || continue
     if [[ -f "$sha_dir/fhir-validator.wasm.br" ]]; then
       echo "[sync-r2] uploading Brotli-9 engine $sha"
       rclone copyto "$sha_dir/fhir-validator.wasm.br" "$R2_REMOTE/engine/$sha/fhir-validator.wasm" \
@@ -66,8 +68,8 @@ fi
 
 if [[ -n "$CATALOG_DIR" ]]; then
   [[ -d "$CATALOG_DIR/sqz" ]] || { echo 'SQZ catalog required' >&2; exit 1; }
-  upload_immutable_dir "$CATALOG_DIR/sqz" "sqz" "application/octet-stream"
-  upload_immutable_dir "$CATALOG_DIR/canonicals" "canonicals" "application/json"
+  upload_immutable_dir "$CATALOG_DIR/sqz" "sqz" "application/octet-stream" "/*.sqz"
+  upload_immutable_dir "$CATALOG_DIR/canonicals" "canonicals" "application/json" "/*.json"
   if [[ -d "$CATALOG_DIR/registry" ]]; then
     rclone copy "$CATALOG_DIR/registry" "$R2_REMOTE/registry" \
       "${RCLONE_FLAGS[@]}" --include "*.json" --ignore-existing \
@@ -78,14 +80,6 @@ if [[ -n "$CATALOG_DIR" ]]; then
       --header-upload "Cache-Control: public, max-age=31536000, immutable" \
       --header-upload "Content-Type: application/octet-stream"
   fi
-  # Atomic head promotion LAST
-  if [[ -f "$CATALOG_DIR/releases/v1/registry.json" ]]; then
-    echo "[sync-r2] promoting mutable head releases/v1/registry.json"
-    rclone copyto "$CATALOG_DIR/releases/v1/registry.json" "$R2_REMOTE/releases/v1/registry.json" \
-      "${RCLONE_FLAGS[@]}" \
-      --header-upload "Cache-Control: public, max-age=60, must-revalidate" \
-      --header-upload "Content-Type: application/json"
-  fi
   if [[ -f "$CATALOG_DIR/releases/v1/trust.json" ]]; then
     rclone copyto "$CATALOG_DIR/releases/v1/trust.json" "$R2_REMOTE/releases/v1/trust.json" \
       "${RCLONE_FLAGS[@]}" \
@@ -95,27 +89,31 @@ if [[ -n "$CATALOG_DIR" ]]; then
 fi
 
 if [[ -n "$WEB_DIR" && -d "$WEB_DIR" ]]; then
-  echo "[sync-r2] uploading static web app from $WEB_DIR"
-  declare -A MIME=(
-    [index.html]="text/html; charset=utf-8"
-    [packs.css]="text/css; charset=utf-8"
-    [app.mjs]="text/javascript; charset=utf-8"
-    [examples.mjs]="text/javascript; charset=utf-8"
-    [worker.mjs]="text/javascript; charset=utf-8"
-    [llms.txt]="text/plain; charset=utf-8"
-  )
-  for f in index.html packs.css app.mjs examples.mjs worker.mjs llms.txt; do
-    if [[ -f "$WEB_DIR/$f" ]]; then
-      cc="public, max-age=300"
-      if [[ "$f" == "index.html" ]]; then
-        cc="no-cache, must-revalidate"
-      fi
-      rclone copyto "$WEB_DIR/$f" "$R2_REMOTE/$f" \
-        "${RCLONE_FLAGS[@]}" \
-        --header-upload "Cache-Control: $cc" \
-        --header-upload "Content-Type: ${MIME[$f]}"
-    fi
-  done
+  rclone copy "$WEB_DIR" "$R2_REMOTE/web" "${RCLONE_FLAGS[@]}" \
+    --include '*.{html,css,mjs,js,txt,pdf,svg,png,ico,woff2}' --header-upload "Cache-Control: no-cache"
 fi
-
+if [[ -n "$CATALOG_DIR" ]]; then
+  if [[ -d "$CATALOG_DIR/samples" ]]; then
+    rclone copy "$CATALOG_DIR/samples" "$R2_REMOTE/samples" "${RCLONE_FLAGS[@]}" --include '*.json' \
+      --header-upload "Content-Type: application/json" --header-upload "Cache-Control: public, max-age=300"
+  fi
+  head="$CATALOG_DIR/releases/v1/registry.json"
+  payload=$(jq -er .payloadB64 "$head" | base64 -d)
+  sha=$(jq -er .snapshotSha <<<"$payload")
+  engine=$(jq -er .engineSha <<<"$payload")
+  [[ $sha =~ ^[a-f0-9]{64}$ && $engine =~ ^[a-f0-9]{64}$ ]]
+  snapshot="$CATALOG_DIR/registry/$sha.json"
+  echo "$sha  $snapshot" | sha256sum -c -
+  # Include referenced unchanged objects in the remote completeness check.
+  list=$(mktemp)
+  trap 'rm -f "$list"' EXIT
+  rclone lsf "$R2_REMOTE" --recursive --files-only --format sp "${RCLONE_FLAGS[@]}" >"$list"
+  for file in engine/$engine/fhir-validator.wasm registry/$sha.json registry/$sha.json.sig canonicals/$sha.json releases/v1/trust.json; do
+    cut -d';' -f2- "$list" | grep -Fx "$file" >/dev/null || { echo "Missing remote $file" >&2; exit 1; }
+  done
+  jq -er '.artifacts[].sqz | (.sqzBytes|tostring)+";sqz/"+.sha256+".sqz"' "$snapshot" | \
+    awk 'NR==FNR{seen[$0]=1;next}!($0 in seen){print "Missing or wrong size: "$0;bad=1}END{exit bad}' "$list" -
+  rclone copyto "$head" "$R2_REMOTE/releases/v1/registry.json" "${RCLONE_FLAGS[@]}" \
+    --header-upload "Cache-Control: public, max-age=60, must-revalidate" --header-upload "Content-Type: application/json"
+fi
 echo "[sync-r2] done."

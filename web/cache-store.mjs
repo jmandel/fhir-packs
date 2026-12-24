@@ -110,6 +110,8 @@ export class CacheStore {
     return dir.getFileHandle(name)
   }
   async #file(path) { return (await this.#handle(path)).getFile() }
+  // Immutable snapshot for synchronous FileReaderSync slices inside WASM callbacks.
+  async fileSnapshot(path) { return this.#file(path) }
   /** @param {string} path @returns {Promise<boolean>} */
   async has(path) { return !!await optional(() => this.#handle(path)) }
   /** @param {string} path @returns {Promise<{size:number,lastModified:number}|null>} */

@@ -398,10 +398,17 @@ export const probes = [
 // browser save. Cache just the public, static UI for disconnected reloads.
 // The validator worker owns all pack files, trust checks and block caching.
 if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWorkerGlobalScope) {
-  const cacheName = 'fhir-packs-ui-pq18'
-  const urls = ['./', './packs.css', './examples.mjs', './app.mjs', './worker.mjs'].map(
-    (name) => new URL(name === './' ? name : name + '?v=pq18', self.location.href).href
-  )
+  const cacheName = 'fhir-packs-ui-pq19'
+  const urls = [
+    './',
+    './packs.css',
+    './examples.mjs',
+    './app.mjs',
+    './worker.mjs',
+    './cache-store.mjs',
+    './sha256.mjs',
+    './config.js',
+  ].map((name) => new URL(name === './' ? name : name + '?v=pq19', self.location.href).href)
   self.addEventListener('install', (event) => {
     event.waitUntil(
       (async () => {
@@ -435,6 +442,7 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
             'fhir-packs-ui-pq15',
             'fhir-packs-ui-pq16',
             'fhir-packs-ui-pq17',
+            'fhir-packs-ui-pq18',
           ].map((name) => caches.delete(name))
         )
       })()
@@ -442,7 +450,11 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
   })
   self.addEventListener('fetch', (event) => {
     // The offline shell is identical for every view. Never store a fragment in a cache key.
-    const url = event.request.url.split('#')[0]
+    const target = new URL(event.request.url)
+    if (target.pathname.endsWith('/worker.mjs') && target.searchParams.get('v') === 'pq19')
+      target.search = '?v=pq19'
+    if (target.pathname === new URL('./', self.location.href).pathname) target.search = ''
+    const url = target.href.split('#')[0]
     if (event.request.method !== 'GET' || !urls.includes(url)) return
     const request = new Request(url, { credentials: 'same-origin', cache: 'no-cache' })
     event.respondWith(

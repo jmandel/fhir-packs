@@ -13,7 +13,6 @@ import {
   composePack,
   replayCaseCapsule,
   DEFAULT_GCS_BASE,
-  DEFAULT_LOCAL_CATALOG,
   EXAMPLES,
   openPack,
   planPack,
@@ -33,7 +32,7 @@ function parseArgs(argv) {
       } else {
         const key = a.slice(2);
         const next = argv[i + 1];
-        if (next !== undefined && !next.startsWith('--')) {
+        if (!['offline','range','json','strict','no-network','tamper-test'].includes(key) && next !== undefined && !next.startsWith('--')) {
           flags[key] = next;
           i++;
         } else {
@@ -78,10 +77,11 @@ Usage:
                     [--lang de-CH] [--strict] [--save-case FILE]
   fhirpack replay FILE [--engine PATH] [--trust-store PATH]
   fhirpack compose <root1> [<root2> ...] --out <dir> [--editions none|sct-us,loinc,rxnorm] [--offline|--range]
-  fhirpack pull <preset> [--offline] [--with-editions sct-us,loinc,rxnorm] --out <file.fhirpack>
+  fhirpack pull <preset> [--offline] [--with-editions sct-us,loinc,rxnorm] [--cache DIR | --out <file.fhirpack>]
   fhirpack verify <preset|roots|zip|dir> [--range] [--tamper-test]
 
-Options: --engine <path> (or FHIR_WASM_PATH), --clock <epoch-seconds>
+Options: --cache DIR (alias --catalog-dir) for a trusted shared folder. Use --trust-store to override its trust pins.
+         --engine <path> (or FHIR_WASM_PATH), --clock <epoch-seconds>
 
 Examples (--example):
   ${Object.keys(EXAMPLES).join(', ')}
@@ -106,13 +106,16 @@ async function main() {
   const clockEpoch = flags.clock === undefined ? undefined : Number(flags.clock);
   if (clockEpoch !== undefined && (flags.clock === true || !Number.isSafeInteger(clockEpoch) || clockEpoch < 0))
     throw new Error('--clock requires nonnegative integer epoch seconds');
+  const sharedDir = flags.cache || flags['catalog-dir'];
+  if (sharedDir && typeof sharedDir !== 'string') throw Error('Specify a folder for --cache or --catalog-dir');
   const common = {
+    sharedDir,
     release: flags.release,
     captureCase: Boolean(flags['save-case']),
     clockEpoch,
     gcsBase: flags['gcs-base'] || process.env.FHIRPACK_GCS_BASE || DEFAULT_GCS_BASE,
     localCatalogDir:
-      flags['catalog-dir'] || (fs.existsSync(DEFAULT_LOCAL_CATALOG) ? DEFAULT_LOCAL_CATALOG : null),
+      sharedDir || undefined,
     cacheDir: flags['cache-dir'] || '.fhirpack/cache',
     trustStorePath: flags['trust-store'] || undefined,
     enginePath: flags.engine || undefined,
@@ -141,7 +144,7 @@ async function main() {
       preset: target,
       offline: Boolean(flags.offline),
       source: flags.offline ? 'offline' : 'range',
-      editions: parseEditionsFlag(flags.editions, ['sct-us', 'loinc', 'rxnorm']),
+      editions: parseEditionsFlag(flags.editions, sharedDir && flags.offline ? [] : ['sct-us', 'loinc', 'rxnorm']),
       release: flags.release || undefined,
     });
     if (flags.json) {
@@ -168,8 +171,8 @@ async function main() {
   if (cmd === 'pull') {
     const preset = pos[1];
     const out = flags.out;
-    if (!preset || !out) {
-      throw new Error('Usage: fhirpack pull <preset> [--offline] [--with-editions ...] --out <file.fhirpack>');
+    if (!preset || (!out && !sharedDir)) {
+      throw new Error('Usage: fhirpack pull <preset> [--offline] [--with-editions ...] [--cache DIR | --out <file.fhirpack>]');
     }
     const rep = await pullPack({
       ...common,
@@ -191,7 +194,7 @@ async function main() {
       ...common,
       target,
       offline: Boolean(flags.offline),
-      editions: parseEditionsFlag(flags.editions, ['sct-us', 'loinc', 'rxnorm']),
+      editions: parseEditionsFlag(flags.editions, sharedDir && flags.offline ? [] : ['sct-us', 'loinc', 'rxnorm']),
       tamperTest: Boolean(flags['tamper-test']),
     });
     console.log(JSON.stringify(rep, null, 2));
@@ -279,7 +282,7 @@ async function main() {
 
     const editions = parseEditionsFlag(
       flags.editions,
-      isLocalPath ? undefined : ['sct-us', 'loinc', 'rxnorm']
+      isLocalPath || (sharedDir && flags.offline) ? [] : ['sct-us', 'loinc', 'rxnorm']
     );
 
     const pack = await openPack({

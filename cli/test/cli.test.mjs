@@ -7,9 +7,11 @@ import { tmpdir } from 'node:os';
 import { openPack, planPack, pullPack, verifyPack, replayCaseCapsule } from '../src/index.mjs';
 
 const {
-  FHIRPACK_TEST_CATALOG: localCatalogDir,
-  FHIRPACK_TEST_ENGINE: enginePath,
-  FHIRPACK_TEST_TRUST: trust,
+  FHIRPACK_TEST_CATALOG: localCatalogDir = fs.existsSync('/tmp/wave2-reg/fresh')
+    ? '/tmp/wave2-reg/fresh'
+    : undefined,
+  FHIRPACK_TEST_ENGINE: enginePath = '/tmp/wave2-reg/candidate.wasm',
+  FHIRPACK_TEST_TRUST: trust = '/tmp/wave2-reg/test-trust.json',
 } = process.env;
 test(
   'signed SQZ plan, offline ZIP, replay, invalid prefix and bad object',
@@ -59,3 +61,55 @@ test(
     await assert.rejects(verifyPack(zip), /checksum|disk I\/O|fault|VFS|database/i);
   }
 );
+
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+test('flat shared folder round trip without HTTP or a range cache', { skip: !localCatalogDir }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(tmpdir(), 'shared-sqz-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const fetch = t.mock.method(globalThis, 'fetch', () => {
+    throw Error('unexpected HTTP');
+  });
+  const preset = 'hl7.fhir.r4.core#4.0.1';
+  const result = await pullPack({
+    preset,
+    offline: true,
+    localCatalogDir,
+    sharedDir: dir,
+    enginePath,
+    trustStorePath: trust,
+    editions: [],
+  });
+  const lock = JSON.parse(fs.readFileSync(path.join(dir, 'packs', result.lockSha + '.lock.json')));
+  for (const key of lock.files) assert(fs.statSync(path.join(dir, key)).isFile());
+  const patient = { resourceType: 'Patient', gender: 'female' };
+  const p = await openPack({ preset, offline: true, sharedDir: dir, editions: [] });
+  try {
+    assert(p.validate(patient).valid);
+    assert.equal(p.stats().http206Count, 0);
+  } finally {
+    await p.close();
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+  const input = path.join(dir, 'patient.json');
+  fs.writeFileSync(input, JSON.stringify(patient));
+  for (const flag of ['--cache', '--catalog-dir']) {
+    const out = execFileSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL('../bin/fhirpack.mjs', import.meta.url)),
+        'validate',
+        flag,
+        dir,
+        '--offline',
+        preset,
+        '--input',
+        input,
+      ],
+      { cwd: dir, env: { HOME: dir, PATH: process.env.PATH }, stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+    assert.equal(JSON.parse(out).resourceType, 'OperationOutcome');
+  }
+  assert(!fs.existsSync(path.join(dir, 'meta')));
+  assert(!fs.existsSync(path.join(dir, '.fhirpack')));
+});

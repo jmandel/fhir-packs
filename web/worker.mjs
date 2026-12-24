@@ -1,9 +1,10 @@
-// Dedicated module worker. Each attempted mount gets a private instance of the
-// same compiled module. Paged engines explicitly allow proof delivery during read_at.
-const DEFAULT_BASE = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname)
-  ? self.location.origin + "/catalog-v2"
-  : "https://packs.fhir.me";
-const ENGINE = "1768bf9583e7a604bb7ed82c6cbcca161538a04e779a342b5fd77d6299715e2c";
+import { openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq19";
+import {
+  base as DEFAULT_BASE,
+  engineSha as releaseEngine,
+  snapshotSha as SNAPSHOT,
+} from "./config.js?v=pq19";
+import { sha256 } from "./sha256.mjs?v=pq19";
 const PINNED_COMPOSERS = new Map([
   [
     "7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8",
@@ -16,12 +17,7 @@ const PINNED_LEAF_SIGNERS = new Map([
     "1328f58fad0f670d55d30fdf1780e9519ee89aa77304b95ad613f6be0fc25da4",
   ],
 ]);
-// Keep post-quantum hybrid production sequence and signatures independent of prior releases.
-const META_CACHE = "fhir-packs-meta-pq1";
-const savedEngine = (p) => p.files.find((f) => f.key === "engine")?.sha;
-const compatiblePack = (p) => p.production === true && !!p.snapshotSha && savedEngine(p) === ENGINE;
-const MAX_BLOCK = 131072,
-  enc = new TextEncoder(),
+const enc = new TextEncoder(),
   dec = new TextDecoder("utf-8", { fatal: true });
 const now = () => performance.now(),
   parse = (b) => JSON.parse(dec.decode(b)),
@@ -36,7 +32,6 @@ function requireOk(ok, message, code = "VERIFY") {
 let env,
   active,
   generation = 0,
-  serial = 0,
   req,
   start,
   lastProgress = -Infinity,
@@ -75,249 +70,32 @@ async function pool(tasks, fn) {
   );
   if (failed) throw failed;
 }
-// Data slots and the compact directory are separate so opening a 1 GiB
-// cache only reads its directory. Rust authenticates every reused block.
-const MiB = 1 << 20,
-  SLOT = 32768,
-  ROW = 96,
-  RAM_LIMIT = 16 * MiB;
-const hot = new Map(),
-  index = new Map(),
-  free = new Set();
-let disk,
-  directory,
-  metadata,
-  stamp = 0,
-  slots = 0,
-  hotBytes = 0;
-let cacheLimit = RAM_LIMIT,
-  preference = 0;
-function closeDisk() {
-  for (const handle of [disk, directory]) {
-    try {
-      handle?.close();
-    } catch {}
-  }
-  disk = directory = null;
-  index.clear();
-  free.clear();
-  slots = stamp = 0;
-  cacheLimit = RAM_LIMIT;
-}
-function cacheBytes() {
-  return disk ? disk.getSize() + directory.getSize() : hotBytes;
-}
-function writeAt(handle, bytes, at) {
-  if (handle.write(bytes, { at }) !== bytes.length) throw Error("Short cache write");
-}
-// One row per slot. A legacy block owns up to four slots and is always
-// promoted or evicted as one entry, even if its slots are noncontiguous.
-function writeRow(entry, part) {
-  const row = new Uint8Array(ROW);
-  const view = new DataView(row.buffer);
-  view.setFloat64(0, entry.stamp);
-  view.setUint32(8, entry.length);
-  row[12] = part;
-  row.set(enc.encode(entry.key), 16);
-  writeAt(directory, row, entry.ids[part] * ROW);
-}
-function touch(entry) {
-  index.delete(entry.key);
-  index.set(entry.key, entry);
-  entry.stamp = ++stamp;
-  writeRow(entry, 0);
-}
-function evict() {
-  const oldest = index.values().next().value;
-  index.delete(oldest.key);
-  for (const id of oldest.ids) {
-    writeAt(directory, new Uint8Array(ROW), id * ROW);
-    free.add(id);
-  }
-}
-function readSlot(id, bytes) {
-  if (disk.read(bytes, { at: id * SLOT }) !== bytes.length) throw Error("Short cache read");
-}
-function resizeCache() {
-  const capacity = Math.floor(cacheLimit / (SLOT + ROW));
-  while (slots - free.size > capacity) evict();
-  if (slots <= capacity && !free.size) return;
-  // On an explicit shrink, move only surviving slots above the new end.
-  const end = slots - free.size;
-  const holes = [...free].filter((i) => i < end);
-  for (const entry of index.values()) {
-    entry.ids.forEach((id, part) => {
-      if (id < end) return;
-      const b = new Uint8Array(Math.min(SLOT, entry.length - part * SLOT));
-      readSlot(id, b);
-      entry.ids[part] = holes.pop();
-      writeAt(disk, b, entry.ids[part] * SLOT);
-      writeRow(entry, part);
-    });
-  }
-  disk.truncate(end * SLOT);
-  directory.truncate(end * ROW);
-  slots = end;
-  free.clear();
-}
-function restoreCache() {
-  slots = Math.floor(directory.getSize() / ROW);
-  if (slots > 32768 || disk.getSize() > 1024 * MiB) return invalidate();
-  const rows = new Uint8Array(slots * ROW);
-  if (slots && directory.read(rows, { at: 0 }) !== rows.length) return invalidate();
-  const view = new DataView(rows.buffer),
-    pending = new Map();
-  const size = disk.getSize();
-  for (let i = 0; i < slots; i++) {
-    free.add(i);
-    const pos = i * ROW,
-      age = view.getFloat64(pos),
-      length = view.getUint32(pos + 8);
-    const part = rows[pos + 12];
-    if (
-      !Number.isSafeInteger(age) ||
-      age <= 0 ||
-      !length ||
-      length > MAX_BLOCK ||
-      part * SLOT >= length ||
-      i * SLOT + Math.min(SLOT, length - part * SLOT) > size
-    )
-      continue;
-    const key = dec.decode(rows.subarray(pos + 16, pos + ROW)).replace(/\0+$/, "");
-    if (!/^[a-f0-9]{64}:[ps]:\d+$/.test(key)) continue;
-    const entry = pending.get(key) || { key, length, ids: [], stamp: 0 };
-    if (entry.length !== length) continue;
-    if (!part) entry.stamp = age;
-    entry.ids[part] = i;
-    pending.set(key, entry);
-  }
-  for (const entry of [...pending.values()].sort((a, b) => a.stamp - b.stamp)) {
-    if (!entry.stamp || entry.ids.filter(Number.isInteger).length !== Math.ceil(entry.length / SLOT))
-      continue;
-    index.set(entry.key, entry);
-    stamp = entry.stamp;
-    for (const id of entry.ids) free.delete(id);
-  }
-}
-async function cacheInit(requested = req.cacheLimitBytes) {
-  if (!metadata) {
-    try {
-      metadata = await caches.open(META_CACHE);
-    } catch {}
-  }
-  if (requested !== undefined) {
-    requireOk([0, 128, 256, 512, 1024].includes(requested / MiB), "Unsupported cache limit");
-    preference = requested;
-  }
-  if (disk && requested === undefined) return;
-  try {
-    if (!disk) {
-      const root = await navigator.storage.getDirectory();
-      disk = await (await root.getFileHandle("fhir-blocks-v3", { create: true })).createSyncAccessHandle();
-      directory = await (
-        await root.getFileHandle("fhir-blocks-v3.idx", { create: true })
-      ).createSyncAccessHandle();
-      await root.removeEntry("fhir-blocks-v2").catch(() => {});
-      try {
-        restoreCache();
-      } catch {
-        invalidate();
-      }
-    }
-    const estimate = await navigator.storage.estimate().catch(() => null);
-    const available =
-      estimate?.quota != null && estimate?.usage != null
-        ? Math.max(0, estimate.quota - estimate.usage) + cacheBytes()
-        : 640 * MiB;
-    const auto = Math.min(
-      512 * MiB,
-      Math.max(available >= 64 * MiB ? 64 * MiB : 0, Math.floor(available / 10))
-    );
-    cacheLimit = Math.min(available, preference || auto);
-    if (cacheLimit < RAM_LIMIT) {
-      invalidate();
-      closeDisk();
-      return;
-    }
-    resizeCache();
-  } catch {
-    closeDisk();
-  }
-}
+let store, metadata, run, saving, local;
+let ENGINE = releaseEngine,
+  enginePath = "engine/" + ENGINE + "/fhir-validator.wasm";
+const jsonBytes = (value) => enc.encode(JSON.stringify(value));
+const sum = (rows) => rows.reduce((a, b) => a + b.totalBytes, 0);
+const cache = new Map();
+let cacheBytes = 0;
+const cacheLimit = 16 * 1024 * 1024;
 function remember(key, b) {
-  hotBytes += b.length - (hot.get(key)?.length || 0);
-  hot.delete(key);
-  hot.set(key, b);
-  while (hotBytes > RAM_LIMIT) {
-    const first = hot.keys().next().value;
-    hotBytes -= hot.get(first).length;
-    hot.delete(first);
+  if (cache.has(key) || b.length > cacheLimit) return;
+  while (cacheBytes + b.length > cacheLimit) {
+    const first = cache.keys().next().value;
+    cacheBytes -= cache.get(first).length;
+    cache.delete(first);
   }
-  if (!disk) return;
-  try {
-    if (index.has(key)) return touch(index.get(key));
-    const count = Math.ceil(b.length / SLOT);
-    while ((slots - free.size + count) * (SLOT + ROW) > cacheLimit) evict();
-    const entry = { key, length: b.length, ids: [], stamp: ++stamp };
-    for (let part = 0; part < count; part++) {
-      const id = free.size ? free.values().next().value : slots++;
-      free.delete(id);
-      entry.ids.push(id);
-      writeAt(disk, b.subarray(part * SLOT, (part + 1) * SLOT), id * SLOT);
-      writeRow(entry, part);
-    }
-    index.set(key, entry);
-  } catch {
-    closeDisk();
-  }
+  cache.set(key, b);
+  cacheBytes += b.length;
 }
-const blockKey = (h, i) => h.fileSha + (h.chunk === SLOT ? ":p:" : ":s:") + i;
-function cached(h, i) {
-  const length = Math.min(h.chunk, h.signedBytes - i * h.chunk);
-  if (h.local) {
-    const b = new Uint8Array(length);
-    requireOk(h.local.read(b, { at: i * h.chunk }) === length, "Saved file truncated", "SAVED_IO");
-    h.diskHits++;
-    return cacheHit(h, i, b);
-  }
-  const key = blockKey(h, i);
-  let b = hot.get(key);
-  if (b) h.memHits++;
-  else {
-    const entry = index.get(key);
-    if (!entry || entry.length !== length) return;
-    try {
-      b = new Uint8Array(length);
-      entry.ids.forEach((id, part) => readSlot(id, b.subarray(part * SLOT, (part + 1) * SLOT)));
-      h.diskHits++;
-    } catch {
-      closeDisk();
-      return;
-    }
-  }
-  remember(key, b);
-  return cacheHit(h, i, b);
+function networkFetch(...args) {
+  requireOk(!run.offline, "Offline network access blocked");
+  run.networkCalls++;
+  return fetch(...args);
 }
-function invalidate() {
-  hot.clear();
-  index.clear();
-  free.clear();
-  warmSets.clear();
-  hotBytes = slots = stamp = 0;
-  try {
-    directory?.truncate(0);
-    disk?.truncate(0);
-  } catch {
-    closeDisk();
-  }
-}
-let run, saving, savedDir;
-function cacheHit(h, i, b) {
-  const key = blockKey(h, i);
-  if (!run.touched.has(key)) {
-    run.fromCacheBytes += b.length;
-    run.touched.add(key);
-  }
+async function savedBytes(saved, key) {
+  const b = await (saved.caseData?.get(key) ?? store.readBytes(key));
+  requireOk(b, "Missing offline file: " + key, "OFFLINE_MISS");
   return b;
 }
 async function bytes(url, offline = false, mutable = false, engine, cacheKey = url) {
@@ -373,6 +151,22 @@ async function bytes(url, offline = false, mutable = false, engine, cacheKey = u
 }
 const HEAD = "releases/v1/registry.json";
 const TRUST = "releases/v1/trust.json";
+// The staged signer set is never trusted by the production host.
+function useStagedPins() {
+  if (
+    DEFAULT_BASE.startsWith(location.origin + "/") &&
+    ENGINE === "8bdabdd82f71906f9d3cf84f78fd98c86082ed7837e99275ab9f4bbe4a566609"
+  ) {
+    PINNED_COMPOSERS.set(
+      "725689659ce70364390368d76056b94512b04f075890c493ebfe158c71d60411",
+      "ff6cb8c4eb6328380aba559f720b40c69ffdef9e9718f1a136ec1d833fcdf3eb"
+    );
+    PINNED_LEAF_SIGNERS.set(
+      "171f8a51b1e5e0a501f8243cef228860ad11d3f5fb49d56e951f5442657a6a4d",
+      "7613bc964c6e316aaaf76a3423894d39f9cc2d21bd3726785c4da39e6155a076"
+    );
+  }
+}
 function checkTrust(raw) {
   const keys = parse(raw);
   const revoked = new Set(keys.revokedKeyIds ?? []);
@@ -427,7 +221,7 @@ async function readRegistry(w, saved, pin) {
   // Only an explicitly pinned replay may proceed without a published head.
   // Never retry a failed verification in archival mode.
   let head;
-  if (!saved || saved.files.some((f) => f.key === HEAD)) {
+  if (!saved || saved.caseData || saved.files.some((f) => f.key === HEAD)) {
     try {
       head = await get(HEAD);
     } catch (error) {
@@ -475,56 +269,43 @@ async function readRegistry(w, saved, pin) {
   };
 }
 async function init(m) {
-  const base = new URL(m.baseUrl || m.gcsBase || DEFAULT_BASE, self.location.href).href.replace(/\/$/, "");
-  await cacheInit();
-  try {
-    savedDir = await (
-      await navigator.storage.getDirectory()
-    ).getDirectoryHandle("fhir-saved-v2", { create: true });
-  } catch {}
-  const localOnly = m.privacyMode === "disconnected" || !navigator.onLine;
   let saved = m.savedPackId
-    ? await savedRecord(m.savedPackId)
-    : localOnly
-    ? (await registry()).find(compatiblePack)
+    ? await record(m.savedPackId)
+    : !navigator.onLine || m.localOnly
+    ? (await records())[0]
     : null;
-  if (!saved && localOnly && savedDir) {
-    const item = (await cases()).find(r=>r.engineSha===ENGINE && (!m.snapshotSha || m.snapshotSha===r.snapshotSha));
-    if(item){
-      const c=await readCase(item.capsuleId);
-      const b=new Uint8Array(await (await (await savedDir.getFileHandle("case-"+ENGINE)).getFile()).arrayBuffer());
-      c.data.set("engine",b);
-      saved={...c,production:true,files:[...c.data.keys()].map(key=>({key,sha:key==="engine"?ENGINE:undefined}))};
+  if (!saved && m.localOnly && local) {
+    const row = (await cases({ type: "listCapsules" })).capsules[0];
+    if (row) {
+      saved = await caseRecord(row.capsuleId);
+      saved.caseData.set(enginePath, await local.readBytes(enginePath));
     }
   }
-  requireOk(!localOnly || saved,"No offline validator saved","OFFLINE_MISS");
-  requireOk(!saved || compatiblePack(saved), "Save this setup again with the production validator.");
-  const engineSha = saved ? savedEngine(saved) : m.engineSha || ENGINE;
-  requireOk(
-    engineSha === ENGINE && (!m.engineSha || m.engineSha === engineSha),
-    "This engine version is unavailable."
-  );
-  const engine = { wireBytes: 0, encoding: "identity", cached: !!saved };
-  const engineUrl = m.engineUrl || base + "/engine/" + engineSha + "/fhir-validator.wasm";
-  const wasm = saved ? await savedBytes(saved, "engine") : await bytes(engineUrl, false, false, engine);
+  requireOk(saved || (!m.localOnly && navigator.onLine), "No saved pack found.");
+  run.offline = !!saved;
+  const base =
+    DEFAULT_BASE.startsWith(location.origin + "/") && m.baseUrl?.startsWith(location.origin + "/")
+      ? m.baseUrl
+      : DEFAULT_BASE;
+  metadata = await caches.open("fhir-packs-meta-pq19").catch(() => null);
+  const engine = { wireBytes: 0, encoding: "identity", cached: true };
+  const wasm = saved
+    ? await savedBytes(saved, enginePath)
+    : (await store?.readBytes(enginePath)) ??
+      (await bytes(base + "/" + enginePath, false, false, Object.assign(engine, { cached: false })));
+  requireOk(!m.engineSha || m.engineSha === ENGINE, "This validator version is unavailable.");
+  const engineSha = ENGINE;
   progress("engineStart");
   requireOk((await sha(wasm)) === engineSha, "Engine SHA-256 mismatch");
   const t = now(),
     module = await WebAssembly.compile(wasm),
     compileMs = now() - t;
-  let syncXhrSupported = false;
-  try {
-    const x = new XMLHttpRequest();
-    x.open("GET", engineUrl, false);
-    x.responseType = "arraybuffer";
-    syncXhrSupported = true;
-  } catch {}
   dispose(active);
   active = null;
   engine.decodedBytes = wasm.length;
-  resumeMount = null;
-  env = { module, wasm, engine, engineSha, base, syncXhrSupported };
-  const release = await readRegistry(instance(), saved, m.snapshotSha);
+  env = { module, wasm, engine, engineSha, base };
+  const syncXhrSupported = typeof XMLHttpRequest !== "undefined";
+  const release = await readRegistry(instance(), saved, saved?.snapshotSha || m.snapshotSha || SNAPSHOT);
   env.release = release;
   return {
     type: "ready",
@@ -544,311 +325,8 @@ async function init(m) {
     syncXhrSupported,
   };
 }
-// Reserve *before* starting I/O. Concurrent prefetch lanes, proof pages and
-// synchronous misses all spend from the same per-operation allowance.
-const DEFAULT_BUDGET = 16 * MiB;
-function checkBudget(bytes, breakdown, residual = true) {
-  if (req.budgetConfirmed === true || run.reserved + bytes <= (req.budgetWarnBytes ?? DEFAULT_BUDGET)) return;
-  const reason = "More data is needed to finish this check.";
-  throw Object.assign(Error(reason), {
-    warning: {
-      type: "budgetConfirm",
-      reason,
-      breakdown,
-      plannedBytes: bytes,
-      residual,
-    },
-  });
-}
-function reserve(h, bytes) {
-  checkBudget(bytes, [{ label: h.label, bytes }]);
-  run.reserved += bytes;
-}
-
-// A proof page authenticates 128 consecutive block hashes. Offline saves
-// and portable archives always carry the full tree for disconnected use.
-const GROUP = 128,
-  PAGE = 4096,
-  TREE_HEADER = 48;
-const proofPages = new Map();
-const inFlight = new Map();
-const noTop = new Set();
-const treeHeaders = new Map();
-// Some publishers serve a 48-byte prefix. The current flat-tree encoder
-// emits exactly 32 bytes per leaf. Only these two lengths are supported.
-async function treeHeader(h) {
-  if (!treeHeaders.has(h.proofScope)) {
-    const probe = networkFetch(h.proofUrl, { method: "HEAD", credentials: "omit", redirect: "error" })
-      .then((r) => {
-        const length = r.headers.get("Content-Length");
-        if (r.status === 405 || r.status === 501 || (r.ok && !length)) return TREE_HEADER;
-        const prefix = Number(length) - h.totalBlocks * 32;
-        requireOk(r.ok && (prefix === 0 || prefix === TREE_HEADER), "Unexpected proof file length");
-        return prefix;
-      })
-      .catch((e) => {
-        treeHeaders.delete(h.proofScope);
-        throw e;
-      });
-    treeHeaders.set(h.proofScope, probe);
-  }
-  return treeHeaders.get(h.proofScope);
-}
-function pageKey(h, group) {
-  return h.proofScope + h.fileSha + ":b3p:" + group;
-}
-function pageRange(h, group) {
-  const length = h.header + h.totalBlocks * 32;
-  const start = h.header + group * PAGE;
-  const stop = Math.min(start + PAGE, length) - 1;
-  const size = stop - start + 1;
-  requireOk(size > 0 && !h.offline, "Invalid proof page request");
-  reserve(h, size);
-  return {
-    size,
-    range: "bytes=" + start + "-" + stop,
-    content: "bytes " + start + "-" + stop + "/" + length,
-  };
-}
-function validPage(response, request, get) {
-  return (
-    response.status === 206 &&
-    get("Content-Range") === request.content &&
-    (!get("Content-Encoding") || get("Content-Encoding") === "identity")
-  );
-}
-function provide(world, h, group, data, request) {
-  const key = pageKey(h, group);
-  if (world.pages.has(key)) return;
-  if (request) {
-    requireOk(data.length === request.size, "Truncated proof page");
-    run.downloadedBytes += data.length;
-    run.proofBytes += data.length;
-  }
-  try {
-    world.call("provide_b3page", h.handle, group, data);
-  } catch (error) {
-    proofPages.delete(key);
-    metadata?.delete(key).catch(() => {});
-    throw error;
-  }
-  world.pages.add(key);
-  proofPages.set(key, data);
-  h.b3treeBytes += data.length;
-  if (request && metadata) run.writes.push(metadata.put(key, new Response(data)).catch(() => {}));
-}
-// Restore only the pages already stored for these signed files. The Cache
-// API is asynchronous and cannot be consulted inside a SQLite read.
-async function restorePages(world, h) {
-  if (!metadata) return;
-  world.pageIndex ??= metadata
-    .keys()
-    .then((keys) => keys.map((k) => k.url))
-    .catch(() => []);
-  const prefix = pageKey(h, "");
-  for (const key of await world.pageIndex) {
-    if (!key.startsWith(prefix) || proofPages.has(key)) continue;
-    const group = Number(key.slice(prefix.length));
-    if (!Number.isInteger(group) || group < 0 || group * GROUP >= h.totalBlocks) continue;
-    const hit = await metadata.match(key).catch(() => null);
-    if (hit) provide(world, h, group, new Uint8Array(await hit.arrayBuffer()));
-  }
-}
-async function ensurePage(world, h, group) {
-  const key = pageKey(h, group);
-  if (world.pages.has(key)) return;
-  if (proofPages.has(key)) return provide(world, h, group, proofPages.get(key));
-  if (inFlight.has(key)) return inFlight.get(key);
-  const load = async () => {
-    const request = pageRange(h, group);
-    const response = await networkFetch(h.proofUrl, {
-      signal: run.signal,
-      headers: { Range: request.range },
-      credentials: "omit",
-      redirect: "error",
-    });
-    if (!validPage(response, request, (k) => response.headers.get(k))) {
-      await response.body?.cancel();
-      throw Error("Invalid range for proof page " + group);
-    }
-    provide(world, h, group, new Uint8Array(await response.arrayBuffer()), request);
-  };
-  const task = load();
-  inFlight.set(key, task);
-  try {
-    await task;
-  } finally {
-    inFlight.delete(key);
-  }
-}
-// Count only time blocked inside synchronous data and proof requests.
-function countNetwork(){
-  requireOk(!["offlineSelfTest","importCaseCapsule","saveCaseCapsule"].includes(req.type)&&req.privacyMode!=="disconnected","Disconnected network access blocked","OFFLINE_MISS");
-  run.networkCalls++;
-}
-function networkFetch(...args){countNetwork();return fetch(...args)}
-function sendRange(x) {
-  countNetwork();
-  if (run.networkMs == null) return x.send();
-  const started = now();
-  try {
-    x.send();
-  } finally {
-    run.networkMs += now() - started;
-  }
-}
-function syncPage(world, h, group) {
-  const key = pageKey(h, group);
-  if (world.pages.has(key)) return;
-  if (h.capsule) return provide(world,h,group,required(h.capsule,proofKey(h,group)));
-  if (proofPages.has(key)) return provide(world, h, group, proofPages.get(key));
-  requireOk(!world.noRanges, "private-fallback-blocked: missing proof", "UNCOVERED");
-  requireOk(env.syncXhrSupported, "Synchronous worker XHR unavailable", "NO_SYNC_XHR");
-  const request = pageRange(h, group);
-  const x = new XMLHttpRequest();
-  x.open("GET", h.proofUrl, false);
-  x.responseType = "arraybuffer";
-  x.setRequestHeader("Range", request.range);
-  sendRange(x);
-  requireOk(
-    validPage(x, request, (k) => x.getResponseHeader(k)),
-    "Invalid proof page range",
-    "RANGE"
-  );
-  provide(world, h, group, new Uint8Array(x.response), request);
-}
-async function loadTree(world, h, get, saved) {
-  const stem = "merkle/" + h.fileSha;
-  const verStem = stem + "." + h.chunk;
-  const top = verStem + ".b3top";
-  const flat = verStem + ".b3tree";
-  const legacyFlat = stem + ".b3tree";
-  const online = !saved && (["mount", "compose"].includes(req.type) || run.restoring);
-  if (
-    (h.capsule ? h.capsule.data.has(top) : online && !noTop.has(env.base + top)) &&
-    h.totalBlocks > 512 &&
-    typeof world.w.wasm_set_b3top === "function" &&
-    typeof world.w.wasm_provide_b3page === "function"
-  ) {
-    try {
-      h.tree = await get(top, h);
-      h.proofUrl = env.base + "/" + flat;
-      h.proofScope = h.proofUrl + "/" + h.chunk + "/" + h.desc.merkle.root + "/";
-      h.header = 0; // geometry-scoped .<chunk>.b3tree is always headerless (leafCount * 32 B)
-    } catch (e) {
-      if (e.code !== "HTTP" || !e.message.startsWith("HTTP 404 ")) throw e;
-      noTop.add(env.base + top);
-    }
-  }
-  if (!h.tree) {
-    try {
-      h.tree = await get(flat, h);
-    } catch (e) {
-      if (saved || (e.code === "HTTP" && e.message.startsWith("HTTP 404 "))) {
-        h.tree = await get(legacyFlat, h);
-      } else {
-        throw e;
-      }
-    }
-  }
-  h.b3treeBytes = h.tree.length;
-  bind(world, h);
-  if (h.proofUrl && !h.capsule) {
-    if (h.header == null) h.header = await treeHeader(h);
-    await restorePages(world, h);
-  }
-}
-
-function checkRange(h, first, last, status, header, b) {
-  const end = Math.min((last + 1) * h.chunk, h.signedBytes) - 1;
-  requireOk(
-    status === 206 &&
-      header("Content-Range") === "bytes " + first * h.chunk + "-" + end + "/" + h.signedBytes &&
-      (!header("Content-Encoding") || header("Content-Encoding") === "identity") &&
-      b.length === end - first * h.chunk + 1,
-    "Invalid 206 for " + h.label + " block " + first,
-    "RANGE"
-  );
-  run.downloadedBytes += b.length;
-  if (h.format === "tx-terminology/1") run.terminologyBytes += b.length;
-  else run.guideBytes += b.length;
-  for (let i = first; i <= last; i++) run.touched.add(blockKey(h, i));
-  h.http206Count++;
-  h.wireBytes += b.length;
-  return b;
-}
-async function range(h, i, j = i) {
-  reserve(h, Math.min((j + 1) * h.chunk, h.signedBytes) - i * h.chunk);
-  const r = await networkFetch(h.url, {
-    signal: run.signal,
-    headers: { Range: "bytes=" + i * h.chunk + "-" + (Math.min((j + 1) * h.chunk, h.signedBytes) - 1) },
-    credentials: "omit",
-    redirect: "error",
-  });
-  if (r.status !== 206) {
-    await r.body?.cancel();
-    throw Error("Expected 206 for " + h.label + ", received " + r.status);
-  }
-  return checkRange(h, i, j, r.status, (k) => r.headers.get(k), new Uint8Array(await r.arrayBuffer()));
-}
-// Sequential SQLite scans otherwise cost a round trip per block. Grow only
-// after adjacent misses, never across a proof boundary or an existing hit.
-function scanEnd(state, i, chunk, size, present, allowance = Infinity) {
-  const adjacent = state.end + 1 === i;
-  state.width = adjacent ? Math.min(524288 / chunk, state.width * 4) : 1;
-  const stop = Math.min(
-    i + state.width,
-    Math.ceil(size / chunk),
-    (Math.floor(i / GROUP) + 1) * GROUP,
-    i + Math.max(1, Math.floor(allowance / chunk))
-  );
-  let last = i;
-  while (last + 1 < stop && !present(last + 1)) last++;
-  state.end = last;
-  return last;
-}
-function syncRange(world, h, i) {
-  requireOk(!h.offline, "Uncached " + h.label + " block " + i, "OFFLINE_MISS");
-  requireOk(env.syncXhrSupported, "Synchronous worker XHR unavailable", "NO_SYNC_XHR");
-  const available = req.budgetConfirmed ? Infinity : (req.budgetWarnBytes ?? DEFAULT_BUDGET) - run.reserved;
-  const j = scanEnd(
-    (h.scan ??= {}),
-    i,
-    h.chunk,
-    h.signedBytes,
-    (k) => hot.has(blockKey(h, k)) || index.has(blockKey(h, k)),
-    available
-  );
-  reserve(h, Math.min((j + 1) * h.chunk, h.signedBytes) - i * h.chunk);
-  const x = new XMLHttpRequest();
-  x.open("GET", h.url, false);
-  x.responseType = "arraybuffer";
-  x.setRequestHeader(
-    "Range",
-    "bytes=" + i * h.chunk + "-" + (Math.min(h.signedBytes, (j + 1) * h.chunk) - 1)
-  );
-  sendRange(x);
-  const data = checkRange(h, i, j, x.status, (k) => x.getResponseHeader(k), new Uint8Array(x.response));
-  for (let k = i; k <= j; k++) accept(world, h, k, data.slice((k - i) * h.chunk, (k - i + 1) * h.chunk));
-  return data.subarray(0, h.chunk);
-}
-
 function instance() {
-  const world = {
-    handles: new Map(),
-    pages: new Set(),
-    stages: {
-      manifest: 0,
-      signature: 0,
-      b3tree: 0,
-      prefetch: 0,
-      sqlOpen: 0,
-      dispatch: 0,
-      hydration: 0,
-      registration: 0,
-      validate: 0,
-    },
-  };
+  const world = { handles: new Map(), stages: {} };
   const mem = (p, n) => new Uint8Array(w.memory.buffer, p, n);
   const w = new WebAssembly.Instance(env.module, {
     env: {
@@ -867,30 +345,7 @@ function instance() {
       read_at(handle, offset, p, n) {
         const h = world.handles.get(handle);
         try {
-          const i = Number(offset) / h.chunk;
-          requireOk(
-            h && Number.isSafeInteger(i) && i >= 0 && n === Math.min(h.chunk, h.signedBytes - i * h.chunk),
-            "Unaligned verified read"
-          );
-          if (world.fault) return 1;
-          // Paged engines release their tree borrow around read_at. Supply
-          // the authenticated proof before returning any bytes to SQLite.
-          if (h.proofUrl) syncPage(world, h, Math.floor(i / GROUP));
-          let b = h.capsule ? required(h.capsule, dataKey(h,i)) : cached(h, i);
-          if (!b) {
-            // A synchronous range read can block for seconds on a slow connection.
-            progress("sqlOpen", h.label, undefined, undefined, run.downloadedBytes, h.format);
-            requireOk(!world.noRanges && !h.compact, "private-fallback-blocked: missing block "+i, "UNCOVERED");
-            b = syncRange(world, h, i);
-          }
-          requireOk(b.length === n, "Truncated block");
-          const key = dataKey(h,i);
-          world.used.set(key,[h,i]);
-          run.demands?.set(key,[h,i]);
-          mem(p, n).set(b);
-          h.seen.add(i);
-
-          progress("sqlOpen", h.label, undefined, undefined, run.downloadedBytes, h.format);
+          readAt(world, h, Number(offset), mem(p, n));
           return 0;
         } catch (e) {
           world.fault ??= e;
@@ -921,13 +376,8 @@ function instance() {
         throw world.fault || e;
       }
       if (world.fault) throw world.fault;
-      if (name === "set_b3top" || name === "provide_b3page") {
-        requireOk(rc === 1, "Proof verification failed (" + name + ")");
-        return;
-      }
-      if (rc >= 0 && (name === "verify_block" || name === "download_block")) return rc;
       const raw = dec.decode(mem(w.wasm_last_result_ptr(), w.wasm_last_result_len()));
-      const m1 = /^(verify_registry_|compose_|compact_mount|init_local_composed)/.test(name);
+      const m1 = /^(verify_registry_|compose_|bind_sqz|init_local_composed)/.test(name);
       if (m1 && rc !== 1) throw Error(JSON.parse(raw).error || name + " failed");
       requireOk(rc === (m1 ? 1 : 0), raw || name + " failed", name.toUpperCase());
       return JSON.parse(raw);
@@ -936,25 +386,6 @@ function instance() {
     }
   };
   return world;
-}
-const wire = (w) => Array.from(w.handles.values()).reduce((n, h) => n + h.wireBytes, 0);
-function bind(world, h) {
-  const d = h.desc;
-  world.call(
-    h.proofUrl ? "set_b3top" : "set_b3tree",
-    h.handle,
-    d.fileSha,
-    BigInt(d.bytes),
-    h.chunk,
-    d.merkle.root,
-    h.tree
-  );
-  if (h.proofUrl && !h.capsule) {
-    for (let g = 0; g < Math.ceil(h.totalBlocks / GROUP); g++) {
-      const page = proofPages.get(pageKey(h, g));
-      if (page) provide(world, h, g, page);
-    }
-  }
 }
 function selection(m, registry) {
   const input = m.selection || m.request || m;
@@ -975,261 +406,206 @@ function selection(m, registry) {
     allowCI: false,
   };
 }
-function policy(m, prev = {}) {
-  const privacyMode = m.privacyMode ?? prev.privacyMode ?? "fast";
-  let compactTier =
-    m.compactTier ??
-    (privacyMode === prev.privacyMode || privacyMode === "disconnected" || prev.packId
-      ? prev.compactTier
-      : undefined) ??
-    (privacyMode === "private" ? "codes" : "none");
-  if (privacyMode === "private" && compactTier === "none" && m.allowFallback !== true) compactTier = "codes";
-  const unknowablesPolicy = m.unknowablesPolicy ?? prev.unknowablesPolicy ?? "strict";
+function dispose(world) {
+  if (!world) return;
+  for (const h of world.handles.values()) h.reader?.close();
+  world.w.wasm_unmount();
+}
+function extent(h, off, n, status, range, body) {
   requireOk(
-    ["fast", "private", "disconnected"].includes(privacyMode) &&
-      ["none", "codes", "displays"].includes(compactTier) &&
-      ["strict", "warn-display"].includes(unknowablesPolicy),
-    "Invalid validation policy"
+    status === 206 &&
+      range === "bytes " + off + "-" + (off + n - 1) + "/" + h.signedBytes &&
+      body?.byteLength === n,
+    "Invalid byte range for " + h.label
   );
-  return { privacyMode, compactTier, unknowablesPolicy };
+  h.http206Count++;
+  h.wireBytes += n;
+  run.downloadedBytes += n;
+  run[h.format === "tx-terminology/1" ? "terminologyBytes" : "guideBytes"] += n;
+  return new Uint8Array(body);
 }
-async function stageCompact(world, h, get, trust, row) {
-  const prefix = "compact/" + h.fileSha + "/";
-  const meta = row?.compact;
-  requireOk(
-    meta && digest.test(meta.codesSha),
-    "private-fallback-blocked: no signed compact projection for " + h.label,
-    "UNCOVERED"
-  );
-  const displays = world.policy.compactTier === "displays";
-  requireOk(!displays || digest.test(meta.displaysSha), "compact-display-unchecked", "UNCOVERED");
-  const [desc, sig, codes, sidecar] = await Promise.all([
-    get(prefix + "descriptor.json"),
-    get(prefix + "descriptor.json.sig"),
-    get(prefix + meta.codesSha),
-    displays ? get(prefix + meta.displaysSha) : new Uint8Array(),
-  ]);
-  world.call("compact_mount", desc, sig, codes, sidecar, trust, world.policy.unknowablesPolicy);
-  h.compact = true;
+const rangeHeader = (off, n) => "bytes=" + off + "-" + (off + n - 1);
+function readAt(world, h, off, dst) {
+  const n = dst.length;
+  requireOk(h && Number.isSafeInteger(off) && off >= 0 && off + n <= h.signedBytes, "Invalid file range");
+  const key = h.path + "/" + off + "-" + n;
+  let data = world.caseData?.get(key);
+  const frame = off >= h.frames;
+  if (!data && !world.saved && !h.local) {
+    data = cache.get(key);
+    if (!data && h.window && off >= h.window.at && off + n <= h.window.end)
+      data = h.window.b.subarray(off - h.window.at, off - h.window.at + n);
+  }
+  if (data) {
+    requireOk(data.length === n, "Invalid cached range");
+    dst.set(data);
+    h.memHits++;
+    run.fromCacheBytes += n;
+  } else if (h.local) {
+    if (!off && h.prefix?.length === n) {
+      dst.set(h.prefix);
+      h.prefix = null;
+    } else if (h.reader) h.reader.readAt(dst, off);
+    else {
+      const slice = h.sync.readAsArrayBuffer(h.file.slice(off, off + n));
+      requireOk(slice.byteLength === n, "Incomplete local read");
+      dst.set(new Uint8Array(slice));
+    }
+    h.diskHits++;
+    run.fromCacheBytes += n;
+  } else {
+    requireOk(!world.saved && !run.offline, "Missing saved data for " + h.label);
+    const x = new XMLHttpRequest();
+    x.open("GET", h.url, false);
+    x.responseType = "arraybuffer";
+    const length = n + (frame && off === h.next ? Math.min(98304, h.signedBytes - off - n) : 0);
+    x.setRequestHeader("Range", rangeHeader(off, length));
+    run.networkCalls++;
+    const t = now();
+    try {
+      x.send();
+    } finally {
+      run.networkMs += now() - t;
+    }
+    const b = extent(h, off, length, x.status, x.getResponseHeader("Content-Range"), x.response);
+    if (length > n) h.window = { at: off, end: off + length, b };
+    dst.set(b.subarray(0, n));
+    remember(key, dst.slice());
+  }
+  // The SQZ header stores the first compressed frame offset at byte 40.
+  // Only coalesce adjacent frames. Directory and fingerprint reads stay exact.
+  if (!off) h.frames = Number(new DataView(dst.buffer, dst.byteOffset, n).getBigUint64(40, true));
+  if (frame) h.next = off + n;
+  if (world.capture && !world.capture.has(key)) world.capture.set(key, dst.slice());
+  if (world.corrupt && !off && !world.changed) {
+    world.changed = true;
+    dst[0] ^= 1;
+  }
+  h.seen.set(off, n);
+  progress("sqlOpen", h.label, undefined, undefined, run.downloadedBytes, h.format);
 }
-function blocked(mode, why) {
-  const gap = { reason: "private-fallback-blocked", witness: why };
-  const coverage = { complete: false, runtimeGaps: [gap], gaps: [gap], staticGaps: [] };
-  return mode === "validateCode"
-    ? { type: "codeValidated", result: { result: null, coverage: "Uncovered", ...gap }, coverage }
-    : {
-        type: "validated",
-        outcome: {
-          resourceType: "OperationOutcome",
-          issue: [{ severity: "warning", code: "incomplete", diagnostics: why }],
-        },
-        coverage,
-      };
+async function bind(world, id, lazy) {
+  const h = world.byId.get(id);
+  requireOk(h, "File missing from catalog");
+  if (h.handle) return;
+  h.handle = world.handles.size + 1;
+  world.handles.set(h.handle, h);
+  world.call("bind_sqz", h.handle, JSON.stringify(h.desc));
+  if (world.caseData) return;
+  const n = h.desc.sqz.prefixBytes;
+  const stat = await store?.stat(h.path);
+  if (stat) {
+    requireOk(stat.size === h.signedBytes, "Incorrect file size for " + h.label);
+    h.local = true;
+    h.reader = await store.openSyncReader(h.path);
+    // File System Access folders have no sync access handles. Preload the prefix
+    // asynchronously, then use bounded File slices inside synchronous env.read_at.
+    if (!h.reader) {
+      h.file = await store.fileSnapshot(h.path);
+      h.sync = new FileReaderSync();
+      if (!lazy) h.prefix = await store.readRange(h.path, 0, n);
+    }
+    return;
+  }
+  requireOk(!world.saved, "Missing offline file: " + h.label);
+  const key = h.path + "/0-" + n;
+  if (lazy || cache.has(key)) return;
+  const r = await networkFetch(h.url, {
+    headers: { Range: rangeHeader(0, n) },
+    signal: run.signal,
+    redirect: "error",
+  });
+  requireOk(r.status === 206, "Range request failed for " + h.label);
+  remember(key, extent(h, 0, n, r.status, r.headers.get("Content-Range"), await r.arrayBuffer()));
 }
-async function prepare(m) {
-  // Staging lives in an isolated instance. Only a successful activation replaces the current pack.
+async function prepare(m, mount = false) {
   const world = instance(),
     t = now();
   try {
-    const capsule = m._replay;
-    const saved = capsule || (m.savedPackId ? await savedRecord(m.savedPackId) : null);
-    world.policy = policy(m,saved ?? {});
-    requireOk(world.policy.privacyMode !== "disconnected" || saved, "Disconnected mount requires a saved pack or capsule", "OFFLINE_MISS");
-    world.used = new Map();
-    world.privacy = world.policy.privacyMode === "private" && m.allowFallback !== true;
-    const compact = world.policy.compactTier !== "none";
-    if (saved) requireOk(world.policy.compactTier === (saved.compactTier ?? "none"),"Saved tier mismatch","OFFLINE_MISS");
-    requireOk(!saved || capsule || compatiblePack(saved), "Save this setup again with the production validator.");
+    const saved = m.savedPackId ? await record(m.savedPackId) : m.saved;
+    world.saved = saved;
+    world.caseData = saved?.caseData;
+    if (m.capture) world.capture = new Map();
+    world.corrupt = m.corrupt;
     const release = saved ? await readRegistry(world, saved, saved.snapshotSha) : env.release;
-    const { trust, head, raw, sig, path, snapshotSha, registry } = release;
+    const { snapshotSha, registry, raw, sig, trust, head } = release;
     if (!saved) {
       if (head) verifyHead(world, head, trust);
       world.call("verify_registry_snapshot", raw, sig, snapshotSha, trust);
     }
-    requireOk(!m.snapshotSha || snapshotSha === m.snapshotSha, "Snapshot mismatch");
-    const recorded = capsule ? {request:capsule.request,lockSha:capsule.lockSha,engineSha:capsule.engineSha,registrySha:capsule.snapshotSha} : saved ? parse(await savedBytes(saved, "pack.export.json")) : null;
-    const request = selection(recorded ? recorded.request : m, registry);
-    if (saved) {
-      world.savedPackId = saved.packId;
-      requireOk(
-        recorded.lockSha === saved.lockSha &&
-          recorded.engineSha === env.engineSha &&
-          recorded.registrySha === snapshotSha,
-        "Saved export mismatch"
-      );
-      if (m.editions) {
-        const use = m.editions.use || m.editions;
-        requireOk(
-          use.every((id) => saved.editions.includes(id)),
-          "Edition was not saved"
-        );
-        request.editions = { mode: use.length ? "explicit" : "none", use };
-      }
-      if (m.language) request.language = m.language;
-      if (m.clock != null)
-        request.clock = typeof m.clock === "number" ? { mode: "fixed", epoch: m.clock } : m.clock;
+    requireOk(!m.snapshotSha || snapshotSha === m.snapshotSha, "Catalog changed. Reload to continue.");
+    const request = selection(saved?.request ?? m, registry);
+    const ambient = new Set(registry.ambientTx?.leaves.map((l) => l.descSha));
+    const byId = (world.byId = new Map());
+    // Pass the signed snapshot intact, including ambientTx.defaultCodeSystemVersions.
+    let step = world.call("compose_begin", raw, snapshotSha, ENGINE, JSON.stringify(request));
+    while (step.step !== "ready") {
+      if (step.step === "needDescriptors") {
+        for (const id of step.items) {
+          const d = registry.artifacts[id];
+          requireOk(d && digest.test(d.sqz?.sha256), "Missing compressed file in catalog");
+          step = world.call("compose_provide_descriptor", id, JSON.stringify(d));
+          const path = "sqz/" + d.sqz.sha256 + ".sqz";
+          byId.set(id, {
+            desc: d,
+            label: d.identity.join("#"),
+            format: d.format,
+            fileSha: d.fileSha,
+            signedBytes: d.sqz.sqzBytes,
+            path,
+            url: env.base + "/" + path + "?edge=1",
+            seen: new Map(),
+            diskHits: 0,
+            memHits: 0,
+            wireBytes: 0,
+            http206Count: 0,
+            faults: 0,
+          });
+        }
+      } else if (step.step === "needGraphs") {
+        const items = step.items;
+        await pool(items, (x) => bind(world, x.descSha, false));
+        for (const item of items)
+          step = world.call("compose_provide_graph_handle", item.fileSha, byId.get(item.descSha).handle);
+      } else throw Error("Unexpected composition step");
     }
-    world.metadata = new Map([
-      ...(head ? [[HEAD, head]] : []),
-      [TRUST, trust],
-      [path, raw],
-      [path + ".sig", sig],
-    ]);
-    const get = async (key, proof) => {
-      const url = env.base + "/" + key;
-      // An unchanged database can acquire a new signed chunk geometry.
-      const cacheKey = proof ? url + "?chunk=" + proof.chunk + "&root=" + proof.desc.merkle.root : url;
-      const data = saved ? await savedBytes(saved, key) : await bytes(url, false, false, undefined, cacheKey);
-      world.metadata.set(key, data);
-      return data;
-    };
-    world.stages.manifest = now() - t;
-    let step = world.call("compose_begin", raw, snapshotSha, env.engineSha, JSON.stringify(request));
-    const handles = new Map();
-    const leafSignerKeyIds = new Set();
-    progress("descriptors");
-    while (step.step === "needDescriptors") {
-      const items = step.items;
-      const fetched = new Map();
-      await pool(items, async (id) => {
-        requireOk(digest.test(id), "Bad descriptor digest");
-        const key = "descriptors/" + id + ".json";
-        fetched.set(id, [await get(key), await get(key + ".sig")]);
-      });
-      const ts = now();
-      for (const id of items) {
-        const [descriptor, signature] = fetched.get(id);
-        step = world.call("compose_provide_descriptor", id, descriptor, signature, trust);
-        leafSignerKeyIds.add(signerId(signature));
-        const d = parse(descriptor),
-          chunk = d.merkle.chunkBytes;
-        requireOk(
-          digest.test(d.fileSha) && [32768, 131072].includes(chunk) && !handles.has(d.fileSha),
-          "Unsupported leaf"
-        );
-        const h = {
-          handle: ++serial,
-          label: d.identity.join("#"),
-          format: d.format,
-          fileSha: d.fileSha,
-          signedBytes: d.bytes,
-          chunk,
-          totalBlocks: Math.ceil(d.bytes / chunk),
-          memHits: 0,
-          diskHits: 0,
-          http206Count: 0,
-          wireBytes: 0,
-          faults: 0,
-          seen: new Set(),
-          offline: !!saved,
-          descSha: id,
-          desc: d,
-          url:
-            env.base +
-            "/cas/sha256/" +
-            d.fileSha.slice(0, 2) +
-            "/" +
-            d.fileSha +
-            (d.bytes < 450 * MiB ? "?edge=1" : ""),
-        };
-        handles.set(h.fileSha, h);
-        world.handles.set(h.handle, h);
-        progress("descriptors", h.label, handles.size);
-      }
-      world.stages.signature += now() - ts;
-    }
-    const tb = now();
-    // The total is known only once all descriptor waves have finished.
-    let verified = 0;
-    progress("signature", undefined, 0, handles.size);
-    await pool([...handles.values()], async (h) => {
-      h.capsule = capsule;
-      h.compact = h.format === "tx-terminology/1" && compact;
-      await loadTree(world, h, get, saved);
-      progress("signature", h.label, ++verified, handles.size);
-      if (saved && !capsule && !h.compact) {
-        requireOk(
-          saved.files.some((f) => f.key === h.fileSha && f.sha === h.fileSha && f.bytes === h.signedBytes),
-          "Missing saved file",
-          "OFFLINE_MISS"
-        );
-        h.local = await (
-          await savedDir.getFileHandle(h.fileSha)
-        ).createSyncAccessHandle({ mode: "read-only" });
-        requireOk(h.local.getSize() === h.signedBytes, "Saved file size mismatch");
-      }
-    });
-    world.stages.b3tree = now() - tb;
-    while (step.step === "needGraphs") {
-      const items = step.items;
-      const hints = new Map(items.map((x) => [x.fileSha, x.composeGraphSpans]));
-      await warm(world, hints);
-      for (const item of items) {
-        const h = handles.get(item.fileSha);
-        step = world.call("compose_provide_graph_handle", item.fileSha, h.handle);
-      }
-    }
-    requireOk(step.step === "ready", "Composer did not finish");
-    const result = world.call("compose_finish");
-    for (const h of handles.values()) if (h.compact) {
-      const row = registry.editions.find(e=>e.fileSha === h.fileSha);
-      await stageCompact(world,h,get,trust,row);
-    }
-    const { lock, lockSha, lockJson, exportEnvelope, mountToken } = result;
-    requireOk(!m.lockSha || m.lockSha === lockSha, "Composed lock differs from the pinned lock.");
-    if (saved && JSON.stringify(request) === JSON.stringify(selection(recorded.request, registry)))
-      requireOk(saved.lockSha === lockSha, "Saved lock mismatch");
-    // Slots are assigned by the composer, independently of fetch order.
-    const all = lock.slots.map((s) => {
-      const h = [...handles.values()].find((h) => h.descSha === s.descriptorSha);
-      requireOk(h, "Composed file is missing");
-      return Object.assign(h, { slot: s.slot, s });
-    });
-    requireOk(all.length <= 64, "This selection exceeds the 64-file limit.");
-    for (const h of all) {
-      if (h.format === "tx-terminology/1") continue;
-      const versions = registry.versions.filter(
-        (v) =>
-          registry.pkgIds[v.idIdx] + "#" + v.version === h.label && v.release === "R4" && v.status === "ok"
-      );
-      requireOk(
-        versions.length === 1 &&
-          versions[0].descSha === h.descSha &&
-          ["stable", "published"].includes(versions[0].channel),
-        "Requires a published version of " + h.label
-      );
-    }
+    const { lock, lockSha, lockJson, exportEnvelope, mountToken } = world.call("compose_finish");
+    requireOk(
+      (!m.lockSha || m.lockSha === lockSha) && (!saved || saved.lockSha === lockSha),
+      "Pack lock mismatch"
+    );
+    const all = lock.slots.map((s) => Object.assign(byId.get(s.descriptorSha), { slot: s.slot, s }));
     const roots = lock.roots.map((slot) => all.find((h) => h.slot === slot).label);
-    const editions = registry.editions
-      .filter((e) => handles.get(e.fileSha)?.descSha === e.descSha)
-      .map((e) => e.key);
-    world.metadata.set("pack.export.json", enc.encode(JSON.stringify({ ...exportEnvelope, lockSha })));
+    const editions = registry.editions.filter((e) => byId.has(e.descSha)).map((e) => e.key);
     world.stages.compose = now() - t;
     Object.assign(world, {
-      all,
-      lock,
-      lockSha,
-      lockJson,
-      exportEnvelope,
-      mountToken,
-      snapshotSha,
-      request,
       roots,
       editions,
+      lock,
+      lockJson,
+      lockSha,
+      all,
+      request,
+      exportEnvelope,
+      snapshotSha,
       trust: {
         engineShaVerified: true,
-        engineSha: env.engineSha,
         registryVerified: true,
         composerKeyId: release.composerKeyId,
-        leafSignerKeyIds: [...leafSignerKeyIds],
+        leafSignerKeyIds: [release.leafSignerKeyId],
         descriptorsTotal: all.length,
         descriptorsVerified: all.length,
-        chunksVerified: 0,
-        wholeFileVerifiedHandles: saved ? all.map((h) => h.handle) : [],
       },
     });
+    if (mount) {
+      await pool(all, (h) => bind(world, h.s.descriptorSha, ambient.has(h.s.descriptorSha)));
+      world.call("init_local_composed", mountToken, lockJson, request.language);
+      world.w.wasm_set_clock(BigInt(request.clock.epoch));
+      world.stages.open = now() - t - world.stages.compose;
+    }
     return world;
   } catch (e) {
+    if (world.changed) e.tampered = true;
     dispose(world);
     throw e;
   }
@@ -1259,394 +635,62 @@ function composition(w) {
     validationMs: run.validationMs,
   };
 }
-function accept(world, h, i, b) {
-  world.call("verify_block", h.handle, BigInt(i), b);
-  h.seen.add(i);
-  if (!h.local) remember(blockKey(h, i), b);
-}
-// Optional FPHB transport. The signed descriptor supplies all bounds.
-// Keep this decoder identical in the standalone worker and Node distribution.
-const MAX_HOT = 1536 * 1024;
-function decodeHot(bytes, chunk, size) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let pos = 0;
-  const u32 = () => view.getUint32((pos += 4) - 4, true);
-  const check = (ok) => {
-    if (!ok) throw Error("Malformed hot bundle");
-  };
-  check(bytes.length <= MAX_HOT && u32() === 0x42485046 && u32() === 1 && u32() === chunk);
-  const groups = u32(),
-    count = u32(),
-    total = Math.ceil(size / chunk);
-  check(groups > 0 && groups <= count && count <= Math.ceil(MAX_HOT / chunk));
-  function records(n, stride, length) {
-    const map = new Map();
-    for (let k = 0; k < n; k++) {
-      const i = u32(),
-        len = u32();
-      check(len > 0 && len === Math.min(stride, length - i * stride) && !map.has(i));
-      check(pos + len <= bytes.length);
-      map.set(i, bytes.subarray(pos, pos + len));
-      pos += len;
-    }
-    return map;
-  }
-  const pages = records(groups, 4096, total * 32),
-    blocks = records(count, chunk, size);
-  const needed = new Set([...blocks.keys()].map((i) => Math.floor(i / 128)));
-  check(pos === bytes.length && blocks.has(0) && needed.size === groups);
-  for (const g of needed) check(pages.has(g));
-  return { pages, blocks };
-}
-
-// One FIFO across files. Only real I/O occupies a lane, never dependencies.
-function scheduler(signal) {
-  const queue = [];
-  let active = 0;
-  function pump() {
-    while (active < 8 && queue.length) {
-      const { task, resolve, reject } = queue.shift();
-      active++;
-      Promise.resolve()
-        .then(() => {
-          signal?.throwIfAborted();
-          return task();
-        })
-        .then(resolve, reject)
-        .finally(() => {
-          active--;
-          pump();
-        });
-    }
-  }
-  return (task) =>
-    new Promise((resolve, reject) => {
-      queue.push({ task, resolve, reject });
-      pump();
-    });
-}
-
-// Settle outstanding lanes before disposing the WASM instance on failure.
-async function drain(tasks) {
-  const results = await Promise.allSettled(tasks);
-  const failed = results.find((r) => r.status === "rejected");
-  if (failed) throw failed.reason;
-  return results.map((r) => r.value);
-}
-
-const warmSets = new Map();
-async function tryHot(world, h) {
-  const url = env.base + "/hot/" + h.fileSha + "." + h.chunk + ".pack?v=1";
-  try {
-    let ids = warmSets.get(url);
-    if (!ids && metadata) ids = await (await metadata.match(url))?.json();
-    if (ids?.length && ids.every((i) => hot.has(blockKey(h, i)) || index.has(blockKey(h, i)))) return;
-    // Account for all outstanding optional GETs before sending another one.
-    // Release unused space as soon as the response headers arrive.
-    if (
-      !req.budgetConfirmed &&
-      run.reserved + run.pendingHot + MAX_HOT > (req.budgetWarnBytes ?? DEFAULT_BUDGET)
-    )
-      return;
-    run.pendingHot += MAX_HOT;
-    let r;
-    try {
-      r = await networkFetch(url, { signal: run.signal, credentials: "omit", redirect: "error" });
-    } finally {
-      run.pendingHot -= MAX_HOT;
-    }
-    const len = Number(r.headers.get("Content-Length"));
-    if (
-      r.status !== 200 ||
-      !Number.isInteger(len) ||
-      len < 20 ||
-      len > MAX_HOT ||
-      ![null, "identity"].includes(r.headers.get("Content-Encoding"))
-    ) {
-      await r.body?.cancel();
-      return;
-    }
-    try {
-      reserve(h, len);
-    } catch {
-      await r.body.cancel();
-      return;
-    }
-    const bytes = new Uint8Array(await r.arrayBuffer());
-    run.downloadedBytes += bytes.length;
-    h.wireBytes += bytes.length;
-    if (h.format === "tx-terminology/1") run.terminologyBytes += bytes.length;
-    else run.guideBytes += bytes.length;
-    if (bytes.length !== len) return;
-    const { pages, blocks } = decodeHot(bytes, h.chunk, h.signedBytes);
-    const proofBytes = [...pages.values()].reduce((sum, page) => sum + page.length, 0);
-    run.proofBytes += proofBytes;
-    if (h.format === "tx-terminology/1") run.terminologyBytes -= proofBytes;
-    else run.guideBytes -= proofBytes;
-    for (const [g, page] of pages) {
-      const key = pageKey(h, g);
-      if (h.proofUrl && !world.pages.has(key)) {
-        provide(world, h, g, page.slice());
-        if (metadata) run.writes.push(metadata.put(key, new Response(page)).catch(() => {}));
-      } else {
-        const known = h.proofUrl ? proofPages.get(key) : h.tree.subarray(g * PAGE, (g + 1) * PAGE);
-        if (known?.length !== page.length || !page.every((v, i) => v === known[i])) return;
-      }
-    }
-    // Verify the entire batch before publishing even its first data block.
-    for (const [i, data] of blocks) world.call("verify_block", h.handle, BigInt(i), data);
-    for (const [i, data] of blocks) {
-      run.touched.add(blockKey(h, i));
-      h.seen.add(i);
-      remember(blockKey(h, i), data.slice());
-    }
-    ids = [...blocks.keys()];
-    warmSets.set(url, ids);
-    if (metadata) run.writes.push(metadata.put(url, new Response(JSON.stringify(ids))).catch(() => {}));
-  } catch (e) {
-    run.signal?.throwIfAborted();
-    if (e instanceof WebAssembly.RuntimeError) throw e;
-    // Unpublished, malformed or unverifiable accelerator. Normal reads remain authoritative.
-  }
-}
-
-async function warm(world, graphs = null) {
-  const t = now(),
-    schedule = scheduler(run.signal);
-  const jobs = [];
-  let total = 0,
-    done = 0;
-  for (const h of world.handles.values()) {
-    if (h.compact || h.local || h.offline || (!graphs && !h.s.selectedRids.length && h.format !== "tx-terminology/1"))
-      continue;
-    const blocks = new Set();
-    if (!graphs) blocks.add(0);
-    for (const [a, b] of graphs?.get(h.fileSha) ?? []) {
-      requireOk(a >= 0 && a < b && b <= h.signedBytes, "Invalid graph span");
-      for (let i = Math.floor(a / h.chunk); i < Math.ceil(b / h.chunk); i++) blocks.add(i);
-    }
-    total += blocks.size;
-    const accelerator = !h.hotTried && h.signedBytes > 2 * MiB && (req.type === "mount" || run.restoring);
-    if (accelerator) h.hotTried = true;
-    if (accelerator || blocks.size)
-      progress("prefetch", h.label, 0, undefined, run.downloadedBytes, h.format);
-    jobs.push(
-      (async () => {
-        if (accelerator) await schedule(() => tryHot(world, h));
-        const proofs = new Map(),
-          runs = [],
-          hits = [];
-        for (const i of [...blocks].sort((a, b) => a - b)) {
-          const g = Math.floor(i / GROUP);
-          if (h.proofUrl && !world.pages.has(pageKey(h, g)) && !proofs.has(g))
-            proofs.set(
-              g,
-              schedule(() => ensurePage(world, h, g))
-            );
-          const data = cached(h, i);
-          if (data) {
-            hits.push([i, data]);
-            continue;
-          }
-          const prev = runs.at(-1);
-          if (prev && prev.j + 1 === i && (i - prev.i + 1) * h.chunk <= 524288) prev.j = i;
-          else runs.push({ i, j: i });
-        }
-        // Data can arrive first, but cannot enter the cache until its proofs pass.
-        const ready = drain([...proofs.values()]);
-        await drain([
-          ready.then(() => {
-            for (const [i, data] of hits) accept(world, h, i, data);
-            done += hits.length;
-          }),
-          ...runs.map(async ({ i, j }) => {
-            const [data] = await drain([schedule(() => range(h, i, j)), ready]);
-            for (let k = i; k <= j; k++)
-              accept(world, h, k, data.slice((k - i) * h.chunk, (k - i + 1) * h.chunk));
-            done += j - i + 1;
-            progress("prefetch", h.label, done, total, run.downloadedBytes, h.format);
-          }),
-        ]);
-      })()
-    );
-  }
-  await drain(jobs);
-  run.signal?.throwIfAborted();
-  world.stages.prefetch += now() - t;
-}
-
 function report(world) {
-  const timing = run.networkMs == null
-    ? {}
-    : { networkMs: run.networkMs, computeMs: Math.max(0, run.validationMs - run.networkMs) };
   const stats = world.call("stats"),
     coverage = world.call("coverage"),
-    handles = [],
     pages = world.w.wasm_memory_pages();
-  const totals = {
-    uniqueVerifiedBytes: 0,
-    totalSignedBytes: 0,
-    wireBytes: wire(world),
-    http206Count: 0,
-    cacheHits: 0,
-  };
-  let chunks = 0;
-  for (const h of world.handles.values()) {
-    const {
-      slot,
-      handle,
-      label,
-      format,
-      fileSha,
-      signedBytes,
-      totalBlocks,
-      diskHits,
-      http206Count,
-      wireBytes,
-      b3treeBytes,
-    } = h;
-    const s = stats.handles.find((x) => x.handle === handle),
-      memHits = h.memHits + s.block_hits;
-    handles.push({
-      slot,
-      handle,
-      label,
-      format,
-      fileSha,
-      signedBytes,
-      totalBlocks,
-      diskHits,
-      http206Count,
-      wireBytes,
-      b3treeBytes,
-      memHits,
+  const handles = world.all.map((h) => {
+    const s = stats.handles.find((x) => x.handle === h.handle) ?? {};
+    return {
+      slot: h.slot,
+      handle: h.handle,
+      label: h.label,
+      fileSha: h.desc.sqz.sha256,
+      signedBytes: h.signedBytes,
+      readBytes: [...h.seen.values()].reduce((a, b) => a + b, 0),
+      diskHits: h.diskHits,
+      memHits: h.memHits + (s.block_hits || 0),
+      http206Count: h.http206Count,
+      wireBytes: h.wireBytes,
       xReadCalls: s.reads,
       xReadBytes: s.bytes,
-      uniqueBlocks: h.seen.size,
-      faults: h.faults + s.faults,
-    });
-    chunks += h.seen.size;
-    for (const i of h.seen) totals.uniqueVerifiedBytes += Math.min(h.chunk, signedBytes - i * h.chunk);
-    totals.totalSignedBytes += signedBytes;
-    totals.http206Count += http206Count;
-    totals.cacheHits += memHits + diskHits;
-  }
-  world.trust.chunksVerified = chunks;
-  const memory = {
-    pages,
-    wasmBytes: pages * 65536,
-    peakWasmBytes: pages * 65536,
-    jsCacheBytes: hotBytes,
+      faults: h.faults + (s.faults || 0),
+    };
+  });
+  const total = (k) => handles.reduce((a, h) => a + h[k], 0);
+  const totals = {
+    uniqueVerifiedBytes: total("readBytes"),
+    totalSignedBytes: total("signedBytes"),
+    wireBytes: total("wireBytes"),
+    http206Count: total("http206Count"),
+    cacheHits: total("diskHits") + total("memHits"),
+  };
+  const { downloadedBytes, guideBytes, terminologyBytes, validationMs, networkMs, fromCacheBytes } = run;
+  const metrics = {
+    downloadedBytes,
+    guideBytes,
+    terminologyBytes,
+    validationMs,
+    networkMs,
+    fromCacheBytes,
+    computeMs: Math.max(0, validationMs - networkMs),
+    totalMs: now() - start,
   };
   return {
     generation,
-    ...world.policy,
-    snapshotSha: world.snapshotSha,
-    lockSha: world.lockSha,
-    exportEnvelope: world.exportEnvelope,
-    composeMs: world.stages.compose,
-    validationMs: run.validationMs,
-    ...timing,
-    downloadedBytes: run.downloadedBytes,
-    fromCacheBytes: run.fromCacheBytes,
-    engineWireBytes: env.engine.wireBytes,
-    engineDecodedBytes: env.engine.decodedBytes,
     coverage,
     stats,
     trust: world.trust,
+    ...metrics,
     telemetry: {
       engine: env.engine,
-      run: {
-        composeMs: world.stages.compose,
-        downloadedBytes: run.downloadedBytes,
-        proofBytes: run.proofBytes,
-        guideBytes: run.guideBytes,
-        terminologyBytes: run.terminologyBytes,
-        fromCacheBytes: run.fromCacheBytes,
-        validationMs: run.validationMs,
-        ...timing,
-        totalMs: now() - start,
-      },
+      run: metrics,
       stagesMs: world.stages,
       handles,
       totals,
-      memory,
+      memory: { pages, wasmBytes: pages * 65536, jsCacheBytes: cacheBytes },
     },
   };
-}
-function dispose(world) {
-  if (!world) return;
-  for (const h of world.handles.values())
-    try {
-      h.local?.close();
-    } catch {}
-  try {
-    world.w.wasm_compose_abort();
-    world.w.wasm_unmount();
-  } catch {}
-}
-async function mount(m) {
-  const w = await prepare(m);
-  try {
-    await warm(w);
-    run.signal?.throwIfAborted();
-    w.call("init_local_composed", w.mountToken, w.lockJson, w.request.language);
-    w.noRanges = w.privacy;
-    delete w.mountToken;
-    w.w.wasm_set_clock(BigInt(w.request.clock.epoch ?? Math.floor(Date.now() / 1000)));
-    const times = w.call("stats").timesUs;
-    for (const k of ["sqlOpen", "dispatch", "registration", "hydration"]) w.stages[k] = times[k] / 1000;
-    const result = report(w);
-    dispose(active);
-    active = w;
-    w.mountRequest = { ...m, type: "mount", lockSha: w.lockSha };
-    resumeMount = null;
-    if (!run.restoring) generation++;
-    return {
-      type: "mounted",
-      source: w.savedPackId ? "saved-offline" : m.source || "range",
-      ...result,
-      generation,
-      ...composition(w),
-    };
-  } catch (e) {
-    dispose(w);
-    if (!w.fault && /disk I\/O|fatal read fault|BLAKE3/.test(e.message)) invalidate();
-    throw e;
-  }
-}
-async function tamper() {
-  const h = [...active.handles.values()].find((x) => x.seen.has(0));
-  requireOk(h, "No readable handle");
-  let b = cached(h, 0);
-  if (!b) {
-    requireOk(!h.offline, "Header not in cache", "OFFLINE_MISS");
-    b = await range(h, 0);
-  }
-  // Verify the original, then test a changed copy with the same tree in a disposable instance.
-  if (h.proofUrl) await ensurePage(active, h, 0);
-  accept(active, h, 0, b);
-  const w = instance();
-  w.handles.set(h.handle, h);
-  bind(w, h);
-  if (h.proofUrl) await ensurePage(w, h, 0);
-  const bad = b.slice();
-  bad[bad.length - 1] ^= 1;
-  try {
-    accept(w, h, 0, bad);
-  } catch (e) {
-    if (e.code !== "VERIFY_BLOCK" || !/BLAKE3/i.test(e.message)) throw e;
-    return {
-      type: "tamperResult",
-      blocked: true,
-      error: "BLAKE3 rejected a changed byte before SQLite read the block. " + e.message,
-      blockIndex: 0,
-      handle: h.handle,
-    };
-  } finally {
-    w.w.wasm_compose_abort();
-  }
-  throw Error("Tamper test unexpectedly accepted corrupted bytes");
 }
 // Deterministic STORE ZIP. Only one block of a response needs to be assembled
 // at a time. Blob parts avoid a second whole-file buffer for clinical editions.
@@ -1735,456 +779,315 @@ function zip(entries) {
   );
   return new Blob(parts, { type: "application/zip" });
 }
-async function streamLeaf(w, h, write, signal) {
-  const r = await networkFetch(h.url, { signal, cache: "no-store", credentials: "omit", redirect: "error" });
-  requireOk(r.status === 200 && r.body, "CAS download failed: " + r.status, "HTTP");
-  const reader = r.body.getReader(),
-    block = new Uint8Array(h.chunk);
-  let used = 0,
-    i = 0,
-    complete = false;
-  try {
-    while (true) {
-      const { done: end, value } = await reader.read();
-      if (end) break;
-      let at = 0;
-      while (at < value.length) {
-        requireOk(!complete, "Unexpected trailing bytes");
-        const size = Math.min(h.signedBytes - i * h.chunk, h.chunk),
-          take = Math.min(size - used, value.length - at);
-        block.set(value.subarray(at, at + take), used);
-        used += take;
-        at += take;
-        if (used === size) {
-          const b = block.subarray(0, size);
-          complete = w.call("download_block", h.handle, BigInt(i++), b) === 1;
-          await write(b);
-          used = 0;
-        }
-      }
-    }
-    requireOk(complete && !used, "Incomplete CAS download");
-  } finally {
-    await reader.cancel().catch(() => {});
-  }
-}
+const packKey = (id) => "packs/" + id + ".lock.json";
 
-async function download(m) {
-  const w = await prepare(m),
-    entries = new Map();
-  const add = (k, b) => entries.set(k, { blob: new Blob([b]), checksum: ~crc(-1, b) });
-  add("pack.lock", enc.encode(w.lockJson));
-  for (const [name, b] of w.metadata) add(name, b);
-  if (m.type === "estimateArchive") {
-    const files = new Map([...entries].map(([k, v]) => [k, v.blob.size]));
-    for (const h of w.all) files.set("cas/sha256/" + h.fileSha.slice(0, 2) + "/" + h.fileSha, h.signedBytes);
-    let offset = 0,
-      central = 0;
-    for (const name of [...files.keys()].sort()) {
-      central += 46 + name.length + (offset >= 0xffffffff ? 12 : 0);
-      offset += 30 + name.length + files.get(name);
-    }
-    dispose(w);
-    return {
-      type: "archiveEstimate",
-      bytes: offset + central + 22 + (offset >= 0xffffffff ? 76 : 0),
-      ...composition(w),
-    };
-  }
-  const total = [...w.handles.values()].reduce((n, h) => n + h.signedBytes, 0);
-  let done = 0;
-  for (const h of w.handles.values()) {
-    const path = "cas/sha256/" + h.fileSha.slice(0, 2) + "/" + h.fileSha;
-    if (entries.has(path)) continue;
-    let c = -1;
-    const parts = [];
-    await streamLeaf(w, h, (b) => {
-      c = crc(c, b);
-      parts.push(new Blob([b]));
-      done += b.length;
-      progress("download", h.label, done, total, done);
-    });
-    entries.set(path, { blob: new Blob(parts), checksum: ~c });
-  }
-  dispose(w);
-  const blob = zip(entries);
-  return { type: "downloadReady", filename: w.lockSha + ".fhirpack", bytes: blob.size, blob };
-}
-
-// One registry swap is the commit point. Newly written digest objects are
-// invisible until then. Serialize writers across tabs and collect orphans
-// (including interrupted staging) against only the last committed registry.
-const savedLock = (fn) => navigator.locks.request("fhir-saved-v2", fn);
-async function registry() {
-  if (!savedDir) return [];
-  try {
-    const index = await (await savedDir.getFileHandle("index.json")).getFile();
-    return index.size ? JSON.parse(await index.text()) : [];
-  } catch (e) {
-    if (e.name === "NotFoundError") return [];
-    throw e;
-  }
-}
-async function savedRecord(id) {
-  const p = (await registry()).find((p) => p.packId === id);
-  requireOk(p, "Saved pack unavailable", "OFFLINE_MISS");
-  return p;
-}
-async function savedBytes(p, key) {
-  if (p.data) return required(p,key);
-  const ref = p.files.find((f) => f.key === key);
-  requireOk(ref && digest.test(ref.sha), "Missing saved metadata", "OFFLINE_MISS");
-  const b = new Uint8Array(await (await (await savedDir.getFileHandle(ref.sha)).getFile()).arrayBuffer());
-  requireOk((await sha(b)) === ref.sha, "Corrupt saved metadata");
-  return b;
-}
-const objects = (records) => new Map(records.flatMap((r) => r.files.map((f) => [f.sha, f.bytes])));
-const sumBytes = (entries) => [...entries.values()].reduce((a, b) => a + b, 0);
-function summary(p, records) {
-  const { files, ...rest } = p,
-    others = objects(records.filter((r) => r.packId !== p.packId)),
-    all = objects([p]);
-  let uniqueBytes = 0;
-  for (const [sha, n] of all) if (!others.has(sha)) uniqueBytes += n;
+const uuid = /^[0-9a-f-]{36}$/;
+async function record(id) {
+  requireOk(digest.test(id), "Invalid saved pack ID");
+  const path = packKey(id);
+  const data = await store.readBytes(path);
+  requireOk(data, "Saved pack not found");
+  const {
+    lock,
+    lockSha,
+    engineSha,
+    snapshotSha,
+    request,
+    label,
+    files,
+    roots = request.roots,
+    editions = request.editions.use,
+    savedAt,
+  } = parse(data);
+  requireOk(
+    Array.isArray(files) &&
+      [roots, editions].every((a) => Array.isArray(a) && a.every((v) => typeof v === "string")),
+    "Invalid pack settings"
+  );
+  requireOk(
+    engineSha === ENGINE && digest.test(snapshotSha) && lockSha === id && (await sha(jsonBytes(lock))) === id,
+    "Invalid saved lock"
+  );
+  const keys = new Set([path, enginePath, HEAD, TRUST, ...files]);
+  const rows = await Promise.all(
+    [...keys].map(async (key) => {
+      const stat = await store.stat(key);
+      return { key, totalBytes: stat?.size ?? 0, modified: stat?.lastModified };
+    })
+  );
   return {
-    ...rest,
-    totalBytes: sumBytes(all),
-    uniqueBytes,
-    engineSha: savedEngine(p),
-    ready: compatiblePack(p),
+    packId: id,
+    label: label || roots.join(" + "),
+    savedAt: savedAt || rows[0].modified,
+    request: { ...request, roots },
+    engineSha,
+    snapshotSha,
+    lockSha,
+    roots,
+    editions,
+    files: rows,
   };
 }
-async function storageState(records) {
-  records ??= await registry();
-  return {
-    savedPacks: records.map((p) => summary(p, records)),
-    opfsSupported: !!savedDir && !!navigator.locks,
-    tempCacheBytes: cacheBytes(),
-    tempCacheLimitBytes: cacheLimit,
-    tempCacheMode: disk ? "disk" : "memory",
-    storageEstimate: (await navigator.storage?.estimate?.().catch(() => null)) ?? null,
-  };
-}
-async function atomicWrite(name, fn, signal) {
-  const writer = await (await savedDir.getFileHandle(name, { create: true })).createWritable();
-  try {
-    await fn(writer);
-    signal?.throwIfAborted();
-    await writer.close();
-  } catch (e) {
-    await writer.abort().catch(() => {});
-    throw e;
-  }
-}
-const commit = (records, signal) =>
-  atomicWrite("index.json", (writer) => writer.write(JSON.stringify(records)), signal);
-async function sweep(records) {
-  const keep = objects(records);
-  for await (const key of savedDir.keys())
-    if (digest.test(key) && !keep.has(key)) {
+async function records() {
+  if (!store) return [];
+  const rows = [];
+  for (const { path } of await store.list("packs/")) {
+    const id = path.match(/^packs\/([a-f0-9]{64})\.lock\.json$/)?.[1];
+    if (id)
       try {
-        await savedDir.removeEntry(key);
-      } catch (e) {
-        // Another tab can still be reading the object. Retry on the next mutation.
-        if (!["NotFoundError", "NoModificationAllowedError"].includes(e.name)) throw e;
-      }
-    }
+        rows.push(await record(id));
+      } catch {}
+  }
+  return rows;
 }
-async function deletePack(m) {
-  const records = await registry(),
-    p = records.find((x) => x.packId === m.packId);
-  requireOk(p, "Unknown saved pack", "OFFLINE_MISS");
-  const { uniqueBytes: reclaimedBytes, totalBytes } = summary(p, records);
+async function storageState() {
+  const rows = await records();
+  const hasCases = store?.kind === "opfs" && (await local.list("cases/")).length;
+  const savedPacks = await Promise.all(
+    rows.map(async (p) => {
+      const shared = new Set(rows.filter((x) => x !== p).flatMap((x) => x.files.map((f) => f.key)));
+      if (hasCases) shared.add(enginePath);
+      const unique = p.files.filter((f) => !shared.has(f.key) && owned(p, f.key));
+      const ready = p.files.every((f) => f.totalBytes > 0);
+      return { ...p, ready, totalBytes: sum(p.files), uniqueBytes: sum(unique) };
+    })
+  );
+  return {
+    savedPacks,
+    opfsSupported: !!store,
+    tempCacheBytes: cacheBytes,
+    tempCacheLimitBytes: cacheLimit,
+    tempCacheMode: "memory",
+    storageEstimate: await navigator.storage.estimate().catch(() => null),
+  };
+}
+function owned(p, key) {
+  // Never trust arbitrary paths supplied by a manifest on a shared disk.
+  if (key === packKey(p.packId)) return true;
+  if (store.kind === "folder") return false;
+  return (
+    [HEAD, TRUST, enginePath].includes(key) ||
+    /^(sqz\/[0-9a-f]{64}\.sqz|(registry|canonicals)\/[0-9a-f]{64}\.json(\.sig)?)$/.test(key)
+  );
+}
+async function removePack(m) {
+  const state = await storageState();
+  const p = state.savedPacks.find((x) => x.packId === m.packId);
+  requireOk(p, "Pack not found");
   if (m.type === "previewDeletePack")
     return {
       type: "deletePreview",
-      packId: m.packId,
-      reclaimedBytes,
-      sharedKeptBytes: totalBytes - reclaimedBytes,
+      packId: p.packId,
+      reclaimedBytes: p.uniqueBytes,
+      sharedKeptBytes: p.totalBytes - p.uniqueBytes,
     };
-  if (active?.savedPackId === m.packId) {
+  const releasedMount =
+    active?.saved?.packId === p.packId ||
+    !!active?.all.some((h) => h.local && p.files.some((f) => f.key === h.path) && !active.saved);
+  if (releasedMount) {
     dispose(active);
     active = null;
   }
-  const next = records.filter((x) => x !== p);
-  await commit(next);
-  await sweep(next);
-  return { type: "packDeleted", packId: m.packId, reclaimedBytes, ...(await storageState(next)) };
+  const shared = new Set(state.savedPacks.filter((x) => x !== p).flatMap((x) => x.files.map((f) => f.key)));
+
+  if (store.kind === "opfs" && (await local.list("cases/")).length) shared.add(enginePath);
+  for (const { key } of p.files) if (owned(p, key) && !shared.has(key)) await store.delete(key);
+  return { type: "packDeleted", releasedMount, reclaimedBytes: p.uniqueBytes, ...(await storageState()) };
 }
-async function offlinePlan(m, records) {
-  const w = await prepare(m),
-    known = objects(records),
-    files = [],
-    items = [],
-    pending = new Map();
-  const roots = w.roots;
-  const label = m.label || roots.join(" + ");
-  let downloadBytes = 0,
-    storageBytes = 0;
-  async function include(key, role, label, b, h) {
-    const fileSha = h?.fileSha ?? (key === "engine" ? env.engineSha : await sha(b)),
-      totalBytes = h?.signedBytes ?? b.length;
-    files.push({ key, sha: fileSha, bytes: totalBytes });
-    if (pending.has(fileSha)) return;
-    let alreadySaved = known.has(fileSha);
-    if (alreadySaved) {
+function registryFiles() {
+  const { head, trust, raw, sig, path } = env.release;
+  return new Map([
+    [HEAD, head],
+    [TRUST, trust],
+    [path, raw],
+    [path + ".sig", sig],
+  ]);
+}
+async function plan(m, archive) {
+  const world = await prepare(m);
+  const result = composition(world);
+  dispose(world);
+  const files = registryFiles();
+  if (archive) {
+    files.set("pack.lock", enc.encode(world.lockJson));
+    files.set("pack.export.json", jsonBytes(world.exportEnvelope));
+  } else {
+    files.set(enginePath, env.wasm);
+    const key = "canonicals/" + world.snapshotSha + ".json";
+    let index = await store.readBytes(key);
+    if (!index) {
       try {
-        alreadySaved = (await (await savedDir.getFileHandle(fileSha)).getFile()).size === totalBytes;
+        index = await bytes(env.base + "/" + key);
       } catch (e) {
-        if (e.name !== "NotFoundError") throw e;
-        alreadySaved = false;
+        if (!e.message.startsWith("HTTP 404")) throw e;
       }
     }
-    const additionalBytes = alreadySaved ? 0 : totalBytes;
-    if (!alreadySaved) {
-      pending.set(fileSha, { label, h, b });
-      storageBytes += totalBytes;
-      if (h) downloadBytes += totalBytes;
-    }
-    if (h || role === "engine")
-      items.push({ role, label, fileSha, totalBytes, additionalBytes, alreadySaved });
+    if (index) files.set(key, index);
   }
-  await include("engine", "engine", "FHIR validator", env.wasm);
-  for (const h of w.handles.values()) if (!h.compact)
-    await include(h.fileSha, h.format === "tx-terminology/1" ? "edition" : "guides", h.label, null, h);
-  const before = storageBytes,
-    count = files.length;
-
-  for (const [k, b] of w.metadata) await include(k, "guides", "Signed metadata", b);
-  items.push({
-    role: "guides",
-    label: "Manifest, signatures and proofs",
-    totalBytes: sumBytes(objects([{ files: files.slice(count) }])),
-    additionalBytes: storageBytes - before,
-    alreadySaved: storageBytes === before,
-  });
-  const s = await navigator.storage.estimate().catch(() => null);
-  const availableBytes = s ? Math.max(0, s.quota - s.usage) : null;
-  return {
-    w,
-    pending,
-    record: {
-      production: true,
-      compactTier:w.policy.compactTier, unknowablesPolicy:w.policy.unknowablesPolicy,
-      packId: m.packId,
-      label,
-      lockSha: w.lockSha,
-      roots,
-      editions: w.editions,
-      snapshotSha: w.snapshotSha,
-      request: w.request,
-      files,
-    },
-    estimate: {
-      type: "offlineEstimate",
-      compactTier:w.policy.compactTier, unknowablesPolicy:w.policy.unknowablesPolicy,
-      lockSha: w.lockSha,
-      label,
-      items,
-      downloadBytes,
-      storageBytes,
-      availableBytes,
-    },
-  };
-}
-async function savePack(m, controller) {
-  const { signal } = controller,
-    records = await registry();
-  requireOk(
-    typeof m.packId === "string" && m.packId && !records.some((p) => p.packId === m.packId),
-    "Missing or duplicate pack ID",
-    "PACK_ID"
-  );
-  await sweep(records);
-  const { w, pending, record, estimate } = await offlinePlan(m, records);
-  signal.throwIfAborted();
-  requireOk(
-    estimate.availableBytes === null || estimate.storageBytes <= estimate.availableBytes,
-    "Not enough available storage",
-    "QUOTA"
-  );
-  const steps = ["Verify metadata", "Save verified files", "Commit"].map((label) => ({ label })),
-    started = now();
-  let bytesDone = 0,
-    last = -Infinity;
-  function emit(step, currentItem, force = false) {
-    const t = now();
-    if (!force && t - last < 150) return;
-    last = t;
-    const bytesPerSec = (bytesDone * 1000) / Math.max(1, t - started);
-    postMessage({
-      type: "saveProgress",
-      id: m.id,
-      packId: m.packId,
-      stage: steps[step].label,
-      currentItem,
-      bytesDone,
-      bytesTotal: estimate.storageBytes,
-      bytesPerSec,
-      etaSec: bytesPerSec ? (estimate.storageBytes - bytesDone) / bytesPerSec : 0,
-      steps: steps.map(({ label }, i) => ({
-        label,
-        state: i < step ? "done" : i === step ? "active" : "pending",
-      })),
+  const items = [];
+  for (const [key, b] of files)
+    items.push({
+      key,
+      data: b,
+      totalBytes: b.length,
+      ...(key === enginePath ? { role: "engine", label: "FHIR validator", fileSha: ENGINE } : {}),
     });
+  for (const h of world.all)
+    if (!items.some((f) => f.key === h.path))
+      items.push({
+        key: h.path,
+        totalBytes: h.signedBytes,
+        label: h.label,
+        fileSha: h.desc.sqz.sha256,
+        role: h.format === "tx-terminology/1" ? "edition" : "guides",
+      });
+  // Commit immutable objects before replacing the shared release pointers.
+  if (!archive)
+    items.sort((a, b) => Number([TRUST, HEAD].includes(a.key)) - Number([TRUST, HEAD].includes(b.key)));
+  for (const f of items) {
+    const stat = await store?.stat(f.key);
+    f.exists = !!stat;
+    f.alreadySaved =
+      stat?.size === f.totalBytes &&
+      (!f.data || (await sha(await store.readBytes(f.key))) === (await sha(f.data)));
+    f.additionalBytes = f.alreadySaved ? 0 : f.totalBytes;
   }
-  emit(0, record.label, true);
-  try {
-    for (const [key, { h, b, label }] of pending) {
-      signal.throwIfAborted();
-      await atomicWrite(
-        key,
-        async (writer) => {
-          const write = async (bytes) => {
-            signal.throwIfAborted();
-            await writer.write(bytes);
-            bytesDone += bytes.length;
-            emit(1, label);
-          };
-          if (h) await streamLeaf(w, h, write, signal);
-          else await write(b);
-        },
-        signal
-      );
-    }
-    signal.throwIfAborted();
-    emit(2, record.label, true);
-    record.savedAt = Date.now();
-    const next = [...records, record];
-    await commit(next, signal);
-    return { type: "offlineSaved", pack: summary(record, next), ...(await storageState(next)) };
-  } catch (e) {
-    await sweep(await registry());
-    throw e;
-  } finally {
-    dispose(w);
-  }
-}
-// Replay files never carry executable bytes or override local trust pins.
-const dataKey = (h, i) => "block/" + h.fileSha + "/" + h.chunk + "/" + i;
-const proofKey = (h, g) => "page/" + h.fileSha + "/" + h.chunk + "/" + g;
-function required(c, key) {
-  const b = c.data.get(key);
-  requireOk(b, "Missing capsule object " + key, "OFFLINE_MISS");
-  return b;
-}
-function demandSummary(entries) {
-  const touchedBlocks = [],
-    proofs = new Set();
-  let n = 0;
-  for (const [h, i] of entries.values()) {
-    touchedBlocks.push([h.fileSha, i]);
-    n += Math.min(h.signedBytes - i * h.chunk, h.chunk);
-    if (h.proofUrl) {
-      const g = Math.floor(i / GROUP),
-        key = proofKey(h, g);
-      if (!proofs.has(key)) n += Math.min(PAGE, (h.totalBlocks - g * GROUP) * 32);
-      proofs.add(key);
-    }
-  }
-  return { touchedBlocks, lastRunTouchBytes: n, proofGroups: [...proofs] };
-}
-function envelope(w) {
-  const last = w.last;
-  requireOk(last, "Validate a case first");
-  const data = new Map(w.metadata);
-  for (const [key, [h, i]] of w.used) {
-    const b = cached(h, i);
-    requireOk(b, "Required block was evicted. Validate again.", "OFFLINE_MISS");
-    w.call("verify_block", h.handle, BigInt(i), b);
-    data.set(key, b);
-    if (h.proofUrl) {
-      const g = Math.floor(i / GROUP);
-      const page = proofPages.get(pageKey(h, g));
-      requireOk(page, "Missing authenticated proof page");
-      data.set(proofKey(h, g), page);
-    }
-  }
-  return {
-    schema: "fhir-case/v1",
-    engineSha: env.engineSha,
-    snapshotSha: w.snapshotSha,
-    request: w.request,
-    lockSha: w.lockSha,
-    compactTier: w.policy.compactTier,
-    unknowablesPolicy: w.policy.unknowablesPolicy,
-    operation: last,
-    data,
-  };
-}
-function replaySource(c) {
-  requireOk(
-    c.schema === "fhir-case/v1" && c.engineSha === env.engineSha && digest.test(c.lockSha),
-    "Wrong capsule or engine"
-  );
-  return { ...c, files: [...c.data.keys()].map((key) => ({ key })) };
-}
-async function replay(c, packId) {
-  const saved = c ? replaySource(c) : null;
-  const op = c?.operation ?? {
-    type: "validate",
-    resource: '{"resourceType":"Patient","id":"offline-probe"}',
-  };
-  const w = await prepare({
-    privacyMode: "disconnected",
-    savedPackId: packId,
-    _replay: saved,
-    compactTier: c?.compactTier,
-    unknowablesPolicy: c?.unknowablesPolicy,
-    lockSha: c?.lockSha,
+  if (archive)
+    return {
+      items,
+      result,
+      bytes: sum(items) + 22 + items.reduce((n, f) => n + 76 + 2 * enc.encode(f.key).length, 0),
+    };
+  // Write the CLI-compatible lock last. Incomplete downloads are never listed.
+  const key = packKey(world.lockSha);
+  const data = jsonBytes({
+    ...world.exportEnvelope,
+    id: world.lockSha,
+    engineSha: ENGINE,
+    snapshotSha: world.snapshotSha,
+    lockSha: world.lockSha,
+    label: m.label,
+    roots: world.roots,
+    editions: world.editions,
+    files: items
+      .map((f) => f.key)
+      .filter((k) => !files.has(k) || k.startsWith("registry/") || k.startsWith("canonicals/")),
   });
-  try {
-    w.call("init_local_composed", w.mountToken, w.lockJson, w.request.language);
-    w.w.wasm_set_clock(BigInt(op.clock ?? w.request.clock.epoch ?? Math.floor(Date.now() / 1000)));
-    requireOk(["validate", "validateCode"].includes(op.type), "Unsupported capsule operation");
-    const output =
-      op.type === "validate"
-        ? w.call("validate", String(op.resource), String(op.profile || ""))
-        : w.call("validate_code_ex", JSON.stringify(op.input));
-    const coverage = w.call("coverage");
-    if (c) {
-      // Only store pages consumed by a fresh mount and this exact operation.
-      const keep = new Set(w.used.keys());
-      for (const [h, i] of w.used.values()) if (h.proofUrl) keep.add(proofKey(h, Math.floor(i / GROUP)));
-      for (const key of c.data.keys()) if (/^(block|page)\//.test(key) && !keep.has(key)) c.data.delete(key);
-    }
-    return { output, coverage };
-  } finally {
-    dispose(w);
-  }
+  const exists = await store.has(key);
+  if (exists) await record(world.lockSha);
+  items.push({
+    key,
+    data,
+    totalBytes: data.length,
+    additionalBytes: exists ? 0 : data.length,
+    exists,
+    alreadySaved: exists,
+  });
+  const storageBytes = sum(items.filter((x) => !x.alreadySaved));
+  const downloadBytes = sum(items.filter((x) => !x.data && !x.alreadySaved));
+  return { items, result, storageBytes, downloadBytes };
 }
-async function cases() {
+async function transfer(m) {
+  const archive = ["downloadArchive", "estimateArchive"].includes(m.type);
+  const { items, result, bytes, storageBytes, downloadBytes } = await plan(m, archive);
+  if (m.type === "estimateArchive") return { type: "archiveEstimate", ...result, bytes };
+  if (m.type === "estimateOfflinePack")
+    return {
+      type: "offlineEstimate",
+      storageBytes,
+      downloadBytes,
+      lockSha: result.lockSha,
+      items: items.map(({ data, ...rest }) => rest),
+    };
+  requireOk(
+    m.approvedBytes == null || downloadBytes <= m.approvedBytes,
+    "Download size changed. Review the pack again."
+  );
+  const signal = run.signal,
+    created = [],
+    entries = new Map();
+  let lastUpdate = 0;
+  let done = 0;
+  const total = archive ? sum(items) : storageBytes;
   try {
-    const f = await (await savedDir.getFileHandle("cases.json")).getFile();
-    return f.size ? JSON.parse(await f.text()) : [];
+    for (const f of items) {
+      signal.throwIfAborted();
+      if (f.alreadySaved && !archive) continue;
+      const progress = (n) => {
+        if (now() - lastUpdate < 120 && done + n !== total) return;
+        lastUpdate = now();
+        postMessage({
+          id: m.id,
+          type: "saveProgress",
+          stage: "download",
+          currentItem: f.label || "Pack information",
+          bytesDone: done + n,
+          bytesTotal: total,
+          elapsedMs: now() - start,
+        });
+      };
+      let source = f.data;
+      if (!source) {
+        if (f.alreadySaved) source = (await store.fileSnapshot(f.key)).stream();
+        else {
+          const res = await networkFetch(env.base + "/" + f.key + "?edge=1", { signal, redirect: "error" });
+          requireOk(res.status === 200, "Could not download " + f.label);
+          source = res.body;
+        }
+        // A failed hash aborts the writable before its atomic close.
+        const hash = sha256.create();
+        let count = 0;
+        source = source.pipeThrough(
+          new TransformStream({
+            transform(b, c) {
+              count += b.length;
+              requireOk(count <= f.totalBytes, "Oversized file");
+              hash.update(b);
+              c.enqueue(b);
+            },
+            flush() {
+              requireOk(
+                count === f.totalBytes && hash.hex() === f.fileSha,
+                "File verification failed for " + f.label
+              );
+            },
+          })
+        );
+      }
+      if (archive) {
+        let checksum = -1,
+          n = 0;
+        const stream = f.data ? new Blob([f.data]).stream() : source;
+        const blob = await new Response(
+          stream.pipeThrough(
+            new TransformStream({
+              transform(b, c) {
+                checksum = crc(checksum, b);
+                n += b.length;
+                progress(n);
+                c.enqueue(b);
+              },
+            })
+          )
+        ).blob();
+        entries.set(f.key, { blob, checksum: ~checksum });
+      } else {
+        await store.writeStream(f.key, source, { onProgress: progress, signal });
+        if (!f.exists) created.push(f.key);
+      }
+      done += f.totalBytes;
+    }
+    if (archive) {
+      const blob = zip(entries);
+      return { type: "downloadReady", filename: result.lockSha + ".fhirpack", blob, bytes: blob.size };
+    }
   } catch (e) {
-    if (e.name === "NotFoundError") return [];
+    for (const key of created.reverse()) await store.delete(key).catch(() => {});
+    if (signal.aborted) return { type: "saveCanceled" };
     throw e;
   }
-}
-async function commitCases(rows) {
-  await atomicWrite("cases.json", (w) => w.write(JSON.stringify(rows)));
-  const live = new Set(rows.flatMap((r) => r.objects.map((x) => "case-" + x[1])));
-  for (const row of rows) live.add("case-" + row.engineSha);
-  for await (const name of savedDir.keys())
-    if (/^case-[a-f0-9]{64}$/.test(name) && !live.has(name)) await savedDir.removeEntry(name);
-}
-const summaryCase = ({ objects, ...r }) => r;
-async function readCase(id) {
-  const row = (await cases()).find((r) => r.capsuleId === id);
-  requireOk(row, "Unknown capsule");
-  const data = new Map();
-  for (const [key, hash] of row.objects) {
-    requireOk(digest.test(hash), "Bad capsule reference");
-    const b = new Uint8Array(
-      await (await (await savedDir.getFileHandle("case-" + hash)).getFile()).arrayBuffer()
-    );
-    requireOk((await sha(b)) === hash, "Corrupt capsule object");
-    data.set(key, b);
-  }
-  const header = parse(data.get("case.json"));
-  data.delete("case.json");
-  return { ...header, data };
+  const state = await storageState();
+  return { type: "offlineSaved", pack: state.savedPacks.find((p) => p.packId === result.lockSha), ...state };
 }
 function toB64(b) {
   if (b.toBase64) return b.toBase64();
@@ -2196,178 +1099,150 @@ function fromB64(b) {
   if (Uint8Array.fromBase64) return Uint8Array.fromBase64(b);
   return Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
 }
-function serializeCase({ data, ...c }) {
-  return { ...c, entries: Object.fromEntries([...data].map(([key, b]) => [key, toB64(b)])) };
+// Case data always stays in browser storage, never in a shared folder.
+async function caseRecord(id) {
+  requireOk(uuid.test(id), "Invalid case ID");
+  const c = parse(await local.readBytes("cases/" + id + ".json"));
+  c.caseData = new Map(Object.entries(c.entries).map(([k, v]) => [k, fromB64(v)]));
+  return c;
 }
-async function capsuleMessage(m) {
-  if (!savedDir)
-    savedDir = await (
-      await navigator.storage.getDirectory()
-    ).getDirectoryHandle("fhir-saved-v2", { create: true });
-  const rows = await cases();
-  if (m.type === "listCapsules") return { type: "capsules", capsules: rows.map(summaryCase) };
-  if (m.type === "deleteCapsule") {
-    await commitCases(rows.filter((r) => r.capsuleId !== m.capsuleId));
-    return { type: "capsuleDeleted", ok: true };
-  }
-  if (m.type === "offlineSelfTest") {
-    const t = now();
-    let answer;
-    try {
-      requireOk(m.capsuleId || m.packId, "Select a saved case or pack");
-      const c = m.capsuleId ? await readCase(m.capsuleId) : null;
-      answer = { passed: true, ...(await replay(c, m.packId)) };
-    } catch (e) {
-      answer = { passed: false, error: e.message };
+async function cases(m) {
+  if (m.type === "listCapsules") {
+    const capsules = [];
+    for (const { path } of await local.list("cases/")) {
+      if (!path.endsWith(".info")) continue;
+      const info = parse(await local.readBytes(path));
+      if (info.engineSha === ENGINE) capsules.push(info);
     }
-    return { type: "offlineSelfTest", ...answer, elapsedMs: now() - t, networkCalls: run.networkCalls };
+    return { type: "capsules", capsules };
   }
-  if (m.type === "exportCaseCapsule") {
-    const capsule = serializeCase(await readCase(m.capsuleId));
-    return {
-      type: "caseCapsuleExported",
-      capsule,
-      blob: new Blob([JSON.stringify(capsule)], { type: "application/json" }),
-    };
-  }
-  let c;
-  if (m.type === "importCaseCapsule") {
-    const raw = m.capsule ?? m.blob;
-    const { entries, ...head } =
-      raw instanceof Blob ? JSON.parse(await raw.text()) : typeof raw === "string" ? JSON.parse(raw) : raw;
-    c = { ...head, data: new Map(Object.entries(entries).map(([key, b]) => [key, fromB64(b)])) };
-  } else {
-    requireOk(active?.last && (!m.lockSha || m.lockSha === active.lockSha), "Stale validation");
-    const op = active.last;
-    if (op.type === "validate") {
-      requireOk(!m.resourceText || m.resourceText === op.resource, "Case text changed since validation");
-      requireOk(!m.profileUrl || m.profileUrl === op.profile, "Case profile changed since validation");
-    }
-    c = envelope(active);
-  }
-  await replay(c);
-  const { data, ...header } = c;
-  const row = {
-    engineSha: env.engineSha,
-    snapshotSha: c.snapshotSha,
-    capsuleId: crypto.randomUUID(),
-    label: String(m.label || "Saved case"),
-    guideSpec: m.guideSpec ?? c.request.roots.join(", "),
-    profileUrl: c.operation.profile || "",
-    format: m.format ?? "json",
-    lockSha: c.lockSha,
-    bytes: 0,
-    blocks: 0,
-    savedAt: Date.now(),
-    objects: [],
-  };
-  data.set("case.json", enc.encode(JSON.stringify(header)));
-  const previous = new Set(rows.flatMap((r) => r.objects.map((x) => x[1])));
-  for (const [key, b] of data) {
-    const id = await sha(b);
-    if (!previous.has(id)) await atomicWrite("case-" + id, (w) => w.write(b));
-    row.objects.push([key, id]);
-    row.bytes += b.length;
-    if (key.startsWith("block/")) row.blocks++;
-  }
-  // The portable envelope never supplies executable code. Keep one pinned
-  // local engine across saved cases so a worker can restart disconnected.
-  if (!rows.some((r) => r.engineSha === env.engineSha))
-    await atomicWrite("case-" + env.engineSha, (w) => w.write(env.wasm));
-  await commitCases([...rows, row]);
-  return {
-    type: m.type === "importCaseCapsule" ? "caseCapsuleImported" : "caseCapsuleSaved",
-    ...summaryCase(row),
-  };
-}
-async function handle(m) {
-  if(["saveCaseCapsule","listCapsules","deleteCapsule","offlineSelfTest","exportCaseCapsule","importCaseCapsule"].includes(m.type))
-    return savedLock(()=>capsuleMessage(m));
-  if(m.type==="verifyCompleteness"){
-    requireOk(active,"No mount");
-    active.noRanges=true;
-    try{return {type:"completeness",...active.call("verify_completeness",m.slot??0)}}
-    finally{active.noRanges=active.privacy}
-  }
-  if (m.type === "cancelSave") return { type: "saveCanceled", packId: m.packId };
-  if (["listStorage", "clearTempCache", "setCacheLimit"].includes(m.type)) await cacheInit();
-  if (m.type === "setCacheLimit") return { type: "storageState", ...(await storageState()) };
-  if (m.type === "listStorage" && !savedDir) {
+  if (m.type === "saveCaseCapsule") {
+    requireOk(
+      active?.last?.resource === m.resourceText && m.lockSha === active.lockSha,
+      "Run this check again."
+    );
+    const w = await prepare({ ...active.request, lockSha: m.lockSha, capture: true }, true);
     try {
-      savedDir = await (
-        await navigator.storage.getDirectory()
-      ).getDirectoryHandle("fhir-saved-v2", { create: true });
-    } catch {}
-  }
-  if (m.type === "listStorage") return { type: "storageState", ...(await storageState()) };
-  if (m.type === "clearTempCache") {
-    invalidate();
-    active?.w.wasm_clear_blocks();
-    return { type: "tempCacheCleared", ...(await storageState()) };
-  }
-  if (m.type === "estimateOfflinePack") {
-    const { w, estimate } = await offlinePlan(m, await registry());
-    dispose(w);
-    return estimate;
-  }
-  if (["deleteSavedPack", "previewDeletePack", "saveOfflinePack"].includes(m.type)) {
-    requireOk(savedDir && navigator.locks, "OPFS unavailable", "OPFS");
-    if (m.type !== "saveOfflinePack") return savedLock(() => deletePack(m));
-    const controller = new AbortController();
-    saving = { packId: m.packId, controller };
-    try {
-      return await savedLock(() => savePack(m, controller));
-    } catch (e) {
-      if (controller.signal.aborted) return { type: "saveCanceled", packId: m.packId };
-      throw e;
-    } finally {
-      saving = null;
-    }
-  }
-
-  if (m.type === "init") return init(m);
-  if (m.type === "clearCache") {
-    invalidate();
-    active?.w.wasm_clear_blocks();
-    proofPages.clear();
-    noTop.clear();
-    treeHeaders.clear();
-    metadata = null;
-    try {
-      await caches.delete(META_CACHE);
-    } catch {}
-    await cacheInit();
-    return { type: "cacheCleared" };
-  }
-  requireOk(env, "Initialize the engine first", "NOT_READY");
-  if (m.type === "mount") return m.savedPackId ? savedLock(() => mount(m)) : mount(m);
-  if (m.type === "compose") {
-    const w = await prepare(m);
-    try {
-      return { type: "composed", ...composition(w) };
+      const operation = active.last;
+      w.w.wasm_set_clock(BigInt(operation.clock));
+      w.call("validate", operation.resource, operation.profile || "");
+      const id = crypto.randomUUID();
+      const entries = Object.fromEntries([...registryFiles(), ...w.capture].map(([k, v]) => [k, toB64(v)]));
+      const data = jsonBytes({
+        entries,
+        operation,
+        request: w.request,
+        engineSha: ENGINE,
+        lockSha: w.lockSha,
+        snapshotSha: w.snapshotSha,
+      });
+      const info = {
+        capsuleId: id,
+        bytes: data.length,
+        engineSha: ENGINE,
+        label: m.label,
+        guideSpec: m.guideSpec,
+        profileUrl: m.profileUrl,
+        format: m.format,
+        savedAt: Date.now(),
+        lockSha: m.lockSha,
+        snapshotSha: w.snapshotSha,
+      };
+      if (!(await local.has(enginePath))) await local.writeStream(enginePath, env.wasm);
+      await local.writeStream("cases/" + id + ".json", data);
+      await local.writeStream("cases/" + id + ".info", jsonBytes(info));
+      return { type: "caseSaved", ...info };
     } finally {
       dispose(w);
     }
   }
-  if (m.type === "downloadCompact" || m.type === "estimateArchive") return download(m);
-  requireOk(active, "Mount a pack first", "NO_MOUNT");
-  if (m.type === "tamperTest") return tamper();
+  const c = await caseRecord(m.capsuleId);
+  if (m.type === "deleteCapsule") {
+    for (const suffix of ["info", "json"]) await local.delete("cases/" + m.capsuleId + "." + suffix);
+    return { type: "deleted", ok: true };
+  }
+  if (m.type === "exportCaseCapsule")
+    return { type: "case", capsule: { ...c, entries: undefined, caseData: undefined } };
+  return testOffline(c);
+}
+async function testOffline(saved) {
+  run.offline = true;
+  const engine = await (saved.caseData ? local : store).readBytes(enginePath);
+  requireOk(engine && (await sha(engine)) === ENGINE, "Saved validator is missing or damaged.");
+  const w = await prepare({ saved }, true);
+  try {
+    const op = saved.operation || { resource: '{"resourceType":"Patient","id":"offline-test"}' };
+    w.w.wasm_set_clock(BigInt(op.clock ?? saved.request.clock.epoch));
+    const output = w.call("validate", op.resource, op.profile || "");
+    return {
+      type: "offlineTest",
+      passed: output.resourceType === "OperationOutcome" && !run.networkCalls,
+      output,
+      coverage: w.call("coverage"),
+      networkCalls: run.networkCalls,
+      elapsedMs: now() - start,
+    };
+  } finally {
+    dispose(w);
+  }
+}
+async function handle(m) {
+  if (!env && m.staged && DEFAULT_BASE.startsWith(location.origin + "/") && digest.test(m.staged)) {
+    ENGINE = m.staged;
+    enginePath = "engine/" + ENGINE + "/fhir-validator.wasm";
+    useStagedPins();
+  }
+  if (!store) {
+    local = await openOpfsStore().catch(() => null);
+    store = (await restoreSavedFolder().catch(() => null))?.store ?? local;
+  }
+  if (m.type === "init") return init(m);
+  if (m.type === "cancelSave") return { type: "saveCanceled", packId: m.packId };
+  if (m.type === "listStorage") return { type: "storageState", ...(await storageState()) };
+  if (m.type === "clearTempCache") {
+    cache.clear();
+    cacheBytes = 0;
+    active?.w.wasm_clear_blocks();
+    for (const h of active?.all || []) h.window = null;
+    return { type: "tempCacheCleared", ...(await storageState()) };
+  }
+  if (m.type === "listCapsules" || m.type === "deleteCapsule" || m.type === "exportCaseCapsule")
+    return cases(m);
+  if (["deleteSavedPack", "previewDeletePack"].includes(m.type))
+    return navigator.locks.request("fhir-packs-save", () => removePack(m));
+  requireOk(env, "Start the validator first");
+  if (m.type === "saveCaseCapsule" || m.capsuleId) return cases(m);
+  if (m.type === "offlineSelfTest") return testOffline(await record(m.packId));
+  if (["estimateArchive", "downloadArchive", "saveOfflinePack", "estimateOfflinePack"].includes(m.type))
+    return navigator.locks.request("fhir-packs-save", () => transfer(m));
+  if (m.type === "compose" || m.type === "mount") {
+    const mounting = m.type === "mount";
+    const w = await prepare(m, mounting);
+    if (!mounting) {
+      dispose(w);
+      return { type: "composed", ...composition(w) };
+    }
+    dispose(active);
+    active = w;
+    generation++;
+    return { type: "mounted", ...composition(w), ...report(w) };
+  }
+  requireOk(active, "Mount a pack first");
+  if (m.type === "tamperTest") {
+    try {
+      dispose(await prepare({ ...active.request, saved: active.saved, corrupt: true }, true));
+    } catch (e) {
+      if (!e.tampered) throw e;
+      return { type: "tamper", blocked: true, handle: 1, blockIndex: 0, error: e.message };
+    }
+    throw Error("Modified file was accepted");
+  }
   if (m.type === "resolve")
     return {
       type: "resolved",
       generation,
       results: m.queries.map((q) => active.call("resolve", JSON.stringify(q))),
     };
-  const requested = policy(m, active.policy);
-  if (requested.privacyMode === "disconnected")
-    requireOk(active.savedPackId, "Offline validation requires a saved mount", "OFFLINE_MISS");
-  if (JSON.stringify(requested) !== JSON.stringify(active.policy)) {
-    await mount({ ...active.mountRequest, ...requested, allowFallback: m.allowFallback === true });
-  }
-  run.demands = new Map();
-  if (active.w.wasm_trace_blocks) active.call("trace_blocks", 1);
-  active.last = null;
-  // Start after any mount restored for a budget retry.
   run.networkMs = 0;
   const t = now();
   let result;
@@ -2398,118 +1273,53 @@ async function handle(m) {
   } else throw Error("Unknown worker request");
   const durationMs = now() - t;
   run.validationMs = active.stages.validate = durationMs;
-  active.last =
-    m.type === "validate"
-      ? { type: m.type, resource: m.resource, profile: m.profile, clock: m.clock }
-      : {
-          type: m.type,
-          input: Object.fromEntries(
-            ["system", "code", "vs", "version", "display", "displayLanguage"]
-              .filter((k) => m[k] != null)
-              .map((k) => [k, m[k]])
-          ),
-        };
-  if (active.w.wasm_trace_blocks) {
-    for (const [handle, i] of active.call("trace_blocks", 0)) {
-      const h = active.handles.get(handle);
-      run.demands.set(dataKey(h, i), [h, i]);
-    }
-  }
+  if (m.type === "validate") active.last = m;
   const r = report(active);
-  if (
-    active.privacy &&
-    !r.coverage.complete &&
-    r.coverage.runtimeGaps.some((g) => /unsupported|edition|provider/.test(g.reason))
-  ) {
-    r.coverage.runtimeGaps.push({ reason: "private-fallback-blocked", witness: m.system ?? m.profile });
-    r.coverage.gaps = r.coverage.runtimeGaps;
-  }
-  return { ...result, durationMs, ...r, ...demandSummary(run.demands) };
-}
-// A failed SQLite read may leave the instance in a fatal state. Rebuild the
-// exact same lock on retry, retaining authenticated data and logical generation.
-let resumeMount;
-async function execute(m) {
-  if (resumeMount && ["validate", "validateCode", "resolve", "tamperTest"].includes(m.type)) {
-    run.restoring = true;
-    try {
-      await mount(resumeMount);
-    } finally {
-      run.restoring = false;
-    }
-  }
-  try {return await handle(m)} catch(e){
-    if(e.code==="UNCOVERED"&&["validate","validateCode"].includes(m.type)){
-      if(active?.fault){resumeMount=active.mountRequest;dispose(active);active=null}
-      return blocked(m.type,e.message)
-    }
-    throw e;
-  }
+  return {
+    ...result,
+    ...r,
+    composeMs: active.stages.compose,
+    engineWireBytes: env.engine.wireBytes,
+    engineDecodedBytes: env.engine.decodedBytes,
+    durationMs,
+    lastRunTouchBytes: r.telemetry.totals.uniqueVerifiedBytes,
+  };
 }
 let queue = Promise.resolve();
-let mounting;
 self.onmessage = ({ data: m }) => {
-  let controller;
-  if (["mount", "compose", "init"].includes(m.type)) {
-    mounting?.abort();
-    mounting = controller = new AbortController();
-  }
   if (m.type === "cancelSave" && saving?.packId === m.packId) saving?.controller.abort();
   queue = queue.then(async () => {
     req = m;
-    lastStage = undefined;
     start = now();
+    lastStage = null;
+    const controller = new AbortController();
     run = {
-      signal: controller?.signal,
-      writes: [],
-      reserved: 0,
-      networkCalls:0,
-      pendingHot: 0,
-      proofBytes: 0,
+      networkCalls: 0,
+      networkMs: 0,
+      downloadedBytes: 0,
       guideBytes: 0,
       terminologyBytes: 0,
-      touched: new Set(),
-      downloadedBytes: 0,
       fromCacheBytes: 0,
       validationMs: 0,
+      signal: controller.signal,
     };
+    if (["saveOfflinePack", "downloadArchive"].includes(m.type)) saving = { controller, packId: m.packId };
     try {
-      run.signal?.throwIfAborted();
-      const result = await execute(m).finally(() => Promise.all(run.writes));
-      postMessage({ id: m.id, ...result });
+      postMessage({ id: m.id, ...(await handle(m)) });
     } catch (e) {
-      if (e.warning) {
-        if (active?.fault) {
-          resumeMount = active.mountRequest;
-          dispose(active);
-          active = null;
-        }
-        postMessage({
-          id: m.id,
-          ...e.warning,
-          downloadedBytes: run.downloadedBytes,
-          proofBytes: run.proofBytes,
-          guideBytes: run.guideBytes,
-          terminologyBytes: run.terminologyBytes,
-        });
-        return;
-      }
-      if (
-        active &&
-        (active.fault ||
-          e instanceof WebAssembly.RuntimeError ||
-          /fatal read fault|BLAKE3 block mismatch/.test(e.message))
-      ) {
-        invalidate();
+      if (active?.fault) {
         dispose(active);
         active = null;
+        cache.clear();
+        cacheBytes = 0;
       }
-      postMessage({
-        type: "error",
-        id: m.id,
-        code: typeof e.code === "string" ? e.code : "WORKER",
-        message: e.message || String(e),
-      });
+      postMessage(
+        controller.signal.aborted
+          ? { id: m.id, type: "saveCanceled" }
+          : { id: m.id, type: "error", message: e.message, code: e.code }
+      );
+    } finally {
+      saving = null;
     }
   });
 };

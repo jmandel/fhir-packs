@@ -1,339 +1,149 @@
-name: Publish HL7 Validation Packs & Editions
-
+name: Publish signed SQZ catalog
 on:
   schedule:
-    # Daily incremental sync at 03:17 UTC (offset from midnight load spikes)
-    - cron: "17 3 * * *"
+    - cron: '17 3 * * *'
   repository_dispatch:
-    # Triggered by tx.fhir.me (scripts/tx-r2-sync.sh) whenever clinical terminology editions change
     types: [tx-edition-updated]
   workflow_dispatch:
     inputs:
       mode:
-        description: "Sync mode"
-        required: true
-        default: "incremental"
         type: choice
-        options:
-          - incremental
-          - backfill
-          - targeted
-          - tx-sync
+        options: [incremental, backfill, targeted, tx-sync]
+        default: incremental
       packages:
-        description: "Comma-separated package allowlist (for targeted mode, e.g. hl7.fhir.us.core,hl7.fhir.au.core)"
-        required: false
-        default: ""
+        description: Comma-separated package IDs for targeted builds
         type: string
       max_builds:
-        description: "Maximum new package leaves to build per job (0 = unlimited)"
-        required: false
-        default: "50"
+        description: Maximum builds per release (0 for unlimited)
         type: string
-      include_ci:
-        description: "Also track opt-in #current CI builds from build.fhir.org"
-        required: false
-        default: false
-        type: boolean
+        default: '50'
       dry_run:
-        description: "Discover & build without signing or uploading to R2"
-        required: false
-        default: false
+        description: Build without signing or promotion
         type: boolean
-
+        default: true
 permissions:
   contents: read
-
 concurrency:
   group: publish-hl7-packs
   cancel-in-progress: false
-
 env:
-  PACKS_BASE_URL: https://packs.fhir.me
-  CARGO_TERM_COLOR: always
+  CARGO_BUILD_JOBS: '4'
+  PACK_BUILDER_BIN: crates/pack-builder/target/release/pack-builder
+  MODE: ${{ github.event_name == 'repository_dispatch' && 'tx-sync' || inputs.mode || 'incremental' }}
 
 jobs:
-  plan:
-    name: Plan sync shards
+  build:
     runs-on: ubuntu-latest
-    outputs:
-      mode: ${{ steps.plan.outputs.mode }}
-      shards: ${{ steps.plan.outputs.shards }}
-      dry_run: ${{ steps.plan.outputs.dry_run }}
-    steps:
-      - id: plan
-        shell: bash
-        run: |
-          if [[ "${{ github.event_name }}" == "repository_dispatch" ]]; then
-            echo "mode=tx-sync" >> "$GITHUB_OUTPUT"
-            echo "shards=[]" >> "$GITHUB_OUTPUT"
-            echo "dry_run=false" >> "$GITHUB_OUTPUT"
-          elif [[ "${{ github.event.inputs.mode }}" == "backfill" ]]; then
-            # 32 resumable shards by first 5 bits of package ID SHA-256
-            echo "mode=backfill" >> "$GITHUB_OUTPUT"
-            echo "shards=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31]" >> "$GITHUB_OUTPUT"
-            echo "dry_run=${{ github.event.inputs.dry_run || 'false' }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "mode=${{ github.event.inputs.mode || 'incremental' }}" >> "$GITHUB_OUTPUT"
-            echo "shards=[0]" >> "$GITHUB_OUTPUT"
-            echo "dry_run=${{ github.event.inputs.dry_run || 'false' }}" >> "$GITHUB_OUTPUT"
-          fi
-
-  # Job 1: Untrusted feed discovery + leaf compilation — ZERO signing keys or R2 write credentials!
-  build-leaves:
-    name: Build unsigned leaves (shard ${{ matrix.shard }})
-    needs: plan
-    if: needs.plan.outputs.mode != 'tx-sync'
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      max-parallel: 8
-      matrix:
-        shard: ${{ fromJson(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: crates/pack-builder -> target
-      - name: Build pack-builder (release)
-        run: cargo build --manifest-path crates/pack-builder/Cargo.toml --release
-      - name: Fetch current signed registry snapshot from packs.fhir.me
-        run: |
-          mkdir -p work/prev work/out
-          if curl -fsSL "$PACKS_BASE_URL/releases/v1/registry.json" -o work/prev/head.json; then
-            SNAP_SHA="$(jq -r '.payloadB64' work/prev/head.json | base64 -d | jq -r '.snapshotSha // empty')"
-            if [[ -n "$SNAP_SHA" ]]; then
-              curl -fsSL "$PACKS_BASE_URL/registry/${SNAP_SHA}.json" -o work/prev/snapshot.json
-              echo "Loaded existing snapshot $SNAP_SHA"
-            fi
-          fi
-      - name: Discover & compile new/changed HL7 packages (unsigned, isolated)
+      - run: cargo build --manifest-path crates/pack-builder/Cargo.toml --locked --release
+      - name: Compile packages without publisher credentials
+        env:
+          ALLOW: ${{ inputs.packages }}
+          LIMIT: ${{ inputs.max_builds || '50' }}
         run: |
           set -euo pipefail
-          mkdir -p work/out/cas work/out/staging work/out/merkle
-          ARGS=(
-            feed-sync
-            --feed-url https://packages2.fhir.org/packages/catalog
-            --cas work/out/cas
-            --descriptors-dir work/out/staging
-            --merkle-dir work/out/merkle
-            --release R4
-            --unsigned
-          )
-          if [[ -f work/prev/snapshot.json ]]; then
-            ARGS+=(--base-snapshot work/prev/snapshot.json)
+          mkdir -p out/sqz
+          touch out/build-complete
+          [[ $MODE != tx-sync ]] || exit 0
+          [[ $LIMIT =~ ^[0-9]+$ ]]
+          [[ $MODE != targeted || -n $ALLOW ]]
+          args=()
+          if [[ -n $ALLOW ]]; then
+            [[ $ALLOW =~ ^[a-zA-Z0-9._,+-]+$ ]]
+            args+=(--allowlist "$ALLOW")
           fi
-          if [[ "${{ needs.plan.outputs.mode }}" == "backfill" ]]; then
-            ARGS+=(--shard "${{ matrix.shard }}/32")
-          fi
-          if [[ -n "${{ github.event.inputs.packages }}" ]]; then
-            ARGS+=(--allowlist "${{ github.event.inputs.packages }}")
-          fi
-          MAX_B="${{ github.event.inputs.max_builds || '50' }}"
-          if [[ "$MAX_B" != "0" ]]; then
-            ARGS+=(--max-builds "$MAX_B")
-          fi
-          ./crates/pack-builder/target/release/pack-builder "${ARGS[@]}" | tee work/out/feed-sync-report.json
-      - name: Upload unsigned leaf shard artifact
-        uses: actions/upload-artifact@v4
+          if [[ $LIMIT != 0 ]]; then args+=(--max-builds "$LIMIT"); fi
+          url=https://packs.fhir.me
+          sha=$(curl -fsS --retry 3 "$url/releases/v1/registry.json" | jq -er .payloadB64 | base64 -d | jq -er .snapshotSha)
+          [[ $sha =~ ^[a-f0-9]{64}$ ]]
+          curl -fsS --retry 3 "$url/registry/$sha.json" -o baseline
+          echo "$sha  baseline" | sha256sum -c -
+          jq -e '.artifacts|length>0' baseline >/dev/null
+          curl -fsSL --retry 3 https://packages2.fhir.org/packages/catalog -o feed
+          for release in R4 R4B R5; do
+            "$PACK_BUILDER_BIN" feed-sync --feed-url feed --cas out --release "$release" \
+              --base-snapshot baseline "${args[@]}" >report
+            jq '{built,failed,skipped}' report
+            jq -e '.failed==0' report >/dev/null
+          done
+      - uses: actions/upload-artifact@v4
         with:
-          name: unsigned-leaves-shard-${{ matrix.shard }}
-          path: work/out
-          retention-days: 3
-
-  # Job 2: Protected signing & promotion job — holds Ed25519 keys & R2 write credentials.
-  sign-and-promote:
-    name: Verify, sign, upload to R2 & promote registry
-    needs: [plan, build-leaves]
-    if: always() && (needs.plan.outputs.mode == 'tx-sync' || needs.build-leaves.result == 'success') && needs.plan.outputs.dry_run != 'true'
+          name: unsigned
+          path: out/
+          include-hidden-files: true
+          retention-days: 2
+  tx-sync:
+    needs: build
     runs-on: ubuntu-latest
     environment: production-publish
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v4
         with:
-          workspaces: crates/pack-builder -> target
-      - name: Install rclone
-        run: sudo apt-get update && sudo apt-get install -y rclone jq
-      - name: Build pack-builder (release)
-        run: cargo build --manifest-path crates/pack-builder/Cargo.toml --release
-      - name: Configure R2 rclone remote
-        env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          name: unsigned
+          path: merged
+      - name: Build trusted publisher separately
         run: |
-          mkdir -p "$HOME/.config/rclone"
-          cat > "$HOME/.config/rclone/rclone.conf" <<EOF
-          [cf-r2]
-          type = s3
-          provider = Cloudflare
-          access_key_id = ${R2_ACCESS_KEY_ID}
-          secret_access_key = ${R2_SECRET_ACCESS_KEY}
-          endpoint = ${R2_ENDPOINT}
-          acl = private
-          EOF
-          chmod 600 "$HOME/.config/rclone/rclone.conf"
-      - name: Download unsigned leaf shards
-        if: needs.plan.outputs.mode != 'tx-sync'
-        uses: actions/download-artifact@v4
-        with:
-          pattern: unsigned-leaves-shard-*
-          path: staged/shards
-      - name: Merge shards & verify + sign descriptors (keys via env only)
-        env:
-          PACK_LEAF_SIGN_KEY_HEX: ${{ secrets.PACK_LEAF_SIGN_KEY_HEX }}
-          PACK_REGISTRY_SIGN_KEY_HEX: ${{ secrets.PACK_REGISTRY_SIGN_KEY_HEX }}
-          R2_BUCKET: ${{ secrets.R2_BUCKET || 'fhir-packs' }}
+          sudo apt-get update && sudo apt-get install -y rclone
+          cargo build --manifest-path crates/pack-builder/Cargo.toml --locked --release
+      - name: Read authoritative current generation
+        env: &r2
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          RCLONE_CONFIG_R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          PACKS_R2_REMOTE: r2:${{ secrets.R2_BUCKET || 'fhir-packs' }}
         run: |
           set -euo pipefail
-          mkdir -p merged/cas/sha256 merged/descriptors merged/merkle merged/hot merged/registry merged/releases/v1 prev
-
-          # Pull current signed head + snapshot from packs.fhir.me
-          # Publishing is incremental. Never treat an unavailable baseline as an empty registry.
-          curl -fsSL --retry 3 "$PACKS_BASE_URL/releases/v1/registry.json" -o prev/head.json
-          PAYLOAD="$(jq -er '.payloadB64' prev/head.json | base64 -d)"
-          SNAP_SHA="$(jq -er '.snapshotSha' <<< "$PAYLOAD")"
-          PREV_SEQ="$(jq -er '.sequence' <<< "$PAYLOAD")"
-          EXP_PREV="$(jq -er '.expiresAt' <<< "$PAYLOAD")"
-          ENGINE_SHA="$(jq -er '.engineSha' <<< "$PAYLOAD")"
-          TRUST_EPOCH="$(jq -er '.trustEpoch' <<< "$PAYLOAD")"
-          [[ "$SNAP_SHA" =~ ^[0-9a-f]{64}$ && "$PREV_SEQ" =~ ^[0-9]+$ && "$EXP_PREV" =~ ^[0-9]+$ ]]
-          curl -fsSL --retry 3 "$PACKS_BASE_URL/registry/$SNAP_SHA.json" -o prev/snapshot.json
-          echo "$SNAP_SHA  prev/snapshot.json" | sha256sum -c -
-          NEXT_SEQ=$((PREV_SEQ + 1))
-
-          # Merge all unsigned leaf shards
-          mkdir -p merged/staging
-          if [[ -d staged/shards ]]; then
-            for sdir in staged/shards/*; do
-              [[ -d "$sdir/cas/sha256" ]] && cp -rn "$sdir/cas/sha256/." merged/cas/sha256/ || true
-              if [[ -d "$sdir/cas/hot" ]]; then cp -rn "$sdir/cas/hot/." merged/hot/; fi
-              [[ -d "$sdir/merkle" ]] && cp -rn "$sdir/merkle/." merged/merkle/ || true
-              [[ -d "$sdir/staging" ]] && cp -rn "$sdir/staging/." merged/staging/ || true
-              [[ -d "$sdir/descriptors" ]] && cp -rn "$sdir/descriptors/." merged/descriptors/ || true
-            done
-          fi
-
-          SIGNED_ANY=0
-          # Keep only one edition locally. sign-batch verifies both the CAS digest
-          # and the actual tree before promotion, including on retries from R2 CAS.
-          if [[ "$GITHUB_EVENT_NAME" == repository_dispatch ]]; then
-            TX_RUN_ID="$(jq -er '.client_payload.runId' "$GITHUB_EVENT_PATH")"
-            [[ "$TX_RUN_ID" =~ ^[a-zA-Z0-9_-]+$ ]]
-            remote="cf-r2:$R2_BUCKET"
-            src="$remote/staging/tx/$TX_RUN_ID"
-            if jq -e '.client_payload.direct == true' "$GITHUB_EVENT_PATH" >/dev/null; then
-              src="$remote"
-            fi
-            jq -er '.client_payload.editions[].descriptorSha' "$GITHUB_EVENT_PATH" > prev/tx-list
-            mkdir -p tx-draft
-            while read -r digest; do
-              [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
-              draft="tx-draft/$digest.unsigned.json"
-              rclone copyto "$src/descriptors/$digest.json" "$draft" --s3-no-check-bucket
-              echo "$digest  $draft" | sha256sum -c -
-              sha="$(jq -er 'select(.format=="tx-terminology/1") | .fileSha' "$draft")"
-              chunk="$(jq -er '.merkle.chunkBytes' "$draft")"
-              [[ "$sha" =~ ^[0-9a-f]{64}$ && "$chunk" =~ ^(32768|131072)$ ]]
-              for ext in b3tree b3top; do
-                if [[ "$ext" == b3top && $(jq -er '.bytes' "$draft") -le $((512 * chunk)) ]]; then
-                  continue
-                fi
-                proof="$sha.$chunk.$ext"
-                rclone copyto "$src/merkle/$proof" "merged/merkle/$proof" --s3-no-check-bucket
-              done
-              rel="cas/sha256/${sha:0:2}/$sha"
-              mkdir -p "$(dirname "merged/$rel")"
-              if [[ ! -f "merged/$rel" ]]; then
-                rclone copyto "$src/$rel" "merged/$rel" --s3-no-check-bucket ||
-                  rclone copyto "$remote/$rel" "merged/$rel" --s3-no-check-bucket
-              fi
-              ./crates/pack-builder/target/release/pack-builder sign-batch \
-                --staging tx-draft --cas merged/cas --merkle-dir merged/merkle \
-                --descriptors-dir merged/descriptors --key-env PACK_LEAF_SIGN_KEY_HEX
-              rclone copyto "merged/$rel" "$remote/$rel" --ignore-existing --s3-no-check-bucket \
-                --header-upload "Cache-Control: public, max-age=31536000, immutable" \
-                --header-upload "Content-Type: application/octet-stream"
-              # Rebuild from the checked edition so older stagers work too.
-              if [[ $(stat -c%s "merged/$rel") -gt 2097152 ]]; then
-                ./crates/pack-builder/target/release/pack-builder hot-bundle \
-                  --file "merged/$rel" --b3tree "merged/merkle/$sha.$chunk.b3tree" \
-                  --chunk-bytes "$chunk" --out "merged/hot/$sha.$chunk.pack"
-              fi
-              sys="$(jq -er '.identity[0]' "$draft")"
-              if [[ "$sys" == "http://snomed.info/sct" || "$sys" == "http://loinc.org" || "$sys" == "http://www.nlm.nih.gov/research/umls/rxnorm" ]]; then
-                ./crates/pack-builder/target/release/pack-builder compact-edition \
-                  --file "merged/$rel" --out merged --key-env PACK_LEAF_SIGN_KEY_HEX \
-                  --source-file-sha "$sha"
-              fi
-              rm "merged/$rel" "$draft"
-              SIGNED_ANY=1
-            done < prev/tx-list
-          fi
-          if compgen -G "merged/staging/*.unsigned.json" >/dev/null; then
-            ./crates/pack-builder/target/release/pack-builder sign-batch \
-              --staging merged/staging \
-              --cas merged/cas \
-              --merkle-dir merged/merkle \
-              --descriptors-dir merged/descriptors \
-              --key-env PACK_LEAF_SIGN_KEY_HEX
-            SIGNED_ANY=1
-          fi
-          NOW_EPOCH="$(date -u +%s)"
-          if [[ "$SIGNED_ANY" -eq 0 ]] && ! compgen -G "merged/descriptors/*.json" >/dev/null; then
-            if (( EXP_PREV - NOW_EPOCH >= 14 * 86400 )); then
-              echo "[publish] Unchanged and at least 14 days left on head."
-              exit 0
-            fi
-            echo "[publish] Renewing expiring head at sequence $NEXT_SEQ."
-          fi
-
-          # Ensure trust.json is present when verifying newly staged compact projections
-          mkdir -p merged/releases/v1
-          curl -fsSL --retry 3 "$PACKS_BASE_URL/releases/v1/trust.json" -o merged/releases/v1/trust.json
-
-          # Build & sign updated fhir-registry/1 snapshot + releases/v1/registry.json
-          EXP_EPOCH="$((NOW_EPOCH + 30 * 86400))"
-          REG_ARGS=(
-            registry
-            --catalog merged
-            --cas merged/cas
-            --descriptors-dir merged/descriptors
-            --channel stable
-            --sequence "$NEXT_SEQ"
-            --issued-at "$NOW_EPOCH"
-            --expires-at "$EXP_EPOCH"
-            --trust-epoch "${TRUST_EPOCH:-2026-12-24-pq1}"
-            --engine-sha "${ENGINE_SHA:-1768bf9583e7a604bb7ed82c6cbcca161538a04e779a342b5fd77d6299715e2c}"
-            --key-env PACK_REGISTRY_SIGN_KEY_HEX
-          )
-          REG_ARGS+=(--base-snapshot prev/snapshot.json)
-          status="$(curl -sSL --retry 3 -w '%{http_code}' -o prev/canonicals.json \
-            "$PACKS_BASE_URL/canonicals/$SNAP_SHA.json")"
-          case "$status" in
-            200) REG_ARGS+=(--base-canonicals prev/canonicals.json) ;;
-            404) echo "::warning::Baseline predates canonical discovery. Backfill existing leaves for complete coverage." ;;
-            *) echo "Cannot load base canonicals (HTTP $status)" >&2; exit 1 ;;
-          esac
-          ./crates/pack-builder/target/release/pack-builder "${REG_ARGS[@]}"
-
-          # Immutable-first upload + atomic head swap
-          PACKS_R2_REMOTE="cf-r2:${R2_BUCKET}" \
-            bash scripts/sync-r2.sh --catalog-dir merged
-
-          # Incrementally extract & upload official IG example fixtures for any newly added packages
-          if [[ "${{ needs.plan.outputs.mode }}" != "tx-sync" ]]; then
-            node scripts/extract-samples.mjs --base-url "$PACKS_BASE_URL" --out merged/samples --concurrency 12 || true
-            if [[ -f merged/samples/index.json ]]; then
-              rclone copy merged/samples "cf-r2:${R2_BUCKET}/samples" \
-                --exclude "index.json" --ignore-existing --s3-no-check-bucket --transfers 16 \
-                --header-upload "Cache-Control: public, max-age=86400" \
-                --header-upload "Content-Type: application/json" || true
-              rclone copyto merged/samples/index.json "cf-r2:${R2_BUCKET}/samples/index.json" \
-                --s3-no-check-bucket \
-                --header-upload "Cache-Control: public, max-age=300, must-revalidate" \
-                --header-upload "Content-Type: application/json" || true
-            fi
-          fi
+          rclone cat "$PACKS_R2_REMOTE/releases/v1/registry.json" | jq -er .payloadB64 | base64 -d >payload
+          sha=$(jq -er .snapshotSha payload)
+          [[ $sha =~ ^[a-f0-9]{64}$ ]]
+          rclone copyto "$PACKS_R2_REMOTE/registry/$sha.json" baseline
+          echo "$sha  baseline" | sha256sum -c -
+          jq -e '.artifacts|length>0' baseline >/dev/null
+          rclone copyto "$PACKS_R2_REMOTE/canonicals/$sha.json" canonicals
+      - name: Sync ambient sources and changed TX databases over pinned SSH
+        env:
+          KEY: ${{ secrets.TX_READONLY_SSH_KEY }}
+          HOSTS: ${{ secrets.TX_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          trap 'rm -f ~/.ssh/id_ed25519' EXIT
+          printf '%s\n' "$HOSTS" > ~/.ssh/known_hosts
+          unset KEY HOSTS
+          TX_HOST=exedev@fhirsmith-next.exe.xyz bash scripts/tx-r2-sync.sh merged tx baseline
+      - name: Authenticate unsigned inventory against files
+        run: node scripts/sqz-catalog.mjs inventory merged baseline
+      - name: Sign next snapshot with hybrid registry key
+        if: inputs.dry_run != true
+        env:
+          PACK_REGISTRY_SIGN_KEY_HEX: ${{ secrets.PACK_REGISTRY_SIGN_KEY_HEX }}
+        run: |
+          set -euo pipefail
+          now=$(date +%s)
+          "$PACK_BUILDER_BIN" registry --catalog merged --base-snapshot baseline --base-canonicals canonicals \
+            --tx-manifest tx/tx-manifest.json --engine-sha "$(jq -er .engineSha payload)" \
+            --channel stable --sequence "$(jq -er '.sequence+1' payload)" --trust-epoch "$(jq -er .trustEpoch payload)" \
+            --issued-at "$now" --expires-at "$((now+90*86400))" --key-env PACK_REGISTRY_SIGN_KEY_HEX
+      - if: inputs.dry_run != true
+        run: node scripts/sqz-catalog.mjs verify merged baseline tx/tx-manifest.json
+      - name: Promote only if generation is unchanged
+        if: inputs.dry_run != true
+        env: *r2
+        run: |
+          set -euo pipefail
+          rclone cat "$PACKS_R2_REMOTE/releases/v1/registry.json" | jq -er .payloadB64 | base64 -d | cmp - payload
+          bash scripts/sync-r2.sh --catalog-dir merged

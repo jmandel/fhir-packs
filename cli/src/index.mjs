@@ -683,12 +683,33 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
   const capsule = options.capsule;
   const record = options.captureCase ? new Map() : null;
   const offline = source === 'offline' || options.offline === true;
-  const cacheDir = options.cacheDir ?? '.fhirpack/cache';
-  const { trustStore, trustBytes } = resolveTrustStore(options);
-  const engine = await resolveEngineWasm(options.enginePath, offline, trustStore.pinnedEngineSha);
+  // Only an explicitly selected, trusted offline folder can provide local pins.
+  // Never bootstrap from a downloaded archive, a replay or an HTTP response.
+  const folder =
+    offline && !capsule && !options.zip && !options.replay && (options.localCatalogDir || options.sharedDir);
+  const trustFile = folder && path.join(folder, 'releases/v1/trust.json');
+  const localTrust =
+    trustFile &&
+    fs.existsSync(trustFile) &&
+    !options.trustStore &&
+    !options.trustStorePath &&
+    !options.trustStoreBytes;
+  const { trustStore, trustBytes } = resolveTrustStore(
+    localTrust ? { ...options, trustStorePath: trustFile } : options
+  );
+  const pin = trustStore.pinnedEngineSha;
+  if (!/^[0-9a-f]{64}$/.test(pin)) throw Error('Missing engine pin');
+  const localEngine = folder && path.join(folder, 'engine', pin, 'fhir-validator.wasm');
+  const engine = await resolveEngineWasm(
+    options.enginePath || (localEngine && fs.existsSync(localEngine) ? localEngine : undefined),
+    offline,
+    pin
+  );
+  const cacheDir = folder || options.sharedDir ? '' : options.cacheDir ?? '.fhirpack/cache';
 
   const { headBuf, snapshotBuf, snapshotSigBuf, gcsBase, localCatalogDir } = await loadRegistryArtifacts({
     ...options,
+    localCatalogDir: folder || options.localCatalogDir,
     offline,
     cacheDir,
     record: options.metadata ?? record,
@@ -819,6 +840,8 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
         snapshot,
         snapshotSha: head.snapshotSha,
         engineSha: engine.sha256,
+        enginePath: engine.path,
+        trustBytes,
         lock: finished.lock,
         lockJson: finished.lockJson,
         lockSha: finished.lockSha,
@@ -1096,7 +1119,10 @@ export async function pullPack(options = {}) {
     metadata: record,
     editions: options.withEditions ?? options.editions,
   });
-  const dir = fs.mkdtempSync(path.join(path.dirname(options.out), '.sqz-'));
+  const shared = options.sharedDir;
+  if (!shared && !options.out) throw Error('Provide out or sharedDir');
+  if (shared) fs.mkdirSync(shared, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(shared || path.dirname(options.out), '.sqz-'));
   const items = [...record].map(([name, bytes]) => ({ name, bytes }));
   items.push(
     { name: 'pack.lock', bytes: Buffer.from(p.lockJson) },
@@ -1107,7 +1133,10 @@ export async function pullPack(options = {}) {
       const name = objectKey(desc);
       if (items.some((i) => i.name === name)) continue;
       let filePath;
-      if (options.offline) filePath = path.join(options.localCatalogDir || DEFAULT_LOCAL_CATALOG, name);
+      const destination = shared && path.join(shared, name);
+      if (destination && fs.existsSync(destination)) filePath = destination;
+      else if (options.offline)
+        filePath = path.join(options.localCatalogDir || shared || DEFAULT_LOCAL_CATALOG, name);
       else {
         filePath = path.join(dir, desc.sqz.sha256);
         const res = await fetch(
@@ -1121,15 +1150,47 @@ export async function pullPack(options = {}) {
       const digest = streamFileSha256(filePath);
       if (digest.sha256 !== desc.sqz.sha256 || digest.bytes !== desc.sqz.sqzBytes)
         throw Error('SQZ download mismatch');
+      if (destination && destination !== filePath) {
+        fs.mkdirSync(path.dirname(destination), { recursive: true });
+        const staged = path.join(dir, desc.sqz.sha256);
+        if (filePath !== staged) fs.copyFileSync(filePath, staged);
+        fs.renameSync(staged, destination);
+        filePath = destination;
+      }
       items.push({ name, filePath });
     }
-    const tmp = path.join(dir, 'pack.zip');
-    const zipBytes = writeStoreZip(
-      tmp,
-      items.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-    );
-    fs.renameSync(tmp, options.out);
-    return { ok: true, zipBytes, lockSha: p.lockSha, out: options.out };
+    if (shared) {
+      const put = (key, data) => cacheBytes(path.join(shared, key), data);
+      const engine = fs.readFileSync(p.enginePath);
+      if (sha256Hex(engine) !== p.engineSha) throw Error('Engine changed during pull');
+      put('engine/' + p.engineSha + '/fhir-validator.wasm', engine);
+      for (const [key, data] of record) if (key.startsWith('registry/')) put(key, data);
+      put('releases/v1/trust.json', p.trustBytes);
+      put('releases/v1/registry.json', record.get('releases/v1/registry.json'));
+      const id = p.lockSha;
+      const files = [
+        ...items.map((i) => i.name).filter((k) => k.startsWith('sqz/') || k.startsWith('registry/')),
+        'engine/' + p.engineSha + '/fhir-validator.wasm',
+        'releases/v1/trust.json',
+        'releases/v1/registry.json',
+      ];
+      put(
+        'packs/' + id + '.lock.json',
+        Buffer.from(JSON.stringify({ ...p.exportEnvelope, id, files, lockSha: id }))
+      );
+      if (!options.out) return { ok: true, lockSha: id, out: shared };
+    }
+    const tmp = path.join(path.dirname(options.out), '.pack-' + randomUUID() + '.tmp');
+    try {
+      const zipBytes = writeStoreZip(
+        tmp,
+        items.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+      );
+      fs.renameSync(tmp, options.out);
+      return { ok: true, zipBytes, lockSha: p.lockSha, out: options.out };
+    } finally {
+      fs.rmSync(tmp, { force: true });
+    }
   } finally {
     fs.rmSync(dir, { force: true, recursive: true });
   }
@@ -1172,7 +1233,7 @@ export async function verifyPack(options = {}) {
     const stats = p.stats();
     const fullFileVerified = Boolean(args.path || args.offline);
     if (fullFileVerified) {
-      const dir = args.path || args.localCatalogDir || DEFAULT_LOCAL_CATALOG;
+      const dir = args.path || args.localCatalogDir || args.sharedDir || DEFAULT_LOCAL_CATALOG;
       const zip = args.path && fs.statSync(dir).isFile() ? openStoreZip(dir) : null;
       try {
         const seen = new Set();
