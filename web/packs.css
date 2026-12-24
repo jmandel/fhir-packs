@@ -250,8 +250,7 @@ code,
 pre,
 textarea,
 td,
-#profile,
-#status {
+#profile {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
 }
@@ -849,24 +848,26 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     format('woff2');
 }
 #activity {
-  position: fixed;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-left: 5px solid var(--read);
-  padding: 10px 16px;
-  border-radius: 6px;
+  border-left-color: var(--read);
+  gap: 14px;
+  padding: 8px 12px;
+}
+#status.busy,
+#downloadStatus.busy {
+  min-height: 44px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: min(620px, 95vw);
-  font: 12px/1.4 var(--mono);
-  z-index: 10;
 }
 #progress {
-  flex: 1;
+  font-size: 14px;
+  font-weight: 550;
+}
+#inspector.checking :is(#timeline, #transfer) {
+  display: none;
+}
+#speed,
+#percent {
+  font-variant-numeric: tabular-nums;
 }
 #probeActions {
   margin-top: 10px;

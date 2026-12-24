@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq5'
+import { examples, guides, probes } from './examples.mjs?v=pq6'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -17,7 +17,12 @@ const size = (n) =>
       ? (n / 1024).toFixed(1) + ' KiB'
       : n + ' B'
     : '—'
-const ms = (n) => (Number.isFinite(n) ? n.toFixed(2) + ' ms' : '—')
+function durationLabel(n) {
+  if (!Number.isFinite(n)) return '—'
+  if (Math.round(n) >= 1000) return (n / 1000).toFixed(1) + ' s'
+  if (n > 0 && n < 1) return 'Under 1 ms'
+  return Math.round(n) + ' ms'
+}
 const sum = (a, key) => a.reduce((v, x) => v + (x[key] || 0), 0)
 const set = (id, v) => ($(id).textContent = v)
 const html = (id, v) => ($(id).innerHTML = v)
@@ -1018,10 +1023,66 @@ click('format', () => {
   }
 })
 
+// Move one live message to the viewport only when its inline home isn't visible.
+const progressText = $('progress')
+let progressHost,
+  stageTimer,
+  nextStageAt = 0
+function inViewport(node) {
+  const rect = node.getBoundingClientRect()
+  return (
+    rect.height > 0 &&
+    rect.bottom > document.querySelector('header').getBoundingClientRect().bottom &&
+    rect.top < innerHeight
+  )
+}
+function placeProgress() {
+  if (!progressHost) return
+  const inline = inViewport(progressHost)
+  const target = inline ? progressHost : $('activity')
+  if (progressText.parentElement !== target) target.prepend(progressText)
+  $('activity').hidden = inline
+}
+let progressObserver
+function endProgress() {
+  clearTimeout(stageTimer)
+  progressObserver.disconnect()
+  progressHost?.classList.remove('busy')
+  progressHost = null
+  $('activity').hidden = true
+  $('activity').prepend(progressText)
+  progressText.textContent = ''
+  nextStageAt = 0
+}
+function showProgress(message, host = $('status')) {
+  if (progressHost !== host) {
+    progressHost = host
+    host.textContent = ''
+    host.className = 'busy'
+    $('stop').hidden = host !== $('status')
+    placeProgress()
+    const headerHeight = document.querySelector('header').offsetHeight
+    progressObserver = new IntersectionObserver(placeProgress, {
+      rootMargin: '-' + headerHeight + 'px 0px 0px',
+      threshold: [0, 0.5, 1],
+    })
+    progressObserver.observe(host)
+  }
+  clearTimeout(stageTimer)
+  if (progressText.textContent === message) return
+  // Skip transient stages on warm runs and never cycle through a backlog.
+  const paint = () => {
+    progressText.textContent = message
+    nextStageAt = performance.now() + 350
+  }
+  const wait = nextStageAt - performance.now()
+  if (wait > 0) stageTimer = setTimeout(paint, wait)
+  else paint()
+}
 function status(message, kind = '') {
+  if (progressHost === $('status')) endProgress()
   set('status', message)
   $('status').className = kind
-  if (busy) set('progress', message)
 }
 
 // Requests can overlap when a user cancels an OPFS write or refreshes storage.
@@ -1040,7 +1101,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq5', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq6', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -1077,12 +1138,12 @@ function request(type, args = {}, progress) {
   })
 }
 const activityLabels = {
-  init: 'Starting the validator',
-  mount: 'Loading guides',
-  validate: 'Validating',
-  validateCode: 'Checking the code',
-  resolve: 'Checking guide versions',
-  tamperTest: 'Testing integrity',
+  init: 'Starting validator…',
+  mount: 'Loading guides…',
+  validate: 'Checking resource…',
+  validateCode: 'Checking code…',
+  resolve: 'Checking guide versions…',
+  tamperTest: 'Checking file integrity…',
 }
 const downloadBudget = 16 * 1048576
 let spent = 0,
@@ -1092,17 +1153,8 @@ async function send(type, args = {}) {
   const payload = metered
     ? { ...args, budgetWarnBytes: Math.max(0, downloadBudget - spent), budgetConfirmed: approvedRun }
     : args
-  const report = storageBusy
-    ? undefined
-    : (d) =>
-        status(
-          [d.stage, d.detail, d.total ? d.completed + ' / ' + d.total : '', ms(d.elapsedMs)]
-            .filter(Boolean)
-            .join(' · '),
-          'busy'
-        )
-  if (report) status(activityLabels[type] || 'Working…', 'busy')
-  const d = await request(type, payload, report)
+  if (!storageBusy) showProgress(activityLabels[type] || 'Preparing download…')
+  const d = await request(type, payload)
   if (metered) spent += d.downloadedBytes || 0
   if (d.type !== 'budgetConfirm') return d
   if (!metered) throw Error('Offline mode blocks network requests.')
@@ -1119,7 +1171,7 @@ async function send(type, args = {}) {
   )
   if (!approved) throw Error('Download cancelled.')
   approvedRun = true
-  const result = await request(type, { ...payload, budgetConfirmed: true }, report)
+  const result = await request(type, { ...payload, budgetConfirmed: true })
   if (result.type === 'budgetConfirm') throw Error('Download size changed. Please try again.')
   spent += result.downloadedBytes || 0
   if (result.telemetry?.run) {
@@ -1136,8 +1188,11 @@ async function run(job) {
   spent = 0
   approvedRun = false
   busy = true
-  $('activity').hidden = false
+  $('finish').hidden = true
+  $('runSummary').hidden = true
+  $('inspector').classList.add('checking')
   $('cancel').disabled = false
+  if (!ready) showProgress(activityLabels.init)
   const locked = all('main button,main select,main input,textarea').filter(
     (x) => !x.disabled && x.id !== 'cancel' && !x.dataset.copy
   )
@@ -1146,8 +1201,9 @@ async function run(job) {
     await job(performance.now())
   } catch (e) {
     if (ticket !== navigation) return
-    status('! ' + e.message, 'error')
-    toast(e.message)
+    const cancelled = e.message === 'Cancelled'
+    status(cancelled ? 'Check cancelled.' : '! ' + e.message, cancelled ? '' : 'error')
+    if (!sharePin && !inViewport($('status'))) toast(cancelled ? 'Check cancelled.' : e.message)
     mounted = null
     clearInspector()
     $('runSummary').hidden = true
@@ -1155,7 +1211,8 @@ async function run(job) {
     busy = false
     approvedRun = false
     spent = 0
-    $('activity').hidden = true
+    if (progressHost) status('○ Ready to validate')
+    $('inspector').classList.remove('checking')
     locked.forEach((x) => (x.disabled = false))
     $('cancel').disabled = true
     $('tamper').disabled = !mounted
@@ -1257,7 +1314,7 @@ function reportRun(d, control, code, elapsed, openedPack) {
     'runSummary',
     pair('Downloaded', quantity(downloaded)) +
       pair('From cache', quantity(cached)) +
-      pair(code ? 'Code check time' : 'Validation time', ms(duration)) +
+      pair(code ? 'Code check time' : 'Validation time', durationLabel(duration)) +
       '<a href="#inspector" id="showInspector">Technical &amp; integrity details ▸</a>'
   )
   click('showInspector', (event) => {
@@ -1267,8 +1324,8 @@ function reportRun(d, control, code, elapsed, openedPack) {
   })
   html(
     'transfer',
-    pair('Total time including setup', ms(elapsed)) +
-      pair('Composition', ms(openedPack ? mounted.composeMs : 0)) +
+    pair('Total time including setup', durationLabel(elapsed)) +
+      pair('Composition', durationLabel(openedPack ? mounted.composeMs : 0)) +
       table(
         ['Component', 'Downloaded', 'Uncompressed'],
         [
@@ -1576,9 +1633,7 @@ function execute(replay = false, probe = null) {
         'answer',
         `<div class="note"><b>${esc(r.domain || 'Code')} · ${esc(args.code)} · result ${esc(
           current.summary
-        )}</b> · display ${esc(r.display)} · version ${esc(r.version)} · ${ms(d.durationMs)}<br>${esc(
-          evidence(d)
-        )}</div>` +
+        )}</b> · display ${esc(r.display)} · version ${esc(r.version)}<br>${esc(evidence(d))}</div>` +
           raw('Code check request and result', 'probeJson', { args, result: r, coverage: d.coverage })
       )
       probeRun = current
@@ -1631,12 +1686,9 @@ function execute(replay = false, probe = null) {
           }
         : d
     )
-    reportRun(d, control, code, performance.now() - start, priorMount !== mounted)
-    if (duo()) {
-      const timing = $('status').textContent
-      await resolveScopes()
-      status(timing)
-    }
+    const elapsed = performance.now() - start
+    if (duo()) await resolveScopes(false)
+    reportRun(d, control, code, elapsed, priorMount !== mounted)
     if (replay) go('diff')
     else if (code) go('answer')
     else if (!code && matchMedia('(max-width:820px)').matches) go('status')
@@ -1661,7 +1713,7 @@ probes.forEach((p, i) => {
   $([0, 1, 2, 4, 5, 6, 10, 12, 13, 14].includes(i) ? 'probes' : 'more').append(b)
 })
 
-async function resolveScopes() {
+async function resolveScopes(announce = true) {
   const [us, mc] = [0, 6].map((i) => mounted.lock.roots[roots.indexOf(i)])
   const url = examples.find((x) => x.id === 'duo').profile.split('|')[0]
   const queries = [
@@ -1693,7 +1745,7 @@ async function resolveScopes() {
       '</p>' +
       table(['Query', 'Scope', 'Package', 'Slot', 'Handle', 'RID'], rows)
   )
-  status('Version check · ' + (ok ? '✓ matched' : '! inspect results'))
+  if (announce) status('Version check · ' + (ok ? '✓ matched' : '! inspect results'))
 }
 function resolvePair() {
   run(async () => {
@@ -2020,7 +2072,7 @@ function plan() {
       (packages.length === 1 ? ' guide file' : ' guide files') +
       ' included · ✓ Ready</p>'
   )
-  set('lockInfo', 'Built in ' + ms(preview.composeMs) + ' · Lock SHA-256 · ' + preview.lockSha)
+  set('lockInfo', 'Built in ' + durationLabel(preview.composeMs) + ' · Lock SHA-256 · ' + preview.lockSha)
   html(
     'cost',
     pair('Guide data', quantity(data)) +
@@ -2156,7 +2208,7 @@ function recipes() {
   const options = selection()
   const browser = `// Console on https://packs.fhir.me/
 {
-  const w = new Worker('/worker.mjs?v=pq5', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq6', {type:'module'})
   const sample = ${JSON.stringify(sample)}
   let request, id = 1
   const send = args => w.postMessage(request = {...args, id:++id})
@@ -2535,8 +2587,8 @@ async function storageTask(action) {
     await action()
   } catch (e) {
     const message = e.message || 'Storage operation failed.'
-    set('downloadStatus', message)
-    toast(message)
+    if (view === 'build') set('downloadStatus', message)
+    if (!inViewport($('downloadStatus'))) toast(message)
   } finally {
     storageBusy = false
     spent = 0
@@ -2641,10 +2693,7 @@ function reviewSave(config, file = false) {
   if (offline) return toast('Switch to on demand before downloading a pack.')
   const snapshot = structuredClone(config)
   storageTask(async () => {
-    set('downloadStatus', 'Checking file sizes…')
-    $('activity').hidden = false
-    $('stop').hidden = true
-    set('progress', 'Checking file sizes…')
+    showProgress('Checking file sizes…', $('downloadStatus'))
     let args,
       body,
       disabled = false
@@ -2704,9 +2753,7 @@ function reviewSave(config, file = false) {
           downloadDetails(d)
       }
     } finally {
-      $('activity').hidden = true
-      $('stop').hidden = false
-      set('downloadStatus', '')
+      endProgress()
     }
     if (
       !(await ask(
@@ -2733,28 +2780,35 @@ function stageName(label) {
       'Verify metadata': 'Check the file list',
       'Save verified files': 'Verify and save files',
       Commit: 'Finish saving',
-    }[label] || label
+      download: 'Downloading files',
+    }[label] || 'Preparing download…'
   )
 }
 function drawTransfer(d) {
   if (!transfer || transfer.canceling) return
+  // Keep transfer text readable even when many small files arrive together.
+  const now = performance.now()
   const done = d.bytesDone ?? d.completed ?? 0,
     total = d.bytesTotal ?? d.total
+  if (d.stage === transfer.stage && now < transfer.nextUpdate && done !== total) return
+  transfer.stage = d.stage
+  transfer.nextUpdate = now + 500
   const rate = d.bytesPerSec ?? (d.elapsedMs ? (done * 1000) / d.elapsedMs : 0)
   const eta = d.etaSec ?? (rate ? (total - done) / rate : null)
   const value = total ? Math.min(100, Math.floor((done * 100) / total)) : null
   if (value == null) $('meter').removeAttribute('value')
   else $('meter').value = value
-  set('percent', value == null ? 'Preparing…' : value + '%')
-  set('currentItem', fileLabel(d.currentItem || d.detail || transfer.label))
-  set('transferStage', stageName(d.stage) || 'Preparing download')
+  set('percent', value == null ? '' : value + '%')
+  const item = d.currentItem || d.detail
+  set('currentItem', item && item !== transfer.label ? fileLabel(item) : '')
+  set('transferStage', stageName(d.stage))
   set(
     'speed',
     total
       ? quantity(done) +
           ' of ' +
           quantity(total) +
-          (rate ? ' · ' + quantity(rate) + '/s' : '') +
+          (rate ? ' · ' + quantity(Math.round(rate)) + '/s' : '') +
           ' · ' +
           (value === 100 ? 'Finishing…' : remaining(eta))
       : ''
@@ -2847,7 +2901,8 @@ async function startTransfer(args, label, file) {
     const params = file ? args : { ...args, label, packId }
     const response = request(type, { ...params, budgetConfirmed: true }, (d) => {
       if (task !== transfer || (d.packId && d.packId !== packId)) return
-      if (file && d.stage !== 'download') return
+      // Preparation events count files, while transfer events count bytes.
+      if (file ? d.stage !== 'download' : d.type !== 'saveProgress') return
       drawTransfer(d)
     })
     const id = seq
@@ -2880,7 +2935,7 @@ async function startTransfer(args, label, file) {
 }
 click('minimize', () => $('transferView').close())
 $('transferView').onclose = () => {
-  $('transferPill').hidden = !transfer
+  $('transferPill').hidden = !transfer || $('transferView').open
 }
 click('expandTransfer', () => {
   $('transferPill').hidden = true

@@ -28,8 +28,8 @@
         height: auto;
       }
     </style>
-    <link rel="stylesheet" href="./packs.css?v=pq5" />
-    <script type="module" src="./app.mjs?v=pq5"></script>
+    <link rel="stylesheet" href="./packs.css?v=pq6" />
+    <script type="module" src="./app.mjs?v=pq6"></script>
   </head>
   <body>
     <header>
@@ -620,7 +620,7 @@
       <h2 id="transferTitle"></h2>
       <div id="currentItem"></div>
       <progress id="meter" max="100" aria-label="Download progress"></progress>
-      <div class="row"><b id="percent"></b><span id="speed" class="mono"></span></div>
+      <div class="row"><b id="percent"></b><span id="speed"></span></div>
       <div id="steps"></div>
       <p>Keep this tab open until the download finishes.</p>
       <div class="row actions">
@@ -635,7 +635,9 @@
       <a href="#manage" id="seeStorage">Manage storage</a>
       <button id="closeFinish" aria-label="Dismiss">×</button>
     </div>
-    <div id="activity" hidden><span id="progress"></span> <button id="stop">Cancel</button></div>
+    <div id="activity" class="floating row" hidden role="status">
+      <span id="progress"></span> <button id="stop">Cancel</button>
+    </div>
     <div id="toast" role="status" hidden></div>
   </body>
 </html>
