@@ -294,3 +294,184 @@ pub fn load(
         entries,
     })
 }
+
+// Only graph metadata is retained. No database probes on a canonical miss,
+// and no claim that these additional rows belong to a sparse download.
+#[cfg(target_arch = "wasm32")]
+pub use directory::Directory;
+
+#[cfg(target_arch = "wasm32")]
+mod directory {
+    use super::*;
+
+    struct Candidate {
+        slot: u32,
+        rid: u32,
+        version: Option<String>,
+        loaded: OnceLock<Option<Arc<Indexed>>>,
+    }
+
+    #[derive(Default)]
+    struct Index(HashMap<String, HashMap<String, Vec<Candidate>>>);
+
+    impl Index {
+        fn find(&self, kind: &str, url: &str, version: Option<&str>) -> Option<&Candidate> {
+            self.0
+                .get(kind)?
+                .get(url)?
+                .iter()
+                .find(|c| version.is_none_or(|v| c.version.as_deref() == Some(v)))
+        }
+        fn record(&mut self, slot: u32, e: &pack_compose::GraphEntryRow) {
+            if e.kind != "ValueSet"
+                && !(e.kind == "CodeSystem"
+                    && e.content.as_deref() == Some("complete")
+                    && e.supplements.is_none())
+            {
+                return;
+            }
+            let Some(url) = &e.url else { return };
+            self.0
+                .entry(e.kind.clone())
+                .or_default()
+                .entry(url.clone())
+                .or_default()
+                .push(Candidate {
+                    slot,
+                    rid: e.rid,
+                    version: e.version.clone(),
+                    loaded: OnceLock::new(),
+                });
+        }
+    }
+
+    struct Source {
+        legacy_index: OnceLock<Option<Index>>,
+        handle: u32,
+        bytes: i64,
+        page: u32,
+        identity: [String; 2],
+        store: OnceLock<Option<Arc<Store>>>,
+    }
+    impl Source {
+        fn open(&self) -> Option<Arc<Store>> {
+            let db = SharedDb::open_wasm(self.handle, self.bytes, true).ok()?;
+            let size: u32 = db
+                .lock()
+                .query_row("PRAGMA page_size", [], |r| r.get(0))
+                .ok()?;
+            if size != self.page {
+                return None;
+            }
+            let path = PathBuf::from(format!("pack-{:08x}.sqlite", self.handle));
+            Some(
+                load(
+                    db,
+                    &path,
+                    &self.identity,
+                    &[],
+                    HashMap::new(),
+                    &HashSet::new(),
+                )
+                .ok()?
+                .store,
+            )
+        }
+    }
+
+    #[derive(Default)]
+    pub struct Directory {
+        composed: Index,
+        legacy_order: Vec<u32>,
+        sources: HashMap<u32, Source>,
+        failed: AtomicBool,
+    }
+    impl Directory {
+        pub fn record(&mut self, slot: u32, e: &pack_compose::GraphEntryRow) {
+            self.composed.record(slot, e);
+        }
+        // A legacy mount has no composition session. Read each package's
+        // graph at most once, only as far as the first matching slot.
+        pub fn legacy(order: Vec<u32>) -> Self {
+            Self {
+                legacy_order: order,
+                ..Default::default()
+            }
+        }
+        fn candidate(&self, kind: &str, url: &str, version: Option<&str>) -> Option<&Candidate> {
+            if !matches!(kind, "ValueSet" | "CodeSystem") {
+                return None;
+            }
+            for slot in &self.legacy_order {
+                let Some(src) = self.sources.get(slot) else {
+                    continue;
+                };
+                let index = src.legacy_index.get_or_init(|| {
+                    let store = src.store.get_or_init(|| src.open()).as_ref()?;
+                    let graph = crate::graph::read(&store.db.lock()).ok()?;
+                    let mut index = Index::default();
+                    for entry in graph.entries {
+                        index.record(*slot, &entry);
+                    }
+                    Some(index)
+                });
+                let Some(index) = index else {
+                    self.failed.store(true, Ordering::Relaxed);
+                    return None;
+                };
+                if let Some(row) = index.find(kind, url, version) {
+                    return Some(row);
+                }
+            }
+            self.composed.find(kind, url, version)
+        }
+        pub fn bind(
+            &mut self,
+            slot: u32,
+            leaf: Option<&Leaf>,
+            handle: u32,
+            bytes: i64,
+            page: u32,
+            identity: &[String; 2],
+        ) {
+            let store = OnceLock::new();
+            if let Some(leaf) = leaf {
+                let _ = store.set(Some(leaf.store.clone()));
+            }
+            self.sources.insert(
+                slot,
+                Source {
+                    legacy_index: OnceLock::new(),
+                    handle,
+                    bytes,
+                    page,
+                    identity: identity.clone(),
+                    store,
+                },
+            );
+        }
+        pub fn failed(&self) -> bool {
+            self.failed.load(Ordering::Relaxed)
+        }
+    }
+
+    impl fhirsmith_next::PackFallback for Directory {
+        fn get(&self, kind: &str, url: &str, version: Option<&str>) -> Option<&Arc<Indexed>> {
+            let row = self.candidate(kind, url, version)?;
+            let source = self.sources.get(&row.slot)?;
+            // Never try a different version or source after a failed verified read.
+            let result = row.loaded.get_or_init(|| {
+                let store = source.store.get_or_init(|| source.open()).as_ref()?;
+                let mut key = Entry::default();
+                key.resource_type = kind.into();
+                key.url = Some(url.into());
+                key.version = row.version.clone();
+                store.hydrate(row.rid, &key)
+            });
+            if result.is_none() {
+                self.failed.store(true, Ordering::Relaxed);
+            }
+            result.as_ref()
+        }
+    }
+}

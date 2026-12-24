@@ -204,6 +204,13 @@ impl<'a> IndexedLeaf<'a> {
 
 /// Execute Resolution Algorithm rev 1 deterministically over pre-collected leaves and editions.
 pub fn resolve_core(input: &CoreResolveInput) -> Result<CoreResolveOutput, ComposeError> {
+    resolve_with_directory(input, |_, _| {})
+}
+
+fn resolve_with_directory(
+    input: &CoreResolveInput,
+    mut visit: impl FnMut(u32, &GraphEntryRow),
+) -> Result<CoreResolveOutput, ComposeError> {
     if input.ordered_root_coords.is_empty() {
         return Err(ComposeError::new(
             "EMPTY_ROOTS",
@@ -702,6 +709,18 @@ pub fn resolve_core(input: &CoreResolveInput) -> Result<CoreResolveOutput, Compo
                         scoped_override_routes += 1;
                     }
                 }
+            }
+        }
+    }
+
+    // Instance-only terminology is not part of the selected hull. Reuse the
+    // exact unscoped candidate order without changing lock bytes or coverage.
+    for &slot in &default_order {
+        for e in &leaves[&slot].input.graph.entries {
+            if matches!(e.kind.as_str(), "ValueSet" | "CodeSystem")
+                && !selected[&slot].contains(&e.rid)
+            {
+                visit(slot, e);
             }
         }
     }
@@ -1210,6 +1229,14 @@ impl ComposerSession {
 
     /// Finalize Resolution Algorithm rev 1 and emit deterministic `PackLock` + `PackExportEnvelope`.
     pub fn finish(self) -> Result<ComposeOutput, ComposeError> {
+        self.finish_with_directory(|_, _| {})
+    }
+
+    /// Retain optional instance lookup metadata locally, never in the lock.
+    pub fn finish_with_directory(
+        self,
+        visit: impl FnMut(u32, &GraphEntryRow),
+    ) -> Result<ComposeOutput, ComposeError> {
         if self.next_step() != ComposeStep::Ready {
             return Err(ComposeError::new(
                 "INCOMPLETE_INPUTS",
@@ -1281,7 +1308,7 @@ impl ComposerSession {
             language: self.request.language.clone(),
         };
 
-        let resolved = resolve_core(&core_in)?;
+        let resolved = resolve_with_directory(&core_in, visit)?;
         let lock_json = serde_json::to_string(&resolved.lock)
             .map_err(|e| ComposeError::new("SERIALIZE_ERROR", format!("serialize lock: {e}")))?;
         let lock_sha = sha256_hex(lock_json.as_bytes());

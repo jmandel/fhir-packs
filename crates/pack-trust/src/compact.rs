@@ -5,6 +5,7 @@ use std::io::Read;
 type Result<T> = std::result::Result<T, String>;
 pub const BLOCK: usize = 1024;
 pub const LOINC: &str = "http://loinc.org";
+pub const MAX_COVERED_ROOTS: usize = 64;
 pub const SCT: &str = "http://snomed.info/sct";
 pub const RX: &str = "http://www.nlm.nih.gov/research/umls/rxnorm";
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -178,7 +179,7 @@ impl Projection {
             .strip_prefix(b"compact-codes/v1\0")
             .ok_or("invalid codes")?;
         let count = word(&mut b)?;
-        if count == 0 || count > 10_000_000 || m.covered_roots.len() > 12 {
+        if count == 0 || count > 10_000_000 || m.covered_roots.len() > MAX_COVERED_ROOTS {
             return Err("invalid count".into());
         }
         let len = word(&mut b)?;
@@ -271,5 +272,49 @@ impl Projection {
             .get(i % BLOCK)
             .cloned()
             .ok_or("missing display".into())
+    }
+}
+
+#[test]
+fn covered_root_limit_and_bitset_order() {
+    use flate2::{write::DeflateEncoder, Compression};
+    use std::io::Write;
+
+    for n in 0..=65 {
+        let mut codes = b"compact-codes/v1\0".to_vec();
+        let keys = encode_keys(&[key(SCT, "138875005").unwrap()]);
+        codes.extend(1u32.to_le_bytes());
+        codes.extend((keys.len() as u32).to_le_bytes());
+        codes.extend(keys);
+        let mut z = DeflateEncoder::new(codes, Compression::new(6));
+        z.write_all(&[1]).unwrap();
+        for i in 0..n {
+            z.write_all(&[(i % 2) as u8]).unwrap();
+        }
+        let codes = z.finish().unwrap();
+        let desc = Descriptor {
+            schema: "compact-edition/v1".into(),
+            edition_id: "test".into(),
+            system: SCT.into(),
+            version: "test".into(),
+            source_file_sha: "0".repeat(64),
+            compact: Metadata {
+                codes_sha: crate::sha256_hex(&codes),
+                codes_bytes: codes.len() as u64,
+                displays_sha: None,
+                displays_bytes: None,
+                covered_roots: (0..n).map(|i| i.to_string()).collect(),
+                default_language: "en".into(),
+            },
+        };
+        let opened = Projection::open(desc, &codes, None);
+        if n == 65 {
+            assert!(opened.is_err());
+        } else {
+            let projection = opened.unwrap();
+            for i in 0..n {
+                assert_eq!(projection.isa(0, i), i % 2 == 1);
+            }
+        }
     }
 }

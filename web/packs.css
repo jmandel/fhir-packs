@@ -2697,3 +2697,14 @@ footer {
     min-height: 3.1em;
   }
 }
+#budgetPrivate {
+  width: 100%;
+  justify-content: center;
+  color: var(--accent);
+  background: var(--tint);
+  border-color: transparent;
+  white-space: normal;
+}
+#budgetPrivate:hover {
+  border-color: currentColor;
+}

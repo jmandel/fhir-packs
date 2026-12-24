@@ -262,6 +262,12 @@ jobs:
                   --file "merged/$rel" --b3tree "merged/merkle/$sha.$chunk.b3tree" \
                   --chunk-bytes "$chunk" --out "merged/hot/$sha.$chunk.pack"
               fi
+              sys="$(jq -er '.identity[0]' "$draft")"
+              if [[ "$sys" == "http://snomed.info/sct" || "$sys" == "http://loinc.org" || "$sys" == "http://www.nlm.nih.gov/research/umls/rxnorm" ]]; then
+                ./crates/pack-builder/target/release/pack-builder compact-edition \
+                  --file "merged/$rel" --out merged --key-env PACK_LEAF_SIGN_KEY_HEX \
+                  --source-file-sha "$sha"
+              fi
               rm "merged/$rel" "$draft"
               SIGNED_ANY=1
             done < prev/tx-list
@@ -284,6 +290,10 @@ jobs:
             echo "[publish] Renewing expiring head at sequence $NEXT_SEQ."
           fi
 
+          # Ensure trust.json is present when verifying newly staged compact projections
+          mkdir -p merged/releases/v1
+          curl -fsSL --retry 3 "$PACKS_BASE_URL/releases/v1/trust.json" -o merged/releases/v1/trust.json
+
           # Build & sign updated fhir-registry/1 snapshot + releases/v1/registry.json
           EXP_EPOCH="$((NOW_EPOCH + 30 * 86400))"
           REG_ARGS=(
@@ -296,7 +306,7 @@ jobs:
             --issued-at "$NOW_EPOCH"
             --expires-at "$EXP_EPOCH"
             --trust-epoch "${TRUST_EPOCH:-2026-12-24-pq1}"
-            --engine-sha "${ENGINE_SHA:-c41fedea30f814320bc9309c142b6828bba2a14ae25872111e0d890fc7046352}"
+            --engine-sha "${ENGINE_SHA:-68e455e4736f15b6e3afa14a47db9b728570b1153ab0ef3512b530c3572c128e}"
             --key-env PACK_REGISTRY_SIGN_KEY_HEX
           )
           REG_ARGS+=(--base-snapshot prev/snapshot.json)

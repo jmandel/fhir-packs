@@ -5,7 +5,7 @@
 ## Start here
 
 - [Try](https://packs.fhir.me/#try) for local validation, direct terminology queries and read counters
-- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=pq16) exports examples, guides and probes
+- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=pq17) exports examples, guides and probes
 - [Official guide examples](https://packs.fhir.me/samples/index.json) lists resource types by exact package ID and version. Try searches by name, package ID or resource type. Learn links to the same guide browser.
 - [Learn](https://packs.fhir.me/#learn) for US Core 8.0.1, AU Core 2.0.0, CH Core 6.0.0, DE Basisprofil 1.5.4, IPS 2.0.0, SDC 3.0.0 and mCODE 4.0.0
 - [Build](https://packs.fhir.me/#build) for guide selections, dependencies, size estimates and offline downloads
@@ -31,7 +31,7 @@ Base URL https://packs.fhir.me/
 - merkle/{fileSha}.{chunkBytes}.b3tree and merkle/{fileSha}.{chunkBytes}.b3top authenticate SQLite blocks from cas/sha256/{first two hex digits}/{fileSha} (geometry-versioned per chunk size; legacy merkle/{fileSha}.b3tree is also retained).
 - engine/{engineSha}/fhir-validator.wasm is the ABI 2 engine. Verify decoded SHA-256 before compiling.
 
-Production stable uses trust epoch 2026-12-24-pq1, starts at sequence 1 and accepts only ABI 2 engine SHA-256 c41fedea30f814320bc9309c142b6828bba2a14ae25872111e0d890fc7046352. Verify the stable head and use its snapshot digest for live discovery. Keep the production sequence watermark separate from development data.
+Production stable uses trust epoch 2026-12-24-pq1, starts at sequence 1 and accepts only ABI 2 engine SHA-256 68e455e4736f15b6e3afa14a47db9b728570b1153ab0ef3512b530c3572c128e. Verify the stable head and use its snapshot digest for live discovery. Keep the production sequence watermark separate from development data.
 
 Production signatures use Ed25519 and ML-DSA-65 together. Check both with the engine. Use the independently pinned hybrid key IDs and Ed25519 keys in web/worker.mjs for each role. The signed release must match the engine and trust epoch above.
 
@@ -39,7 +39,7 @@ Resolve pkgIds[version.idIdx] and packages[].latestIdx against the verified vers
 
 ## Dedicated browser worker
 
-Create new Worker('/worker.mjs?v=pq16', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error. A budgetConfirm requires explicit consent before retrying the same request with budgetConfirmed:true. The default limit is 16 MiB. Set budgetWarnBytes to the remaining allowance across related requests. The worker checks planned ranges, proof pages and unexpected reads before sending them. downloadedBytes counts completed transfers. plannedBytes is the next known amount, which can be less than the total still needed. A stopped read produces no validation or terminology answer.
+Create new Worker('/worker.mjs?v=pq17', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error. A budgetConfirm requires explicit consent before retrying the same request with budgetConfirmed:true. The default limit is 16 MiB. Set budgetWarnBytes to the remaining allowance across related requests. The worker checks planned ranges, proof pages and unexpected reads before sending them. downloadedBytes counts completed transfers. plannedBytes is the next known amount, which can be less than the total still needed. A stopped read produces no validation or terminology answer.
 
 Progress events share the request id. Startup stages include engineDownload, engineStart, catalogCheck, catalogDownload and catalogVerify. Cached files can skip download events. During composition and mounting, signature counts verified files against the complete file list. For prefetch and sqlOpen, detail identifies the package or edition and format identifies terminology files (tx-terminology/1). wireBytes is cumulative for the current request, including verification pages. Add only completed requests' downloadedBytes to show a running total. For downloadCompact the download stage tracks archive data instead. Use saveProgress for offline saves. Avoid displaying raw stage names or elapsed timers.
 
@@ -80,7 +80,9 @@ The current engine can verify a signed historical snapshot by digest. Display th
 
 Fragments stay out of HTTP requests. They can appear in browser history, clipboard and sync. Anyone with the link can read its contents.
 
-## Privacy and offline checks (pq13)
+## Privacy and offline checks (pq17)
+
+For a Fast validation that reaches budgetConfirm, Try offers a Private retry only if all enabled editions have compact codes. The displayed size sums compact.codesBytes for those editions. Guide downloads are separate. Retry the same input with privacyMode:"private" and compactTier:"codes" under the normal budget. Never treat this choice as budgetConfirmed:true. Show the SNOMED hierarchy count from the selected edition’s compact.coveredRoots.length when available.
 
 Pass privacyMode ("fast", "private", "disconnected"), compactTier ("none", "codes", "displays") and unknowablesPolicy ("strict", "warn-display") to mount, validate and validateCode. Fast permits verified block reads. Private requests fixed compact files and never authorizes a full lookup silently. Check that mounted.privacyMode is "private" before validating. A user can explicitly switch to Fast and recheck. Disconnected requires saved data and prohibits network access.
 

@@ -19,7 +19,7 @@ const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
  * Default pinned M1 generic WASM engine SHA-256 (`fhir-validator.wasm`).
  */
 export const DEFAULT_PINNED_ENGINE_SHA =
-  'c41fedea30f814320bc9309c142b6828bba2a14ae25872111e0d890fc7046352';
+  '68e455e4736f15b6e3afa14a47db9b728570b1153ab0ef3512b530c3572c128e';
 
 /**
  * Pinned out-of-band default trust store supplied by the host (never bootstrapped from
@@ -28,7 +28,7 @@ export const DEFAULT_PINNED_ENGINE_SHA =
  */
 export const DEFAULT_TRUST_STORE = Object.freeze({
   "schema": "fhir-trust-store/1",
-  "pinnedEngineSha": "c41fedea30f814320bc9309c142b6828bba2a14ae25872111e0d890fc7046352",
+  "pinnedEngineSha": "68e455e4736f15b6e3afa14a47db9b728570b1153ab0ef3512b530c3572c128e",
   "leafSigners": [
     {
       "keyId": "48e799f98e2299510f50fd715233d12e4bf50f83b1e87d8140759764601017f7",

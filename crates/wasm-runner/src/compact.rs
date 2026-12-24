@@ -6,6 +6,24 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+// A primary language range such as "en" includes the edition's "en-US".
+// A specific alternative dialect still requires a designation we do not have.
+fn accepts_default(requested: &str, default: &str) -> bool {
+    requested.eq_ignore_ascii_case(default)
+        || default.split_once('-').is_some_and(|(primary, _)| {
+            !primary.is_empty() && requested.eq_ignore_ascii_case(primary)
+        })
+}
+
+#[test]
+fn compact_language_range() {
+    assert!(accepts_default("en", "en-US"));
+    assert!(accepts_default("EN-us", "en-US"));
+    assert!(!accepts_default("en-GB", "en-US"));
+    assert!(!accepts_default("fr", "en-US"));
+    assert!(!accepts_default("en-US", "en"));
+}
+
 #[derive(Default)]
 pub struct Compact {
     pub editions: HashMap<String, Arc<Projection>>,
@@ -44,7 +62,7 @@ impl Compact {
             return Ok(false);
         };
         let nondefault =
-            lang.is_some_and(|l| !l.eq_ignore_ascii_case(&p.desc.compact.default_language));
+            lang.is_some_and(|l| !accepts_default(l, &p.desc.compact.default_language));
         if !nondefault && display.is_none() {
             return Ok(false);
         }

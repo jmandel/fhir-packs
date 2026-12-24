@@ -72,6 +72,7 @@ struct File {
     lease: Lease,
 }
 pub(crate) struct Stage {
+    pub(crate) directory: loader::Directory,
     pub(crate) compact: crate::compact::Compact,
     lock: Lock,
     files: HashMap<u32, File>,
@@ -81,6 +82,7 @@ thread_local! {static STAGE:RefCell<Option<Stage>>=const{RefCell::new(None)};}
 type Plan = (u32, bool, Option<Arc<fhir_validator::package::Package>>);
 pub struct Mounted {
     selected: HashMap<u32, Vec<u32>>,
+    directory: Arc<loader::Directory>,
     plans: Vec<Plan>,
     scopes: Arc<HashMap<String, u32>>,
     language: String,
@@ -131,6 +133,7 @@ impl Mounted {
             .files
             .values()
             .any(|f| vfs::stats(f.lease.0).is_none_or(|s| s.faults != 0))
+            || self.directory.failed()
             || self.leaves.values().any(loader::Leaf::failed)
         {
             Err("fatal read fault; remount required".into())
@@ -222,10 +225,13 @@ impl Stage {
         {
             return Err("invalid lock".into());
         }
+        let mut order: Vec<_> = lock.slots.iter().map(|s| s.slot).collect();
+        order.sort_unstable();
         Ok(Stage {
             lock,
             files: HashMap::new(),
             open_us: 0,
+            directory: loader::Directory::legacy(order),
             compact: Default::default(),
         })
     }
@@ -364,6 +370,7 @@ impl Stage {
             files,
             open_us,
             compact,
+            mut directory,
         } = self;
         let mut leaves = HashMap::new();
         let mut packs = vec![];
@@ -372,12 +379,17 @@ impl Stage {
         let mut kept = HashSet::new();
         let mut installed = vec![];
         let mut tx_entries = HashMap::new();
-        let mut directory = HashMap::<u32, HashMap<u32, fhir_validator::package::Entry>>::new();
+        let mut selected_entries =
+            HashMap::<u32, HashMap<u32, fhir_validator::package::Entry>>::new();
         for (_, kind, url, version, slot, rid) in &lock.routes {
             if *slot == 0 {
                 continue;
             }
-            let key = directory.entry(*slot).or_default().entry(*rid).or_default();
+            let key = selected_entries
+                .entry(*slot)
+                .or_default()
+                .entry(*rid)
+                .or_default();
             key.resource_type = kind.clone();
             key.url = Some(url.clone());
             if version.is_some() {
@@ -454,7 +466,7 @@ impl Stage {
                 &path,
                 &f.desc.identity,
                 &s.selected_rids,
-                directory.remove(&s.slot).unwrap_or_default(),
+                selected_entries.remove(&s.slot).unwrap_or_default(),
                 &layers,
             )?;
             for (rid, idx) in &leaf.resources {
@@ -602,6 +614,19 @@ impl Stage {
             installed.retain(|i| !Arc::ptr_eq(i, layer));
             installed.push(layer.clone());
         }
+        for (&slot, f) in &files {
+            if f.desc.format == "fhir-pkg-leaf/v1" {
+                directory.bind(
+                    slot,
+                    leaves.get(&slot),
+                    f.lease.0,
+                    f.desc.bytes,
+                    f.desc.page_bytes,
+                    &f.desc.identity,
+                );
+            }
+        }
+        let directory = Arc::new(directory);
         let compact = Arc::new(compact);
         let base = Catalog::load(paths, vec![]).map_err(|e| e.message)?;
         for p in compact.editions.values() {
@@ -614,6 +639,7 @@ impl Stage {
             base.bind_resources(installed)
                 .with_point_provider(compact.clone())
                 .with_pack_routes(tx_routes)
+                .with_pack_fallback(directory.clone())
                 .with_global_supplements(&layers)
                 .map_err(|e| e.message)?
                 .with_installed_code_system_defaults(&defaults),
@@ -642,6 +668,7 @@ impl Stage {
                     .iter()
                     .map(|s| (s.slot, s.selected_rids.clone()))
                     .collect(),
+                directory,
                 plans: packs,
                 scopes: Arc::new(scopes),
                 language: lock.policy.language,

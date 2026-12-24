@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq16'
+import { examples, guides, probes } from './examples.mjs?v=pq17'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -130,7 +130,6 @@ let fixture = examples[0],
   edited = false
 let roots = [0],
   mask = [],
-  autoMask = true,
   tab = 0
 let previous,
   baseline,
@@ -183,10 +182,7 @@ function acceptRegistry(response) {
       guides.push({ spec, version: v.version, roots: [index], title: known?.title || id })
     }
   }
-  if (autoMask && !offline) {
-    mask = defaultMask(roots)
-    if (exampleScope) exampleScope.mask = [...mask]
-  }
+  enableDetectedVocabs()
   exampleHint()
   indexPackages()
   if (edited) checkProfile()
@@ -236,7 +232,7 @@ function shareState() {
   $('share').title = message
   set('shareNote', message)
 }
-const currentEngine = 'c41fedea30f814320bc9309c142b6828bba2a14ae25872111e0d890fc7046352'
+const currentEngine = '68e455e4736f15b6e3afa14a47db9b728570b1153ab0ef3512b530c3572c128e'
 let routing = false,
   view = '',
   navigation = 0,
@@ -578,9 +574,6 @@ function exampleEditions(resources) {
     .filter(([system, list]) => systems.has(system) && !testEdition(list[0]))
     .map(([, list]) => list[0].id)
 }
-function defaultMask(ids) {
-  return exampleEditions(ids.map((id) => examples.find((e) => e.guide === id)?.valid))
-}
 const packageNames = new Map([
   ['us.cdc.phinvads', 'CDC value sets'],
   ['us.nlm.vsac', 'NLM value sets'],
@@ -657,6 +650,34 @@ function expandVocabs(open) {
 }
 click('vocabToggle', () => expandVocabs($('vocabToggle').getAttribute('aria-expanded') !== 'true'))
 let editorSystems = new Set()
+const resourceOptOuts = new Set()
+function resourceSystems(groups) {
+  const systems = new Set()
+  for (const uri of editorSystems) matchSystem(uri, groups, systems)
+  return systems
+}
+// Keep explicit pack and picker choices separate from additions for this resource.
+function startResource() {
+  resourceOptOuts.clear()
+  if (!offline && !sharePin && !replayRelease) mask = [...exampleScope.mask]
+}
+function enableDetectedVocabs() {
+  if (!catalog || offline || sharePin || replayRelease) return
+  const groups = vocabularyGroups()
+  for (const system of resourceSystems(groups)) {
+    const list = groups.get(system)
+    if (resourceOptOuts.has(system) || list.some((e) => mask.includes(e.id))) continue
+    const available = list.filter(
+      (e) =>
+        !testEdition(e) &&
+        (!privateMode ||
+          (Number.isFinite(e.compact?.codesBytes) &&
+            (privateTier !== 'displays' || Number.isFinite(e.compact.displaysBytes))))
+    )
+    const edition = available.find((e) => e.id === choices[0].get(system)) || available[0]
+    if (edition) mask.push(edition.id)
+  }
+}
 function renderVocabs(builder) {
   if (!builder)
     set(
@@ -693,8 +714,7 @@ function renderVocabs(builder) {
   const main = [],
     present = [],
     more = []
-  const inResource = new Set()
-  if (!builder) for (const system of editorSystems) matchSystem(system, groups, inResource)
+  const inResource = builder ? new Set() : resourceSystems(groups)
   let extra = 0
   for (const [system, list] of groups) {
     const on = list.find((e) => enabled.includes(e.id))
@@ -767,8 +787,15 @@ function renderVocabs(builder) {
     : ids.length > 1
     ? 'Also referenced by these guides'
     : 'Also referenced by this guide'
+  // Reserve the height of an edition picker even when the row is empty.
   const section = (heading, rows) =>
-    '<div class="vocab-used"><strong>' + heading + '</strong>' + rows + '</div>'
+    '<div class="vocab-used"' +
+    (builder ? '' : ' style="min-height:32px"') +
+    '><strong>' +
+    heading +
+    '</strong>' +
+    rows +
+    '</div>'
   host.innerHTML =
     (builder
       ? ''
@@ -824,7 +851,8 @@ for (const builder of [true, false]) {
       plan()
     } else {
       resetPin()
-      autoMask = false
+      if (checked) resourceOptOuts.delete(e.system)
+      else resourceOptOuts.add(e.system)
       mask = next
       exampleScope.mask = exampleScope.mask.filter((id) => !siblings.some((x) => x.id === id))
       if (checked) exampleScope.mask.push(e.id)
@@ -913,7 +941,7 @@ function showDraft() {
   edited = fixture === custom || drafts[syntax] != null || $('profile').value !== fixture.profile
   previousText = $('resource').value
   replacing = false
-  checkProfile()
+  checkProfile(undefined, true)
   $('resource').scrollTop = 0
   $('profile').title = $('profile').value
   lines()
@@ -966,6 +994,7 @@ function exampleHint() {
 }
 function reset() {
   if (!sharePin) resetPin()
+  startResource()
   drafts = {}
   explicitProfile = false
   dismissedConflict = ''
@@ -1244,8 +1273,7 @@ function openPack(config) {
   clearInspector()
   $('tamper').disabled = true
   choices[0].clear()
-  autoMask = !config.mask
-  mask = config.mask ? [...config.mask] : defaultMask(config.roots)
+  mask = [...(config.mask || [])]
   if (config === build && !showcase.has(packKey(config.roots)))
     composed.set(packKey(config.roots), {
       roots: [...config.roots],
@@ -1311,10 +1339,7 @@ function officialSamples(i) {
               valid: x.resource,
               profile: typeof x.profile === 'string' ? x.profile : '',
               official: true,
-              note:
-                'Official example from ' +
-                (popularGuides.get(id) || guides[i].title) +
-                '. Edit any field to test validation.',
+              note: 'Official example · ' + (popularGuides.get(id) || guides[i].title),
             },
           ]
         })
@@ -1360,6 +1385,7 @@ function scopeExamples(preserve) {
   exampleScope = { groups, ids: [...roots], curated, official: [], starter, mask: [...mask] }
   renderFixtures(exampleScope)
   if (preserve && edited) {
+    startResource()
     if (!explicitProfile && fixture !== custom && $('profile').value === fixture.profile)
       $('profile').value = ''
     drafts[syntax] = $('resource').value
@@ -1375,19 +1401,6 @@ function scopeExamples(preserve) {
   if (canLoadExamples()) loadGuideExamples()
 }
 function choose(x) {
-  if (!offline && !sharePin && (x.official || fixture.official)) {
-    const selected = new Set(
-      editions()
-        .filter((e) => exampleScope.mask.includes(e.id))
-        .map((e) => e.system)
-    )
-    const extras = x.official
-      ? exampleEditions(x.valid).filter((id) => !selected.has(editions().find((e) => e.id === id).system))
-      : []
-    mask = [...exampleScope.mask, ...extras]
-    autoMask = false
-    renderVocabs(false)
-  }
   fixture = x
   rememberType(x.profile, x.valid?.resourceType)
   broken = syntax = 0
@@ -1499,13 +1512,16 @@ function targetType(profile) {
     .filter(Boolean)
   if (matches.length === 1) return matches[0]
 }
-function checkProfile(info = inspectText(editorText())) {
+function checkProfile(info = inspectText(editorText()), refresh = false) {
   if (
+    refresh ||
     info.systems.size !== editorSystems.size ||
     [...info.systems].some((system) => !editorSystems.has(system))
   ) {
     editorSystems = info.systems
+    enableDetectedVocabs()
     renderVocabs(false)
+    renderMode()
   }
   const profile = $('profile').value.trim()
   $('profile').title = profile
@@ -1572,14 +1588,14 @@ async function suggestGuide(profile) {
   $('switchGuide').onclick = () => pickGuide(String(i))
   $('guideSuggestion').hidden = false
 }
-function updateDraft(info) {
+function updateDraft(info, refresh = false) {
   resetPin()
   edited = true
   drafts[syntax] = $('resource').value
   previousText = drafts[syntax]
   lines()
   exampleHint()
-  checkProfile(info)
+  checkProfile(info, refresh)
   prepareUpgrade()
   shareState()
   retainResult()
@@ -1601,6 +1617,7 @@ editor.oninput = (event) => {
     (!event.inputType && info.type && inspectText(previousText).type !== info.type)
   replacing = false
   if (whole) {
+    startResource()
     fixture = custom
     broken = 0
     $('fixture').value = custom.id
@@ -1613,7 +1630,7 @@ editor.oninput = (event) => {
     }
   }
   if (!explicitProfile && fixture === custom) $('profile').value = info.profile
-  updateDraft(info)
+  updateDraft(info, whole)
 }
 $('profile').oninput = () => {
   explicitProfile = true
@@ -1786,7 +1803,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq16', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq17', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -1803,6 +1820,16 @@ function request(type, args = {}, progress) {
         call.reject(Error('This feature isn’t available in this validator yet.'))
       else if (d.type === 'error')
         call.reject(Object.assign(Error(friendlyMessage(d.message || 'Request failed')), { code: d.code }))
+      // A blocked private read has no completed validation or generation.
+      else if (
+        mounted?.args?.privacyMode === 'private' &&
+        ['validated', 'codeValidated'].includes(d.type) &&
+        d.generation == null &&
+        !d.telemetry &&
+        d.coverage?.complete === false &&
+        d.coverage.runtimeGaps?.some((g) => g.reason === 'private-fallback-blocked')
+      )
+        call.resolve({ type: 'privateBlocked', coverage: d.coverage })
       else if (
         ['validated', 'codeValidated', 'resolved'].includes(d.type) &&
         d.generation !== mounted?.generation
@@ -1869,7 +1896,8 @@ function progressMessage(type, d = {}, prior = 0) {
 const downloadBudget = 16 * 1048576
 let spent = 0,
   approvedRun = false
-async function send(type, args = {}) {
+const retryPrivate = Symbol('Retry with compact codes')
+async function send(type, args = {}, canRetry = false) {
   if (['mount', 'validate', 'validateCode', 'resolve'].includes(type)) {
     args = { ...args, ...modeSettings() }
     if (type === 'mount' && args.privacyMode === 'private') {
@@ -1897,6 +1925,8 @@ async function send(type, args = {}) {
     throw Error('Full lookup blocked. Switch to Fast mode to allow on-demand checks.')
   if (d.type !== 'budgetConfirm') return d
   if (!metered) throw Error('Offline mode blocks network requests.')
+  const codes = canRetry && payload.privacyMode === 'fast' ? tierInfo(mask, 'codes') : null
+  const offer = codes && !codes.reason ? codes.bytes : null
   const approved = await ask(
     'On demand',
     'Continue past the 16 MiB download limit?',
@@ -1905,9 +1935,15 @@ async function send(type, args = {}) {
       quantity(d.plannedBytes) +
       ' more.</p>' +
       d.breakdown.map((item) => pair(fileLabel(item.label), quantity(item.bytes))).join('') +
-      '<p>The final size depends on which files the validator reads. Continuing allows the rest of this check to download as needed. Nothing will be saved for offline use.</p>',
-    'Continue download'
+      '<p>Continue to download data as needed for this check. Nothing is saved for offline use.</p>' +
+      (offer == null
+        ? ''
+        : '<p>Private mode retries with compact vocabularies. Display text stays unchecked. Guide data may need additional downloads.</p>'),
+    'Continue download',
+    false,
+    offer
   )
+  if (approved === 'private') throw retryPrivate
   if (!approved) throw Error('Download cancelled.')
   approvedRun = true
   const result = await request(type, { ...payload, budgetConfirmed: true }, update)
@@ -2010,7 +2046,7 @@ async function init(savedPackId = offline?.packId, localOnly = false) {
     }
   }
 }
-async function mount(fresh = false, lockSha) {
+async function mount(fresh = false, lockSha, canRetry = false) {
   if (offline?.capsuleId) throw Error('A saved case can only repeat its original resource check.')
   await init()
   const args = offline
@@ -2024,7 +2060,7 @@ async function mount(fresh = false, lockSha) {
   renderTime = undefined
   mounted = null
   lockSha ??= replayRelease?.lockSha
-  const reply = await send('mount', { ...args, lockSha })
+  const reply = await send('mount', { ...args, lockSha }, canRetry)
   if (args.privacyMode === 'private' && reply.privacyMode !== 'private')
     throw Error('Private mode was not confirmed. The resource was not checked.')
   if (reply.type !== 'mounted' || (lockSha && reply.lockSha !== lockSha))
@@ -2862,9 +2898,23 @@ function execute(replay = false, probe = null) {
       }
   const code = !!args.system
   run(async (start) => {
+    try {
+      await check(start)
+    } catch (error) {
+      if (error !== retryPrivate) throw error
+      // Keep the input, clock and control lock. Never approve the original Fast request.
+      privateMode = true
+      privateTier = 'codes'
+      mounted = null
+      spent = 0
+      renderMode()
+      await check(performance.now())
+    }
+  })
+  async function check(start) {
     const priorMount = mounted
     const capsule = offline?.capsuleId ? offline : null
-    if (!capsule) await mount(replay)
+    if (!capsule) await mount(replay, undefined, true)
     const setup = performance.now() - start
     if (!code && /^\s*</.test(args.resource) && /<!DOCTYPE|<!ENTITY/i.test(args.resource))
       throw Error('External XML declarations are unsupported.')
@@ -2879,9 +2929,21 @@ function execute(replay = false, probe = null) {
     ) {
       const sample = broken ? fixture.broken : fixture.valid
       const coding = (sample.code || sample.medicationCodeableConcept).coding[0]
-      control = await send('validateCode', { ...coding, displayLanguage: args.displayLanguage })
+      control = await send('validateCode', { ...coding, displayLanguage: args.displayLanguage }, true)
     }
-    const d = capsule ? await replayCase(capsule, args) : await send(code ? 'validateCode' : 'validate', args)
+    const d = capsule
+      ? await replayCase(capsule, args)
+      : await send(code ? 'validateCode' : 'validate', args, true)
+    if (d.type === 'privateBlocked') {
+      if (!code) clearResults()
+      const target = code ? 'answer' : 'outcome'
+      set(target, '')
+      coverageNotes(d, target, code ? { args } : null)
+      status('△ Check incomplete · Private mode blocked a lookup')
+      $('runSummary').hidden = true
+      if (code || matchMedia('(max-width:820px)').matches) go(target)
+      return
+    }
     d.unknowablesPolicy ??= modeSettings().unknowablesPolicy
     if (control) d.control = control
     const paint = performance.now()
@@ -2997,7 +3059,7 @@ function execute(replay = false, probe = null) {
     if (replay) go('diff')
     else if (code) go('answer')
     else if (!code && matchMedia('(max-width:820px)').matches) go('status')
-  })
+  }
 }
 click('validate', () => execute())
 click('replay', () => execute(true))
@@ -3007,7 +3069,6 @@ click('probeEdit', () => {
 })
 click('probeReplay', () => execute(true))
 click('restore', () => {
-  autoMask = false
   mask = [...baseline.mask]
   exampleHint()
   controls()
@@ -3591,7 +3652,7 @@ function recipes() {
 {
   const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
   if (!resource) throw Error('Load your resource in Try first.')
-  const w = new Worker('/worker.mjs?v=pq16', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq17', {type:'module'})
   let request, id = 0
   const send = args => w.postMessage(request = {...args, id:++id})
   w.onmessage = ({data:d}) => {
@@ -3753,6 +3814,8 @@ function changeMode(usePrivate, tier = privateTier) {
   if (offline) onDemand()
   privateMode = usePrivate
   privateTier = tier
+  if (!sharePin && !replayRelease) mask = [...exampleScope.mask]
+  enableDetectedVocabs()
   exampleHint()
   mounted = null
   if (previous) {
@@ -3784,7 +3847,7 @@ function friendlyMessage(message) {
     (code) => gapLabels[code]
   )
 }
-function coverageNotes(d, id) {
+function coverageNotes(d, id, blockedProbe) {
   const gaps = [
     ...(d.coverage?.runtimeGaps || []),
     ...(d.coverage?.gaps || []),
@@ -3830,7 +3893,7 @@ function coverageNotes(d, id) {
       ))
     )
       return
-    const probe = id === 'answer' ? probeRun : null
+    const probe = id === 'answer' ? blockedProbe ?? probeRun : null
     changeMode(upgrade, upgrade ? 'displays' : privateTier)
     execute(false, probe)
   }
@@ -4145,7 +4208,6 @@ function useSaved(pack) {
   run(async () => {
     await init(pack.packId, true)
     const ids = rootIds(pack)
-    autoMask = false
     mask = [...pack.editions]
     changeRoots(ids)
     scopeExamples(!pack.capsuleId)
@@ -4381,7 +4443,7 @@ async function refreshStorage(report = true) {
   }
 }
 click('refresh', () => refreshStorage())
-function ask(kind, title, content, confirmText, disabled = false) {
+function ask(kind, title, content, confirmText, disabled = false, privateBytes = null) {
   const dialog = $('review')
   set('reviewKind', kind)
   set('reviewTitle', title)
@@ -4389,9 +4451,21 @@ function ask(kind, title, content, confirmText, disabled = false) {
   set('confirm', confirmText)
   $('confirm').disabled = disabled
   $('confirm').classList.toggle('destructive', confirmText === 'Delete pack')
+  const alternative = $('budgetPrivate')
+  alternative.hidden = privateBytes == null
+  if (!alternative.hidden) {
+    alternative.textContent = 'Switch to Private mode (' + quantity(privateBytes) + ')'
+    alternative.title = exact(privateBytes) + ' of compact vocabulary data'
+    alternative.onclick = () => dialog.close('private')
+  }
   dialog.returnValue = ''
   return new Promise((resolve) => {
-    dialog.onclose = () => resolve(dialog.returnValue === 'yes')
+    dialog.onclose = () => {
+      const retry = !alternative.hidden && dialog.returnValue === 'private'
+      alternative.hidden = true
+      alternative.onclick = null
+      resolve(retry ? 'private' : dialog.returnValue === 'yes')
+    }
     click('dismiss', () => dialog.close('no'))
     click('confirm', () => dialog.close('yes'))
     dialog.showModal()
@@ -4522,15 +4596,23 @@ function sizeGroups(files, roots) {
   }
   return Object.entries(groups).map(([id, group]) => ({ id, ...group }))
 }
+function codesDescription(ids) {
+  const rows = vocabularyGroups().get('http://snomed.info/sct') || []
+  const edition = rows.find((e) => ids.includes(e.id)) || rows.find((e) => e.compact?.coveredRoots?.length)
+  const count = edition?.compact?.coveredRoots?.length
+  const scope = count
+    ? count + ' SNOMED ' + (count === 1 ? 'hierarchy' : 'hierarchies')
+    : 'top-level SNOMED hierarchies'
+  return (
+    'Checks codes, active status, LOINC classes and ' + scope + '. Display text and synonyms stay unchecked.'
+  )
+}
 const tiers = {
   guides: [
     'Guides only',
     'Structure, required fields, rules and bundled codes. External codes stay unchecked.',
   ],
-  codes: [
-    'Compact · Codes & hierarchies',
-    'Checks codes, active status, LOINC classes and 12 common SNOMED hierarchies. Display text and synonyms stay unchecked.',
-  ],
+  codes: ['Compact · Codes & hierarchies', codesDescription],
   displays: [
     'Compact · Add default displays',
     'Also checks preferred names. Other languages and synonyms stay unchecked.',
@@ -4593,7 +4675,7 @@ function renderLadder(host, args, choice, update) {
       '><span><strong>' +
       esc(name) +
       '</strong><small>' +
-      esc(description) +
+      esc(typeof description === 'function' ? description(ids) : description) +
       '</small><b>' +
       esc(reason || quantity(bytes) + ' of vocabularies') +
       '</b><small data-estimate="' +
@@ -5114,8 +5196,7 @@ click('clearReplay', () => {
   terminate()
   clearReplay()
   changeRoots([0])
-  autoMask = true
-  mask = defaultMask([0])
+  mask = []
   scopeExamples(false)
   controls()
   init().catch((e) => toast(e.message))
@@ -5191,7 +5272,6 @@ async function launchReplay(v, migrate) {
       'The validator or guide list differs from the shared setup.'
     )
     ensure(v.roots.every(published), 'The requested guide versions are unavailable.')
-    autoMask = false
     mask = matchEditions(v)
     changeRoots(v.roots.map(bySpec))
     scopeExamples(false)
@@ -5275,8 +5355,7 @@ async function route() {
   if (replay || leaving) {
     routing = true
     clearReplay()
-    autoMask = true
-    mask = defaultMask([0])
+    mask = []
     changeRoots([0])
     if (!replay) scopeExamples(false)
     routing = false

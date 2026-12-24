@@ -18,6 +18,68 @@ fn mark(b: &mut [u8], i: usize) {
     b[i / 8] |= 1 << (i % 8)
 }
 
+// The edition declares the hierarchy property. link stores child -> parent,
+// whereas ix_set kind 4 stores transitive descendants, never direct children.
+fn snomed_sets(db: &Connection, cs: i64) -> Res<Vec<(String, RoaringBitmap)>> {
+    let root: i64 = db.query_row(
+        "SELECT id FROM concept WHERE cs_id=? AND code='138875005'",
+        [cs],
+        |r| r.get(0),
+    )?;
+    let mut q = db.prepare(
+        "WITH direct AS (
+             SELECT l.subject_id AS child
+             FROM link l JOIN property p ON p.id=l.property_id
+             WHERE p.cs_id=?1 AND p.subsumption=1 AND l.active=1
+               AND l.target_id=?2
+         ), largest AS (
+             SELECT c.id FROM ix_set x JOIN concept c ON c.id=x.value
+             WHERE x.kind=4 AND x.property_id=0 AND x.value_kind=1 AND c.cs_id=?1
+             ORDER BY x.card DESC, c.code LIMIT 12
+         ), roots(id) AS (
+             SELECT ?2 UNION SELECT child FROM direct UNION SELECT id FROM largest
+         )
+         SELECT c.code, x.card, x.data, c.id
+         FROM roots r JOIN concept c ON c.id=r.id AND c.cs_id=?1
+         LEFT JOIN ix_set x ON x.kind=4 AND x.property_id=0 AND x.value_kind=1 AND x.value=c.id
+         ORDER BY x.card DESC, c.code",
+    )?;
+    let mut rows = q.query([cs, root])?;
+    let mut sets = Vec::new();
+    while let Some(row) = rows.next()? {
+        if sets.len() == MAX_COVERED_ROOTS {
+            return Err("too many SNOMED hierarchy roots for compact-codes/v1".into());
+        }
+        let code: String = row.get(0)?;
+        let set = match row.get::<_, Option<u64>>(1)? {
+            Some(card) => {
+                let set = RoaringBitmap::deserialize_from(row.get_ref(2)?.as_blob()?)?;
+                if set.len() != card {
+                    return Err(format!("bad descendant cardinality for {code}").into());
+                }
+                set
+            }
+            None => {
+                // A small edition can omit empty closures. Never interpret a
+                // missing index for a non-leaf as a proof of absence.
+                let id: i64 = row.get(3)?;
+                let children: bool = db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM link l JOIN property p ON p.id=l.property_id
+                     WHERE l.target_id=?1 AND p.cs_id=?2 AND p.subsumption=1 AND l.active=1)",
+                    [id, cs],
+                    |r| r.get(0),
+                )?;
+                if children {
+                    return Err(format!("missing descendant index for {code}").into());
+                }
+                RoaringBitmap::new()
+            }
+        };
+        sets.push((code, set));
+    }
+    Ok(sets)
+}
+
 pub fn build(
     file: &Path,
     out: &Path,
@@ -49,20 +111,11 @@ pub fn build(
             return Err(format!("edition mismatch: {got}").into());
         }
     }
-    let mut sets = vec![];
-    if system == SCT {
-        let mut q=db.prepare("SELECT concept.code,card,data FROM ix_set JOIN concept ON concept.id=ix_set.value WHERE kind=4 AND property_id=0 AND value_kind=1 AND cs_id=? ORDER BY card DESC,concept.code LIMIT 12")?;
-        let mut rows = q.query([cs])?;
-        while let Some(row) = rows.next()? {
-            let name: String = row.get(0)?;
-            let bytes: Vec<u8> = row.get(2)?;
-            let set = RoaringBitmap::deserialize_from(&bytes[..])?;
-            if set.len() != row.get::<_, u64>(1)? {
-                return Err("bad cardinality".into());
-            }
-            sets.push((name, set))
-        }
-    }
+    let sets = if system == SCT {
+        snomed_sets(&db, cs)?
+    } else {
+        Vec::new()
+    };
     let mut classes = vec![];
     if system == LOINC {
         let mut q=db.prepare("SELECT value,data FROM ix_set WHERE kind=5 AND property_id=(SELECT id FROM property WHERE cs_id=? AND code='CLASSTYPE') ORDER BY value")?;
@@ -203,4 +256,33 @@ pub fn build(
         serde_json::json!({"verifiedRows":count,"descriptor":desc})
     );
     Ok(())
+}
+
+#[test]
+fn direct_axes_are_edition_scoped_active_and_deduplicated() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE concept(id INTEGER PRIMARY KEY, cs_id INTEGER, code TEXT);
+         CREATE TABLE property(id INTEGER PRIMARY KEY, cs_id INTEGER, subsumption INTEGER);
+         CREATE TABLE link(subject_id INTEGER, property_id INTEGER, target_id INTEGER, active INTEGER);
+         CREATE TABLE ix_set(kind INTEGER,property_id INTEGER,value_kind INTEGER,value INTEGER,card INTEGER,data BLOB);
+         INSERT INTO concept VALUES (7,2,'138875005'),(8,2,'axis'),(9,2,'indirect'),
+             (10,2,'historical'),(11,2,'other-property'),(12,3,'other-edition');
+         INSERT INTO property VALUES (42,2,1),(43,2,0),(44,3,1);
+         INSERT INTO link VALUES (8,42,7,1),(8,42,7,1),(9,42,8,1),(10,42,7,0),(11,43,7,1),(12,44,7,1);"
+    ).unwrap();
+    let mut bytes = vec![];
+    RoaringBitmap::from_iter([8, 9])
+        .serialize_into(&mut bytes)
+        .unwrap();
+    db.execute("INSERT INTO ix_set VALUES(4,0,1,7,2,?)", [&bytes])
+        .unwrap();
+    assert!(snomed_sets(&db, 2).is_err()); // Non-leaf without a closure.
+    db.execute("DELETE FROM link WHERE subject_id=9", [])
+        .unwrap();
+    let sets = snomed_sets(&db, 2).unwrap();
+    assert_eq!(sets.len(), 2);
+    assert_eq!(sets[0].0, "138875005");
+    assert_eq!(sets[1].0, "axis");
+    assert!(sets[1].1.is_empty());
 }

@@ -147,7 +147,11 @@ pub fn build(
             }
             leaves.push(json!({"identity":d.identity,"selectedRids":slot.selected_rids.len(),"fullBytes":len,"blockBytes":bytes}));
         }
-        let manifest = json!({"schema":"fhir-sparse/v1","engineSha":lock.engine_sha,"snapshotSha":snap,"lockSha":sha256_hex(&raw),"request":env["request"]});
+        // Replay policy only. The export and lock continue to describe the
+        // same graph, but only selected resource pages are guaranteed here.
+        let mut request = env["request"].as_object().ok_or("missing export request")?.clone();
+        request.insert("selectedOnly".into(), Value::Bool(true));
+        let manifest = json!({"schema":"fhir-sparse/v1","engineSha":lock.engine_sha,"snapshotSha":snap,"lockSha":sha256_hex(&raw),"request":request});
         write("sparse.json", &serde_json::to_vec(&manifest)?)?;
         fs::rename(&stage, out)?;
         Ok(

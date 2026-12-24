@@ -479,6 +479,69 @@ mod tests {
         }
     }
     #[test]
+    fn instance_lookup_and_subsumes_respect_explicit_routes() {
+        use fhirsmith_next::{Indexed, PackFallback};
+        const SYS: &str = "http://example.org/choices";
+        struct Fallback(Arc<Indexed>);
+        impl PackFallback for Fallback {
+            fn get(&self, kind: &str, url: &str, v: Option<&str>) -> Option<&Arc<Indexed>> {
+                (kind == "CodeSystem" && url == SYS && v.is_none()).then_some(&self.0)
+            }
+        }
+        let mut tx = server(vec![]);
+        let base = Catalog::load(vec![], vec![]).unwrap();
+        let index = |display: &str| {
+            base.index(&json!({
+                "resourceType":"CodeSystem","url":SYS,"status":"active","content":"complete",
+                "hierarchyMeaning":"is-a","caseSensitive":true,
+                "concept":[{"code":"A","display":display,"concept":[{"code":"B"}]}]
+            }))
+        };
+        let fallback = Arc::new(Fallback(index("Fallback")));
+        let selected = index("Selected");
+        let key = |scope| (scope, "CodeSystem".into(), SYS.into(), None);
+        tx.catalog = Arc::new(
+            base.with_pack_routes(HashMap::from([(key(1), Some(selected)), (key(2), None)]))
+                .with_pack_fallback(fallback),
+        );
+        let scoped = |scope| {
+            tx.catalog
+                .view(vec![], &Value::Null)
+                .with_pack_scope(scope)
+                .resolve("CodeSystem", SYS, None)
+        };
+        assert_eq!(scoped(1).unwrap()["concept"][0]["display"], "Selected");
+        assert!(scoped(2).is_none());
+        let params = |a, b| {
+            json!({"resourceType":"Parameters","parameter":[
+                {"name":"system","valueUri":SYS},a,b
+            ]})
+        };
+        let lookup = tx
+            .run(
+                "CodeSystem",
+                "lookup",
+                params(
+                    json!({"name":"code","valueCode":"A"}),
+                    json!({"name":"property","valueCode":"display"}),
+                ),
+            )
+            .unwrap();
+        assert_eq!(field(&lookup, "display"), Some(&json!("Fallback")));
+        let sub = tx
+            .run(
+                "CodeSystem",
+                "subsumes",
+                params(
+                    json!({"name":"codeA","valueCode":"A"}),
+                    json!({"name":"codeB","valueCode":"B"}),
+                ),
+            )
+            .unwrap();
+        assert_eq!(field(&sub, "outcome"), Some(&json!("subsumes")));
+    }
+
+    #[test]
     fn missing_system_never_means_false() {
         let server = server(vec![]);
         let answer = server.direct_validate_code(None, "http://snomed.info/sct", "22298006", None);

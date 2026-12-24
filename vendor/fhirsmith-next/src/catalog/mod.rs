@@ -255,7 +255,12 @@ impl hashbrown::Equivalent<CanonicalKey<String>> for CanonicalKey<&str> {
 type CanonicalIndex = hashbrown::HashMap<CanonicalKey<String>, Vec<usize>, std::hash::RandomState>;
 
 pub type PackRoutes = HashMap<(u32, String, String, Option<String>), Option<Arc<Indexed>>>;
+/// Optional mount-local lookup for instance canonicals outside the static closure.
+pub trait PackFallback: Send + Sync {
+    fn get(&self, kind: &str, url: &str, version: Option<&str>) -> Option<&Arc<Indexed>>;
+}
 pub struct Catalog {
+    fallback: Option<Arc<dyn PackFallback>>,
     point: Option<Arc<dyn PointProvider>>,
     pack_routes: Option<PackRoutes>,
     readers: Arc<Readers>,
@@ -644,6 +649,10 @@ fn canonicalize_lookup_properties(edition: &Edition, requested: &[String]) -> Ve
 }
 
 impl Catalog {
+    pub fn with_pack_fallback(mut self, fallback: Arc<dyn PackFallback>) -> Self {
+        self.fallback = Some(fallback);
+        self
+    }
     pub fn with_pack_routes(mut self, routes: PackRoutes) -> Self {
         self.pack_routes = Some(routes);
         self

@@ -51,6 +51,7 @@ struct Descriptor {
 }
 type Verified = BTreeMap<String, Descriptor>;
 struct ComposeState {
+    selected_only: bool,
     editions: Vec<trust::RegistryEditionRow>,
     session: ComposerSession,
     descriptors: Verified,
@@ -61,6 +62,7 @@ struct ComposeState {
 }
 struct Pending {
     compact: crate::compact::Compact,
+    directory: crate::loader::Directory,
     trust_sha: String,
     now: u64,
     editions: Vec<trust::RegistryEditionRow>,
@@ -239,7 +241,15 @@ pub extern "C" fn wasm_compose_begin(
         }
         let req = bytes(q, qn);
         trust::validate_strict_json(req, 1 << 20, true)?;
-        let req: ComposeRequest = serde_json::from_slice(req)?;
+        // A sparse transport can restrict reads to the proven selection.
+        // Strip this local restriction before deterministic composition.
+        let mut fields: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(req)?;
+        let selected_only: bool = fields
+            .remove("selectedOnly")
+            .map(serde_json::from_value)
+            .transpose()?
+            .unwrap_or(false);
+        let req: ComposeRequest = serde_json::from_value(serde_json::Value::Object(fields))?;
         SELECTION.with_borrow(|r| -> Result<()> {
             let selected = r.as_ref().ok_or("unverified registry")?;
             trust::verify::check_release_scope(&selected.releases, &req.release)?;
@@ -253,6 +263,7 @@ pub extern "C" fn wasm_compose_begin(
             ComposerSession::begin(registry, snapshot.into(), engine.into(), req)?
         };
         COMPOSE.set(Some(ComposeState {
+            selected_only,
             session,
             editions,
             descriptors: Verified::new(),
@@ -371,10 +382,16 @@ pub extern "C" fn wasm_compose_finish() -> i32 {
         }
         let token = trust::hex_encode(&random);
         let state = COMPOSE.take().ok_or("no session")?;
-        let out = state.session.finish()?;
+        let mut directory = crate::loader::Directory::default();
+        let out = state.session.finish_with_directory(|slot, e| {
+            if !state.selected_only {
+                directory.record(slot, e)
+            }
+        })?;
         let export_envelope = serde_json::from_str(&out.export_envelope_json)?;
         PENDING_MOUNT.set(Some(Pending {
             token: token.clone(),
+            directory,
             compact: Default::default(),
             trust_sha: state.trust_sha,
             now: state.now,
@@ -453,6 +470,7 @@ pub extern "C" fn wasm_init_local_composed(
         let mut stage = Stage::new(raw)?;
         let mut pending = PENDING_MOUNT.take().ok_or("spent mount token")?;
         stage.compact = pending.compact;
+        stage.directory = pending.directory;
         for (slot, h) in bindings {
             let rec = pending
                 .descriptors

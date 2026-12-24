@@ -146,6 +146,7 @@ impl View {
         let (url, _) = split_url(url, None);
         self.candidates_tagged("ValueSet", url).next().is_some()
             || self.catalog.stored_valuesets.contains_key(url)
+            || self.catalog.fallback.is_some() && self.find_local_resource_arc("ValueSet", url, None, false).is_some()
     }
     pub(super) fn find_local_resource_arc(
         &self,
@@ -314,7 +315,8 @@ impl View {
                 return chosen_installed;
             }
         }
-        chosen
+        // Explicit routes (including negative routes) returned above.
+        chosen.or_else(|| self.catalog.fallback.as_ref()?.get(kind, url, ver))
     }
     pub(super) fn find_resource_arc(
         &self,

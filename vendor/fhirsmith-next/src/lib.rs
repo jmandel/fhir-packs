@@ -71,7 +71,7 @@ mod reclaim {
     pub(crate) fn settle() {}
 }
 pub use catalog::{
-    PointProvider,
+    PackFallback, PointProvider,
     Catalog, EditionOverrides, Hit, IdSpace, LazyEntry, LazyExtra, ParameterIndex, RowSet,
     UnindexedCs, View, id_order, indexes_parameter, is_tx_support_package, needs_nesting_refusal,
     placeholder, placeholder_number,
