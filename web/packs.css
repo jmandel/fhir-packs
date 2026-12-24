@@ -76,6 +76,12 @@ button,
 .grow {
   flex: 1 1 170px;
 }
+main {
+  overflow-anchor: none;
+}
+[data-view] {
+  overflow-anchor: none;
+}
 header {
   position: sticky;
   top: 0;

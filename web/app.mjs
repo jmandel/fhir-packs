@@ -2646,6 +2646,16 @@ return nil`,
 ]
 html('hosts', hostSamples.map(([name, code], i) => raw(name, 'host' + i, {})).join(''))
 hostSamples.forEach(([, code], i) => set('host' + i, code))
+function resetScroll() {
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  document.documentElement.scrollTop = 0
+  document.body.scrollTop = 0
+  requestAnimationFrame(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    document.documentElement.scrollTop = 0
+    document.body.scrollTop = 0
+  })
+}
 function displayView(next) {
   view = next
   for (const section of all('[data-view]')) section.hidden = section.dataset.view !== view
@@ -2654,7 +2664,7 @@ function displayView(next) {
     else a.removeAttribute('aria-current')
   }
   showChoices(false)
-  scrollTo(0, 0)
+  resetScroll()
   document.title =
     'packs.fhir.me · ' +
     { overview: 'Local FHIR validation', try: 'Try', build: 'Build', manage: 'Manage', learn: 'Learn' }[view]
@@ -2665,8 +2675,9 @@ function showTry() {
     displayView('try')
     $('workspace').hidden = false
     $('preview').hidden = true
+  } else {
+    resetScroll()
   }
-  go('desk')
 }
 function clearReplay() {
   resetPin()
@@ -2881,7 +2892,9 @@ async function route() {
     return
   }
   if (next === 'overview') return
-  if (name === 'verify' || name === 'run' || name === 'inspector') $(name).scrollIntoView()
+  if (name === 'verify' || name === 'run' || name === 'inspector') {
+    requestAnimationFrame(() => $(name)?.scrollIntoView({ block: 'start' }))
+  }
   if (next === 'manage') return refreshStorage()
   if (transfer || storageBusy) return
   try {
@@ -2900,7 +2913,28 @@ async function route() {
     toast(e.message)
   }
 }
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
+const VIEW_HASHES = new Set(['', '#', '#overview', '#try', '#build', '#manage', '#learn', '#verify', '#run', '#inspector'])
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="#"]')
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
+  const href = a.getAttribute('href')
+  if (!VIEW_HASHES.has(href)) return
+  e.preventDefault()
+  const targetHash = href === '#' || href === '#overview' ? '' : href
+  if (location.hash === targetHash) {
+    if (targetHash === '#verify' || targetHash === '#run' || targetHash === '#inspector') {
+      $(targetHash.slice(1))?.scrollIntoView({ block: 'start' })
+    } else {
+      resetScroll()
+    }
+    return
+  }
+  history.pushState(null, '', targetHash || location.pathname + location.search)
+  route()
+})
 changeRoots([0])
 scopeExamples(false)
 addEventListener('hashchange', route)
+addEventListener('popstate', route)
 route()
