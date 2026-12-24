@@ -294,6 +294,7 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
             },
         ],
         editions: vec![RegistryEditionRow {
+            compact: None,
             key: "sct-us".into(),
             system: "http://snomed.info/sct".into(),
             version: sct_desc.identity[1].clone(),

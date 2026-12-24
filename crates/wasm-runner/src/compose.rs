@@ -50,6 +50,7 @@ struct Descriptor {
 }
 type Verified = BTreeMap<String, Descriptor>;
 struct ComposeState {
+    editions: Vec<trust::RegistryEditionRow>,
     session: ComposerSession,
     descriptors: Verified,
     trust_sha: String,
@@ -58,6 +59,10 @@ struct ComposeState {
     snapshot: String,
 }
 struct Pending {
+    compact: crate::compact::Compact,
+    trust_sha: String,
+    now: u64,
+    editions: Vec<trust::RegistryEditionRow>,
     token: String,
     lock_sha: String,
     descriptors: Verified,
@@ -233,6 +238,7 @@ pub extern "C" fn wasm_compose_begin(
         trust::validate_strict_json(req, 1 << 20, true)?;
         let req: ComposeRequest = serde_json::from_slice(req)?;
         let registry = trust::parse_strict_registry_snapshot(raw)?;
+        let editions = registry.editions.clone();
         let (session, step) = if archival {
             crate::archive::begin(registry, snapshot.into(), engine.into(), req)?
         } else {
@@ -240,6 +246,7 @@ pub extern "C" fn wasm_compose_begin(
         };
         COMPOSE.set(Some(ComposeState {
             session,
+            editions,
             descriptors: Verified::new(),
             trust_sha,
             now,
@@ -360,6 +367,10 @@ pub extern "C" fn wasm_compose_finish() -> i32 {
         let export_envelope = serde_json::from_str(&out.export_envelope_json)?;
         PENDING_MOUNT.set(Some(Pending {
             token: token.clone(),
+            compact: Default::default(),
+            trust_sha: state.trust_sha,
+            now: state.now,
+            editions: state.editions,
             lock_sha: out.lock_sha.clone(),
             descriptors: state.descriptors,
             engine: state.engine,
@@ -433,6 +444,7 @@ pub extern "C" fn wasm_init_local_composed(
         })?;
         let mut stage = Stage::new(raw)?;
         let mut pending = PENDING_MOUNT.take().ok_or("spent mount token")?;
+        stage.compact = pending.compact;
         for (slot, h) in bindings {
             let rec = pending
                 .descriptors
@@ -442,5 +454,75 @@ pub extern "C" fn wasm_init_local_composed(
         }
         stage.activate()?;
         Ok(json!({"mounted":true,"lockSha":pending.lock_sha,"snapshotSha":pending.snapshot}))
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn wasm_compact_mount(
+    d: *const u8,
+    dn: usize,
+    s: *const u8,
+    sn: usize,
+    c: *const u8,
+    cn: usize,
+    a: *const u8,
+    an: usize,
+    t: *const u8,
+    tn: usize,
+    p: *const u8,
+    pn: usize,
+) -> i32 {
+    reply(|| {
+        PENDING_MOUNT.with_borrow_mut(|pending| -> Result<_> {
+            let pending = pending.as_mut().ok_or("compose first")?;
+            if sha256_hex(bytes(t, tn)) != pending.trust_sha {
+                return Err("trust changed".into());
+            }
+            let desc = trust::verify::verify_compact(
+                bytes(d, dn),
+                bytes(s, sn),
+                &verified::store(bytes(t, tn))?,
+                pending.now,
+            )?;
+            let row = pending
+                .editions
+                .iter()
+                .find(|r| {
+                    r.file_sha == desc.source_file_sha
+                        && r.edition_id == desc.edition_id
+                        && r.system == desc.system
+                        && r.version == desc.version
+                })
+                .ok_or("wrong compact source")?;
+            if !pending
+                .descriptors
+                .get(&row.desc_sha)
+                .is_some_and(|r| r.edition && r.file == row.file_sha)
+                || row.compact.as_ref().is_some_and(|m| m != &desc.compact)
+            {
+                return Err("compact not bound to selected edition".into());
+            }
+            let warn = match text(p, pn)? {
+                "strict" => false,
+                "warn-display" => true,
+                _ => return Err("unknown policy".into()),
+            };
+            if pending.compact.provider(&desc.system).is_some()
+                || (!pending.compact.editions.is_empty() && warn != pending.compact.warn)
+            {
+                return Err("duplicate compact system or policy conflict".into());
+            }
+            let projection = trust::compact::Projection::open(
+                desc.clone(),
+                bytes(c, cn),
+                (an > 0).then(|| bytes(a, an)),
+            )?;
+            pending.compact.warn = warn;
+            pending
+                .compact
+                .editions
+                .insert(desc.system.clone(), std::sync::Arc::new(projection));
+            Ok(json!({"system":desc.system,"displays":an>0}))
+        })
     })
 }

@@ -1,6 +1,7 @@
 //! Pure-Rust, `wasm32-unknown-unknown`-compatible cryptographic verification library
 //! for composable FHIR offline validation packs (`COMPOSABLE-PACK-SPEC.md` §4).
 
+pub mod compact;
 pub mod crypto;
 pub mod merkle;
 pub mod strict_json;

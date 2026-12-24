@@ -5,7 +5,7 @@
 ## Start here
 
 - [Try](https://packs.fhir.me/#try) for local validation, direct terminology queries and read counters
-- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=pq12) exports examples, guides and probes
+- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=pq13) exports examples, guides and probes
 - [Official guide examples](https://packs.fhir.me/samples/index.json) lists resource types by exact package ID and version. Try searches by name, package ID or resource type. Learn links to the same guide browser.
 - [Learn](https://packs.fhir.me/#learn) for US Core 8.0.1, AU Core 2.0.0, CH Core 6.0.0, DE Basisprofil 1.5.4, IPS 2.0.0, SDC 3.0.0 and mCODE 4.0.0
 - [Build](https://packs.fhir.me/#build) for guide selections, dependencies, size estimates and offline downloads
@@ -31,7 +31,7 @@ Base URL https://packs.fhir.me/
 - merkle/{fileSha}.{chunkBytes}.b3tree and merkle/{fileSha}.{chunkBytes}.b3top authenticate SQLite blocks from cas/sha256/{first two hex digits}/{fileSha} (geometry-versioned per chunk size; legacy merkle/{fileSha}.b3tree is also retained).
 - engine/{engineSha}/fhir-validator.wasm is the ABI 2 engine. Verify decoded SHA-256 before compiling.
 
-Production stable uses trust epoch 2026-12-24-pq1, starts at sequence 1 and accepts only ABI 2 engine SHA-256 a07fce0378efb7071da3d16157c42017c71844d02f8046c4111cc49f30a17a10. Verify the stable head and use its snapshot digest for live discovery. Keep the production sequence watermark separate from development data.
+Production stable uses trust epoch 2026-12-24-pq1, starts at sequence 1 and accepts only ABI 2 engine SHA-256 325d69d8a9fdb7a339adcf39812b3616a4de56a992d77764a1b48ceed17d7a06. Verify the stable head and use its snapshot digest for live discovery. Keep the production sequence watermark separate from development data.
 
 Production signatures use Ed25519 and ML-DSA-65 together. Check both with the engine. Use the independently pinned hybrid key IDs and Ed25519 keys in web/worker.mjs for each role. The signed release must match the engine and trust epoch above.
 
@@ -39,7 +39,7 @@ Resolve pkgIds[version.idIdx] and packages[].latestIdx against the verified vers
 
 ## Dedicated browser worker
 
-Create new Worker('/worker.mjs?v=pq12', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error. A budgetConfirm requires explicit consent before retrying the same request with budgetConfirmed:true. The default limit is 16 MiB. Set budgetWarnBytes to the remaining allowance across related requests. The worker checks planned ranges, proof pages and unexpected reads before sending them. downloadedBytes counts completed transfers. plannedBytes is the next known amount, which can be less than the total still needed. A stopped read produces no validation or terminology answer.
+Create new Worker('/worker.mjs?v=pq13', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error. A budgetConfirm requires explicit consent before retrying the same request with budgetConfirmed:true. The default limit is 16 MiB. Set budgetWarnBytes to the remaining allowance across related requests. The worker checks planned ranges, proof pages and unexpected reads before sending them. downloadedBytes counts completed transfers. plannedBytes is the next known amount, which can be less than the total still needed. A stopped read produces no validation or terminology answer.
 
 Progress events share the request id. Startup stages include engineDownload, engineStart, catalogCheck, catalogDownload and catalogVerify. Cached files can skip download events. During composition and mounting, signature counts verified files against the complete file list. For prefetch and sqlOpen, detail identifies the package or edition and format identifies terminology files (tx-terminology/1). wireBytes is cumulative for the current request, including verification pages. Add only completed requests' downloadedBytes to show a running total. For downloadCompact the download stage tracks archive data instead. Use saveProgress for offline saves. Avoid displaying raw stage names or elapsed timers.
 
@@ -54,7 +54,7 @@ Jump to a finding from its path or use Previous and Next. JSON and XML locations
 
 Editing marks the previous resource check stale. Revalidate to compare issue counts by rule identifier or code, source, normalized path and severity. Duplicate findings count separately. Clear discards the in-memory baseline and results without clearing the current editor. No editor text is written to browser storage by these features.
 
-The vocabulary groups distinguish systems in the resource, other guide references and additional available systems. Finding a system in the editor does not switch on a vocabulary. A comparison uses the selected baseline and changes each axis independently. Two checks vary one factor. Four checks vary both, with every result compared against Before. The worker mounts then validates each combination sequentially using the same snapshot, clock, language, input and cache. Changing guide versions removes the version suffix from the explicit profile argument for all comparison runs. The original document stays intact, including meta.profile. The panel uses on-demand data and cannot run in saved-only mode. It leaves the main result and selected versions unchanged.
+The vocabulary groups distinguish systems in the resource, other guide references and additional available systems. Finding a system in the editor does not switch on a vocabulary. A comparison uses the selected baseline and changes each axis independently. Two checks vary one factor. Four checks vary both, with every result compared against Before. The worker mounts then validates each combination sequentially using the same snapshot, clock, language, input and cache. Changing guide versions removes the version suffix from the explicit profile argument for all comparison runs. The original document stays intact, including meta.profile. The panel uses on-demand data and requires Fast mode. It leaves the main result and selected versions unchanged.
 
 ## Validation receipts
 
@@ -79,6 +79,22 @@ Bound input to 87,382 encoded characters, 65,536 compressed bytes, 262,144 infla
 The current engine can verify a signed historical snapshot by digest. Display the verified generation date as archival when it differs from the current release or the head is absent. Never retry a failed signature as archival. Re-run with current engine is an explicit migration and computes a new result. Never silently replace a requested engine or snapshot.
 
 Fragments stay out of HTTP requests. They can appear in browser history, clipboard and sync. Anyone with the link can read its contents.
+
+## Privacy and offline checks (pq13)
+
+Pass privacyMode ("fast", "private", "disconnected"), compactTier ("none", "codes", "displays") and unknowablesPolicy ("strict", "warn-display") to mount, validate and validateCode. Fast permits verified block reads. Private requests fixed compact files and never authorizes a full lookup silently. Check that mounted.privacyMode is "private" before validating. A user can explicitly switch to Fast and recheck. Disconnected requires saved data and prohibits network access.
+
+For guides only send editions:{mode:"none",use:[]} and compactTier:"none". Full editions use explicit edition keys and compactTier:"none". Compact selection requires edition.compact.codesBytes and optionally the additive displaysBytes for every chosen edition. Get downloadBytes and storageBytes from estimateOfflinePack for each option. Require the compact tier echoed in offlineEstimate before authorizing a compact save. Forward the same settings and lockSha to saveOfflinePack. The portable archive uses the original selection with full editions.
+
+Display compact-display-unchecked and compact-synonym-unchecked as unchecked names, even under warn-display. compact-filter-unsupported, compact-ecl-unsupported and private-fallback-blocked indicate incomplete checks. Never infer membership from a missing answer.
+
+## Replay capsules
+
+Only after explicit approval, saveCaseCapsule {label,guideSpec,profileUrl,resourceText,format,lockSha} persists the resource itself. Use format "json" or "xml". The last operation must be that same validation. lastRunTouchBytes measures verified blocks and proofs touched by the run. The saved bytes also include replay metadata. Keep names and profile URLs free of private information.
+
+Send local operations with privacyMode:"disconnected". listCapsules returns {capsules:[{capsuleId,label,guideSpec,profileUrl,bytes,blocks,savedAt,lockSha}]}. deleteCapsule {capsuleId} returns {ok:true}. exportCaseCapsule {capsuleId} returns a local capsule with request, operation, snapshotSha, engineSha and lockSha. Keep the exported data private. Restore operation.resource and operation.profile in Try. Only replay the original input and settings.
+
+offlineSelfTest takes either {packId} or {capsuleId}. Require passed:true and networkCalls:0, otherwise surface error. Show elapsedMs on success. For replay, require output to be an OperationOutcome and use coverage from the same reply. A successful self-test confirms offline execution, not clinical validity. Cold starts require the pinned engine and registry metadata locally.
 
 ## Offline storage
 

@@ -1,5 +1,8 @@
 #[cfg(any(test, target_arch = "wasm32"))]
 mod archive;
+mod compact;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod completeness;
 #[cfg(target_arch = "wasm32")]
 mod compose;
 pub mod db;
@@ -275,7 +278,9 @@ pub extern "C" fn wasm_validate(
         let result = validation.validate(bytes, &profile_urls);
         // Shared parsed resources live for the mount. Do not reuse answers that would
         // hide a missing provider on the next request.
-        if !state.tx_server.gaps.lock().unwrap().is_empty() {
+        if !state.tx_server.gaps.lock().unwrap().is_empty()
+            || !state.tx_server.compact.notes.lock().unwrap().is_empty()
+        {
             let fresh = validation.terminology.borrow().apart();
             validation.terminology.replace(fresh);
         }

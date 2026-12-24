@@ -1253,3 +1253,38 @@ pub fn verify_registry_snapshot_bytes(
 
     Ok(snap)
 }
+
+/// Compact descriptors use the same leaf signer and exact byte frame as SQLite leaves.
+pub fn verify_compact(
+    payload: &[u8],
+    sig: &[u8],
+    store: &TrustStore,
+    now: u64,
+) -> Result<crate::compact::Descriptor, TrustError> {
+    validate_trust_store(store)?;
+    let (signer, key) = find_leaf_signer(store, &hex_encode(&parse_sig_key_id(sig)?))?;
+    check_time_window(
+        "leaf_signer",
+        signer.not_before,
+        signer.not_after,
+        Some(now),
+    )?;
+    if !matches!(key, SignerKeyMaterial::HybridEd25519MlDsa65 { .. }) {
+        return Err(TrustError::new("COMPACT_KEY", "hybrid key required"));
+    }
+    key.verify_detached(ROLE_DESCRIPTOR, payload, sig)?;
+    crate::validate_strict_json(payload, crate::MAX_DESCRIPTOR_BYTES, true)?;
+    let desc: crate::compact::Descriptor = serde_json::from_slice(payload)
+        .map_err(|e| TrustError::new("COMPACT_DESCRIPTOR", e.to_string()))?;
+    if !pattern_matches(&signer.allowed_formats, FORMAT_TX_EDITION)
+        || !pattern_matches(&signer.allowed_systems, &desc.system)
+        || desc.schema != "compact-edition/v1"
+        || !is_lowercase_hex(&desc.source_file_sha, 32)
+    {
+        return Err(TrustError::new(
+            "COMPACT_SCOPE",
+            "Invalid compact source or signer scope",
+        ));
+    }
+    Ok(desc)
+}

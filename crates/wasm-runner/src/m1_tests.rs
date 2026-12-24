@@ -206,6 +206,7 @@ fn signed_registry_and_composition() {
     let tree = encode_b3tree(&ed_tree.levels[0]);
     files.push(json!({"raw":String::from_utf8(raw).unwrap(),"sig":hex_encode(&sig),"tree":hex_encode(&tree),"path":ed_path}));
     snap.editions.push(RegistryEditionRow {
+            compact: None,
         key: "sct-test".into(),
         system: desc.identity[0].clone(),
         version: desc.identity[1].clone(),

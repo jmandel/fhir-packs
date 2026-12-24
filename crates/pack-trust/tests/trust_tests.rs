@@ -689,6 +689,7 @@ fn registry_head_and_snapshot_verification_and_negatives() {
             },
         ],
         editions: vec![RegistryEditionRow {
+            compact: None,
             key: "sct-us".into(),
             system: "http://snomed.info/sct".into(),
             version: "http://snomed.info/sct/731000124108/version/20250901".into(),

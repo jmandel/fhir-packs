@@ -52,9 +52,9 @@ impl Tree {
                         "missing b3tree proof page {group_idx} (call wasm_provide_b3page first)"
                     ));
                 };
-                page.get(offset)
-                    .copied()
-                    .ok_or_else(|| format!("chunk index {index} missing from proof page {group_idx}"))
+                page.get(offset).copied().ok_or_else(|| {
+                    format!("chunk index {index} missing from proof page {group_idx}")
+                })
             }
         }
     }
@@ -255,8 +255,8 @@ pub extern "C" fn wasm_set_b3top(
         let sha = digest(bytes(f, fn_))?;
         let root = digest(bytes(r, rn))?;
         let len = len as u64;
-        let parsed = trust::verify_b3top(bytes(b, n), &sha, len, chunk, &root)
-            .map_err(|e| e.to_string())?;
+        let parsed =
+            trust::verify_b3top(bytes(b, n), &sha, len, chunk, &root).map_err(|e| e.to_string())?;
         let blocks = parsed.leaf_count;
         let groups = parsed.group_count;
         TREES.with_borrow_mut(|trees| {
@@ -315,13 +315,9 @@ pub extern "C" fn wasm_provide_b3page(
             let leaves_in_group = leaf_count
                 .saturating_sub(start_leaf)
                 .min(trust::B3TOP_GROUP_LEAVES as u64) as usize;
-            let leaves = trust::verify_b3leaf_page(
-                group_idx,
-                page_bytes,
-                group_root,
-                leaves_in_group,
-            )
-            .map_err(|e| e.to_string())?;
+            let leaves =
+                trust::verify_b3leaf_page(group_idx, page_bytes, group_root, leaves_in_group)
+                    .map_err(|e| e.to_string())?;
             pages.insert(group_idx, leaves);
             Ok(json!({"ok":true,"handle":h,"groupIdx":group_idx,"leaves":leaves_in_group}))
         })
@@ -383,8 +379,7 @@ pub fn read(h: u32, mut off: u64, mut out: &mut [u8]) -> Result<(u64, u64), ()> 
     let Some((chunk, file_len)) =
         TREES.with_borrow(|trees| trees.get(&h).map(|t| (t.chunk, t.len)))
     else {
-        return if unsafe { crate::host::read_at(h, off as i64, out.as_mut_ptr(), out.len()) } == 0
-        {
+        return if unsafe { crate::host::read_at(h, off as i64, out.as_mut_ptr(), out.len()) } == 0 {
             Ok((0, 0))
         } else {
             Err(())
@@ -437,6 +432,11 @@ pub fn read(h: u32, mut off: u64, mut out: &mut [u8]) -> Result<(u64, u64), ()> 
                 bytes,
             }
         };
+        DEMAND.with_borrow_mut(|d| {
+            if let Some(set) = d {
+                set.insert((h, index));
+            }
+        });
         let b = &entry.bytes[(off - start) as usize..];
         let n = out.len().min(b.len());
         out[..n].copy_from_slice(&b[..n]);
@@ -506,4 +506,24 @@ pub(crate) fn edition_handle(sha: &str, raw: &[u8]) -> Result<u32, String> {
     })?;
     require_tree(handle, raw)?;
     Ok(handle)
+}
+// Measure authenticated block demand, including verified Rust LRU hits.
+// SQLite page-cache hits do not cross xRead. Capture stays opt-in.
+thread_local! {
+    static DEMAND: RefCell<Option<std::collections::BTreeSet<(u32,u64)>>> = const { RefCell::new(None) };
+}
+#[unsafe(no_mangle)]
+pub extern "C" fn wasm_trace_blocks(begin: u32) -> i32 {
+    DEMAND.with_borrow_mut(|trace| {
+        if begin != 0 {
+            *trace = Some(Default::default());
+            reply(Ok(json!([])))
+        } else {
+            reply(Ok(json!(trace.take().unwrap_or_default())))
+        }
+    })
+}
+
+pub(crate) fn check_bound(h: u32) -> bool {
+    TREES.with_borrow(|trees| trees.contains_key(&h))
 }

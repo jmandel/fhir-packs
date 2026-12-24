@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq12'
+import { examples, guides, probes } from './examples.mjs?v=pq13'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -97,7 +97,9 @@ const base = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
 const digest = /^[0-9a-f]{64}$/
 // The builder is a draft. Saving it never changes the active validation session.
 const build = { roots: [0], mask: [] }
-let offline = null
+let offline = null,
+  privateMode = false,
+  privateTier = 'codes'
 const storage = { savedPacks: [] }
 const cacheKey = 'fhir-packs:cache-limit-mib'
 let cacheMiB = 0
@@ -216,6 +218,11 @@ function publishedPack(pack) {
   )
 }
 function shareState() {
+  if (offline?.capsuleId) {
+    $('share').disabled = true
+    set('shareNote', 'Replay capsules stay in this browser.')
+    return
+  }
   const blocked = roots.map(specOf).find((spec) => !published(spec))
   const ok = !!ready && roots.length && !blocked
   const message = ok
@@ -229,7 +236,7 @@ function shareState() {
   $('share').title = message
   set('shareNote', message)
 }
-const currentEngine = 'a07fce0378efb7071da3d16157c42017c71844d02f8046c4111cc49f30a17a10'
+const currentEngine = '325d69d8a9fdb7a339adcf39812b3616a4de56a992d77764a1b48ceed17d7a06'
 let routing = false,
   view = '',
   navigation = 0,
@@ -784,6 +791,8 @@ function renderVocabs(builder) {
       : '<small class="caption">' +
         (offline
           ? 'Only saved vocabularies are available offline.'
+          : privateMode
+          ? 'Compact files are the same for every code.'
           : 'Only the parts needed to check your codes are downloaded.') +
         '</small>')
   if (focus)
@@ -794,12 +803,11 @@ function renderVocabs(builder) {
 function editionBar() {
   renderVocabs(false)
   packOptions()
-  set('connection', offline ? '● Saved offline ▾' : '● On demand ▾')
+  renderMode()
   $('reverse').disabled = busy || !!offline
   $('cold').disabled = busy || !!offline
   $('saveCurrent').hidden = !!offline
   $('graph').hidden = !!offline
-  $('onDemand').innerHTML = (offline ? '' : '✓ ') + 'On demand <small>Download data as needed</small>'
 }
 for (const builder of [true, false]) {
   $(builder ? 'companions' : 'editions').onchange = ({ target }) => {
@@ -824,7 +832,10 @@ for (const builder of [true, false]) {
       if (previous || probeRun) status('Vocabularies changed. Run again to compare results.')
     }
     renderVocabs(builder)
-    if (!builder) prepareUpgrade()
+    if (!builder) {
+      renderMode()
+      prepareUpgrade()
+    }
   }
 }
 function changeRoots(ids) {
@@ -911,6 +922,15 @@ function showDraft() {
   exampleHint()
 }
 function exampleHint() {
+  const savedCase = offline?.capsuleId && fixture === custom
+  $('caseCaption').hidden = !savedCase
+  if (savedCase) {
+    set('caseCaption', 'Replay capsule · ' + dateSaved(offline.savedAt))
+    $('sampleInfo').hidden = true
+    $('hint').hidden = false
+    set('hint', 'This case repeats the saved check. Choose another pack to validate edits.')
+    return
+  }
   const caption = edited
     ? fixture === custom
       ? 'Your resource'
@@ -975,7 +995,13 @@ let indexRequest,
   browserRows = [],
   exampleScope
 const canLoadExamples = () =>
-  ready && navigator.onLine && !offline && !sharePin && !replayRelease && !location.hash.startsWith('#share=')
+  ready &&
+  navigator.onLine &&
+  !offline &&
+  !storageBusy &&
+  !sharePin &&
+  !replayRelease &&
+  !location.hash.startsWith('#share=')
 async function readOptionalJSON(path) {
   const response = await fetch(new URL(path, sampleBase), {
     credentials: 'omit',
@@ -1199,11 +1225,17 @@ $('active').onchange = (event) => {
     return toast('Finish or cancel the current operation first.')
   }
   const key = event.target.value
+  if (offline && key === 'saved:' + offline.packId) return
   const pack = storage.savedPacks.find((p) => 'saved:' + p.packId === key)
   if (pack) return useSaved(pack)
+  if (offline) {
+    packOptions()
+    return toast('Choose Fast or Private mode before opening an online guide.')
+  }
   pickGuide(key)
 }
 function openPack(config) {
+  if (offline) return toast('Choose Fast or Private mode before opening an online guide.')
   if (busy || storageBusy || transfer) return toast('Finish or cancel the current operation first.')
   resetPin()
   showChoices(false)
@@ -1754,7 +1786,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq12', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq13', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -1767,8 +1799,10 @@ function request(type, args = {}, progress) {
         return
       }
       pending.delete(d.id)
-      if (d.type === 'error')
-        call.reject(Object.assign(Error(d.message || 'Request failed'), { code: d.code }))
+      if (d.type === 'unsupported' || d.type === 'unsupportedFeature')
+        call.reject(Error('This feature isn’t available in this validator yet.'))
+      else if (d.type === 'error')
+        call.reject(Object.assign(Error(friendlyMessage(d.message || 'Request failed')), { code: d.code }))
       else if (
         ['validated', 'codeValidated', 'resolved'].includes(d.type) &&
         d.generation !== mounted?.generation
@@ -1836,6 +1870,15 @@ const downloadBudget = 16 * 1048576
 let spent = 0,
   approvedRun = false
 async function send(type, args = {}) {
+  if (['mount', 'validate', 'validateCode', 'resolve'].includes(type)) {
+    args = { ...args, ...modeSettings() }
+    if (type === 'mount' && args.privacyMode === 'private') {
+      const ids = args.editions.use
+      const info = tierInfo(ids, privateTier)
+      if (ids.length && info.reason)
+        throw Error(info.reason + '. Private mode did not request a full lookup.')
+    }
+  }
   const metered = !offline && type !== 'init'
   const payload = metered
     ? { ...args, budgetWarnBytes: Math.max(0, downloadBudget - spent), budgetConfirmed: approvedRun }
@@ -1850,6 +1893,8 @@ async function send(type, args = {}) {
   update?.()
   const d = await request(type, payload, update)
   if (metered) spent += d.downloadedBytes || 0
+  if (d.type === 'fallbackConfirm')
+    throw Error('Full lookup blocked. Switch to Fast mode to allow on-demand checks.')
   if (d.type !== 'budgetConfirm') return d
   if (!metered) throw Error('Offline mode blocks network requests.')
   const approved = await ask(
@@ -1916,7 +1961,11 @@ async function run(job, host = $('status')) {
     if (ticket === navigation && !sharePin) refreshStorage(false)
   }
 }
-async function init(savedPackId = offline?.packId) {
+async function init(savedPackId = offline?.packId, localOnly = false) {
+  if (offline?.capsuleId && savedPackId === offline.packId) {
+    if (!localOnly) return
+    savedPackId = undefined
+  }
   const saved = storage.savedPacks.find((p) => p.packId === savedPackId)
   if (ready && saved && (saved.engineSha !== ready.engineSha || saved.snapshotSha !== ready.snapshotSha))
     terminate()
@@ -1936,8 +1985,9 @@ async function init(savedPackId = offline?.packId) {
       {
         baseUrl: base,
         savedPackId,
-        snapshotSha: sharePin?.snapshotSha ?? replayRelease?.snapshotSha,
-        engineSha: sharePin?.engineSha ?? replayRelease?.engineSha,
+        ...(savedPackId || localOnly ? { privacyMode: 'disconnected' } : {}),
+        snapshotSha: localOnly ? offline?.snapshotSha : sharePin?.snapshotSha ?? replayRelease?.snapshotSha,
+        engineSha: localOnly ? offline?.engineSha : sharePin?.engineSha ?? replayRelease?.engineSha,
       },
       startup
     )
@@ -1961,10 +2011,13 @@ async function init(savedPackId = offline?.packId) {
   }
 }
 async function mount(fresh = false, lockSha) {
+  if (offline?.capsuleId) throw Error('A saved case can only repeat its original resource check.')
   await init()
   const args = offline
     ? { savedPackId: offline.packId, editions: [...mask], language: $('lang').value, clock: activeClock() }
     : { ...selection({ roots, mask }, activeClock()), snapshotSha: ready.snapshotSha }
+  Object.assign(args, modeSettings())
+
   const key = json(args)
   if (!fresh && mounted?.key === key) return
   set('blocked', '')
@@ -1972,6 +2025,8 @@ async function mount(fresh = false, lockSha) {
   mounted = null
   lockSha ??= replayRelease?.lockSha
   const reply = await send('mount', { ...args, lockSha })
+  if (args.privacyMode === 'private' && reply.privacyMode !== 'private')
+    throw Error('Private mode was not confirmed. The resource was not checked.')
   if (reply.type !== 'mounted' || (lockSha && reply.lockSha !== lockSha))
     throw Error('The downloaded versions don’t match your settings.')
   mounted = { ...reply, key, args }
@@ -1984,7 +2039,7 @@ click('cancel', () => {
 click('stop', () => $('cancel').click())
 click('cold', () => {
   if (transfer || storageBusy || offline)
-    return toast('Switch to on demand and finish storage operations before restarting.')
+    return toast('Switch to Fast mode and finish storage operations before restarting.')
   terminate()
   peak = 0
   clearResults()
@@ -2365,17 +2420,29 @@ function issueDelta(before, after) {
 }
 function verdictFor(d) {
   const issues = d.outcome.issue || []
+  const gaps = d.coverage?.runtimeGaps ?? d.coverage?.gaps ?? []
+  const incomplete = gaps.some((g) => {
+    const reason = typeof g === 'string' ? g : g.reason ?? g.code
+    return (
+      Object.hasOwn(gapLabels, reason) &&
+      !(
+        d.unknowablesPolicy === 'warn-display' &&
+        ['compact-display-unchecked', 'compact-synonym-unchecked'].includes(reason)
+      )
+    )
+  })
   const errors = issues.filter((i) => ['error', 'fatal'].includes(i.severity)).length
   const warnings = issues.filter((i) => i.severity === 'warning').length
   return {
     errors,
     warnings,
     notes: issues.length - errors - warnings,
-    complete: d.coverage?.complete ?? null,
-    gapsCount: (d.coverage?.runtimeGaps ?? d.coverage?.gaps ?? []).length,
+    complete: incomplete ? false : d.coverage?.complete ?? null,
+    gapsCount: gaps.length,
   }
 }
 function syncResultActions() {
+  syncCase()
   const active = !!previous && !stale
   $('save').disabled = $('receipt').disabled = !active
   $('clearCheck').disabled = !previous
@@ -2437,10 +2504,11 @@ function outcome(d) {
         <button class="link" data-line="${issueLocations.length - 1}">${esc(
             path || 'Resource'
           )}${` · line ${line}${location.approximate ? ' (approx.)' : ''}`} ↗</button>
-        <div>${esc(i.details?.text || i.diagnostics || i.code)}</div></div>`
+        <div>${esc(friendlyMessage(i.details?.text || i.diagnostics || i.code))}</div></div>`
         })
         .join('')
   )
+  coverageNotes(d, 'outcome')
   all('#outcome [data-line]').forEach((b) => (b.onclick = () => jump(Number(b.dataset.line))))
   html(
     'raw',
@@ -2521,7 +2589,7 @@ function evidence(d) {
           ...(d.coverage?.gaps || []).flatMap((g) => [g.reason, g.witness || g.target]),
         ]
           .filter(Boolean)
-          .map((x) => (typeof x === 'object' ? json(x) : x))
+          .map((x) => (typeof x === 'object' ? json(x) : Object.hasOwn(gapLabels, x) ? gapLabels[x] : x))
       ),
     ].join(' · ') || (d.coverage?.complete ? 'Complete' : 'No further details')
   )
@@ -2592,7 +2660,7 @@ function upgradeEditions() {
 }
 function prepareUpgrade() {
   if (!$('upgradeScope').open || busy) return
-  const key = json([ready?.snapshotSha ?? upgradeSnapshot, roots, mask, !!offline])
+  const key = json([ready?.snapshotSha ?? upgradeSnapshot, roots, mask, !!offline, privateMode])
   if (key !== upgradeKey) {
     upgradeKey = key
     upgradeSnapshot = ready?.snapshotSha
@@ -2614,17 +2682,18 @@ function prepareUpgrade() {
   }
   const guide = $('guideBefore').value !== $('guideAfter').value
   const edition = $('editionBefore').value !== $('editionAfter').value
-  const reason = offline
-    ? 'Switch to on demand to compare versions.'
-    : !upgradeSnapshot
-    ? 'Load the guide catalog first.'
-    : !editorText().trim()
-    ? 'Enter a resource in the editor first.'
-    : !$('guideBefore').value || !$('guideAfter').value
-    ? 'No ready release for this guide.'
-    : !guide && !edition
-    ? 'Select two different versions or editions.'
-    : ''
+  const reason =
+    offline || privateMode
+      ? 'Switch to Fast mode to compare versions.'
+      : !upgradeSnapshot
+      ? 'Load the guide catalog first.'
+      : !editorText().trim()
+      ? 'Enter a resource in the editor first.'
+      : !$('guideBefore').value || !$('guideAfter').value
+      ? 'No ready release for this guide.'
+      : !guide && !edition
+      ? 'Select two different versions or editions.'
+      : ''
   $('compareVersions').disabled = !!reason
   set(
     'upgradeNote',
@@ -2725,7 +2794,7 @@ click('compareVersions', () =>
     const results = []
     const snapshotSha = upgradeSnapshot
     const ticket = navigation
-    if (offline || !snapshotSha) return
+    if (offline || privateMode || !snapshotSha) return
     set('upgradeResults', '')
     $('cancelUpgrade').disabled = false
     try {
@@ -2794,19 +2863,27 @@ function execute(replay = false, probe = null) {
   const code = !!args.system
   run(async (start) => {
     const priorMount = mounted
-    await mount(replay)
+    const capsule = offline?.capsuleId ? offline : null
+    if (!capsule) await mount(replay)
     const setup = performance.now() - start
     if (!code && /^\s*</.test(args.resource) && /<!DOCTYPE|<!ENTITY/i.test(args.resource))
       throw Error('External XML declarations are unsupported.')
-    const d = await send(code ? 'validateCode' : 'validate', args)
-    // Preserve validation coverage before the separate self-membership control.
+    // Save the resource check as the worker’s last operation, even for guided examples.
     let control
-    if (!code && !edited && ['condition-valid', 'medication-listed', 'lab'].includes(fixture.id)) {
+    if (
+      !offline &&
+      !privateMode &&
+      !code &&
+      !edited &&
+      ['condition-valid', 'medication-listed', 'lab'].includes(fixture.id)
+    ) {
       const sample = broken ? fixture.broken : fixture.valid
       const coding = (sample.code || sample.medicationCodeableConcept).coding[0]
       control = await send('validateCode', { ...coding, displayLanguage: args.displayLanguage })
-      d.control = control
     }
+    const d = capsule ? await replayCase(capsule, args) : await send(code ? 'validateCode' : 'validate', args)
+    d.unknowablesPolicy ??= modeSettings().unknowablesPolicy
+    if (control) d.control = control
     const paint = performance.now()
     const current = { args, d, mask: [...mask] }
     if (code) {
@@ -2816,9 +2893,12 @@ function execute(replay = false, probe = null) {
         'answer',
         `<div class="note"><b>${esc(r.domain || 'Code')} · ${esc(args.code)} · result ${esc(
           current.summary
-        )}</b> · display ${esc(r.display)} · version ${esc(r.version)}<br>${esc(evidence(d))}</div>` +
+        )}</b> · display ${esc(r.display)} · version ${esc(r.version)}<br>${esc(
+          friendlyMessage(evidence(d))
+        )}</div>` +
           raw('Code check request and result', 'probeJson', { args, result: r, coverage: d.coverage })
       )
+      coverageNotes(d, 'answer')
       probeRun = current
       $('probeActions').hidden = false
       set('replay', '↻ Check again & compare')
@@ -2852,9 +2932,9 @@ function execute(replay = false, probe = null) {
         sample: edited ? null : args.resource,
         title: edited ? 'Your resource' : fixture.title,
         xml: /^\s*</.test(args.resource),
-        engineSha: ready.engineSha,
-        snapshotSha: ready.snapshotSha,
-        lockSha: mounted.lockSha,
+        engineSha: capsule?.engineSha ?? ready?.engineSha,
+        snapshotSha: capsule?.snapshotSha ?? ready?.snapshotSha,
+        lockSha: capsule?.lockSha ?? mounted.lockSha,
       }
       $('handoff').hidden = false
       probeRun = null
@@ -2881,6 +2961,15 @@ function execute(replay = false, probe = null) {
         )
         $('raw').insertAdjacentHTML('beforeend', raw('Separate code check', 'selfJson', r))
       }
+    }
+    if (capsule) {
+      $('handoff').hidden = true
+      $('replay').disabled = true
+      status(current.summary, current.summary.startsWith('!') ? 'error' : '')
+      $('runSummary').hidden = false
+      html('runSummary', pair('Offline replay', durationLabel(d.elapsedMs)) + pair('Network calls', '0'))
+      if (matchMedia('(max-width:820px)').matches) go('status')
+      return
     }
     if (replay) compare(prior, current)
     else {
@@ -3224,16 +3313,17 @@ function plan() {
   for (const id of ['here', 'savePack', 'download', 'cli', 'exportLock'])
     $(id).disabled = busy || !available || !!transfer || storageBusy || !!offline
   $('savePack').disabled ||= storage.opfsSupported === false
+  if (view === 'build') buildLadder()
   $('lockDetails').inert = !available
   if (!available) {
     $('lockDetails').open = false
-    html('cost', offlineCost(null))
+    set('cost', 'Select guides to see the download size.')
   }
   for (const b of all('[data-copy="recipe"],[data-copy="verification"]')) b.disabled = !available
   if (offline) {
     html(
       'plan',
-      'Switch online to look up other guides. <button id="backOnline">Switch to on demand</button>'
+      'Switch online to look up other guides. <button id="backOnline">Switch to Fast mode</button>'
     )
     click('backOnline', onDemand)
     return
@@ -3322,7 +3412,7 @@ function plan() {
       ' included · ✓ Ready</p>'
   )
   set('lockInfo', 'Built in ' + durationLabel(preview.composeMs) + ' · Lock SHA-256 · ' + preview.lockSha)
-  html('cost', offlineCost(preview))
+
   if ($('lockDetails').open) set('lockJson', json(preview.lock))
   recipes()
   if ($('graph').open && $('network').dataset.lock !== preview.lockSha) network(preview)
@@ -3501,7 +3591,7 @@ function recipes() {
 {
   const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
   if (!resource) throw Error('Load your resource in Try first.')
-  const w = new Worker('/worker.mjs?v=pq12', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq13', {type:'module'})
   let request, id = 0
   const send = args => w.postMessage(request = {...args, id:++id})
   w.onmessage = ({data:d}) => {
@@ -3630,6 +3720,121 @@ bind('tabs', (i) => {
 })
 
 // Storage controls are independent from the active editor and validation result.
+function modeSettings() {
+  return {
+    privacyMode: offline ? 'disconnected' : privateMode ? 'private' : 'fast',
+    compactTier: offline
+      ? offline.compactTier ?? offline.request?.compactTier ?? 'none'
+      : privateMode
+      ? privateTier
+      : 'none',
+    unknowablesPolicy: offline?.unknowablesPolicy ?? offline?.request?.unknowablesPolicy ?? 'strict',
+  }
+}
+function renderMode() {
+  $('connection').title = offline ? 'Saved ' + dateSaved(offline.savedAt) : ''
+  set('connection', '● ' + (offline ? 'Disconnected' : privateMode ? 'Private' : 'Fast') + ' ▾')
+  $('onDemand').setAttribute('aria-pressed', String(!offline && !privateMode))
+  $('privateMode').setAttribute('aria-pressed', String(!offline && privateMode))
+  $('disconnectMode').setAttribute('aria-pressed', String(!!offline))
+  $('privateOptions').hidden = !!offline || !privateMode
+  $('privateTier').value = privateTier
+  const info = tierInfo(mask, privateTier)
+  set(
+    'privateInfo',
+    mask.length
+      ? info.reason || quantity(info.bytes) + ' · Same files for every lookup.'
+      : 'No external vocabularies selected.'
+  )
+}
+function changeMode(usePrivate, tier = privateTier) {
+  if (transfer || busy || storageBusy) return
+  showChoices(false)
+  if (offline) onDemand()
+  privateMode = usePrivate
+  privateTier = tier
+  exampleHint()
+  mounted = null
+  if (previous) {
+    retainResult()
+    status('Mode changed. Validate again.', 'staleStatus')
+  }
+  controls()
+  if (!previous) status('○ Ready to validate')
+}
+click('privateMode', () => changeMode(true))
+$('privateTier').onchange = () => changeMode(true, $('privateTier').value)
+click('disconnectMode', () => {
+  const box = $('localChoices')
+  box.hidden = !box.hidden
+  $('disconnectMode').setAttribute('aria-expanded', String(!box.hidden))
+  if (!box.hidden) box.scrollIntoView({ block: 'nearest' })
+})
+const gapLabels = {
+  'compact-display-unchecked': 'Display text wasn’t checked. The compact codes file contains no names.',
+  'compact-synonym-unchecked':
+    'This name may be a synonym or translation. Only preferred names were checked.',
+  'compact-filter-unsupported': 'This filter needs a hierarchy or property outside the compact file.',
+  'compact-ecl-unsupported': 'This expression needs the full SNOMED edition.',
+  'private-fallback-blocked': 'Private mode blocked a lookup that could reveal which code you checked.',
+}
+function friendlyMessage(message) {
+  return String(message).replace(
+    /compact-(?:display-unchecked|synonym-unchecked|filter-unsupported|ecl-unsupported)|private-fallback-blocked/g,
+    (code) => gapLabels[code]
+  )
+}
+function coverageNotes(d, id) {
+  const gaps = [
+    ...(d.coverage?.runtimeGaps || []),
+    ...(d.coverage?.gaps || []),
+    ...(d.coverage?.notes || []),
+    d.result,
+  ].filter(Boolean)
+  const messages = new Set()
+  let display = false
+  for (const g of gaps) {
+    const reason = typeof g === 'string' ? g : g.reason ?? g.code
+    if (!Object.hasOwn(gapLabels, reason)) continue
+    const edition = editions().find(
+      (e) => e.id === g.editionId || (mask.includes(e.id) && e.system === g.system)
+    )
+    messages.add((edition ? editionName(edition.id) + ' · ' : '') + gapLabels[reason])
+    display ||= reason === 'compact-display-unchecked'
+  }
+  if (!messages.size) return
+  const info = tierInfo(mask, 'displays')
+  const upgrade = display && !info.reason && modeSettings().compactTier !== 'displays'
+  const extra = info.bytes - tierInfo(mask, 'codes').bytes
+  const button = upgrade
+    ? 'Check default displays (+' + quantity(extra) + ')'
+    : 'Check full edition on demand'
+  const box = document.createElement('div')
+  box.className = 'note coverageNote'
+  box.innerHTML =
+    [...messages].map((s) => '<p>' + esc(s) + '</p>').join('') +
+    (offline
+      ? '<small>Switch to an online mode to check more.</small>'
+      : '<button>' + esc(button) + '</button>')
+  $(id).prepend(box)
+  if (offline) return
+  box.querySelector('button').onclick = async () => {
+    if (busy || transfer || storageBusy) return
+    if (
+      !upgrade &&
+      !(await ask(
+        'Full lookup',
+        'Switch to Fast mode?',
+        '<p>The server will see which blocks you request. This may reveal the code. Your resource stays in this tab.</p>',
+        'Switch and check'
+      ))
+    )
+      return
+    const probe = id === 'answer' ? probeRun : null
+    changeMode(upgrade, upgrade ? 'displays' : privateTier)
+    execute(false, probe)
+  }
+}
 function showChoices(open) {
   $('choices').hidden = !open
   $('connection').setAttribute('aria-expanded', String(open))
@@ -3648,10 +3853,11 @@ $('picker').onkeydown = (e) => {
   }
 }
 click('manageLink', () => showChoices(false))
-click('onDemand', onDemand)
+click('onDemand', () => changeMode(false))
 function onDemand() {
   if (transfer || busy || storageBusy) return
   showChoices(false)
+  privateMode = false
   if (!offline) return
   resetPin()
   if (ready && (ready.engineSha !== ready.stableEngineSha || ready.archival)) terminate()
@@ -3668,12 +3874,268 @@ function rootIds(p) {
   if (!ids.length || ids.includes(-1)) throw Error('The saved guide versions are unavailable.')
   return ids
 }
+const offlineTests = new Map()
+let capsules = [],
+  capsuleError = ''
+function featureError(e) {
+  return /unknown worker request|unsupported|not implemented|unknown request|not initialized|initialize the engine first/i.test(
+    e.message
+  )
+    ? 'This feature isn’t available in this validator yet.'
+    : e.message
+}
+async function localRequest(type, args = {}) {
+  try {
+    const d = await request(type, { ...args, privacyMode: 'disconnected' })
+    if (d.type === 'unsupported') throw Error('Unsupported')
+    return d
+  } catch (e) {
+    throw Error(featureError(e))
+  }
+}
+function syncCase() {
+  const n = previous?.d.lastRunTouchBytes
+  const valid = Number.isSafeInteger(n) && n >= 0
+  $('saveCase').disabled =
+    !previous ||
+    stale ||
+    !!probeRun ||
+    !!offline ||
+    !valid ||
+    previous.d.generation !== mounted?.generation ||
+    storage.opfsSupported === false
+  set(
+    'saveCase',
+    valid
+      ? 'Save this case offline · ' + quantity(n) + ' read…'
+      : previous && !offline
+      ? 'Case saving unavailable'
+      : 'Save this case offline…'
+  )
+  $('saveCase').title = valid
+    ? exact(n) + ' of verified data touched'
+    : 'Requires a validator that tracks verified data per check.'
+}
+click('saveCase', () =>
+  storageTask(async () => {
+    const item = previous
+    if (!item || probeRun || stale || item.d.generation !== mounted?.generation) return
+    const { args, check, d } = item
+    const ok = await ask(
+      'Replay capsule',
+      'Save this case in this browser?',
+      '<p>This saves the entire resource, including any personal information, plus the profile and settings. Anyone using this browser profile could open it. Only save data you’re allowed to keep here.</p>' +
+        pair('Verified data used', exact(d.lastRunTouchBytes)) +
+        '<p>Saved files are reused. The resource and settings take extra space.</p><label>Case name<input id="caseName" maxlength="80" autocomplete="off" value="' +
+        esc(guideLabel(check.roots).slice(0, 80)) +
+        '"></label>',
+      'Save case'
+    )
+    if (!ok || item !== previous || stale) {
+      set('reviewBody', '')
+      return
+    }
+    const label = $('caseName').value.trim() || 'Saved case'
+    set('reviewBody', '')
+    const result = await localRequest('saveCaseCapsule', {
+      label,
+      guideSpec: check.roots.map(specOf).join(', '),
+      profileUrl: args.profile,
+      resourceText: args.resource,
+      format: check.xml ? 'xml' : 'json',
+      lockSha: check.lockSha,
+    })
+    if (!result.capsuleId) throw Error('The case was not saved.')
+    const installed = await prepareOfflinePage().catch(() => false)
+    toast(
+      'Case saved · ' + quantity(result.bytes) + (installed ? '' : ' · Keep this tab open to replay offline.')
+    )
+  })
+)
+function testKey(item) {
+  return item.capsuleId ? 'case:' + item.capsuleId : 'pack:' + item.packId
+}
+function testMarkup(item) {
+  const test = offlineTests.get(testKey(item))
+  return (
+    '<button data-test-offline ' +
+    (storageBusy || busy || transfer ? 'disabled' : '') +
+    '>Test offline now</button><small role="status" class="checkOffline ' +
+    (test?.passed ? 'good' : '') +
+    '">' +
+    esc(test?.text || '') +
+    '</small>'
+  )
+}
+async function prepareLocalTest(item) {
+  if (ready) return
+  const saved = item.capsuleId ? storage.savedPacks.find((p) => p.ready) : item
+  await init(saved?.packId, true)
+}
+function testOffline(item) {
+  storageTask(async () => {
+    const key = testKey(item)
+    offlineTests.set(key, { text: 'Testing without a connection…' })
+    displayStorage()
+    try {
+      await prepareLocalTest(item)
+      const d = await localRequest(
+        'offlineSelfTest',
+        item.capsuleId ? { capsuleId: item.capsuleId } : { packId: item.packId }
+      )
+      if (d.passed !== true || d.networkCalls !== 0 || !Number.isFinite(d.elapsedMs))
+        throw Error(d.error || 'Could not verify this check without network access.')
+      offlineTests.set(key, {
+        passed: true,
+        text: '✓ Verified offline · 0 network calls · ' + durationLabel(d.elapsedMs),
+      })
+    } catch (e) {
+      offlineTests.set(key, { text: '! ' + e.message })
+    }
+  })
+}
+function renderCases() {
+  html(
+    'capsules',
+    capsules
+      .map(
+        (c, i) =>
+          '<article class="stored"><div class="row"><strong>' +
+          esc(c.label) +
+          '</strong><span class="push mono">' +
+          quantity(c.bytes) +
+          '</span></div><p>' +
+          esc(c.guideSpec) +
+          (c.profileUrl ? ' · ' + esc(c.profileUrl) : '') +
+          ' · Saved ' +
+          esc(dateSaved(c.savedAt)) +
+          '</p><div class="row"><button data-open-case="' +
+          i +
+          '">Open in Try (Disconnected)</button>' +
+          testMarkup(c) +
+          '<button class="danger push" data-remove-case="' +
+          i +
+          '">Delete</button></div></article>'
+      )
+      .join('') || '<p class="note">' + esc(capsuleError || 'No cases saved yet.') + '</p>'
+  )
+  $('localChoices').insertAdjacentHTML(
+    'beforeend',
+    capsules
+      .map(
+        (c, i) =>
+          '<button data-open-case="' +
+          i +
+          '">' +
+          esc(c.label) +
+          '<small>Replay capsule · ' +
+          quantity(c.bytes) +
+          '</small></button>'
+      )
+      .join('')
+  )
+  if (storageBusy || busy || transfer)
+    all('[data-open-case],[data-remove-case],[data-use],[data-delete]').forEach((b) => (b.disabled = true))
+  all('[data-open-case]').forEach((b) => (b.onclick = () => openCase(capsules[b.dataset.openCase])))
+  all('[data-remove-case]').forEach((b) => (b.onclick = () => deleteCase(capsules[b.dataset.removeCase])))
+  const items = [...storage.savedPacks, ...capsules]
+  all('[data-test-offline]').forEach((b, i) => (b.onclick = () => testOffline(items[i])))
+}
+function deleteCase(c) {
+  storageTask(async () => {
+    if (
+      !(await ask(
+        'Replay capsule',
+        'Delete ' + c.label + '?',
+        '<p>This removes the saved resource and its replay settings from this browser.</p>',
+        'Delete case'
+      ))
+    )
+      return
+    const d = await localRequest('deleteCapsule', { capsuleId: c.capsuleId })
+    if (!d.ok) throw Error('Could not delete the saved case.')
+    capsules = capsules.filter((x) => x !== c)
+    offlineTests.delete(testKey(c))
+    if (offline?.capsuleId === c.capsuleId) {
+      mounted = null
+      offline = null
+      exampleHint()
+      clearInspector()
+      clearResults()
+      controls()
+    }
+    toast('Saved case deleted.')
+  })
+}
+async function replayCase(pack, args) {
+  if (
+    args.resource !== pack.resourceText ||
+    args.profile !== (pack.profileUrl || '') ||
+    args.clock !== pack.request.clock.epoch ||
+    args.displayLanguage !== pack.request.language ||
+    json(mask) !== json(pack.editions)
+  )
+    throw Error(
+      'Only the saved resource and settings can be replayed. Reopen the case or choose another pack.'
+    )
+  showProgress('Replaying saved case…')
+  await prepareLocalTest(pack)
+  const d = await localRequest('offlineSelfTest', { capsuleId: pack.capsuleId })
+  if (!d.passed || d.networkCalls !== 0 || d.output?.resourceType !== 'OperationOutcome')
+    throw Error(d.error || 'The validator could not replay this case offline.')
+  return {
+    outcome: d.output,
+    coverage: d.coverage,
+    elapsedMs: d.elapsedMs,
+    effectiveLanguage: pack.request.language,
+  }
+}
+async function openCase(c) {
+  if (busy || storageBusy || transfer) return
+  showChoices(false)
+  storageBusy = true
+  displayStorage()
+  let pack
+  try {
+    const d = await localRequest('exportCaseCapsule', { capsuleId: c.capsuleId })
+    const data = d.capsule ?? d
+    const record = data.manifest ?? data
+    const request = record.request ?? {}
+    const resourceText = record.operation?.resource ?? record.resourceText ?? data.resourceText
+    if (typeof resourceText !== 'string' || record.lockSha !== c.lockSha || !c.lockSha)
+      throw Error('The saved resource or guide lock is unavailable.')
+    pack = {
+      ...c,
+      profileUrl: record.operation?.profile ?? c.profileUrl,
+      compactTier: record.compactTier,
+      unknowablesPolicy: record.unknowablesPolicy,
+      engineSha: record.engineSha,
+      snapshotSha: record.snapshotSha,
+      ready: true,
+      packId: 'case:' + c.capsuleId,
+      capsuleId: c.capsuleId,
+      resourceText,
+      roots: record.roots ?? request.roots ?? [c.guideSpec],
+      editions: record.editions?.use ?? record.editions ?? request.editions?.use ?? [],
+      request: { language: record.language ?? 'en-US', clock: record.clock, ...request },
+    }
+    if (record.operation?.clock != null) pack.request.clock = { mode: 'fixed', epoch: record.operation.clock }
+    if (!Number.isFinite(pack.request.clock?.epoch)) throw Error('The saved validation date is unavailable.')
+  } catch (e) {
+    toast(e.message)
+  } finally {
+    storageBusy = false
+    displayStorage()
+  }
+  if (pack) useSaved(pack)
+}
 function useSaved(pack) {
   if (!pack?.ready || busy || storageBusy || transfer) return
   showChoices(false)
   $('finish').hidden = true
   // Set offline before resolving the lock. Failures must never choose a remote pack.
   resetPin()
+  privateMode = false
   offline = pack
   mounted = null
   clearInspector()
@@ -3681,20 +4143,28 @@ function useSaved(pack) {
   editionBar()
   showTry()
   run(async () => {
-    await init()
+    await init(pack.packId, true)
     const ids = rootIds(pack)
     autoMask = false
     mask = [...pack.editions]
     changeRoots(ids)
-    scopeExamples(true)
+    scopeExamples(!pack.capsuleId)
+    if (pack.capsuleId) {
+      fixture = custom
+      $('fixture').value = 'custom'
+      syntax = Number(pack.format === 'xml' || /^\s*</.test(pack.resourceText))
+      originalText = pack.resourceText
+      drafts = { [syntax]: originalText }
+      $('profile').value = pack.profileUrl || ''
+      showDraft()
+    }
     $('lang').value = pack.request.language
     pinnedClock = pack.request.clock.epoch
     lines()
-    await mount(true, pack.lockSha)
+    if (!pack.capsuleId) await mount(true, pack.lockSha)
     engineFresh = false
     status('✓ Ready offline · ' + pack.label)
-    set('pinned', 'Saved offline · ' + dateSaved(pack.savedAt))
-    $('pinned').hidden = false
+    $('connection').title = 'Saved ' + dateSaved(pack.savedAt)
   })
 }
 function dateSaved(n) {
@@ -3704,7 +4174,12 @@ function dateSaved(n) {
     day: 'numeric',
   })
 }
-const names = (p) => p.editions.map(editionName).join(', ') || 'Guides only'
+const names = (p) => {
+  const tier = p.compactTier ?? p.request?.compactTier
+  return (
+    (compact(tier) ? tiers[tier][0] + ' · ' : '') + (p.editions.map(editionName).join(', ') || 'Guides only')
+  )
+}
 function displayStorage() {
   packOptions()
   const packs = storage.savedPacks
@@ -3781,7 +4256,9 @@ function displayStorage() {
         <button data-use="${i}" ${!p.ready ? 'disabled' : ''}>${
           offline?.packId === p.packId ? '✓ In use' : 'Use offline'
         }</button>
-        <button data-details="${i}" aria-expanded="false" aria-controls="detail-${i}">Details</button>
+        ${testMarkup(
+          p
+        )}<button data-details="${i}" aria-expanded="false" aria-controls="detail-${i}">Details</button>
         <button class="danger push" data-delete="${i}">Delete</button>
       </div>
       <div id="detail-${i}" class="note" hidden>
@@ -3793,6 +4270,7 @@ function displayStorage() {
       )
       .join('') || '<p class="note">' + esc(empty) + '</p>'
   )
+  renderCases()
   all('[data-use]').forEach((btn) => (btn.onclick = () => useSaved(packs[btn.dataset.use])))
   all('[data-details]').forEach(
     (btn) =>
@@ -3859,10 +4337,26 @@ async function refreshStorage(report = true) {
   if (transfer || busy || storageBusy) return
   try {
     let d = await request('listStorage')
+    if (view === 'manage' || !$('choices').hidden) {
+      try {
+        const result = await localRequest('listCapsules')
+        if (!Array.isArray(result.capsules)) throw Error('Cases unavailable.')
+        capsules = result.capsules
+        capsuleError = ''
+      } catch (e) {
+        capsuleError = e.message
+      }
+    }
     if (d.type !== 'storageState') return
     // Some workers only open OPFS during init. Bootstrap those workers
     // from a previously confirmed pack, without fetching a remote engine.
-    if (!ready && d.opfsSupported === false && navigator.storage?.getDirectory && navigator.locks) {
+    if (
+      !offline?.capsuleId &&
+      !ready &&
+      d.opfsSupported === false &&
+      navigator.storage?.getDirectory &&
+      navigator.locks
+    ) {
       const id = rememberedPack()
       if (id) {
         try {
@@ -4028,18 +4522,239 @@ function sizeGroups(files, roots) {
   }
   return Object.entries(groups).map(([id, group]) => ({ id, ...group }))
 }
-function offlineCost(pack) {
-  const files = pack ? slotFiles(pack.slots) : []
-  if (pack) files.push({ role: 'engine', totalBytes: pack.engineDecodedBytes })
-  const estimate = (items) => (pack ? quantity(sum(items, 'totalBytes')) : '—')
-  const rows = sizeGroups(files, pack?.roots ?? build.roots).map((group) =>
-    pair(group.name, estimate(group.items))
-  )
-  return (
+const tiers = {
+  guides: [
+    'Guides only',
+    'Structure, required fields, rules and bundled codes. External codes stay unchecked.',
+  ],
+  codes: [
+    'Compact · Codes & hierarchies',
+    'Checks codes, active status, LOINC classes and 12 common SNOMED hierarchies. Display text and synonyms stay unchecked.',
+  ],
+  displays: [
+    'Compact · Add default displays',
+    'Also checks preferred names. Other languages and synonyms stay unchecked.',
+  ],
+  full: [
+    'Full clinical editions',
+    'All available displays, synonyms, languages, hierarchies and ECL filters.',
+  ],
+}
+const compact = (tier) => tier === 'codes' || tier === 'displays'
+const offlineChoice = { tier: 'full', policy: 'strict' }
+function tierInfo(ids, tier) {
+  if (tier === 'guides') return { bytes: 0 }
+  const rows = editions()
+  let bytes = 0
+  const missing = []
+  for (const id of ids) {
+    const row = rows.find((e) => e.id === id),
+      c = row?.compact
+    const amount =
+      tier === 'full' ? row?.bytes : tier === 'codes' ? c?.codesBytes : c?.codesBytes + c?.displaysBytes
+    if (!Number.isFinite(amount)) missing.push(editionName(id))
+    else bytes += amount
+  }
+  return {
+    bytes,
+    reason: !ids.length
+      ? 'Select a vocabulary first'
+      : missing.length
+      ? 'Coming soon · ' + missing.join(', ')
+      : '',
+  }
+}
+function offlineArgs(args, choice) {
+  return {
+    ...args,
+    editions: choice.tier === 'guides' ? { mode: 'none', use: [] } : args.editions,
+    compactTier: compact(choice.tier) ? choice.tier : 'none',
+    unknowablesPolicy: choice.tier === 'full' ? 'strict' : choice.policy,
+  }
+}
+const estimates = new Map()
+function estimateKey(args) {
+  return JSON.stringify([args, storage.savedPacks.map((p) => p.packId)])
+}
+function renderLadder(host, args, choice, update) {
+  const ids = args.editions.use
+  const selected = ids.length ? choice.tier : 'guides'
+  const blocked = tierInfo(ids, selected).reason
+  const rows = Object.entries(tiers).map(([tier, [name, description]]) => {
+    const { bytes, reason } = tierInfo(ids, tier)
+    return (
+      '<label class="tier"><input type="radio" name="' +
+      host.id +
+      'Depth" value="' +
+      tier +
+      '" ' +
+      (tier === selected ? 'checked ' : '') +
+      (reason ? 'disabled' : '') +
+      '><span><strong>' +
+      esc(name) +
+      '</strong><small>' +
+      esc(description) +
+      '</small><b>' +
+      esc(reason || quantity(bytes) + ' of vocabularies') +
+      '</b><small data-estimate="' +
+      tier +
+      '" ' +
+      (reason ? 'hidden' : '') +
+      '>Download and storage calculated before saving</small></span></label>'
+    )
+  })
+  host.innerHTML =
+    '<fieldset class="tiers"><legend>How much vocabulary data should we save?</legend>' +
     rows.join('') +
-    pair('Estimated total', estimate(files)) +
-    '<small>Your browser saves shared files once and reuses them across guides.</small>'
+    '</fieldset>' +
+    (blocked ? '<p class="error">Choose an available option to continue.</p>' : '') +
+    (selected === 'full'
+      ? ''
+      : '<label>When a check is unavailable<select class="policy"><option value="strict">Strict (recommended)</option><option value="warn-display">Note unchecked displays</option></select></label><small class="policyNote"></small>')
+  const policy = host.querySelector('.policy')
+  if (policy) {
+    policy.value = choice.policy
+    host.querySelector('.policyNote').textContent =
+      choice.policy === 'strict'
+        ? 'Any unchecked item leaves coverage incomplete.'
+        : 'Unchecked names appear as notes. Missing codes or filters still leave coverage incomplete.'
+  }
+  host.onchange = ({ target }) => {
+    if (target === policy) choice.policy = policy.value
+    else choice.tier = target.value
+    update()
+    host.querySelector(target === policy ? '.policy' : 'input:checked')?.focus({ preventScroll: true })
+  }
+  return !blocked
+}
+function showEstimate(host, tier, d) {
+  const field = host.querySelector('[data-estimate="' + tier + '"]')
+  if (field)
+    field.textContent = d
+      ? exact(d.downloadBytes) + ' download · ' + exact(d.storageBytes) + ' more storage'
+      : 'Size unavailable'
+}
+function validEstimate(d, args) {
+  return (
+    d.type === 'offlineEstimate' &&
+    Number.isFinite(d.downloadBytes) &&
+    Number.isFinite(d.storageBytes) &&
+    (args.compactTier === 'none' || d.compactTier === args.compactTier)
   )
+}
+async function priceTiers(host, args, choice) {
+  const stamp = Symbol()
+  host.pricing = stamp
+  const selected = args.editions.use.length ? choice.tier : 'guides'
+  for (const tier of new Set([selected, ...Object.keys(tiers)])) {
+    if (
+      host.pricing !== stamp ||
+      offline ||
+      busy ||
+      transfer ||
+      !host.isConnected ||
+      (host.id === 'ladder' ? view !== 'build' || storageBusy : !$('review').open)
+    )
+      return
+    if (tierInfo(args.editions.use, tier).reason) continue
+    const spec = offlineArgs(args, { ...choice, tier })
+    const key = estimateKey(spec)
+    let d = estimates.get(key)
+    if (!d) {
+      try {
+        const response = await request('estimateOfflinePack', { ...spec, budgetWarnBytes: downloadBudget })
+        if (validEstimate(response, spec)) {
+          d = response
+          if (estimates.size >= 24) estimates.clear()
+          estimates.set(key, d)
+        }
+      } catch {}
+    }
+    if (host.pricing !== stamp) return
+    showEstimate(host, tier, d)
+    if (host.id === 'ladder' && tier === selected)
+      html(
+        'cost',
+        d
+          ? pair('Estimated download', quantity(d.downloadBytes)) +
+              pair('Additional storage', quantity(d.storageBytes))
+          : 'Check sizes in the save dialog.'
+      )
+  }
+}
+function buildLadder() {
+  const args = { ...selection(), snapshotSha: ready?.snapshotSha }
+  const host = $('ladder')
+  host.pricing = null
+  const valid = renderLadder(host, args, offlineChoice, plan)
+  $('savePack').disabled ||= !valid
+  if (!valid) {
+    set('cost', 'Choose an available offline option.')
+    if (preview) priceTiers(host, args, offlineChoice)
+  }
+  if (preview && valid && !storageBusy && !transfer && !offline) {
+    html('cost', '<small>Checking download and storage…</small>')
+    priceTiers(host, args, offlineChoice)
+  }
+}
+async function confirmOffline(baseArgs, label, choice) {
+  const dialog = ask(
+    'Offline storage',
+    'Save ' + label + ' offline?',
+    '<div id="reviewTiers"></div><div id="reviewTotals" role="status"></div>',
+    'Download and save',
+    true
+  )
+  const host = $('reviewTiers')
+  let confirmed,
+    revision = 0
+  async function update() {
+    const current = ++revision
+    $('confirm').disabled = true
+    set('reviewTotals', 'Checking file sizes…')
+    host.pricing = null
+    if (!renderLadder(host, baseArgs, choice, update)) {
+      priceTiers(host, baseArgs, choice)
+      return set('reviewTotals', 'Select an available option.')
+    }
+    const args = offlineArgs(baseArgs, baseArgs.editions.use.length ? choice : { ...choice, tier: 'guides' })
+    try {
+      const d = await request('estimateOfflinePack', { ...args, budgetWarnBytes: downloadBudget })
+      if (!host.isConnected || !$('review').open || current !== revision) return
+      if (!validEstimate(d, args))
+        throw Error(
+          d.type === 'budgetConfirm'
+            ? 'This estimate exceeds the automatic download limit.'
+            : 'This validator can’t save that option yet. Choose guides only or full editions.'
+        )
+      estimates.set(estimateKey(args), d)
+      confirmed = { ...args, lockSha: d.lockSha }
+      const duplicate = storage.savedPacks.some(
+        (p) =>
+          p.ready &&
+          p.lockSha === d.lockSha &&
+          (p.compactTier ?? p.request?.compactTier ?? 'none') === args.compactTier &&
+          (p.unknowablesPolicy ?? p.request?.unknowablesPolicy ?? 'strict') === args.unknowablesPolicy &&
+          [...p.editions].sort().join() === [...args.editions.use].sort().join()
+      )
+      const short = Number.isFinite(d.availableBytes) && d.storageBytes > d.availableBytes
+      $('confirm').disabled = short || duplicate
+      html(
+        'reviewTotals',
+        pair('Download', quantity(d.downloadBytes)) +
+          pair('Additional storage', quantity(d.storageBytes)) +
+          pair('Available in browser', quantity(d.availableBytes)) +
+          (short ? '<p class="error">Not enough space. Choose a smaller option.</p>' : '') +
+          (duplicate ? '<p class="good">✓ Already saved</p>' : '') +
+          downloadDetails(d, args.roots)
+      )
+    } catch (e) {
+      if (current === revision && host.isConnected) set('reviewTotals', e.message)
+    }
+    if (current === revision) priceTiers(host, baseArgs, choice)
+  }
+  update()
+  return (await dialog) ? confirmed : null
 }
 function reviewFile(file, archive) {
   const engine = file.role === 'engine'
@@ -4095,13 +4810,11 @@ click('saveCurrent', () => {
 click('savePack', () => reviewSave(build))
 click('download', () => reviewSave(build, true))
 function reviewSave(config, file = false) {
-  if (offline) return toast('Switch to on demand before downloading a pack.')
+  if (offline) return toast('Switch to Fast mode before downloading a pack.')
   const snapshot = structuredClone(config)
   storageTask(async () => {
     showProgress('Checking file sizes…', $('downloadStatus'))
-    let args,
-      body,
-      disabled = false
+    let args, body
     const label = guideLabel(snapshot.roots)
     try {
       await init()
@@ -4112,54 +4825,27 @@ function reviewSave(config, file = false) {
         if (archive.type !== 'archiveEstimate') throw Error('Could not verify the archive size.')
         args.lockSha = archive.lockSha
         body =
-          '<p>The archive includes all selected data, even files saved in this browser. Install the command-line validator separately.</p>' +
+          '<p>The portable archive includes full editions for all selected vocabularies, even files saved in this browser. Install the command-line validator separately.</p>' +
           pair('File size', quantity(archive.bytes)) +
           '<small>' +
           exact(archive.bytes) +
           '</small>' +
           downloadDetails(archive, args.roots, true)
-      } else {
-        if (storage.opfsSupported === false)
-          throw Error('Browser storage unavailable. Choose Download .fhirpack instead.')
-        const d = await send('estimateOfflinePack', args)
-        args.lockSha = d.lockSha
-        if (d.type !== 'offlineEstimate') throw Error('Could not verify the size of this pack.')
-        const duplicate = storage.savedPacks.some(
-          (p) =>
-            p.ready &&
-            p.lockSha === args.lockSha &&
-            [...p.editions].sort().join() === [...args.editions.use].sort().join()
-        )
-        const short = Number.isFinite(d.availableBytes) && d.storageBytes > d.availableBytes
-        disabled = short || duplicate
-        body =
-          '<p>Only missing files need more space. Expand a group to see what’s already saved.</p>' +
-          pair('Estimated download', quantity(d.downloadBytes)) +
-          pair('Additional storage', quantity(d.storageBytes)) +
-          '<small>' +
-          exact(d.storageBytes) +
-          ' required</small>' +
-          pair('Available in browser', quantity(d.availableBytes)) +
-          (short
-            ? '<p class="error">There isn’t enough space. Deselect a vocabulary or delete another saved pack.</p>'
-            : '') +
-          (duplicate ? '<p class="good">✓ This selection is already saved.</p>' : '') +
-          downloadDetails(d, args.roots)
       }
     } finally {
       endProgress()
     }
-    if (
-      !(await ask(
-        file ? 'Portable .fhirpack' : 'Offline storage',
-        (file ? 'Download ' : 'Save ') + label + (file ? '?' : ' for offline use?'),
-        body,
-        file ? 'Download .fhirpack' : 'Download and save',
-        disabled
-      ))
-    )
+    if (file) {
+      if (await ask('Portable .fhirpack', 'Download ' + label + '?', body, 'Download .fhirpack'))
+        await startTransfer(args, label, true)
       return
-    await startTransfer(args, label, file)
+    }
+    if (storage.opfsSupported === false)
+      throw Error('Browser storage unavailable. Choose Download .fhirpack instead.')
+    const choice =
+      config === build ? { ...offlineChoice } : { tier: privateMode ? privateTier : 'full', policy: 'strict' }
+    const confirmed = await confirmOffline(args, label, choice)
+    if (confirmed) await startTransfer(confirmed, label, false)
   })
 }
 
@@ -4624,7 +5310,7 @@ async function route() {
   if (next === 'manage') return refreshStorage()
   if (transfer || storageBusy) return
   try {
-    const saved = !navigator.onLine ? rememberedPack() : undefined
+    const saved = offline?.packId ?? (!navigator.onLine ? rememberedPack() : undefined)
     await init(saved)
     if (ticket !== navigation) return
     if (saved && next === 'try' && !offline) {

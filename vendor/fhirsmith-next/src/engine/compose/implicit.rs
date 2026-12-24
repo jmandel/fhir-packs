@@ -104,6 +104,14 @@ pub(super) fn resolved_implicit(view: &View, url: &str, version: Option<&str>) -
 }
 
 pub(super) fn implicit_value_set(view: &View, url: &str, version: Option<&str>) -> Option<Value> {
+    let sct = "http://snomed.info/sct";
+    if view.point(sct, version).is_some() && let Some(mut vs) = implicit_fhir_vs(url, sct) {
+        let clause = &mut vs["compose"]["include"][0];
+        if clause.get(REFSET_LIST).is_some() { return None; }
+        let pin = clause["version"].as_str().or(version);
+        clause["version"] = view.version(sct, pin).ok()?.into();
+        return Some(vs);
+    }
     use crate::edition::reading::ValueSetTemplate;
     for system in view.value_set_template_systems() {
         let Some(any) = view.any_edition_config(&system) else {

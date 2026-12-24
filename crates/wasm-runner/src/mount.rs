@@ -72,6 +72,7 @@ struct File {
     lease: Lease,
 }
 pub(crate) struct Stage {
+    pub(crate) compact: crate::compact::Compact,
     lock: Lock,
     files: HashMap<u32, File>,
     open_us: u128,
@@ -79,6 +80,7 @@ pub(crate) struct Stage {
 thread_local! {static STAGE:RefCell<Option<Stage>>=const{RefCell::new(None)};}
 type Plan = (u32, bool, Option<Arc<fhir_validator::package::Package>>);
 pub struct Mounted {
+    selected: HashMap<u32, Vec<u32>>,
     plans: Vec<Plan>,
     scopes: Arc<HashMap<String, u32>>,
     language: String,
@@ -224,6 +226,7 @@ impl Stage {
             lock,
             files: HashMap::new(),
             open_us: 0,
+            compact: Default::default(),
         })
     }
 }
@@ -293,9 +296,15 @@ impl Stage {
         {
             return Err("invalid descriptor".into());
         }
-        if desc.format == "fhir-pkg-leaf/v1"
+        if desc.format == "tx-terminology/1"
+            && stage
+                .compact
+                .provider(&desc.identity[0])
+                .is_some_and(|p| p.desc.version == desc.identity[1])
             && spec.selected_rids.is_empty()
-            && !cfg!(feature = "bench-eager")
+            || desc.format == "fhir-pkg-leaf/v1"
+                && spec.selected_rids.is_empty()
+                && !cfg!(feature = "bench-eager")
         {
             stage.files.insert(
                 slot,
@@ -354,6 +363,7 @@ impl Stage {
             lock,
             files,
             open_us,
+            compact,
         } = self;
         let mut leaves = HashMap::new();
         let mut packs = vec![];
@@ -385,7 +395,9 @@ impl Stage {
             };
             let path = std::path::PathBuf::from(format!("pack-{:08x}.sqlite", f.lease.0));
             if f.desc.format == "tx-terminology/1" {
-                paths.push(path);
+                if f.db.is_some() {
+                    paths.push(path);
+                }
                 providers.push(json!(f.desc.identity));
                 continue;
             }
@@ -590,16 +602,24 @@ impl Stage {
             installed.retain(|i| !Arc::ptr_eq(i, layer));
             installed.push(layer.clone());
         }
+        let compact = Arc::new(compact);
+        let base = Catalog::load(paths, vec![]).map_err(|e| e.message)?;
+        for p in compact.editions.values() {
+            installed.retain(|i| {
+                i.resource["resourceType"] != "CodeSystem" || i.resource["url"] != p.desc.system
+            });
+            installed.push(base.index(&crate::compact::Compact::stub(p)));
+        }
         let catalog = Arc::new(
-            Catalog::load(paths, vec![])
-                .map_err(|e| e.message)?
-                .bind_resources(installed)
+            base.bind_resources(installed)
+                .with_point_provider(compact.clone())
                 .with_pack_routes(tx_routes)
                 .with_global_supplements(&layers)
                 .map_err(|e| e.message)?
                 .with_installed_code_system_defaults(&defaults),
         );
         let tx_server = Arc::new(TxServer {
+            compact,
             catalog,
             release,
             kept,
@@ -617,6 +637,11 @@ impl Stage {
             tx_server,
             validation: Default::default(),
             mounted: Mounted {
+                selected: lock
+                    .slots
+                    .iter()
+                    .map(|s| (s.slot, s.selected_rids.clone()))
+                    .collect(),
                 plans: packs,
                 scopes: Arc::new(scopes),
                 language: lock.policy.language,
@@ -636,5 +661,43 @@ pub extern "C" fn wasm_resolve(p: *const u8, n: usize) -> i32 {
         let key =
             serde_json::from_slice(unsafe { slice_from_raw(p, n) }).map_err(|e| e.to_string())?;
         Ok(json!(s.mounted.resolve(key)))
+    }))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn wasm_verify_completeness(slot: u32) -> i32 {
+    reply(ENGINE.with_borrow(|e| {
+        let m = &e.as_ref().ok_or("no mount")?.mounted;
+        let mut count = 0;
+        if slot != 0 && !m.files.contains_key(&slot) {
+            return Err("unknown slot".into());
+        }
+        for (&id, file) in &m.files {
+            if slot != 0 && id != slot {
+                continue;
+            }
+            if file.desc.format != "fhir-pkg-leaf/v1" {
+                if slot == id {
+                    return Err("not a package".into());
+                }
+                continue;
+            }
+            let keys = &m.selected[&id];
+            if keys.is_empty() {
+                continue;
+            }
+            let db = file.db.as_ref().ok_or("missing database")?;
+            if !crate::verified::check_bound(file.lease.0) {
+                return Err("unauthenticated handle".into());
+            }
+            count += crate::completeness::verify(
+                &db.lock(),
+                file.lease.0,
+                file.desc.page_bytes as usize,
+                keys,
+            )
+            .map_err(|e| format!("slot {id}: {e}"))?;
+        }
+        Ok(json!({"complete":true,"selectedRids":count}))
     }))
 }

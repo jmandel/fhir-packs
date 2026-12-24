@@ -11,6 +11,7 @@ use std::{
 };
 
 pub struct TxServer {
+    pub(crate) compact: Arc<crate::compact::Compact>,
     pub catalog: Arc<Catalog>,
     pub release: Release,
     pub origins: HashMap<(String, Option<String>), u32>,
@@ -66,11 +67,23 @@ impl TxServer {
         }
     }
     pub fn reset(&self) {
+        self.compact.reset();
         self.gaps.lock().unwrap().clear()
     }
     pub fn coverage(&self) -> Value {
-        let gaps = self.gaps.lock().unwrap();
-        json!({"complete":gaps.is_empty(),"staticGaps":self.static_gaps,"runtimeGaps":*gaps,"gaps":*gaps,"providers":self.providers})
+        let mut gaps = self.gaps.lock().unwrap().clone();
+        let mut notes = vec![];
+        for item in self.compact.notes.lock().unwrap().iter() {
+            if item["severity"] == "warning" {
+                notes.push(item.clone())
+            } else if !gaps
+                .iter()
+                .any(|g| g["reason"] == item["reason"] && g["witness"] == item["witness"])
+            {
+                gaps.push(item.clone())
+            }
+        }
+        json!({"complete":gaps.is_empty(),"staticGaps":self.static_gaps,"runtimeGaps":gaps,"gaps":gaps,"coverageNotes":notes,"providers":self.providers})
     }
     fn absent(&self, sys: &str, v: Option<&str>) -> bool {
         let pin = v.or_else(|| self.defaults.get(sys).map(String::as_str));
@@ -78,9 +91,73 @@ impl TxServer {
             .iter()
             .any(|(s, ver)| s == sys && pin.is_none_or(|p| p == ver))
     }
+    fn check_parameters(
+        &self,
+        kind: &str,
+        params: &mut Value,
+        inherited: Option<&str>,
+    ) -> Result<String, TxError> {
+        let lang = field(&params, "displayLanguage")
+            .and_then(Value::as_str)
+            .or(inherited)
+            .map(str::to_owned);
+        let sys = field(
+            &params,
+            if kind == "CodeSystem" {
+                "url"
+            } else {
+                "system"
+            },
+        )
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_owned();
+        let code = field(&params, "code").and_then(Value::as_str).unwrap_or("");
+        let display = field(&params, "display").and_then(Value::as_str);
+        if field(&params, "url")
+            .and_then(Value::as_str)
+            .is_some_and(|v| v.contains("fhir_vs=ecl"))
+            && self.compact.provider(pack_trust::compact::SCT).is_some()
+        {
+            return Err(TxError::new(
+                422,
+                "not-supported",
+                "compact-ecl-unsupported",
+            ));
+        }
+        if self
+            .compact
+            .check_display(&sys, code, display, lang.as_deref())?
+        {
+            if let Some(ps) = params["parameter"].as_array_mut() {
+                ps.retain(|p| p["name"] != "display" && p["name"] != "displayLanguage")
+            }
+        }
+        if let Some(ps) = params.get_mut("parameter").and_then(Value::as_array_mut) {
+            for item in ps.iter_mut().filter(|p| p["name"] == "validation") {
+                if let Some(child) = item.get_mut("resource") {
+                    self.check_parameters(kind, child, lang.as_deref())?;
+                }
+            }
+        }
+        self.compact.inspect(params, lang.as_deref())?;
+        Ok(sys)
+    }
     fn run(&self, kind: &str, op: &str, mut params: Value) -> Result<Value, TxError> {
         self.lookups
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if !self.compact.editions.is_empty() {
+            let sys = self.check_parameters(kind, &mut params, None)?;
+            if !matches!(op, "validate-code" | "batch-validate-code")
+                && self.compact.provider(&sys).is_some()
+            {
+                return Err(TxError::new(
+                    422,
+                    "not-supported",
+                    "compact-operation-unsupported",
+                ));
+            }
+        }
         engine::read_as_fhirsmith(&mut params)?;
         let scope = if kind == "ValueSet" {
             field(&params, "url")
@@ -162,6 +239,13 @@ impl TxServer {
             self.gap(reason, system);
             json!({"result":null,"coverage":"Uncovered","reason":reason,"witness":system,"system":sys,"code":code,"valueSet":vs})
         };
+        if self
+            .compact
+            .provider(sys)
+            .is_some_and(|p| pin.is_some_and(|v| p.desc.version != v))
+        {
+            return unknown("compact-version-unsupported");
+        }
         if !listed && self.absent(sys, pin) {
             return unknown("missing edition");
         }
@@ -183,6 +267,17 @@ impl TxServer {
             Ok(v) => v,
             Err(e) => return unknown(&e.message),
         };
+        let gap = self
+            .compact
+            .notes
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|n| n["severity"] != "warning")
+            .cloned();
+        if let Some(g) = gap {
+            return unknown(g["reason"].as_str().unwrap());
+        }
         let Some(ok) = field(&body, "result").and_then(Value::as_bool) else {
             return unknown("missing tx result");
         };
@@ -294,9 +389,83 @@ impl Server for TxServer {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn compact_parity() {
+        use crate::compact::Compact;
+        use pack_trust::compact::*;
+        let Ok(path) = std::env::var("COMPACT_TEST_DIR") else {
+            return;
+        };
+        let mut tx = server(vec![]);
+        let mut compact = Compact::default();
+        let mut resources = vec![];
+        for d in std::fs::read_dir(path).unwrap() {
+            let dir = d.unwrap().path();
+            let desc: Descriptor =
+                serde_json::from_slice(&std::fs::read(dir.join("descriptor.json")).unwrap())
+                    .unwrap();
+            let mut b = std::fs::read(dir.join(&desc.compact.codes_sha)).unwrap();
+            let p = Projection::open(desc.clone(), &b, None).unwrap();
+            b[0] ^= 1;
+            assert!(Projection::open(desc.clone(), &b, None).is_err());
+            resources.push(Compact::stub(&p));
+            tx.defaults
+                .insert(desc.system.clone(), desc.version.clone());
+            compact.editions.insert(desc.system, Arc::new(p));
+        }
+        tx.compact = Arc::new(compact);
+        let mut batch = json!({"parameter":[{"name":"validation","resource":{"parameter":[
+            {"name":"url","valueUri":LOINC},{"name":"code","valueCode":"718-7"},{"name":"display","valueString":"X"}
+        ]}}]});
+        assert!(tx.check_parameters("CodeSystem", &mut batch, None).is_err());
+        tx.reset();
+        for (prop, url) in [("CLASSTYPE", "urn:class"), ("unsupported", "urn:bad")] {
+            resources.push(json!({"resourceType":"ValueSet","url":url,"status":"active","compose":{"include":[{"system":LOINC,"filter":[{"property":prop,"op":"=","value":"2"}]}]}}));
+        }
+        tx.catalog = Arc::new(
+            Catalog::load(vec![], resources)
+                .unwrap()
+                .with_point_provider(tx.compact.clone()),
+        );
+        for (s, c, url, result) in [
+            (LOINC, "718-7", "urn:class", json!(false)),
+            (LOINC, "85354-9", "urn:class", json!(true)),
+            (LOINC, "718-7", "urn:bad", Value::Null),
+            (
+                SCT,
+                "22298006",
+                "http://snomed.info/sct?fhir_vs=isa/404684003",
+                json!(true),
+            ),
+            (
+                SCT,
+                "22298006",
+                "http://snomed.info/sct?fhir_vs=isa/12345",
+                Value::Null,
+            ),
+            (
+                SCT,
+                "22298006",
+                "http://snomed.info/sct?fhir_vs=ecl/abc",
+                Value::Null,
+            ),
+        ] {
+            let a = tx.direct_validate_code(Some(url), s, c, None);
+            assert_eq!(a["result"], result);
+        }
+        assert_eq!(
+            tx.direct_validate_code(None, LOINC, "718-7", Some("X"))["reason"],
+            "compact-display-unchecked"
+        );
+        assert_eq!(
+            tx.direct_validate_code(None, RX, "44", None)["result"],
+            true
+        );
+    }
     use super::*;
     fn server(paths: Vec<std::path::PathBuf>) -> TxServer {
         TxServer {
+            compact: Default::default(),
             catalog: Arc::new(Catalog::load(paths, vec![]).unwrap()),
             release: Release::R4,
             origins: Default::default(),

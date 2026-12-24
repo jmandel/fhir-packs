@@ -6,6 +6,7 @@ mod bundle;
 mod catalog;
 mod catalog_v1;
 mod compose;
+mod compact_edition;
 mod feed_sync;
 mod hot_bundle;
 mod hull;
@@ -37,6 +38,16 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Build and exhaustively verify signed codes and preferred displays.
+    CompactEdition {
+        #[arg(long,alias="edition")] file: PathBuf,
+        #[arg(long)] out: PathBuf,
+        #[arg(long)] key_env: String,
+        #[arg(long)] edition_id: Option<String>,
+        #[arg(long)] system: Option<String>,
+        #[arg(long)] version: Option<String>,
+        #[arg(long)] source_file_sha: Option<String>,
+    },
     /// Pack SQLite B-tree roots and interior pages with their Merkle proofs.
     HotBundle {
         #[arg(long)]
@@ -674,6 +685,7 @@ fn verify_dir_command(
 fn run() -> Result<(), String> {
     let cli = Cli::parse();
     match cli.command {
+        Commands::CompactEdition { file,out,key_env,edition_id,system,version,source_file_sha } => compact_edition::build(&file,&out,leaf::resolve_signing_key(None,Some(&key_env),None)?,[edition_id,system,version,source_file_sha]).map_err(|e|e.to_string()),
         Commands::HotBundle {
             file,
             b3tree,

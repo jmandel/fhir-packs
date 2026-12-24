@@ -190,12 +190,13 @@ button.primary:hover:not(:disabled) {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
-input:not([type='checkbox']),
+input:not([type='checkbox'], [type='radio']),
 label select {
   width: 100%;
   display: block;
   margin-top: 4px;
 }
+input[type='radio'],
 input[type='checkbox'] {
   accent-color: var(--accent);
   width: 16px;
@@ -2570,5 +2571,129 @@ footer {
   }
   #upgradeResults td:nth-child(5)::before {
     content: 'Coverage';
+  }
+}
+
+#connection {
+  width: 145px;
+  white-space: nowrap;
+  padding-inline: 4px;
+}
+#choices button[aria-pressed='true'] {
+  background: var(--tint);
+}
+#choices button[aria-pressed='true']::before {
+  content: '✓ ';
+}
+#privateOptions,
+#localChoices {
+  padding: 6px 10px;
+  border-left: 2px solid var(--accent);
+}
+#privateOptions select,
+.policy,
+#caseName {
+  display: block;
+  width: 100%;
+  margin: 5px 0;
+}
+#saveCase {
+  grid-column: 1/-1;
+  color: var(--accent);
+}
+.tiers {
+  border: 0;
+  margin: 10px 0 14px;
+  padding: 0;
+}
+.tiers legend,
+.tier small,
+.policyNote {
+  color: var(--muted);
+  font-size: 13px;
+}
+.tier {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  margin-top: 8px;
+  cursor: pointer;
+}
+.tier:has(:checked) {
+  background: var(--tint);
+  border-color: var(--accent);
+}
+.tier:has(:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+.tier input {
+  flex: none;
+  margin: 4px 0 0;
+}
+.tier small,
+.tier b,
+.policyNote {
+  display: block;
+  font-weight: 400;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.tier b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.tier [data-estimate] {
+  font-variant-numeric: tabular-nums;
+  min-height: 3em;
+}
+#reviewTotals,
+#capsules,
+.coverageNote {
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.coverageNote {
+  border-left: 3px solid var(--read);
+}
+.coverageNote button,
+.stored button {
+  white-space: normal;
+}
+.stored {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  #connection {
+    width: 126px;
+    font-size: 12px;
+  }
+  .tier [data-estimate] {
+    min-height: 4.5em;
+  }
+}
+#variant {
+  min-height: 35px;
+}
+#caseCaption {
+  display: flex;
+  align-items: center;
+  min-height: 35px;
+  color: var(--accent);
+}
+#cost {
+  min-height: 72px;
+}
+.stored .checkOffline {
+  flex-basis: 100%;
+  order: 1;
+  min-height: 1.6em;
+}
+@media (max-width: 520px) {
+  .stored .checkOffline {
+    min-height: 3.1em;
   }
 }

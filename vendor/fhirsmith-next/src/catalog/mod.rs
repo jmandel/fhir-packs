@@ -256,6 +256,7 @@ type CanonicalIndex = hashbrown::HashMap<CanonicalKey<String>, Vec<usize>, std::
 
 pub type PackRoutes = HashMap<(u32, String, String, Option<String>), Option<Arc<Indexed>>>;
 pub struct Catalog {
+    point: Option<Arc<dyn PointProvider>>,
     pack_routes: Option<PackRoutes>,
     readers: Arc<Readers>,
     rest: HashMap<String, rest::RestTable>,
@@ -1728,5 +1729,24 @@ impl View {
             Some("supplement") => "supplement",
             _ => "not-present",
         }
+    }
+}
+
+// Exact, point-only projections. The normal compose evaluator still owns all
+// include, exclude, version, inactive and imported ValueSet semantics.
+pub trait PointProvider: Send + Sync {
+    fn handles(&self, system: &str, version: Option<&str>) -> bool;
+    fn lookup(&self, system: &str, version: Option<&str>, code: &str) -> Result<Option<Value>, TxError>;
+    fn matches(&self, system: &str, version: Option<&str>, code: Option<&str>, filters: &[Value]) -> Result<bool, TxError>;
+}
+impl Catalog {
+    pub fn with_point_provider(mut self, provider: Arc<dyn PointProvider>) -> Self {
+        self.point = Some(provider);
+        self
+    }
+}
+impl View {
+    pub(crate) fn point(&self, sys: &str, v: Option<&str>) -> Option<&dyn PointProvider> {
+        self.catalog.point.as_deref().filter(|p| p.handles(sys, v))
     }
 }

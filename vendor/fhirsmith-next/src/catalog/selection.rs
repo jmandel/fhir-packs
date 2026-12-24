@@ -48,6 +48,10 @@ impl View {
         v: Option<&str>,
         filter: &Value,
     ) -> Result<Option<TxError>, TxError> {
+        if let Some(p) = self.point(sys, v) {
+            p.matches(sys, v, None, std::slice::from_ref(filter))?;
+            return Ok(None);
+        }
         if matches!(
             sys,
             crate::procedural::UCUM | crate::procedural::LANG | crate::procedural::MIME
@@ -265,6 +269,9 @@ impl View {
         filters: &[Value],
     ) -> Result<bool, TxError> {
         self.check()?;
+        if let Some(p) = self.point(sys, v) {
+            return p.matches(sys, v, Some(code), filters);
+        }
         let ver = self.version(sys, v)?;
         let v = nonempty(&ver);
         let layers = self.layers(sys, &ver);
@@ -316,6 +323,9 @@ impl View {
             return Ok(vec![]);
         }
         self.check()?;
+        if let Some(p) = self.point(sys, v) {
+            return codes.iter().map(|code| p.matches(sys, v, Some(code), filters)).collect();
+        }
         let ver = self.version(sys, v)?;
         let layers = self.layers(sys, &ver);
         let (native, extra) = self.split_filters(sys, nonempty(&ver), filters, &layers)?;

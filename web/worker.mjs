@@ -3,7 +3,7 @@
 const DEFAULT_BASE = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname)
   ? self.location.origin + "/catalog-v2"
   : "https://packs.fhir.me";
-const ENGINE = "a07fce0378efb7071da3d16157c42017c71844d02f8046c4111cc49f30a17a10";
+const ENGINE = "325d69d8a9fdb7a339adcf39812b3616a4de56a992d77764a1b48ceed17d7a06";
 const PINNED_COMPOSERS = new Map([
   [
     "7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8",
@@ -338,7 +338,7 @@ async function bytes(url, offline = false, mutable = false, engine, cacheKey = u
   else if (req.type === "init" && /\/registry\/[a-f0-9]{64}\.json$/.test(url)) progress("catalogDownload");
   let r;
   try {
-    r = await fetch(url, {
+    r = await networkFetch(url, {
       signal: saving?.controller.signal ?? run.signal,
       cache: mutable || cacheKey !== url || url.endsWith(".sig") ? "no-cache" : "default",
       credentials: "omit",
@@ -482,11 +482,22 @@ async function init(m) {
       await navigator.storage.getDirectory()
     ).getDirectoryHandle("fhir-saved-v2", { create: true });
   } catch {}
-  const saved = m.savedPackId
+  const localOnly = m.privacyMode === "disconnected" || !navigator.onLine;
+  let saved = m.savedPackId
     ? await savedRecord(m.savedPackId)
-    : !navigator.onLine
+    : localOnly
     ? (await registry()).find(compatiblePack)
     : null;
+  if (!saved && localOnly && savedDir) {
+    const item = (await cases()).find(r=>r.engineSha===ENGINE && (!m.snapshotSha || m.snapshotSha===r.snapshotSha));
+    if(item){
+      const c=await readCase(item.capsuleId);
+      const b=new Uint8Array(await (await (await savedDir.getFileHandle("case-"+ENGINE)).getFile()).arrayBuffer());
+      c.data.set("engine",b);
+      saved={...c,production:true,files:[...c.data.keys()].map(key=>({key,sha:key==="engine"?ENGINE:undefined}))};
+    }
+  }
+  requireOk(!localOnly || saved,"No offline validator saved","OFFLINE_MISS");
   requireOk(!saved || compatiblePack(saved), "Save this setup again with the production validator.");
   const engineSha = saved ? savedEngine(saved) : m.engineSha || ENGINE;
   requireOk(
@@ -567,7 +578,7 @@ const treeHeaders = new Map();
 // emits exactly 32 bytes per leaf. Only these two lengths are supported.
 async function treeHeader(h) {
   if (!treeHeaders.has(h.proofScope)) {
-    const probe = fetch(h.proofUrl, { method: "HEAD", credentials: "omit", redirect: "error" })
+    const probe = networkFetch(h.proofUrl, { method: "HEAD", credentials: "omit", redirect: "error" })
       .then((r) => {
         const length = r.headers.get("Content-Length");
         if (r.status === 405 || r.status === 501 || (r.ok && !length)) return TREE_HEADER;
@@ -650,7 +661,7 @@ async function ensurePage(world, h, group) {
   if (inFlight.has(key)) return inFlight.get(key);
   const load = async () => {
     const request = pageRange(h, group);
-    const response = await fetch(h.proofUrl, {
+    const response = await networkFetch(h.proofUrl, {
       signal: run.signal,
       headers: { Range: request.range },
       credentials: "omit",
@@ -671,7 +682,13 @@ async function ensurePage(world, h, group) {
   }
 }
 // Count only time blocked inside synchronous data and proof requests.
+function countNetwork(){
+  requireOk(!["offlineSelfTest","importCaseCapsule","saveCaseCapsule"].includes(req.type)&&req.privacyMode!=="disconnected","Disconnected network access blocked","OFFLINE_MISS");
+  run.networkCalls++;
+}
+function networkFetch(...args){countNetwork();return fetch(...args)}
 function sendRange(x) {
+  countNetwork();
   if (run.networkMs == null) return x.send();
   const started = now();
   try {
@@ -683,7 +700,9 @@ function sendRange(x) {
 function syncPage(world, h, group) {
   const key = pageKey(h, group);
   if (world.pages.has(key)) return;
+  if (h.capsule) return provide(world,h,group,required(h.capsule,proofKey(h,group)));
   if (proofPages.has(key)) return provide(world, h, group, proofPages.get(key));
+  requireOk(!world.noRanges, "private-fallback-blocked: missing proof", "UNCOVERED");
   requireOk(env.syncXhrSupported, "Synchronous worker XHR unavailable", "NO_SYNC_XHR");
   const request = pageRange(h, group);
   const x = new XMLHttpRequest();
@@ -706,11 +725,10 @@ async function loadTree(world, h, get, saved) {
   const legacyFlat = stem + ".b3tree";
   const online = !saved && (["mount", "compose"].includes(req.type) || run.restoring);
   if (
-    online &&
+    (h.capsule ? h.capsule.data.has(top) : online && !noTop.has(env.base + top)) &&
     h.totalBlocks > 512 &&
     typeof world.w.wasm_set_b3top === "function" &&
-    typeof world.w.wasm_provide_b3page === "function" &&
-    !noTop.has(env.base + top)
+    typeof world.w.wasm_provide_b3page === "function"
   ) {
     try {
       h.tree = await get(top, h);
@@ -735,7 +753,7 @@ async function loadTree(world, h, get, saved) {
   }
   h.b3treeBytes = h.tree.length;
   bind(world, h);
-  if (h.proofUrl) {
+  if (h.proofUrl && !h.capsule) {
     if (h.header == null) h.header = await treeHeader(h);
     await restorePages(world, h);
   }
@@ -761,7 +779,7 @@ function checkRange(h, first, last, status, header, b) {
 }
 async function range(h, i, j = i) {
   reserve(h, Math.min((j + 1) * h.chunk, h.signedBytes) - i * h.chunk);
-  const r = await fetch(h.url, {
+  const r = await networkFetch(h.url, {
     signal: run.signal,
     headers: { Range: "bytes=" + i * h.chunk + "-" + (Math.min((j + 1) * h.chunk, h.signedBytes) - 1) },
     credentials: "omit",
@@ -858,13 +876,17 @@ function instance() {
           // Paged engines release their tree borrow around read_at. Supply
           // the authenticated proof before returning any bytes to SQLite.
           if (h.proofUrl) syncPage(world, h, Math.floor(i / GROUP));
-          let b = cached(h, i);
+          let b = h.capsule ? required(h.capsule, dataKey(h,i)) : cached(h, i);
           if (!b) {
             // A synchronous range read can block for seconds on a slow connection.
             progress("sqlOpen", h.label, undefined, undefined, run.downloadedBytes, h.format);
+            requireOk(!world.noRanges && !h.compact, "private-fallback-blocked: missing block "+i, "UNCOVERED");
             b = syncRange(world, h, i);
           }
           requireOk(b.length === n, "Truncated block");
+          const key = dataKey(h,i);
+          world.used.set(key,[h,i]);
+          run.demands?.set(key,[h,i]);
           mem(p, n).set(b);
           h.seen.add(i);
 
@@ -905,7 +927,7 @@ function instance() {
       }
       if (rc >= 0 && (name === "verify_block" || name === "download_block")) return rc;
       const raw = dec.decode(mem(w.wasm_last_result_ptr(), w.wasm_last_result_len()));
-      const m1 = /^(verify_registry_|compose_|init_local_composed)/.test(name);
+      const m1 = /^(verify_registry_|compose_|compact_mount|init_local_composed)/.test(name);
       if (m1 && rc !== 1) throw Error(JSON.parse(raw).error || name + " failed");
       requireOk(rc === (m1 ? 1 : 0), raw || name + " failed", name.toUpperCase());
       return JSON.parse(raw);
@@ -927,7 +949,7 @@ function bind(world, h) {
     d.merkle.root,
     h.tree
   );
-  if (h.proofUrl) {
+  if (h.proofUrl && !h.capsule) {
     for (let g = 0; g < Math.ceil(h.totalBlocks / GROUP); g++) {
       const page = proofPages.get(pageKey(h, g));
       if (page) provide(world, h, g, page);
@@ -953,13 +975,71 @@ function selection(m, registry) {
     allowCI: false,
   };
 }
+function policy(m, prev = {}) {
+  const privacyMode = m.privacyMode ?? prev.privacyMode ?? "fast";
+  let compactTier =
+    m.compactTier ??
+    (privacyMode === prev.privacyMode || privacyMode === "disconnected" || prev.packId
+      ? prev.compactTier
+      : undefined) ??
+    (privacyMode === "private" ? "codes" : "none");
+  if (privacyMode === "private" && compactTier === "none" && m.allowFallback !== true) compactTier = "codes";
+  const unknowablesPolicy = m.unknowablesPolicy ?? prev.unknowablesPolicy ?? "strict";
+  requireOk(
+    ["fast", "private", "disconnected"].includes(privacyMode) &&
+      ["none", "codes", "displays"].includes(compactTier) &&
+      ["strict", "warn-display"].includes(unknowablesPolicy),
+    "Invalid validation policy"
+  );
+  return { privacyMode, compactTier, unknowablesPolicy };
+}
+async function stageCompact(world, h, get, trust, row) {
+  const prefix = "compact/" + h.fileSha + "/";
+  const meta = row?.compact;
+  requireOk(
+    meta && digest.test(meta.codesSha),
+    "private-fallback-blocked: no signed compact projection for " + h.label,
+    "UNCOVERED"
+  );
+  const displays = world.policy.compactTier === "displays";
+  requireOk(!displays || digest.test(meta.displaysSha), "compact-display-unchecked", "UNCOVERED");
+  const [desc, sig, codes, sidecar] = await Promise.all([
+    get(prefix + "descriptor.json"),
+    get(prefix + "descriptor.json.sig"),
+    get(prefix + meta.codesSha),
+    displays ? get(prefix + meta.displaysSha) : new Uint8Array(),
+  ]);
+  world.call("compact_mount", desc, sig, codes, sidecar, trust, world.policy.unknowablesPolicy);
+  h.compact = true;
+}
+function blocked(mode, why) {
+  const gap = { reason: "private-fallback-blocked", witness: why };
+  const coverage = { complete: false, runtimeGaps: [gap], gaps: [gap], staticGaps: [] };
+  return mode === "validateCode"
+    ? { type: "codeValidated", result: { result: null, coverage: "Uncovered", ...gap }, coverage }
+    : {
+        type: "validated",
+        outcome: {
+          resourceType: "OperationOutcome",
+          issue: [{ severity: "warning", code: "incomplete", diagnostics: why }],
+        },
+        coverage,
+      };
+}
 async function prepare(m) {
   // Staging lives in an isolated instance. Only a successful activation replaces the current pack.
   const world = instance(),
     t = now();
   try {
-    const saved = m.savedPackId ? await savedRecord(m.savedPackId) : null;
-    requireOk(!saved || compatiblePack(saved), "Save this setup again with the production validator.");
+    const capsule = m._replay;
+    const saved = capsule || (m.savedPackId ? await savedRecord(m.savedPackId) : null);
+    world.policy = policy(m,saved ?? {});
+    requireOk(world.policy.privacyMode !== "disconnected" || saved, "Disconnected mount requires a saved pack or capsule", "OFFLINE_MISS");
+    world.used = new Map();
+    world.privacy = world.policy.privacyMode === "private" && m.allowFallback !== true;
+    const compact = world.policy.compactTier !== "none";
+    if (saved) requireOk(world.policy.compactTier === (saved.compactTier ?? "none"),"Saved tier mismatch","OFFLINE_MISS");
+    requireOk(!saved || capsule || compatiblePack(saved), "Save this setup again with the production validator.");
     const release = saved ? await readRegistry(world, saved, saved.snapshotSha) : env.release;
     const { trust, head, raw, sig, path, snapshotSha, registry } = release;
     if (!saved) {
@@ -967,7 +1047,7 @@ async function prepare(m) {
       world.call("verify_registry_snapshot", raw, sig, snapshotSha, trust);
     }
     requireOk(!m.snapshotSha || snapshotSha === m.snapshotSha, "Snapshot mismatch");
-    const recorded = saved ? parse(await savedBytes(saved, "pack.export.json")) : null;
+    const recorded = capsule ? {request:capsule.request,lockSha:capsule.lockSha,engineSha:capsule.engineSha,registrySha:capsule.snapshotSha} : saved ? parse(await savedBytes(saved, "pack.export.json")) : null;
     const request = selection(recorded ? recorded.request : m, registry);
     if (saved) {
       world.savedPackId = saved.packId;
@@ -1057,9 +1137,11 @@ async function prepare(m) {
     let verified = 0;
     progress("signature", undefined, 0, handles.size);
     await pool([...handles.values()], async (h) => {
+      h.capsule = capsule;
+      h.compact = h.format === "tx-terminology/1" && compact;
       await loadTree(world, h, get, saved);
       progress("signature", h.label, ++verified, handles.size);
-      if (saved) {
+      if (saved && !capsule && !h.compact) {
         requireOk(
           saved.files.some((f) => f.key === h.fileSha && f.sha === h.fileSha && f.bytes === h.signedBytes),
           "Missing saved file",
@@ -1083,6 +1165,10 @@ async function prepare(m) {
     }
     requireOk(step.step === "ready", "Composer did not finish");
     const result = world.call("compose_finish");
+    for (const h of handles.values()) if (h.compact) {
+      const row = registry.editions.find(e=>e.fileSha === h.fileSha);
+      await stageCompact(world,h,get,trust,row);
+    }
     const { lock, lockSha, lockJson, exportEnvelope, mountToken } = result;
     requireOk(!m.lockSha || m.lockSha === lockSha, "Composed lock differs from the pinned lock.");
     if (saved && JSON.stringify(request) === JSON.stringify(selection(recorded.request, registry)))
@@ -1259,7 +1345,7 @@ async function tryHot(world, h) {
     run.pendingHot += MAX_HOT;
     let r;
     try {
-      r = await fetch(url, { signal: run.signal, credentials: "omit", redirect: "error" });
+      r = await networkFetch(url, { signal: run.signal, credentials: "omit", redirect: "error" });
     } finally {
       run.pendingHot -= MAX_HOT;
     }
@@ -1325,7 +1411,7 @@ async function warm(world, graphs = null) {
   let total = 0,
     done = 0;
   for (const h of world.handles.values()) {
-    if (h.local || h.offline || (!graphs && !h.s.selectedRids.length && h.format !== "tx-terminology/1"))
+    if (h.compact || h.local || h.offline || (!graphs && !h.s.selectedRids.length && h.format !== "tx-terminology/1"))
       continue;
     const blocks = new Set();
     if (!graphs) blocks.add(0);
@@ -1448,6 +1534,7 @@ function report(world) {
   };
   return {
     generation,
+    ...world.policy,
     snapshotSha: world.snapshotSha,
     lockSha: world.lockSha,
     exportEnvelope: world.exportEnvelope,
@@ -1498,6 +1585,7 @@ async function mount(m) {
     await warm(w);
     run.signal?.throwIfAborted();
     w.call("init_local_composed", w.mountToken, w.lockJson, w.request.language);
+    w.noRanges = w.privacy;
     delete w.mountToken;
     w.w.wasm_set_clock(BigInt(w.request.clock.epoch ?? Math.floor(Date.now() / 1000)));
     const times = w.call("stats").timesUs;
@@ -1642,7 +1730,7 @@ function zip(entries) {
   return new Blob(parts, { type: "application/zip" });
 }
 async function streamLeaf(w, h, write, signal) {
-  const r = await fetch(h.url, { signal, cache: "no-store", credentials: "omit", redirect: "error" });
+  const r = await networkFetch(h.url, { signal, cache: "no-store", credentials: "omit", redirect: "error" });
   requireOk(r.status === 200 && r.body, "CAS download failed: " + r.status, "HTTP");
   const reader = r.body.getReader(),
     block = new Uint8Array(h.chunk);
@@ -1737,6 +1825,7 @@ async function savedRecord(id) {
   return p;
 }
 async function savedBytes(p, key) {
+  if (p.data) return required(p,key);
   const ref = p.files.find((f) => f.key === key);
   requireOk(ref && digest.test(ref.sha), "Missing saved metadata", "OFFLINE_MISS");
   const b = new Uint8Array(await (await (await savedDir.getFileHandle(ref.sha)).getFile()).arrayBuffer());
@@ -1850,7 +1939,7 @@ async function offlinePlan(m, records) {
       items.push({ role, label, fileSha, totalBytes, additionalBytes, alreadySaved });
   }
   await include("engine", "engine", "FHIR validator", env.wasm);
-  for (const h of w.handles.values())
+  for (const h of w.handles.values()) if (!h.compact)
     await include(h.fileSha, h.format === "tx-terminology/1" ? "edition" : "guides", h.label, null, h);
   const before = storageBytes,
     count = files.length;
@@ -1870,6 +1959,7 @@ async function offlinePlan(m, records) {
     pending,
     record: {
       production: true,
+      compactTier:w.policy.compactTier, unknowablesPolicy:w.policy.unknowablesPolicy,
       packId: m.packId,
       label,
       lockSha: w.lockSha,
@@ -1881,6 +1971,7 @@ async function offlinePlan(m, records) {
     },
     estimate: {
       type: "offlineEstimate",
+      compactTier:w.policy.compactTier, unknowablesPolicy:w.policy.unknowablesPolicy,
       lockSha: w.lockSha,
       label,
       items,
@@ -1963,7 +2054,235 @@ async function savePack(m, controller) {
     dispose(w);
   }
 }
+// Replay files never carry executable bytes or override local trust pins.
+const dataKey = (h, i) => "block/" + h.fileSha + "/" + h.chunk + "/" + i;
+const proofKey = (h, g) => "page/" + h.fileSha + "/" + h.chunk + "/" + g;
+function required(c, key) {
+  const b = c.data.get(key);
+  requireOk(b, "Missing capsule object " + key, "OFFLINE_MISS");
+  return b;
+}
+function demandSummary(entries) {
+  const touchedBlocks = [],
+    proofs = new Set();
+  let n = 0;
+  for (const [h, i] of entries.values()) {
+    touchedBlocks.push([h.fileSha, i]);
+    n += Math.min(h.signedBytes - i * h.chunk, h.chunk);
+    if (h.proofUrl) {
+      const g = Math.floor(i / GROUP),
+        key = proofKey(h, g);
+      if (!proofs.has(key)) n += Math.min(PAGE, (h.totalBlocks - g * GROUP) * 32);
+      proofs.add(key);
+    }
+  }
+  return { touchedBlocks, lastRunTouchBytes: n, proofGroups: [...proofs] };
+}
+function envelope(w) {
+  const last = w.last;
+  requireOk(last, "Validate a case first");
+  const data = new Map(w.metadata);
+  for (const [key, [h, i]] of w.used) {
+    const b = cached(h, i);
+    requireOk(b, "Required block was evicted. Validate again.", "OFFLINE_MISS");
+    w.call("verify_block", h.handle, BigInt(i), b);
+    data.set(key, b);
+    if (h.proofUrl) {
+      const g = Math.floor(i / GROUP);
+      const page = proofPages.get(pageKey(h, g));
+      requireOk(page, "Missing authenticated proof page");
+      data.set(proofKey(h, g), page);
+    }
+  }
+  return {
+    schema: "fhir-case/v1",
+    engineSha: env.engineSha,
+    snapshotSha: w.snapshotSha,
+    request: w.request,
+    lockSha: w.lockSha,
+    compactTier: w.policy.compactTier,
+    unknowablesPolicy: w.policy.unknowablesPolicy,
+    operation: last,
+    data,
+  };
+}
+function replaySource(c) {
+  requireOk(
+    c.schema === "fhir-case/v1" && c.engineSha === env.engineSha && digest.test(c.lockSha),
+    "Wrong capsule or engine"
+  );
+  return { ...c, files: [...c.data.keys()].map((key) => ({ key })) };
+}
+async function replay(c, packId) {
+  const saved = c ? replaySource(c) : null;
+  const op = c?.operation ?? {
+    type: "validate",
+    resource: '{"resourceType":"Patient","id":"offline-probe"}',
+  };
+  const w = await prepare({
+    privacyMode: "disconnected",
+    savedPackId: packId,
+    _replay: saved,
+    compactTier: c?.compactTier,
+    unknowablesPolicy: c?.unknowablesPolicy,
+    lockSha: c?.lockSha,
+  });
+  try {
+    w.call("init_local_composed", w.mountToken, w.lockJson, w.request.language);
+    w.w.wasm_set_clock(BigInt(op.clock ?? w.request.clock.epoch ?? Math.floor(Date.now() / 1000)));
+    requireOk(["validate", "validateCode"].includes(op.type), "Unsupported capsule operation");
+    const output =
+      op.type === "validate"
+        ? w.call("validate", String(op.resource), String(op.profile || ""))
+        : w.call("validate_code_ex", JSON.stringify(op.input));
+    const coverage = w.call("coverage");
+    if (c) {
+      // Only store pages consumed by a fresh mount and this exact operation.
+      const keep = new Set(w.used.keys());
+      for (const [h, i] of w.used.values()) if (h.proofUrl) keep.add(proofKey(h, Math.floor(i / GROUP)));
+      for (const key of c.data.keys()) if (/^(block|page)\//.test(key) && !keep.has(key)) c.data.delete(key);
+    }
+    return { output, coverage };
+  } finally {
+    dispose(w);
+  }
+}
+async function cases() {
+  try {
+    const f = await (await savedDir.getFileHandle("cases.json")).getFile();
+    return f.size ? JSON.parse(await f.text()) : [];
+  } catch (e) {
+    if (e.name === "NotFoundError") return [];
+    throw e;
+  }
+}
+async function commitCases(rows) {
+  await atomicWrite("cases.json", (w) => w.write(JSON.stringify(rows)));
+  const live = new Set(rows.flatMap((r) => r.objects.map((x) => "case-" + x[1])));
+  for (const row of rows) live.add("case-" + row.engineSha);
+  for await (const name of savedDir.keys())
+    if (/^case-[a-f0-9]{64}$/.test(name) && !live.has(name)) await savedDir.removeEntry(name);
+}
+const summaryCase = ({ objects, ...r }) => r;
+async function readCase(id) {
+  const row = (await cases()).find((r) => r.capsuleId === id);
+  requireOk(row, "Unknown capsule");
+  const data = new Map();
+  for (const [key, hash] of row.objects) {
+    requireOk(digest.test(hash), "Bad capsule reference");
+    const b = new Uint8Array(
+      await (await (await savedDir.getFileHandle("case-" + hash)).getFile()).arrayBuffer()
+    );
+    requireOk((await sha(b)) === hash, "Corrupt capsule object");
+    data.set(key, b);
+  }
+  const header = parse(data.get("case.json"));
+  data.delete("case.json");
+  return { ...header, data };
+}
+function toB64(b) {
+  if (b.toBase64) return b.toBase64();
+  let s = "";
+  for (let i = 0; i < b.length; i += 16384) s += String.fromCharCode(...b.subarray(i, i + 16384));
+  return btoa(s);
+}
+function fromB64(b) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(b);
+  return Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
+}
+function serializeCase({ data, ...c }) {
+  return { ...c, entries: Object.fromEntries([...data].map(([key, b]) => [key, toB64(b)])) };
+}
+async function capsuleMessage(m) {
+  if (!savedDir)
+    savedDir = await (
+      await navigator.storage.getDirectory()
+    ).getDirectoryHandle("fhir-saved-v2", { create: true });
+  const rows = await cases();
+  if (m.type === "listCapsules") return { type: "capsules", capsules: rows.map(summaryCase) };
+  if (m.type === "deleteCapsule") {
+    await commitCases(rows.filter((r) => r.capsuleId !== m.capsuleId));
+    return { type: "capsuleDeleted", ok: true };
+  }
+  if (m.type === "offlineSelfTest") {
+    const t = now();
+    let answer;
+    try {
+      requireOk(m.capsuleId || m.packId, "Select a saved case or pack");
+      const c = m.capsuleId ? await readCase(m.capsuleId) : null;
+      answer = { passed: true, ...(await replay(c, m.packId)) };
+    } catch (e) {
+      answer = { passed: false, error: e.message };
+    }
+    return { type: "offlineSelfTest", ...answer, elapsedMs: now() - t, networkCalls: run.networkCalls };
+  }
+  if (m.type === "exportCaseCapsule") {
+    const capsule = serializeCase(await readCase(m.capsuleId));
+    return {
+      type: "caseCapsuleExported",
+      capsule,
+      blob: new Blob([JSON.stringify(capsule)], { type: "application/json" }),
+    };
+  }
+  let c;
+  if (m.type === "importCaseCapsule") {
+    const raw = m.capsule ?? m.blob;
+    const { entries, ...head } =
+      raw instanceof Blob ? JSON.parse(await raw.text()) : typeof raw === "string" ? JSON.parse(raw) : raw;
+    c = { ...head, data: new Map(Object.entries(entries).map(([key, b]) => [key, fromB64(b)])) };
+  } else {
+    requireOk(active?.last && (!m.lockSha || m.lockSha === active.lockSha), "Stale validation");
+    const op = active.last;
+    if (op.type === "validate") {
+      requireOk(!m.resourceText || m.resourceText === op.resource, "Case text changed since validation");
+      requireOk(!m.profileUrl || m.profileUrl === op.profile, "Case profile changed since validation");
+    }
+    c = envelope(active);
+  }
+  await replay(c);
+  const { data, ...header } = c;
+  const row = {
+    engineSha: env.engineSha,
+    snapshotSha: c.snapshotSha,
+    capsuleId: crypto.randomUUID(),
+    label: String(m.label || "Saved case"),
+    guideSpec: m.guideSpec ?? c.request.roots.join(", "),
+    profileUrl: c.operation.profile || "",
+    format: m.format ?? "json",
+    lockSha: c.lockSha,
+    bytes: 0,
+    blocks: 0,
+    savedAt: Date.now(),
+    objects: [],
+  };
+  data.set("case.json", enc.encode(JSON.stringify(header)));
+  const previous = new Set(rows.flatMap((r) => r.objects.map((x) => x[1])));
+  for (const [key, b] of data) {
+    const id = await sha(b);
+    if (!previous.has(id)) await atomicWrite("case-" + id, (w) => w.write(b));
+    row.objects.push([key, id]);
+    row.bytes += b.length;
+    if (key.startsWith("block/")) row.blocks++;
+  }
+  // The portable envelope never supplies executable code. Keep one pinned
+  // local engine across saved cases so a worker can restart disconnected.
+  if (!rows.some((r) => r.engineSha === env.engineSha))
+    await atomicWrite("case-" + env.engineSha, (w) => w.write(env.wasm));
+  await commitCases([...rows, row]);
+  return {
+    type: m.type === "importCaseCapsule" ? "caseCapsuleImported" : "caseCapsuleSaved",
+    ...summaryCase(row),
+  };
+}
 async function handle(m) {
+  if(["saveCaseCapsule","listCapsules","deleteCapsule","offlineSelfTest","exportCaseCapsule","importCaseCapsule"].includes(m.type))
+    return savedLock(()=>capsuleMessage(m));
+  if(m.type==="verifyCompleteness"){
+    requireOk(active,"No mount");
+    active.noRanges=true;
+    try{return {type:"completeness",...active.call("verify_completeness",m.slot??0)}}
+    finally{active.noRanges=active.privacy}
+  }
   if (m.type === "cancelSave") return { type: "saveCanceled", packId: m.packId };
   if (["listStorage", "clearTempCache", "setCacheLimit"].includes(m.type)) await cacheInit();
   if (m.type === "setCacheLimit") return { type: "storageState", ...(await storageState()) };
@@ -2033,6 +2352,15 @@ async function handle(m) {
       generation,
       results: m.queries.map((q) => active.call("resolve", JSON.stringify(q))),
     };
+  const requested = policy(m, active.policy);
+  if (requested.privacyMode === "disconnected")
+    requireOk(active.savedPackId, "Offline validation requires a saved mount", "OFFLINE_MISS");
+  if (JSON.stringify(requested) !== JSON.stringify(active.policy)) {
+    await mount({ ...active.mountRequest, ...requested, allowFallback: m.allowFallback === true });
+  }
+  run.demands = new Map();
+  if (active.w.wasm_trace_blocks) active.call("trace_blocks", 1);
+  active.last = null;
   // Start after any mount restored for a budget retry.
   run.networkMs = 0;
   const t = now();
@@ -2054,7 +2382,8 @@ async function handle(m) {
       ),
     };
   } else if (m.type === "validate") {
-    active.w.wasm_set_clock(BigInt(m.clock ?? active.request.clock.epoch ?? Math.floor(Date.now() / 1000)));
+    m.clock ??= active.request.clock.epoch ?? Math.floor(Date.now() / 1000);
+    active.w.wasm_set_clock(BigInt(m.clock));
     result = {
       type: "validated",
       effectiveLanguage: active.lock.policy.language,
@@ -2063,7 +2392,33 @@ async function handle(m) {
   } else throw Error("Unknown worker request");
   const durationMs = now() - t;
   run.validationMs = active.stages.validate = durationMs;
-  return { ...result, durationMs, ...report(active) };
+  active.last =
+    m.type === "validate"
+      ? { type: m.type, resource: m.resource, profile: m.profile, clock: m.clock }
+      : {
+          type: m.type,
+          input: Object.fromEntries(
+            ["system", "code", "vs", "version", "display", "displayLanguage"]
+              .filter((k) => m[k] != null)
+              .map((k) => [k, m[k]])
+          ),
+        };
+  if (active.w.wasm_trace_blocks) {
+    for (const [handle, i] of active.call("trace_blocks", 0)) {
+      const h = active.handles.get(handle);
+      run.demands.set(dataKey(h, i), [h, i]);
+    }
+  }
+  const r = report(active);
+  if (
+    active.privacy &&
+    !r.coverage.complete &&
+    r.coverage.runtimeGaps.some((g) => /unsupported|edition|provider/.test(g.reason))
+  ) {
+    r.coverage.runtimeGaps.push({ reason: "private-fallback-blocked", witness: m.system ?? m.profile });
+    r.coverage.gaps = r.coverage.runtimeGaps;
+  }
+  return { ...result, durationMs, ...r, ...demandSummary(run.demands) };
 }
 // A failed SQLite read may leave the instance in a fatal state. Rebuild the
 // exact same lock on retry, retaining authenticated data and logical generation.
@@ -2077,7 +2432,13 @@ async function execute(m) {
       run.restoring = false;
     }
   }
-  return handle(m);
+  try {return await handle(m)} catch(e){
+    if(e.code==="UNCOVERED"&&["validate","validateCode"].includes(m.type)){
+      if(active?.fault){resumeMount=active.mountRequest;dispose(active);active=null}
+      return blocked(m.type,e.message)
+    }
+    throw e;
+  }
 }
 let queue = Promise.resolve();
 let mounting;
@@ -2096,6 +2457,7 @@ self.onmessage = ({ data: m }) => {
       signal: controller?.signal,
       writes: [],
       reserved: 0,
+      networkCalls:0,
       pendingHot: 0,
       proofBytes: 0,
       guideBytes: 0,

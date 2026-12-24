@@ -28,8 +28,8 @@
         height: auto;
       }
     </style>
-    <link rel="stylesheet" href="./packs.css?v=pq12" />
-    <script type="module" src="./app.mjs?v=pq12"></script>
+    <link rel="stylesheet" href="./packs.css?v=pq13" />
+    <script type="module" src="./app.mjs?v=pq13"></script>
   </head>
   <body>
     <header>
@@ -263,10 +263,11 @@
               <strong>Validation stays in this tab.</strong>
               <details>
                 <summary>What gets downloaded?</summary>
-                On demand, your browser downloads and checks the parts of each guide and vocabulary it needs.
-                Official examples come from separate public files. The server can see your IP address and
-                which files you read. Use synthetic data online. For real records, use the command line
-                offline.
+                Fast mode requests parts of static validation packs as needed. Private mode uses the same
+                compact vocabulary files for every code. Disconnected mode reads only saved data. Saving a
+                case keeps a copy of the resource in this browser. Official examples come from separate public
+                files. The server can see your IP address and which files you read. Use synthetic data online.
+                For real records, use the command line offline.
               </details>
             </div>
           </div>
@@ -290,11 +291,31 @@
               </div>
               <div id="picker">
                 <label for="connection">Mode</label>
-                <button id="connection" aria-expanded="false" aria-controls="choices">● On demand ▾</button>
+                <button id="connection" aria-expanded="false" aria-controls="choices">● Fast ▾</button>
                 <div id="choices" hidden>
-                  <button id="onDemand">✓ On demand <small>Download data as needed</small></button>
-                  <h3 class="kicker">Saved offline</h3>
-                  <div id="localChoices"></div>
+                  <button id="onDemand">
+                    Fast · On demand<small
+                      >Your resource stays here. The server sees which 32 KiB blocks you request.</small
+                    >
+                  </button>
+                  <button id="privateMode">
+                    Private<small
+                      >Download the same compact files for every code. Full lookups require your
+                      permission.</small
+                    >
+                  </button>
+                  <div id="privateOptions" hidden>
+                    <label
+                      >Check<select id="privateTier">
+                        <option value="codes">Codes &amp; hierarchies</option>
+                        <option value="displays">Include default displays</option>
+                      </select></label
+                    ><small id="privateInfo"></small>
+                  </div>
+                  <button id="disconnectMode" aria-controls="localChoices" aria-expanded="false">
+                    Disconnected<small>No network requests. Choose a saved pack or case below.</small>
+                  </button>
+                  <div id="localChoices" hidden></div>
                   <button id="saveCurrent">+ Save this setup offline…</button>
                   <a href="#manage" id="manageLink">Manage offline storage…</a>
                 </div>
@@ -309,6 +330,7 @@
               <div class="pane">
                 <div class="row">
                   <label class="grow" id="fixtureLabel">Example<select id="fixture"></select></label>
+                  <small id="caseCaption" hidden></small>
                   <div class="seg" id="variant"><button>Valid</button> <button>Broken</button></div>
                 </div>
                 <small id="sampleInfo" role="status" hidden></small>
@@ -383,6 +405,7 @@
                       Clear
                     </button>
                   </div>
+                  <button id="saveCase" disabled>Save this case offline…</button>
                 </div>
                 <div id="status" role="status" aria-atomic="true">○ Ready to validate</div>
                 <div id="outcome" tabindex="0"></div>
@@ -525,11 +548,10 @@
               <strong>✓ Included with your guides</strong>
               <p>Each guide includes its profiles and the value sets they reference.</p>
             </div>
-            <small
-              >Sizes are for offline use. On demand, only the data needed to check your codes is
-              downloaded.</small
-            >
+            <small>Sizes below are for full editions. Choose how much to save in step 3.</small>
             <div id="companions"></div>
+            <h3>3. Offline checks</h3>
+            <div id="ladder"></div>
           </div>
           <div class="pane packSummary">
             <h3>Your setup</h3>
@@ -584,6 +606,9 @@
             validator won’t go online to look up codes.
           </p>
           <div id="packs" aria-live="polite">Checking this browser…</div>
+          <h3>Replay capsules</h3>
+          <p>Each case includes the resource you chose to save and the data needed to repeat that check.</p>
+          <div id="capsules"></div>
           <small id="retention">Clearing this site’s browser data also removes your offline downloads.</small>
         </div>
         <div class="panel pad row">

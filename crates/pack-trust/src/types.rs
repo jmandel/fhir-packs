@@ -435,6 +435,8 @@ pub struct RegistryVersionRow {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RegistryEditionRow {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub compact: Option<crate::compact::Metadata>,
     pub key: String,
     pub system: String,
     pub version: String,

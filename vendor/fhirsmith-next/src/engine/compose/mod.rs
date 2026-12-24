@@ -1687,6 +1687,9 @@ fn compile(
                             let value = field(f, "value").unwrap_or("");
                             view.check_ecl(ver(&version), value, path)?;
                         }
+                        if let Some(provider) = view.point(sys, ver(&version)) {
+                            provider.matches(sys, ver(&version), None, std::slice::from_ref(f))?;
+                        }
                         let codes = filter_concept_codes(&view, sys, ver(&version), f)?;
                         if !codes.is_empty() {
                             let found = view.probe_codes(sys, ver(&version), &codes)?;

@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   composePack,
+  replayCaseCapsule,
   DEFAULT_GCS_BASE,
   DEFAULT_LOCAL_CATALOG,
   EXAMPLES,
@@ -74,7 +75,10 @@ Usage:
   fhirpack plan <preset|roots> [--editions none|default|sct-us,loinc,rxnorm] [--offline] [--compact] [--json]
   fhirpack validate <preset|roots|path.fhirpack|dir> [--range|--offline] [--editions ...] [--compact]
                     [--input file.json --profile URL | --example <id> | --system URI --code CODE]
-                    [--lang de-CH] [--strict]
+                    [--lang de-CH] [--strict] [--save-case FILE]
+                    [--privacy-mode fast|private|disconnected] [--compact-tier none|codes|displays]
+                    [--unknowables-policy strict|warn-display] [--allow-fallback]
+  fhirpack replay FILE [--engine PATH] [--trust-store PATH]
   fhirpack compose <root1> [<root2> ...] --out <dir> [--editions none|sct-us,loinc,rxnorm] [--offline|--range]
   fhirpack pull <preset> --legacy [--offline] [--with-editions sct-us,loinc,rxnorm] [--full] --out <file.fhirpack>
   fhirpack verify <preset|roots|zip|dir> [--range --probe-blocks 0,1] [--tamper-test]
@@ -99,6 +103,11 @@ async function main() {
   if (clockEpoch !== undefined && (flags.clock === true || !Number.isSafeInteger(clockEpoch) || clockEpoch < 0))
     throw new Error('--clock requires nonnegative integer epoch seconds');
   const common = {
+    privacyMode: flags['privacy-mode'] || flags.privacy || (flags.offline ? 'disconnected' : 'fast'),
+    compactTier: flags['compact-tier'],
+    unknowablesPolicy: flags['unknowables-policy'] || 'strict',
+    allowFallback: flags['allow-fallback'] === true,
+    captureCase: Boolean(flags['save-case']),
     legacy: flags.legacy === true,
     clockEpoch,
     gcsBase: flags['gcs-base'] || process.env.FHIRPACK_GCS_BASE || DEFAULT_GCS_BASE,
@@ -110,6 +119,18 @@ async function main() {
     editionsDir: flags['editions-dir'] || undefined,
   };
 
+  if (cmd === 'replay') {
+    if (!pos[1]) throw Error('Specify a case capsule file');
+    const r = await replayCaseCapsule(pos[1], common);
+    console.log(JSON.stringify(r));
+    process.exitCode = r.complete === false || r.coverage === 'Uncovered' ? 2 :
+      r.valid === false || r.result === false ? 1 : 0;
+    return;
+  }
+  function capture(pack) {
+    if (flags['save-case']) fs.writeFileSync(flags['save-case'], JSON.stringify(pack.exportCaseCapsule()),
+      { flag: 'wx', mode: 0o600 });
+  }
   if (cmd === 'plan') {
     const target = pos[1];
     if (!target) {
@@ -291,13 +312,15 @@ async function main() {
           display: flags.display || undefined,
           displayLanguage: flags.lang || undefined,
         });
+        capture(pack);
         console.log(JSON.stringify(res, null, 2));
         console.error(JSON.stringify({ stats: pack.stats() }));
-        if (flags.strict && res.coverage === 'Uncovered') process.exit(2);
+        if (res.coverage === 'Uncovered') process.exit(2);
         process.exit(res.result === false ? 1 : 0);
       }
 
       const res = pack.validate(resource, { profile, displayLanguage: flags.lang });
+      capture(pack);
       const stats = pack.stats();
       console.log(JSON.stringify(res.outcome, null, 2));
       console.error(
@@ -318,7 +341,7 @@ async function main() {
 
       let code = 0;
       if (!res.valid) code = Math.max(code, 1);
-      if (flags.strict && !res.complete) code = Math.max(code, 2);
+      if (!res.complete) code = Math.max(code, 2);
       process.exit(code);
     } finally {
       await pack.close();

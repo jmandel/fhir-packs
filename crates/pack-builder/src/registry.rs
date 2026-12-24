@@ -64,7 +64,7 @@ pub struct RegistryBuildReport {
     pub resources: metrics::ResourceUsage,
 }
 
-fn classify_edition_meta(system: &str, version: &str) -> (String, String, Option<u32>, Vec<String>) {
+pub(crate) fn classify_edition_meta(system: &str, version: &str) -> (String, String, Option<u32>, Vec<String>) {
     let ver_tail = version.rsplit('/').next().unwrap_or(version);
     if system == "http://snomed.info/sct" {
         if version.contains("/xsct/") || (version.contains("900000000000207008") && version.contains("20250909")) {
@@ -438,6 +438,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
             editions_map.insert(
                 key.clone(),
                 RegistryEditionRow {
+                    compact: None,
                     key,
                     system,
                     version,
@@ -517,6 +518,36 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
     }
 
     let mut editions: Vec<RegistryEditionRow> = editions_map.into_values().collect();
+    for row in &mut editions {
+        let dir = cfg.catalog_root.join("compact").join(&row.file_sha);
+        if !dir.join("descriptor.json").is_file() {
+            continue;
+        }
+        let raw = fs::read(dir.join("descriptor.json")).map_err(|e| e.to_string())?;
+        let sig = fs::read(dir.join("descriptor.json.sig")).map_err(|e| e.to_string())?;
+        let store: TrustStore = serde_json::from_slice(
+            &fs::read(cfg.catalog_root.join("releases/v1/trust.json"))
+                .map_err(|e| format!("compact signer trust: {e}"))?,
+        )
+        .map_err(|e| e.to_string())?;
+        let d = pack_trust::verify::verify_compact(&raw, &sig, &store, cfg.issued_at)
+            .map_err(|e| e.to_string())?;
+        if d.source_file_sha != row.file_sha
+            || d.edition_id != row.edition_id
+            || d.system != row.system
+            || d.version != row.version
+        {
+            return Err(format!("compact source mismatch for {}", row.key));
+        }
+        for sha in std::iter::once(&d.compact.codes_sha).chain(d.compact.displays_sha.iter()) {
+            if !is_lowercase_hex(sha, 32)
+                || sha256_hex(&fs::read(dir.join(sha)).map_err(|e| e.to_string())?) != *sha
+            {
+                return Err(format!("bad compact digest for {}", row.key));
+            }
+        }
+        row.compact = Some(d.compact);
+    }
     editions.sort_by(|a, b| {
         a.system
             .cmp(&b.system)
