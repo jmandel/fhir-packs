@@ -1124,7 +1124,13 @@ async function prepare(m) {
           offline: !!saved,
           descSha: id,
           desc: d,
-          url: env.base + "/cas/sha256/" + d.fileSha.slice(0, 2) + "/" + d.fileSha,
+          url:
+            env.base +
+            "/cas/sha256/" +
+            d.fileSha.slice(0, 2) +
+            "/" +
+            d.fileSha +
+            (d.bytes < 450 * MiB ? "?edge=1" : ""),
         };
         handles.set(h.fileSha, h);
         world.handles.set(h.handle, h);

@@ -1254,7 +1254,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
         if (!localFp) throw new TrustError('MISSING_REQUIRED_SLOT', `Offline CAS missing for ${desc.identity.join('#')}`);
         handle = new LocalExtentHandle({ slot: id, desc, fd: fs.openSync(localFp, 'r'), proofBytes: proof.bytes.length });
       } else {
-        const url = `${gcsTrim}/cas/sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}`;
+        const url = `${gcsTrim}/cas/sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}${desc.bytes < 450 * 1024 * 1024 ? '?edge=1' : ''}`;
         handle = new VerifiedRangeHandle({
           slot: id, desc, b3Bytes: proof.bytes, url, cacheDir, rangeClient, localFallbackPath: localFp,
         });
@@ -2143,7 +2143,7 @@ export async function verifyPack(options = {}) {
     const proof = await bindProof(session, s.slot, desc, fetchOpts);
     const chunkBytes = desc.merkle.chunkBytes;
     const leafCount = Math.ceil(desc.bytes / chunkBytes);
-    const casUrl = `${gcsBase.replace(/\/+$/, '')}/cas/sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}`;
+    const casUrl = `${gcsBase.replace(/\/+$/, '')}/cas/sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}${desc.bytes < 450 * 1024 * 1024 ? '?edge=1' : ''}`;
 
     const probe = new VerifiedRangeHandle({ slot: s.slot, desc, b3Bytes: proof.bytes, url: casUrl });
     probe.proof = proof;
@@ -2425,7 +2425,7 @@ async function openLegacySignedPack(options = {}) {
       if (!s.required && !wantedEditions.has(alias)) continue;
 
       const handleId = s.slot;
-      const casUrl = `${gcsTrim}/cas/sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}`;
+      const casUrl = `${gcsTrim}/cas/sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}${desc.bytes < 450 * 1024 * 1024 ? '?edge=1' : ''}`;
       const localFp = findLocalCasOrEditionFile(desc, {
         localCatalogDir,
         editionsDir: options.editionsDir,

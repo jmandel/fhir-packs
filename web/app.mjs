@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq15'
+import { examples, guides, probes } from './examples.mjs?v=pq16'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -1786,7 +1786,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq15', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq16', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -3591,7 +3591,7 @@ function recipes() {
 {
   const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
   if (!resource) throw Error('Load your resource in Try first.')
-  const w = new Worker('/worker.mjs?v=pq15', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq16', {type:'module'})
   let request, id = 0
   const send = args => w.postMessage(request = {...args, id:++id})
   w.onmessage = ({data:d}) => {
