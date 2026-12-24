@@ -272,3 +272,18 @@ jobs:
           # Immutable-first upload + atomic head swap
           PACKS_R2_REMOTE="cf-r2:${R2_BUCKET}" \
             bash scripts/sync-r2.sh --catalog-dir merged
+
+          # Incrementally extract & upload official IG example fixtures for any newly added packages
+          if [[ "${{ needs.plan.outputs.mode }}" != "tx-sync" ]]; then
+            node scripts/extract-samples.mjs --base-url "$PACKS_BASE_URL" --out merged/samples --concurrency 12 || true
+            if [[ -f merged/samples/index.json ]]; then
+              rclone copy merged/samples "cf-r2:${R2_BUCKET}/samples" \
+                --exclude "index.json" --ignore-existing --s3-no-check-bucket --transfers 16 \
+                --header-upload "Cache-Control: public, max-age=86400" \
+                --header-upload "Content-Type: application/json" || true
+              rclone copyto merged/samples/index.json "cf-r2:${R2_BUCKET}/samples/index.json" \
+                --s3-no-check-bucket \
+                --header-upload "Cache-Control: public, max-age=300, must-revalidate" \
+                --header-upload "Content-Type: application/json" || true
+            fi
+          fi

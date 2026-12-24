@@ -28,8 +28,8 @@
         height: auto;
       }
     </style>
-    <link rel="stylesheet" href="./packs.css?v=pq8" />
-    <script type="module" src="./app.mjs?v=pq8"></script>
+    <link rel="stylesheet" href="./packs.css?v=pq9" />
+    <script type="module" src="./app.mjs?v=pq9"></script>
   </head>
   <body>
     <header>
@@ -264,8 +264,9 @@
               <details>
                 <summary>What gets downloaded?</summary>
                 On demand, your browser downloads and checks the parts of each guide and vocabulary it needs.
-                The server can see your IP address and which parts you read. Use synthetic data online. For
-                real records, use the command line offline.
+                Official examples come from separate public files. The server can see your IP address and
+                which files you read. Use synthetic data online. For real records, use the command line
+                offline.
               </details>
             </div>
           </div>
@@ -275,13 +276,18 @@
                 <h2>Validator</h2>
                 <small id="pinned" hidden></small>
               </div>
-              <label for="active" class="packField"
-                >Implementation guide
-                <span class="packSelect">
+              <div class="packField">
+                <div class="guideLabel">
+                  <label for="active">Implementation guide</label>
+                  <button id="browseGuides" aria-haspopup="dialog" aria-controls="guideBrowser">
+                    Browse all guides
+                  </button>
+                </div>
+                <label for="active" class="packSelect">
                   <span id="packTitle" aria-hidden="true"></span>
-                  <select id="active"></select>
-                </span>
-              </label>
+                  <select id="active" aria-label="Implementation guide"></select>
+                </label>
+              </div>
               <div id="picker">
                 <label for="connection">Mode</label>
                 <button id="connection" aria-expanded="false" aria-controls="choices">● On demand ▾</button>
@@ -302,6 +308,7 @@
                   <label class="grow" id="fixtureLabel">Example<select id="fixture"></select></label>
                   <div class="seg" id="variant"><button>Valid</button> <button>Broken</button></div>
                 </div>
+                <small id="sampleInfo" role="status" hidden></small>
                 <div class="row">
                   <label class="grow"
                     >Profile URL<input
@@ -425,10 +432,13 @@
         <div class="kicker">FHIR R4 examples</div>
         <h2>Available guides</h2>
         <p>
-          Choose a guide to try a sample resource. Switch from Valid to Broken to see which rule catches the
-          change.
+          Choose a featured guide to compare valid and broken examples, or browse the catalog for examples
+          published with each guide.
         </p>
         <div class="catalogStatus" data-catalog hidden></div>
+        <button id="browseExamples" aria-haspopup="dialog" aria-controls="guideBrowser">
+          Browse guides with examples →
+        </button>
         <div class="gallery" id="cards"></div>
       </section>
       <section hidden id="compose" data-view="build">
@@ -589,6 +599,25 @@
         <a href="https://tx.fhir.me/">tx.fhir.me ↗</a> <a href="https://stoke.fhir.me/">stoke.fhir.me ↗</a>
       </footer>
     </main>
+    <dialog id="guideBrowser" aria-labelledby="browserTitle">
+      <div class="row">
+        <h2 id="browserTitle">Choose a guide</h2>
+        <button id="closeBrowser" aria-label="Close guide browser">×</button>
+      </div>
+      <input
+        type="search"
+        id="guideSearch"
+        aria-label="Search by guide name, package ID or resource type"
+        placeholder="Name, package ID or resource type"
+        autocomplete="off"
+        autofocus
+      />
+      <div class="browseFilters">
+        <label><input type="checkbox" id="withSamples" /> With IG examples</label>
+        <small id="matchCount" role="status"></small>
+      </div>
+      <div id="browseList" aria-label="Matching guides" role="group"></div>
+    </dialog>
     <dialog id="shareDialog" aria-labelledby="shareTitle">
       <h2 id="shareTitle">Share this setup</h2>
       <p id="shareMode">The link includes your settings only.</p>

@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq8'
+import { examples, guides, probes } from './examples.mjs?v=pq9'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -181,10 +181,18 @@ function acceptRegistry(response) {
       guides.push({ spec, version: v.version, roots: [index], title: known?.title || id })
     }
   }
-  if (autoMask && !offline) mask = defaultMask(roots)
+  if (autoMask && !offline) {
+    mask = defaultMask(roots)
+    if (exampleScope) exampleScope.mask = [...mask]
+  }
   exampleHint()
   indexPackages()
   controls()
+  if ($('guideBrowser').open) renderBrowser()
+  if (['try', 'build', 'learn'].includes(view) && navigator.onLine) {
+    loadIndex()
+    if (view === 'try') loadGuideExamples()
+  }
 }
 function published(spec) {
   const row = versions.get(spec)
@@ -760,6 +768,8 @@ for (const builder of [true, false]) {
       resetPin()
       autoMask = false
       mask = next
+      exampleScope.mask = exampleScope.mask.filter((id) => !siblings.some((x) => x.id === id))
+      if (checked) exampleScope.mask.push(e.id)
       exampleHint()
       if (previous || probeRun) status('Vocabularies changed. Run again to compare results.')
     }
@@ -772,7 +782,7 @@ function changeRoots(ids) {
   controls()
 }
 function controls() {
-  renderPackages()
+  if (view === 'build') renderPackages()
   $('playOrder').hidden = $('scopes').hidden = !duo()
   $('reverse').checked = duo() && roots[0] === 6
   renderVocabs(true)
@@ -786,6 +796,7 @@ function xml(resource) {
     const pad = '  '.repeat(depth)
     if (Array.isArray(v)) return v.map((x) => node(k, x, depth)).join('\n')
     if (k === 'div') return pad + v
+    if (v == null) return ''
     if (typeof v !== 'object') return pad + '<' + k + ' value="' + esc(v) + '"/>'
     const nested = v.resourceType && k !== v.resourceType
     const inner = nested
@@ -834,7 +845,7 @@ new ResizeObserver(() => ($('numbers').style.height = $('resource').offsetHeight
 )
 function showDraft() {
   const sample = broken ? fixture.broken : fixture.valid
-  $('variant').hidden = fixture === custom
+  $('variant').hidden = !fixture.broken
   $('resource').value = drafts[syntax] ?? (fixture === custom ? '' : syntax ? xml(sample) : json(sample))
   edited = fixture === custom || drafts[syntax] != null || $('profile').value !== fixture.profile
   $('resource').scrollTop = 0
@@ -845,6 +856,13 @@ function showDraft() {
   exampleHint()
 }
 function exampleHint() {
+  const caption = fixture.official
+    ? fixture.note
+    : fixture === exampleScope?.starter && exampleScope.loading
+    ? 'Looking for guide examples…'
+    : ''
+  set('sampleInfo', caption)
+  $('sampleInfo').hidden = !caption
   const enabled = new Set(
     editions()
       .filter((e) => mask.includes(e.id))
@@ -853,10 +871,11 @@ function exampleHint() {
   const missing = exampleEditions(fixture.valid).filter(
     (id) => !enabled.has(editions().find((e) => e.id === id).system)
   )
+  $('hint').hidden = !!caption && !missing.length
   set(
     'hint',
     (missing.length ? 'For full code checks, include ' + missing.map(editionName).join(', ') + '. ' : '') +
-      fixture.note +
+      (caption ? '' : fixture.note) +
       (broken
         ? ' Expected ' +
           (fixture.id === 'medication-listed' ? 'warning' : 'error') +
@@ -874,11 +893,188 @@ function reset() {
   clearResults()
   recipes()
 }
-// Pack selection owns the guide order and initial editions. A fixture only owns editor content.
+// Examples stay scoped to the selected guide versions.
 const custom = { id: 'custom', profile: '', note: 'Paste a FHIR resource and optionally specify a profile.' }
 const composed = new Map()
 const packKey = (ids) => ids.join('+')
 const showcase = new Map(guides.map((g) => [packKey(g.roots), g]))
+// Example files are optional editor content. Only the signed catalog selects packages.
+const popularGuides = new Map([
+  ['hl7.fhir.us.davinci-pdex', 'Da Vinci PDex'],
+  ['hl7.fhir.us.carin-bb', 'CARIN Blue Button'],
+  ['hl7.fhir.us.qicore', 'QI-Core'],
+  ['hl7.fhir.uv.genomics-reporting', 'Genomics Reporting'],
+  ['hl7.fhir.eu.laboratory', 'HL7 Europe Laboratory Report'],
+])
+const sampleBase = new URL('/samples/', base)
+const sampleTypes = new Map(),
+  sampleCache = new Map()
+let indexRequest,
+  indexLoaded = false,
+  browserRows = [],
+  exampleScope
+const canLoadExamples = () =>
+  ready && navigator.onLine && !offline && !sharePin && !replayRelease && !location.hash.startsWith('#share=')
+async function readSamples(path) {
+  const response = await fetch(new URL(path, sampleBase), {
+    credentials: 'omit',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout(10000),
+  })
+  if (!response.ok) return null
+  return response.json()
+}
+function loadIndex() {
+  if (!canLoadExamples()) return
+  indexRequest ??= readSamples('index.json')
+    .then((data) => {
+      for (const [spec, types] of Object.entries(data?.guides || {})) {
+        if (Array.isArray(types) && types.length && types.every((t) => typeof t === 'string'))
+          sampleTypes.set(spec, [...new Set(types)])
+      }
+    })
+    .catch(() => {})
+    .then(() => {
+      indexLoaded = true
+      packOptions()
+      if ($('guideBrowser').open) renderBrowser()
+    })
+  return indexRequest
+}
+function popularOptions() {
+  const options = []
+  for (const [id, name] of popularGuides) {
+    const pkg = packagesById.get(id)
+    const available = (r) => r && sampleTypes.has(specOf(r.index)) && published(specOf(r.index))
+    const row = available(pkg?.latest) ? pkg.latest : pkg?.releases.find(available)
+    if (row) options.push([String(row.index), name + ' ' + row.version])
+  }
+  return options
+}
+function openBrowser(withExamples) {
+  if (busy || storageBusy || transfer) return toast('Finish the current operation first.')
+  $('guideSearch').value = ''
+  $('withSamples').checked = withExamples
+  $('guideBrowser').showModal()
+  renderBrowser()
+  loadIndex()
+}
+function renderBrowser() {
+  const query = $('guideSearch').value.trim().toLowerCase()
+  const only = $('withSamples').checked
+  const matches = []
+  const featured = new Map(
+    [...showcase.keys(), ...popularOptions().map(([key]) => key)].map((key, i) => [key, i])
+  )
+  for (const p of packagesById.values()) {
+    for (const r of p.releases) {
+      if (!['stable', 'published'].includes(r.row.channel)) continue
+      const key = String(r.index),
+        types = sampleTypes.get(specOf(r.index)) || []
+      if (only && !types.length) continue
+      const title = popularGuides.get(p.id) || p.title
+      const search = [title, p.title, p.id, r.version, specOf(r.index), ...types].join(' ').toLowerCase()
+      if (query && !search.includes(query)) continue
+      const matched = query && types.find((type) => type.toLowerCase().includes(query))
+      const displayTypes = matched ? [matched, ...types.filter((t) => t !== matched)] : types
+      matches.push({ key, title, id: p.id, version: r.version, types: displayTypes, latest: p.latest === r })
+    }
+  }
+  if (
+    !only &&
+    (!query || 'us core + mcode'.includes(query)) &&
+    guides[7].roots.every((i) => versions.has(specOf(i)))
+  ) {
+    matches.push({
+      key: packKey(guides[7].roots),
+      title: guides[7].title,
+      id: 'US Core 8.0.1 + mCODE 4.0.0',
+      version: '',
+      types: [],
+    })
+  }
+  const rank = (r) => featured.get(r.key) ?? (r.types.length ? 100 : 101)
+  browserRows = matches.sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      a.title.localeCompare(b.title) ||
+      Number(b.latest) - Number(a.latest) ||
+      b.version.localeCompare(a.version, undefined, { numeric: true })
+  )
+  const list = $('browseList')
+  list.replaceChildren()
+  list.scrollTop = 0
+  const count = browserRows.length
+  set(
+    'matchCount',
+    ready ? count.toLocaleString() + (count === 1 ? ' result' : ' results') : 'Loading guides…'
+  )
+  if (!browserRows.length) {
+    const message =
+      only && !indexLoaded && canLoadExamples()
+        ? 'Loading examples…'
+        : only && !sampleTypes.size
+        ? 'No example list available. Turn off the filter to browse all guides.'
+        : 'No matching guides. Try another search.'
+    set('browseList', ready ? message : 'Loading guides…')
+  } else appendMatches(0)
+}
+function appendMatches(start) {
+  const list = $('browseList')
+  const page = browserRows.slice(start, start + 40)
+  let markup = ''
+  for (const [i, r] of page.entries()) {
+    const curated = showcase.has(r.key)
+    const hint = r.types.length
+      ? 'Examples · ' + r.types.slice(0, 3).join(', ') + (r.types.length > 3 ? '…' : '')
+      : ''
+    const badges = [curated ? 'Valid / Broken' : '', hint].filter(Boolean).join('  ·  ')
+    markup +=
+      '<button class="browseGuide" data-result="' +
+      (start + i) +
+      '"><span><strong>' +
+      esc(r.title) +
+      '</strong> <small>' +
+      esc(r.version) +
+      '</small></span><span class="mono">' +
+      esc(r.id) +
+      '</span>' +
+      (badges ? '<span class="exampleBadge">' + esc(badges) + '</span>' : '') +
+      '</button>'
+  }
+  if (start + page.length < browserRows.length)
+    markup += '<button id="moreGuides" data-next="' + (start + page.length) + '">Show more guides ↓</button>'
+  list.insertAdjacentHTML('beforeend', markup)
+}
+function pickGuide(key) {
+  const config = showcase.get(key) || composed.get(key) || guides[Number(key)]
+  if (!config) return
+  openPack(config)
+  showTry()
+}
+click('browseGuides', () => openBrowser(false))
+click('browseExamples', () => openBrowser(true))
+click('closeBrowser', () => $('guideBrowser').close())
+$('guideSearch').oninput = renderBrowser
+$('withSamples').onchange = renderBrowser
+$('browseList').onclick = (event) => {
+  const button = event.target.closest('button')
+  if (!button) return
+  if (button.dataset.next) {
+    const start = Number(button.dataset.next)
+    button.remove()
+    appendMatches(start)
+    $('browseList')
+      .querySelector('[data-result="' + start + '"]')
+      .focus()
+    return
+  }
+  const row = browserRows[button.dataset.result]
+  $('guideBrowser').close()
+  pickGuide(row.key)
+}
+
 function packOptions() {
   const select = $('active')
   const key = packKey(roots)
@@ -897,14 +1093,16 @@ function packOptions() {
     )
   }
   const label = (g) => guideLabel(g.roots)
+  const popular = popularOptions()
   const markup =
     group(
-      'On demand',
+      'Featured guides · Valid / Broken',
       [...showcase].map(([id, g]) => [id, label(g)])
     ) +
+    group('Popular guides with IG examples', popular) +
     group(
-      'Custom guides · On demand',
-      [...composed].map(([id, g]) => [id, label(g)])
+      'Other selections',
+      [...composed].filter(([key]) => !popular.some(([id]) => id === key)).map(([id, g]) => [id, label(g)])
     ) +
     group(
       'Saved offline',
@@ -923,8 +1121,7 @@ $('active').onchange = (event) => {
   const key = event.target.value
   const pack = storage.savedPacks.find((p) => 'saved:' + p.packId === key)
   if (pack) return useSaved(pack)
-  const config = composed.get(key) || showcase.get(key)
-  if (config) openPack(config)
+  pickGuide(key)
 }
 function openPack(config) {
   if (busy || storageBusy || transfer) return toast('Finish or cancel the current operation first.')
@@ -949,23 +1146,107 @@ function openPack(config) {
   plan()
   if (!ready) init().catch((e) => toast(e.message))
 }
+function renderFixtures(scope) {
+  const select = $('fixture')
+  const current = fixture.id
+  select.replaceChildren()
+  function add(items, label) {
+    if (!items.length) return
+    const group = label ? document.createElement('optgroup') : select
+    if (label) {
+      group.label = label
+      select.append(group)
+    }
+    for (const item of items) group.append(new Option(item.title, item.id))
+  }
+  for (const i of scope.groups) {
+    add(
+      scope.curated.filter((x) => x.guide === i),
+      scope.groups.length > 1 ? guides[i].title : ''
+    )
+  }
+  for (const i of scope.ids) {
+    add(
+      scope.official.filter((x) => x.guide === i),
+      'Official IG examples' + (scope.ids.length > 1 ? ' · ' + guides[i].title : '')
+    )
+  }
+  if (scope.keepStarter || (!scope.curated.length && !scope.official.length)) add([scope.starter])
+  select.append(new Option('Paste your own resource…', custom.id))
+  select.value = current
+}
+function officialSamples(i) {
+  const spec = specOf(i)
+  if (!sampleCache.has(spec)) {
+    const [id, version] = spec.split('#')
+    const path = encodeURIComponent(id) + '/' + encodeURIComponent(version) + '.json'
+    const task = readSamples(path)
+      .then((data) => {
+        if (data?.pkg !== id || data.version !== version || !Array.isArray(data.samples)) return []
+        return data.samples.flatMap((x, n) => {
+          if (
+            !x?.resource ||
+            typeof x.resourceType !== 'string' ||
+            x.resource.resourceType !== x.resourceType ||
+            !/^[A-Z][A-Za-z0-9]*$/.test(x.resourceType)
+          )
+            return []
+          return [
+            {
+              id: 'ig-' + i + '-' + n,
+              guide: i,
+              title: typeof x.title === 'string' ? x.title : x.resourceType,
+              valid: x.resource,
+              profile: typeof x.profile === 'string' ? x.profile : '',
+              official: true,
+              note:
+                'Official example from ' +
+                (popularGuides.get(id) || guides[i].title) +
+                '. Edit any field to test validation.',
+            },
+          ]
+        })
+      })
+      .catch(() => {
+        sampleCache.delete(spec)
+        return []
+      })
+    sampleCache.set(spec, task)
+  }
+  return sampleCache.get(spec)
+}
+async function loadGuideExamples() {
+  const scope = exampleScope
+  if (!scope || !canLoadExamples() || scope.loading || scope.loaded) return
+  scope.loading = true
+  if (fixture === scope.starter) exampleHint()
+  await loadIndex()
+  const ids = scope.ids.filter((i) => versions.has(specOf(i)) && sampleTypes.has(specOf(i)))
+  const groups =
+    scope === exampleScope && canLoadExamples() ? await Promise.all(ids.map(officialSamples)) : []
+  scope.loading = false
+  if (scope !== exampleScope) return
+  if (!canLoadExamples()) return exampleHint()
+  scope.loaded = true
+  scope.official = groups.flat()
+  const replace = fixture === scope.starter && !edited && !busy && !previous && !probeRun
+  if (!replace && fixture === scope.starter) scope.keepStarter = true
+  renderFixtures(scope)
+  if (replace && scope.official.length) choose(scope.official[0])
+  else exampleHint()
+}
 function scopeExamples(preserve) {
   const groups = duo() ? [7, ...roots] : roots
-  const items = groups.flatMap((i) => examples.filter((x) => x.guide === i))
-  html(
-    'fixture',
-    groups
-      .map((i) => {
-        const options = items
-          .filter((x) => x.guide === i)
-          .map((x) => '<option value="' + x.id + '">' + esc(x.title) + '</option>')
-          .join('')
-        return groups.length > 1
-          ? '<optgroup label="' + esc(guides[i].title) + '">' + options + '</optgroup>'
-          : options
-      })
-      .join('') + '<option value="custom">Paste your own resource…</option>'
-  )
+  const curated = groups.flatMap((i) => examples.filter((x) => x.guide === i))
+  const starter = {
+    id: 'starter',
+    title: 'Patient · Starter',
+    profile: '',
+    valid: { resourceType: 'Patient' },
+    note: 'Starter Patient · Edit this resource or paste your own.',
+  }
+  exampleScope = { groups, ids: [...roots], curated, official: [], starter, mask: [...mask] }
+  renderFixtures(exampleScope)
   if (preserve && edited) {
     if (fixture !== custom && $('profile').value === fixture.profile) $('profile').value = ''
     drafts[syntax] = $('resource').value
@@ -974,23 +1255,38 @@ function scopeExamples(preserve) {
     $('fixture').value = custom.id
     showDraft()
     clearResults()
-    return
+  } else {
+    $('lang').value = curated[0]?.guide === 2 ? 'de-CH' : 'en-US'
+    choose(curated[0] || starter)
   }
-  $('lang').value = items[0]?.guide === 2 ? 'de-CH' : 'en-US'
-  choose(items[0] || custom)
+  if (canLoadExamples()) loadGuideExamples()
 }
 function choose(x) {
+  if (!offline && !sharePin && (x.official || fixture.official)) {
+    const selected = new Set(
+      editions()
+        .filter((e) => exampleScope.mask.includes(e.id))
+        .map((e) => e.system)
+    )
+    const extras = x.official
+      ? exampleEditions(x.valid).filter((id) => !selected.has(editions().find((e) => e.id === id).system))
+      : []
+    mask = [...exampleScope.mask, ...extras]
+    autoMask = false
+    renderVocabs(false)
+  }
   fixture = x
   broken = syntax = 0
   $('fixture').value = x.id
   reset()
 }
 $('fixture').onchange = (e) => {
-  choose(examples.find((x) => x.id === e.target.value) || custom)
+  const { curated, official, starter } = exampleScope
+  choose([...curated, ...official, starter].find((x) => x.id === e.target.value) || custom)
   if (fixture === custom) $('resource').focus()
 }
 bind('variant', (i) => {
-  if (i !== broken) {
+  if (fixture.broken && i !== broken) {
     broken = i
     reset()
   }
@@ -1152,7 +1448,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq8', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq9', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -1919,6 +2215,7 @@ function indexPackages() {
     for (const release of releases) guides[release.index].title = title
     packagesById.set(id, { id, title, rank: rank < 0 ? Infinity : rank, releases, latest, search })
   }
+  set('browseGuides', 'Browse all ' + packagesById.size.toLocaleString() + ' guides')
   const date = new Date(ready.generatedAt * 1000)
   const updated = Number.isFinite(date.valueOf())
     ? ' · Updated ' +
@@ -2061,7 +2358,7 @@ $('search').oninput = () => {
 }
 function selectedExample(ids = build.roots) {
   if (duo(ids)) return examples.find((e) => e.guide === 7)
-  return ids.includes(fixture.guide)
+  return !fixture.official && ids.includes(fixture.guide)
     ? fixture
     : examples.find((e) => ids.includes(e.guide)) || {
         id: 'generic',
@@ -2319,7 +2616,7 @@ function recipes() {
   const options = selection()
   const browser = `// Console on https://packs.fhir.me/
 {
-  const w = new Worker('/worker.mjs?v=pq8', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq9', {type:'module'})
   const sample = ${JSON.stringify(sample)}
   let request, id = 1
   const send = args => w.postMessage(request = {...args, id:++id})
@@ -2443,6 +2740,7 @@ function onDemand() {
   clearResults()
   controls()
   if (!ready) init().catch((e) => toast(e.message))
+  else loadGuideExamples()
 }
 function rootIds(p) {
   const ids = p.roots.map(bySpec)
@@ -3366,6 +3664,7 @@ async function route() {
     terminate()
   }
   if ($('shareDialog').open) $('shareDialog').close()
+  if ($('guideBrowser').open) $('guideBrowser').close()
   if (replay || leaving) {
     routing = true
     clearReplay()
@@ -3409,7 +3708,12 @@ async function route() {
       const pack = storage.savedPacks.find((p) => p.ready && p.packId === saved)
       if (pack) useSaved(pack)
     }
+    if (!saved && !offline) {
+      loadIndex()
+      if (next === 'try') loadGuideExamples()
+    }
     if (next === 'try') renderVocabs(false)
+    if (next === 'build') renderPackages()
     if (next === 'build' || next === 'learn') plan()
   } catch (e) {
     if (ticket !== navigation) return

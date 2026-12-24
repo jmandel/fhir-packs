@@ -924,6 +924,121 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   margin-top: 4px;
   cursor: pointer;
 }
+.guideLabel,
+.browseFilters,
+#guideBrowser > .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#browseGuides {
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  color: var(--accent);
+  padding: 0 2px;
+}
+#browseGuides:hover {
+  text-decoration: underline;
+}
+#browseExamples {
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+#guideBrowser {
+  width: min(640px, calc(100vw - 24px));
+  max-height: 90dvh;
+  padding: 18px;
+}
+#guideBrowser[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#guideBrowser h2 {
+  margin: 0;
+  font-size: 21px;
+}
+#guideSearch {
+  width: 100%;
+  font-size: 16px;
+}
+#closeBrowser {
+  font-size: 22px;
+  line-height: 1;
+  padding: 6px 10px;
+}
+.browseFilters {
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.browseFilters label {
+  cursor: pointer;
+}
+#browseList {
+  height: min(56dvh, 540px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--line);
+  font-size: 14px;
+}
+.browseGuide {
+  width: 100%;
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  gap: 2px;
+  border: 0;
+  border-bottom: 1px solid var(--grid);
+  border-radius: 0;
+  padding: 11px 10px;
+  overflow-wrap: anywhere;
+}
+.browseGuide:focus-visible {
+  outline-offset: -3px;
+}
+.browseGuide:hover {
+  background: var(--tint);
+}
+.browseGuide small {
+  font: 12px var(--mono);
+  white-space: nowrap;
+}
+.browseGuide .mono {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.exampleBadge {
+  font-size: 13px;
+  color: var(--accent);
+  font-weight: 500;
+}
+#moreGuides {
+  display: block;
+  margin: 12px auto;
+}
+@media (max-width: 660px) {
+  .guideLabel {
+    display: contents;
+  }
+  #desk .packField {
+    display: flex;
+    flex-direction: column;
+  }
+  #browseGuides {
+    order: 1;
+    align-self: flex-start;
+    padding: 8px 0 2px;
+  }
+  #guideBrowser {
+    padding: 13px;
+  }
+  .browseGuide {
+    padding-inline: 4px;
+  }
+}
 /* Let long guide combinations wrap while keeping a native select for touch and keyboard. */
 .packSelect {
   display: flex;
