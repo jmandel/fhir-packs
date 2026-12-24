@@ -269,7 +269,7 @@ function verifyHead(w, head, trust, minSequence = 1) {
   requireOk(
     payload.engineSha === ENGINE &&
       payload.minimumHostRevision <= 1 &&
-      payload.trustEpoch === "2026-12-24-prod1" &&
+      payload.trustEpoch === "2026-12-24-pq1" &&
       payload.abi === 2 &&
       digest.test(payload.snapshotSha),
     "Unsupported registry release"
