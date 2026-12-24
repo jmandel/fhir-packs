@@ -44,18 +44,21 @@ for (const args of [au, us]) {
   console.log('PASS', args.at(-1));
 }
 const privateArgs = (t) => ['--privacy', 'private', '--compact', t];
-for (const tier of ['codes', 'displays']) {
-  const args = [...us, ...privateArgs(tier)];
-  const r = run(args, 2);
+{
+  const r = run([...us, ...privateArgs('codes')], 2);
   const cov = JSON.parse(r.stderr).coverage;
-
   assert.ok(
     cov.runtimeGaps.length &&
-      cov.runtimeGaps.every((g) =>
-        ['compact-display-unchecked', 'compact-synonym-unchecked'].includes(g.reason)
-      )
+      cov.runtimeGaps.every((g) => g.reason === 'compact-display-unchecked')
   );
-  console.log('PASS strict private Condition', tier, cov.runtimeGaps[0].reason);
+  console.log('PASS strict private Condition codes', cov.runtimeGaps[0].reason);
+}
+{
+  const r = run([...us, ...privateArgs('displays')], 0);
+  const meta = JSON.parse(r.stderr);
+  assert.equal(meta.valid, true);
+  assert.equal(meta.coverage.complete, true);
+  console.log('PASS strict private Condition displays complete');
 }
 const code = [
   'validate',
