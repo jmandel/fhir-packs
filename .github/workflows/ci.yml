@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-tests:
+    name: Rust tests (pack-trust, pack-compose, pack-builder)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run unit & integration tests
+        run: |
+          cargo test --manifest-path crates/pack-trust/Cargo.toml
+          cargo test --manifest-path crates/pack-compose/Cargo.toml
+          cargo test --manifest-path crates/pack-builder/Cargo.toml
+
+  wasm-build:
+    name: Generic WASM engine build & ABI 2 check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/wasm-runner -> target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install brotli
+        run: sudo apt-get update && sudo apt-get install -y brotli
+      - name: Build fhir-validator.wasm and verify ABI 2
+        run: bash scripts/build-wasm.sh dist/engine
+
+  cli-check:
+    name: CLI & SDK syntax / unit checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax check web/ and cli/
+        run: |
+          node --check web/app.mjs
+          node --check web/examples.mjs
+          node --check web/worker.mjs
+          node --check cli/src/index.mjs
+          node --check cli/src/trust.mjs
+          node --check cli/bin/fhirpack.mjs
+      - name: Verify CLI help
+        run: node cli/bin/fhirpack.mjs --help

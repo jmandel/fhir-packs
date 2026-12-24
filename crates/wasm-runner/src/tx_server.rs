@@ -1,0 +1,373 @@
+//! In-process FHIR Parameters adapter. Each invocation gets its own tx View.
+use fhir_validator::json::{self, Node};
+use fhir_validator::terminology::server::{
+    Declaration, Lookup, Operation, Reply, Request, Server, ServerError,
+};
+use fhirsmith_next::{Catalog, TxError, engine, release::Release};
+use serde_json::{Value, json};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::{Arc, Mutex},
+};
+
+pub struct TxServer {
+    pub catalog: Arc<Catalog>,
+    pub release: Release,
+    pub origins: HashMap<(String, Option<String>), u32>,
+    pub kept: HashSet<String>,
+    pub defaults: HashMap<String, String>,
+    pub missing: HashSet<(String, String)>,
+    pub static_gaps: Vec<Value>,
+    pub gaps: Mutex<Vec<Value>>,
+    pub providers: Vec<Value>,
+    pub lookups: std::sync::atomic::AtomicUsize,
+}
+fn split(s: &str) -> (&str, Option<&str>) {
+    s.split_once('|').map_or((s, None), |(u, v)| (u, Some(v)))
+}
+fn node(v: &Value) -> Result<Node, ServerError> {
+    json::parse(&v.to_string()).map_err(failed)
+}
+fn failed(message: String) -> ServerError {
+    ServerError::Failed {
+        message,
+        status: Some(422),
+        outcome: None,
+    }
+}
+fn field<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
+    v["parameter"]
+        .as_array()?
+        .iter()
+        .find(|p| p["name"] == key)?
+        .as_object()?
+        .iter()
+        .find(|(k, _)| k.starts_with("value"))
+        .map(|(_, v)| v)
+}
+fn operation(op: Operation) -> (&'static str, &'static str) {
+    use Operation::*;
+    match op {
+        ValidateCodeInCodeSystem => ("CodeSystem", "validate-code"),
+        ValidateCodeInValueSet => ("ValueSet", "validate-code"),
+        BatchValidateInCodeSystem => ("CodeSystem", "batch-validate-code"),
+        BatchValidateInValueSet => ("ValueSet", "batch-validate-code"),
+        Expand => ("ValueSet", "expand"),
+        Subsumes => ("CodeSystem", "subsumes"),
+        Lookup => ("CodeSystem", "lookup"),
+    }
+}
+impl TxServer {
+    pub fn gap(&self, reason: &str, witness: &str) {
+        let g = json!({"reason":reason,"witness":witness});
+        let mut gaps = self.gaps.lock().unwrap();
+        if !gaps.contains(&g) {
+            gaps.push(g)
+        }
+    }
+    pub fn reset(&self) {
+        self.gaps.lock().unwrap().clear()
+    }
+    pub fn coverage(&self) -> Value {
+        let gaps = self.gaps.lock().unwrap();
+        json!({"complete":gaps.is_empty(),"staticGaps":self.static_gaps,"runtimeGaps":*gaps,"gaps":*gaps,"providers":self.providers})
+    }
+    fn absent(&self, sys: &str, v: Option<&str>) -> bool {
+        let pin = v.or_else(|| self.defaults.get(sys).map(String::as_str));
+        self.missing
+            .iter()
+            .any(|(s, ver)| s == sys && pin.is_none_or(|p| p == ver))
+    }
+    fn run(&self, kind: &str, op: &str, mut params: Value) -> Result<Value, TxError> {
+        self.lookups
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        engine::read_as_fhirsmith(&mut params)?;
+        let scope = if kind == "ValueSet" {
+            field(&params, "url")
+                .and_then(Value::as_str)
+                .and_then(|u| {
+                    let (u, v) = split(u);
+                    let ver = field(&params, "valueSetVersion")
+                        .and_then(Value::as_str)
+                        .or(v);
+                    self.origins
+                        .get(&(u.to_owned(), ver.map(str::to_owned)))
+                        .copied()
+                })
+                .unwrap_or(0)
+        } else {
+            0
+        };
+        let view = self
+            .catalog
+            .view(vec![], &params)
+            .with_pack_scope(scope)
+            .with_control(
+                fhirsmith_next::clock::Instant::now() + std::time::Duration::from_secs(10),
+                Arc::new(false.into()),
+            );
+        engine::execute_release(self.release, &view, kind, op, &params)
+    }
+    pub fn direct_validate_code(
+        &self,
+        vs: Option<&str>,
+        system: &str,
+        code: &str,
+        display: Option<&str>,
+    ) -> Value {
+        self.direct_with_language(vs, system, code, display, None)
+    }
+    pub fn direct_with_language(
+        &self,
+        vs: Option<&str>,
+        system: &str,
+        code: &str,
+        display: Option<&str>,
+        language: Option<&str>,
+    ) -> Value {
+        self.reset();
+        let (sys, pin) = split(system);
+        // Only a listed set supplies its own historical evidence. Ordinary
+        // compose, implicit and bare-system requests still need lock defaults.
+        let view = self.catalog.view(vec![], &Value::Null);
+        let listed = vs.is_some_and(|url| {
+            let (u, v) = split(url);
+            view.listed_value_set(u, v).is_some()
+        });
+        let pin = pin.or_else(|| {
+            self.defaults
+                .get(sys)
+                .filter(|_| !listed)
+                .map(String::as_str)
+        });
+        let mut p = vec![json!({"name":"code","valueCode":code})];
+        if let Some(url) = vs {
+            let (u, v) = split(url);
+            p.push(json!({"name":"url","valueUri":u}));
+            if let Some(v) = v {
+                p.push(json!({"name":"valueSetVersion","valueString":v}))
+            }
+        }
+        p.push(json!({"name":if vs.is_some(){"system"}else{"url"},"valueUri":sys}));
+        if let Some(v) = pin {
+            p.push(json!({"name":if vs.is_some(){"systemVersion"}else{"version"},"valueString":v}))
+        }
+        if let Some(d) = display {
+            p.push(json!({"name":"display","valueString":d}))
+        }
+        if let Some(l) = language {
+            p.push(json!({"name":"displayLanguage","valueCode":l}))
+        }
+        let unknown = |reason: &str| {
+            self.gap(reason, system);
+            json!({"result":null,"coverage":"Uncovered","reason":reason,"witness":system,"system":sys,"code":code,"valueSet":vs})
+        };
+        if !listed && self.absent(sys, pin) {
+            return unknown("missing edition");
+        }
+        if !listed
+            && !view.can_decide_code_absence(sys, pin)
+            && view.lookup(sys, pin, code).ok().flatten().is_none()
+        {
+            return unknown("no complete provider");
+        }
+        let body = match self.run(
+            if vs.is_some() {
+                "ValueSet"
+            } else {
+                "CodeSystem"
+            },
+            "validate-code",
+            json!({"resourceType":"Parameters","parameter":p}),
+        ) {
+            Ok(v) => v,
+            Err(e) => return unknown(&e.message),
+        };
+        let Some(ok) = field(&body, "result").and_then(Value::as_bool) else {
+            return unknown("missing tx result");
+        };
+        if incomplete(&body) {
+            return unknown("incomplete terminology evidence");
+        }
+        let membership = field(&body, "listedMembership").and_then(Value::as_bool);
+        if listed && membership.is_none() {
+            return unknown("missing listed evidence");
+        }
+        let absent = membership == Some(false)
+            || membership.is_none()
+                && !ok
+                && display.is_none()
+                && view.can_decide_code_absence(sys, pin)
+                && view.lookup(sys, pin, code).is_ok_and(|f| f.is_none());
+        json!({"result":ok,"membership":membership,"domain":if vs.is_some(){"ValueSet"}else{"CodeSystem"},"coverage":if absent{"ProvenAbsent"}else{"Known"},"system":sys,"code":code,"version":field(&body,"version"),"display":field(&body,"display"),"inactive":field(&body,"inactive"),"message":field(&body,"message"),"parameters":body})
+    }
+}
+fn incomplete(v: &Value) -> bool {
+    match v {
+        Value::Array(a) => a.iter().any(incomplete),
+        Value::Object(o) => {
+            matches!(
+                o.get("code").and_then(Value::as_str),
+                Some(
+                    "not-supported"
+                        | "vs-invalid"
+                        | "not-found"
+                        | "unknown-system"
+                        | "vs-not-found"
+                        | "incomplete"
+                        | "exception"
+                        | "timeout"
+                )
+            ) || o.values().any(incomplete)
+        }
+        _ => false,
+    }
+}
+impl Server for TxServer {
+    fn address(&self) -> &str {
+        "urn:fhirsmith:offline"
+    }
+    fn has_kept(&self, _: &str, c: &str) -> bool {
+        self.kept.contains(c)
+    }
+    fn declaration(&self, system: &str) -> Option<Declaration> {
+        let (s, v) = split(system);
+        if self.absent(s, v) {
+            return None;
+        }
+        let view = self.catalog.view(vec![], &Value::Null);
+        let versions = view.presented_versions(s);
+        let complete = view.can_decide_code_absence(s, v);
+        if !complete && versions.is_empty() {
+            return None;
+        }
+        Some(Declaration {
+            versions,
+            content: Some(if complete { "complete" } else { "fragment" }.into()),
+        })
+    }
+    fn find(&self, kind: &str, c: &str) -> Result<Lookup, ServerError> {
+        let (u, v) = split(c);
+        if self.absent(u, v) {
+            self.gap("missing edition", c);
+            return Ok(None);
+        }
+        let view = self.catalog.view(vec![], &Value::Null);
+        let stub = if kind == "ValueSet" {
+            view.listed_value_set(u, v).and_then(|r| r.listed_header())
+        } else {
+            None
+        };
+        stub.or_else(|| view.resolve(kind, u, v))
+            .map(|r| Ok((self.address().into(), Some(Arc::new(node(&r)?)))))
+            .transpose()
+    }
+    fn ask(&self, r: &Request) -> Result<Reply, ServerError> {
+        let (kind, op) = operation(r.operation);
+        for s in r.systems {
+            let (u, v) = split(s);
+            if kind == "CodeSystem" && self.absent(u, v) {
+                self.gap("missing edition", s);
+                return Err(failed(format!("Missing edition {s}")));
+            }
+        }
+        let params =
+            serde_json::from_str(&r.parameters.to_string()).map_err(|e| failed(e.to_string()))?;
+        let witness = r.value_set.clone().unwrap_or_else(|| r.systems.join(","));
+        let answer = self.run(kind, op, params).map_err(|e| {
+            self.gap(&e.message, &witness);
+            ServerError::Failed {
+                status: Some(e.status),
+                outcome: node(&e.outcome()).ok(),
+                message: e.message,
+            }
+        })?;
+        if incomplete(&answer) {
+            self.gap("incomplete terminology evidence", &witness)
+        }
+        Ok(Reply {
+            address: self.address().into(),
+            body: node(&answer)?,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn server(paths: Vec<std::path::PathBuf>) -> TxServer {
+        TxServer {
+            catalog: Arc::new(Catalog::load(paths, vec![]).unwrap()),
+            release: Release::R4,
+            origins: Default::default(),
+            kept: Default::default(),
+            defaults: Default::default(),
+            missing: Default::default(),
+            static_gaps: vec![],
+            gaps: Default::default(),
+            providers: vec![],
+            lookups: Default::default(),
+        }
+    }
+    #[test]
+    fn missing_system_never_means_false() {
+        let server = server(vec![]);
+        let answer = server.direct_validate_code(None, "http://snomed.info/sct", "22298006", None);
+        assert_eq!(answer["coverage"], "Uncovered");
+        assert!(answer["result"].is_null());
+        assert_eq!(server.coverage()["complete"], false);
+    }
+    #[test]
+    fn real_edition() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../editions/sct-test-20250909.db");
+        let server = server(vec![path]);
+        let a = server.direct_validate_code(None, "http://snomed.info/sct", "138875005", None);
+        assert_eq!(a["result"], true, "{a}");
+    }
+    #[test]
+    fn native_loinc_controls() {
+        let system = "http://loinc.org";
+        let vs = "urn:test:class-2";
+        let value_set = json!({"resourceType":"ValueSet","url":vs,"version":"1","status":"active",
+            "compose":{"include":[{"system":system,"version":"2.83","filter":[{"property":"CLASSTYPE","op":"=","value":"2"}]}]}});
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../editions/loinc-2.83.db");
+        let mut tx = server(vec![]);
+        tx.catalog = Arc::new(Catalog::load(vec![path], vec![value_set]).unwrap());
+        tx.defaults.insert(system.into(), "2.83".into());
+        tx.static_gaps.push(json!({"reason":"static"}));
+        for (url, sys, code, result, coverage) in [
+            (None, system, "718-7", json!(true), "Known"),
+            (None, system, "85354-9", json!(true), "Known"),
+            (None, system, "999999999-9", json!(false), "ProvenAbsent"),
+            (
+                None,
+                "http://loinc.org|2.82",
+                "718-7",
+                Value::Null,
+                "Uncovered",
+            ),
+            (Some(vs), system, "718-7", json!(false), "Known"),
+            (Some(vs), system, "85354-9", json!(true), "Known"),
+        ] {
+            let a = tx.direct_validate_code(url, sys, code, None);
+            assert_eq!(a["result"], result, "{a}");
+            assert_eq!(a["coverage"], coverage, "{a}");
+            assert_eq!(tx.coverage()["complete"], coverage != "Uncovered");
+            assert_eq!(tx.coverage()["staticGaps"][0]["reason"], "static");
+        }
+    }
+    #[test]
+    fn procedural() {
+        let server = server(vec![]);
+        for (s, c) in [
+            ("http://unitsofmeasure.org", "mg"),
+            ("urn:ietf:bcp:47", "en-US"),
+            ("urn:ietf:bcp:13", "text/plain"),
+        ] {
+            let a = server.direct_validate_code(None, s, c, None);
+            assert_eq!(a["result"], true, "{a}");
+        }
+    }
+}

@@ -1,0 +1,5 @@
+[env]
+# Compiled into tikv-jemalloc-sys's default malloc_conf (avoids exporting `_rjem_malloc_conf`
+# via `#[unsafe(export_name)]`). Unused pages are offered back via MADV_FREE after 1 s from
+# jemalloc's background thread and kept lazily reclaimable without immediate MADV_DONTNEED.
+JEMALLOC_SYS_WITH_MALLOC_CONF = "background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:-1,oversize_threshold:0"

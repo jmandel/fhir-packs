@@ -1,0 +1,49 @@
+name: Deploy Static Web UI to packs.fhir.me
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "scripts/sync-r2.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-web:
+    name: Upload web/ to packs.fhir.me (Cloudflare R2)
+    runs-on: ubuntu-latest
+    environment: production-publish
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax check web assets
+        run: |
+          node --check web/app.mjs
+          node --check web/examples.mjs
+          node --check web/worker.mjs
+      - name: Install rclone
+        run: sudo apt-get update && sudo apt-get install -y rclone
+      - name: Upload static web app to R2
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET || 'fhir-packs' }}
+        run: |
+          mkdir -p "$HOME/.config/rclone"
+          cat > "$HOME/.config/rclone/rclone.conf" <<EOF
+          [cf-r2]
+          type = s3
+          provider = Cloudflare
+          access_key_id = ${R2_ACCESS_KEY_ID}
+          secret_access_key = ${R2_SECRET_ACCESS_KEY}
+          endpoint = ${R2_ENDPOINT}
+          acl = private
+          EOF
+          chmod 600 "$HOME/.config/rclone/rclone.conf"
+          PACKS_R2_REMOTE="cf-r2:${R2_BUCKET}" bash scripts/sync-r2.sh --web-dir web

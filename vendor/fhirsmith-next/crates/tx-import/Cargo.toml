@@ -1,0 +1,22 @@
+[package]
+name = "tx-import"
+version = "0.1.0"
+edition = "2024"
+description = "Pure-Rust terminology importers, tx-terminology/1 index builder, and FHIRsmith syndication sync"
+
+[dependencies]
+fhirsmith-next = { path = "../.." }
+chrono = "0.4"
+hashbrown = { version = "0.17", default-features = false }
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+roxmltree = "0.21"
+rusqlite = { version = "=0.44.0", features = ["hooks", "functions", "array", "modern_sqlite"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "time", "signal"] }
+url = "2"
+
+[dev-dependencies]
+tempfile = "3"

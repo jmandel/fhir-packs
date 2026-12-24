@@ -1,0 +1,338 @@
+{
+  "listen": "127.0.0.1:19730",
+  "fhirsmith_expansion_order": true,
+  "session_db": "../state/replay-sessions.sqlite",
+  "ucum_common_enumeration": {
+    "path": "../state/ucum-common-stu3.json",
+    "sha256": "8ae8e6aaa73dc9e86be058b8231a44a93c241c4fc345d6ab7f31a3a91803bdee"
+  },
+  "editions": [
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/cpt-2023-t1.db",
+      "sha256": "12bd6d61f965429d8eb5c2958f8c47a04435eae685eb31e351a782357fc3582f"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/loinc-2.83.db",
+      "sha256": "0d2be8816998849e3f4b386861f22b7fbc6d1733ee808f980c9cdc830eea8fcb"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/rxnorm-03022026.db",
+      "sha256": "4d17aa1211258332abfc64d818072ce2954bd1292b4fd63ea044e9939ea9180a"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-intl-20250201.db",
+      "sha256": "f932674fac055abe84c498c04c4f7d8e2f68b9aa2c4018df3bb6668176d98817"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-us-20250901.db",
+      "sha256": "c297905b26bbba19ee21fe7fd50eadecd11d5b104cd0b372a4b8d48b4bfdaec8"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/loinc-2.82.db",
+      "sha256": "2db006b0a10b6be36028df72b903580b87a9fcd801b51f02a7278c195e3b9c3e"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/loinc-2.81.db",
+      "sha256": "939c2c4409bd8a47d97959ac91e2298d7bcb50b733bba43c68a16e1a41ca09e3"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-us-20230301.db",
+      "sha256": "999ccd6a6384ef2957749d119f0382332ab5f4e904776ac24d5aea1859b21fdf"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-nl-20260930.db",
+      "sha256": "75f35eab2e19f57665bb8248754def45d7aefc0a9e432ceb454329652c695cf4"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-uk-20261021.db",
+      "sha256": "c7ad7f5093eff9297e54f9f2f3f723e628c5e769ad9ba4b683eada6a855f8367"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-test-20250909.db",
+      "sha256": "c951715aea822c4f8c614cb12d30887044732aba7ab69a7a55c9db01ddacbd43"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-us-20240301.db",
+      "sha256": "c750dc5ce5c9868c1bc294bd3e0dd2ca5bd650ac496fb3f21a72e834f9256e1e"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-loinc-20261021.db",
+      "sha256": "c7ea31cbc8feccad5d33bbdf8ceac3c864dafff2a641bc6378e61cbecac8f90d"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-nl-20240930.db",
+      "sha256": "6c6aacacb05dc38304b572c5933791b17763c4d4acc7e886c6493ba358575ace"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-be-20231115.db",
+      "sha256": "12f30417114c6ec21db62c93d10bbe7d1c110bac53e83fc252383b002cd92e9e"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-ch-20230607.db",
+      "sha256": "55d7c8ee581d3df8c9d174607aa4da7677af18c5b0f9e51d340ce7a916babfd4"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-ch-20260607.db",
+      "sha256": "5e18d684e4586e7891f91dc7faa384b1d68539f36beea4ac345d2492d19cc5d0"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-au-20230731.db",
+      "sha256": "29807b1c99359c8b0c20fcce29969dee3839de5bdb8752ef5570e71eb19cbb73"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-es-20250510.db",
+      "sha256": "ac8fa928a9b98116874b777e85ba48f0c42893debcc646c45700d481e460ab2f"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-se-20231130.db",
+      "sha256": "d187a5c302de3d4c69e29ce02c5ed60ab85ced2702559b31e367d9e1d3443f59"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-dk-20250930.db",
+      "sha256": "28fafdf2dd53c7a41fc91796ab55682f548bf069c99713feace57a01678a32bc"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-ips-20241216.db",
+      "sha256": "3426a5fe2fe8fe80c64d6815ea08ba2af29f289f688f77fe7a6e8cb2b144932a"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-intl-20240201.db",
+      "sha256": "88647370d150cf8296768c76051bef874ee4483bd2df01cfb699b892ac4d721f"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-intl-20240801.db",
+      "sha256": "66f9ea1adcdf6c1ec107181dc55824a5da8ab390f366b03417694d6540cce3be"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-intl-20260701.db",
+      "sha256": "9588d5e557c6ac13b195b14d9143d61fd737e67e61c1afa39881921c69fb3962"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-us-20250301.db",
+      "sha256": "c26ecdea1158cfd4f7492c0d4d378dbf948aaac03c7d76a9da7da545291868fd"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/sct-us-20260901.db",
+      "sha256": "630129e6d7481b60484d54b9d97b64ce7f58af6340e05cec44493048c5b44e0c"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/ndc-20261117-t1.db",
+      "sha256": "f83d51e9936722013605def727e582ec3860467e54b0cf1a79c1485b70fb994b",
+      "id": "x-ndc"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/icd11-mms-2026-01-t1.db",
+      "sha256": "46efeb2f8f1fade43ca19ce32cd02789a5b99fb763cdf3613e414353ff252d4a"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/icd11-icf-2026-01-t1.db",
+      "sha256": "4b0b3fa7e67da88e92cede5e6bb31669a0c8af6e8e9fb9bea6e4cbda8f082f23"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions-t1r2/icd11-foundation-2026-01-t1.db",
+      "sha256": "b01c5db8d73a95e78bb17c82c71c3fea65e1d1a5139cb7b83079a67e55d185d0"
+    }
+  ],
+  "resources": [
+    {
+      "path": "../../../.fhir/packages/us.nlm.vsac#0.24.0/package/CodeSystem-CDCREC.json",
+      "sha256": "b7a4df9fb17a85624ff3159a54e0e52500043223b92ac53e126ffc732018541a"
+    },
+    {
+      "path": "../state/CodeSystem-CDCREC-1.3.json",
+      "sha256": "042b3455d5c944722b063f60a0274295ecd7933f09bbaf80fbc88704da88320c"
+    },
+    {
+      "path": "../state/r5-vsac/vsac-2.16.840.1.113883.1.11.14914-20240606.json",
+      "sha256": "caa4a98de70b52cf3074247b24569956cb16694b90ea28c42d36d67bb33d51db"
+    },
+    {
+      "path": "../state/r5-vsac/vsac-2.16.840.1.113762.1.4.1021.103-20211113.json",
+      "sha256": "8c4632e9207ec9c61be0b68f25b36efc3ceb82402f45f348038726c0ed4d2bee"
+    },
+    {
+      "path": "../state/r5-vsac/vsac-2.16.840.1.113883.3.2074.1.1.3-20240606.json",
+      "sha256": "f1bcd5c3804e1d06ab54b3a281481ce78740138f4a8902d8e15e08daec2cea2e"
+    },
+    {
+      "path": "../../../.fhir/packages/hl7.fhir.r4.core#4.0.1",
+      "sha256": "ea0ec3e0ca1a473a2184c50f393ce19dcaff94800bd63046f7f7651be7333ee9"
+    },
+    {
+      "source": {
+        "path": "../../../.fhir/packages/hl7.terminology#7.5.0",
+        "sha256": "3c6b15d6fb56b320215388fcc9554c538abba4d17d7d65bfa214c131130e306e"
+      },
+      "space": "tho"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-icf-2001a.json",
+      "sha256": "8efb1bbe1802487bdb82a29954ebed33041b63225763c0d2396f6d1955ca78ff"
+    },
+    {
+      "path": "../../.agent-scratch/engine-pr-fixes/cut/tests/data/cs-icf-test.json",
+      "sha256": "e0e07070fb76b5a39867fbe1c6c7c3bb959383b78d74b4956707525287675181"
+    },
+    {
+      "path": "../../../.fhir/packages/hl7.fhir.r4.core#4.0.1/package/ValueSet-ucum-common.json",
+      "sha256": "7466f39f9484c8206c06b56c3695f7fab4b1d650b91ef8e6128bc4eed7021d53"
+    },
+    {
+      "path": "../../.agent-scratch/suppdisk/loinc-supplement-uz.json",
+      "sha256": "de75ea56621a06895ba8924c314002bb6f3826b9b5f5e960db140e7ed4db3da5"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-iso3166.json",
+      "sha256": "26c1d2e975dc7f7988b0ae4d35dbb9a941bc4460f6a82534e4f6a514e1c1bc80"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-iso3166-2.json",
+      "sha256": "959f20399c38a0b62ec65aee2305ea509de6132cd730258f1acd0c0b6acd1ae0"
+    },
+    {
+      "path": "../state/CodeSystem-m49.json",
+      "sha256": "bd7c8a26d42c5155e2c1cfd67edac3a388619d83b1ae4f81014295623557d5ce"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/test-packages/fhir.tx.support.tests-0.1.0/CodeSystem-glp-base-da.json",
+      "sha256": "c7a7b92ec4cbf6fbc471d7ab8bc946edcaa2a18999cfe57816002914e7f1209b"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-edqm.json",
+      "sha256": "ebb632ab91dec4588fcacc0bea6e1cd5d4fbd388ab17f2bf8b101673658ad7aa"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-atc.json",
+      "sha256": "a3afecbe9abd3ab7ef4fa362643be694eb55c9ec1a0958ece3fb81485b911991"
+    },
+    {
+      "path": "../state/CodeSystem-atc-2025.json",
+      "sha256": "c7db194416fca9dc04b34a8709a63cab9122c73b1afa466fe1434c831320f4d0"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-usps.json",
+      "sha256": "45f37b4cec3129b3371c68f54a638a23bc9caf7713254c7527962ca940a2943d"
+    },
+    {
+      "path": "../state/CodeSystem-iso3166-2018.json",
+      "sha256": "5ad85cefb5a51d2e8911781927a89a865b70807b1ff22ff9e4a41793841bebdf"
+    }
+  ],
+  "language_registry": {
+    "path": "../../.agent-scratch/engine-pr-fixes/cut/tx/data/lang.dat",
+    "sha256": "ac0d5888a141d2111ac543ef4e71a8f419279acc01394c1e77d1796598fecfc8"
+  },
+  "media_type_registry": {
+    "path": "../../.agent-scratch/chaos-data/src/media-types.xml",
+    "sha256": "c0f5f967c8e9e2a30d956bdcc97f57745e4a38619711c2861cd9cc25bcc8cf47"
+  },
+  "ucum_essence": {
+    "path": "../../.agent-scratch/engine-pr-fixes/cut/tx/data/ucum-essence.xml",
+    "sha256": "dfccea1b5dc284245ebae97edd1dc03c45864da4e87df55bc9851797b4fd0b61"
+  },
+  "supplement_index_dir": "../state/supplements",
+  "global_supplements": [
+    "https://terminology.dhp.uz/fhir/CodeSystem/loinc-supplement-uz|2.82"
+  ],
+  "default_code_system_versions": {
+    "urn:iso:std:iso:3166": "2018",
+    "http://snomed.info/sct": "http://snomed.info/sct/900000000000207008/version/20260701"
+  },
+  "r5_resources": [
+    {
+      "path": "../../../.fhir/packages/us.nlm.vsac#0.24.0/package/CodeSystem-CDCREC.json",
+      "sha256": "b7a4df9fb17a85624ff3159a54e0e52500043223b92ac53e126ffc732018541a"
+    },
+    {
+      "path": "../state/CodeSystem-CDCREC-1.3.json",
+      "sha256": "042b3455d5c944722b063f60a0274295ecd7933f09bbaf80fbc88704da88320c"
+    },
+    {
+      "path": "../../../.fhir/packages/hl7.fhir.r5.core#5.0.0",
+      "sha256": "489c7a7ceaea4afb4418a1be7039b756e6e5cb9fa2f18e1286a0e0303a5b9a12"
+    },
+    {
+      "source": {
+        "path": "../../../.fhir/packages/hl7.terminology.r5#7.5.0",
+        "sha256": "af7ad3b8040ae9e11449c01eee88260bc64ae8aaa6fa38378dadac929a6ac197"
+      },
+      "space": "tho"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-icf-2001a.json",
+      "sha256": "8efb1bbe1802487bdb82a29954ebed33041b63225763c0d2396f6d1955ca78ff"
+    },
+    {
+      "path": "../../.agent-scratch/engine-pr-fixes/cut/tests/data/cs-icf-test.json",
+      "sha256": "e0e07070fb76b5a39867fbe1c6c7c3bb959383b78d74b4956707525287675181"
+    },
+    {
+      "path": "../../../.fhir/packages/hl7.fhir.r5.core#5.0.0/package/ValueSet-ucum-common.json",
+      "sha256": "c2292ec2fe1bf65cf4086ebe63a68bb9b02946a87c9d95082fdc201e736074ad"
+    },
+    {
+      "path": "../../.agent-scratch/suppdisk/loinc-supplement-uz.json",
+      "sha256": "de75ea56621a06895ba8924c314002bb6f3826b9b5f5e960db140e7ed4db3da5"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-iso3166.json",
+      "sha256": "26c1d2e975dc7f7988b0ae4d35dbb9a941bc4460f6a82534e4f6a514e1c1bc80"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-iso3166-2.json",
+      "sha256": "959f20399c38a0b62ec65aee2305ea509de6132cd730258f1acd0c0b6acd1ae0"
+    },
+    {
+      "path": "../state/CodeSystem-m49.json",
+      "sha256": "bd7c8a26d42c5155e2c1cfd67edac3a388619d83b1ae4f81014295623557d5ce"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/test-packages/fhir.tx.support.tests-0.1.0/CodeSystem-glp-base-da.json",
+      "sha256": "c7a7b92ec4cbf6fbc471d7ab8bc946edcaa2a18999cfe57816002914e7f1209b"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-edqm.json",
+      "sha256": "ebb632ab91dec4588fcacc0bea6e1cd5d4fbd388ab17f2bf8b101673658ad7aa"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-atc.json",
+      "sha256": "a3afecbe9abd3ab7ef4fa362643be694eb55c9ec1a0958ece3fb81485b911991"
+    },
+    {
+      "path": "../state/CodeSystem-atc-2025.json",
+      "sha256": "c7db194416fca9dc04b34a8709a63cab9122c73b1afa466fe1434c831320f4d0"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-usps.json",
+      "sha256": "45f37b4cec3129b3371c68f54a638a23bc9caf7713254c7527962ca940a2943d"
+    },
+    {
+      "path": "../state/CodeSystem-iso3166-2018.json",
+      "sha256": "5ad85cefb5a51d2e8911781927a89a865b70807b1ff22ff9e4a41793841bebdf"
+    },
+    {
+      "path": "../state/dicom-2025.3.20250714/CodeSystem-DCM.json",
+      "sha256": "346bd22847432abc2a618697568f6cb08c282f3e0408945a705ea5531cc824b6"
+    },
+    {
+      "path": "../state/dicom-2025.3.20250714/ValueSet-dicom-cid-33-Modality.json",
+      "sha256": "3e898acfde1d92a96ae4273109974fb7260b8aca3a01bb98cfbcd530f510ab70"
+    },
+    {
+      "path": "../state/dicom-2025.3.20250714/ValueSet-dicom-cid-402-AuditActiveParticipantRoleIDCode.json",
+      "sha256": "c2d331a4ba3db836603bdeb1eeeb5fe36625d8cf91868f2ecd9c876bb8703818"
+    },
+    {
+      "path": "../state/r5-vsac/vsac-2.16.840.1.113883.1.11.14914-20240606.json",
+      "sha256": "caa4a98de70b52cf3074247b24569956cb16694b90ea28c42d36d67bb33d51db"
+    },
+    {
+      "path": "../state/r5-vsac/vsac-2.16.840.1.113762.1.4.1021.103-20211113.json",
+      "sha256": "8c4632e9207ec9c61be0b68f25b36efc3ceb82402f45f348038726c0ed4d2bee"
+    },
+    {
+      "path": "../state/r5-vsac/vsac-2.16.840.1.113883.3.2074.1.1.3-20240606.json",
+      "sha256": "f1bcd5c3804e1d06ab54b3a281481ce78740138f4a8902d8e15e08daec2cea2e"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+/target/
+**/target/
+/dist/
+/work/
+/merged/
+/staged/
+/prev/
+/.fhirpack/
+*.db
+*.sqlite
+*.wasm
+*.wasm.br
+*.b3tree
+*.fhirpack
+.DS_Store
+node_modules/

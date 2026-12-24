@@ -1,0 +1,8 @@
+[package]
+name = "ecl-compile"
+version = "0.1.0"
+edition = "2024"
+description = "SNOMED CT Expression Constraint Language (ECL 2.2) to FHIR ValueSet compose: a pure, stateless compiler"
+
+[dependencies]
+serde_json = "1"

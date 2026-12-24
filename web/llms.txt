@@ -1,0 +1,172 @@
+# packs.fhir.me
+
+> A static FHIR R4 playground and pack selector. The browser, Node SDK and CLI use a pinned ABI 2 WebAssembly validator over signed SQLite data.
+
+## Start here
+
+- [Try](https://packs.fhir.me/#try) for local validation, direct terminology queries and read counters
+- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=prod1) exports examples, guides and probes
+- [Learn](https://packs.fhir.me/#learn) for US Core 8.0.1, AU Core 2.0.0, CH Core 6.0.0, DE Basisprofil 1.5.4, IPS 2.0.0, SDC 3.0.0 and mCODE 4.0.0
+- [Build](https://packs.fhir.me/#build) for guide selections, dependencies, size estimates and offline downloads
+- [Manage](https://packs.fhir.me/#manage) for saved packs and temporary data
+- [Recipes](https://packs.fhir.me/#run) and [verification](https://packs.fhir.me/#verify)
+
+Use synthetic examples online. Validation runs in the tab. Requests can reveal IP addresses, file identities and access patterns. Use a disconnected environment for sensitive data.
+
+## Signed registry and immutable objects
+
+Base URL https://packs.fhir.me/
+
+- releases/v1/registry.json is the signed fhir-registry-head/1 envelope for stable.
+- releases/v1/trust.json supplies the trust store. Check it against independently pinned engine, composer and leaf signer keys. Do not derive trust anchors from the registry.
+- registry/{snapshotSha}.json and registry/{snapshotSha}.json.sig are the exact fhir-registry/1 bytes and binary signature.
+- descriptors/{descriptorSha}.json and descriptors/{descriptorSha}.json.sig identify signed immutable leaves.
+- merkle/{fileSha}.b3tree authenticates SQLite blocks from cas/sha256/{first two hex digits}/{fileSha}.
+- engine/{engineSha}/fhir-validator.wasm is the ABI 2 engine. Verify decoded SHA-256 before compiling.
+
+Production stable uses trust epoch 2026-12-24-prod1, starts at sequence 1 and accepts only ABI 2 engine SHA-256 478a8a9b79db9ae390315b7e1db0877c7e7c5e21b7cc914d44191c06e0fca0b8. Verify the stable head and use its snapshot digest for live discovery. Keep the production sequence watermark separate from development data.
+
+Production Ed25519 public keys
+- Registry / composer key ID 02e6b55454236cb248ea8a5d9fd5bd4b533e8aca02b702a46c40404a83177d22 with public key 18ad99ca8eea1c7fc3fe8e622abc05b87e56e91215fdf1712ef338483397e879
+- Leaf signer key ID 826af98d867878c8e3006c8f49db56be3edcd13c773ed0db1bc68ed3b61e2be3 with public key 363b297091f6f1b765c389a657db2c5985419ee4eb574d64ebd5bf5b6df4d074
+
+Require a nonempty set of approved, unrevoked key ID and public key pairs for each role. A rotation can overlap only when both pairs are explicitly pinned. Development signatures are not accepted. Save older offline setups again using production releases.
+
+Resolve pkgIds[version.idIdx] and packages[].latestIdx against the verified versions array. Read presets and edition keys from the snapshot. Root order determines precedence.
+
+## Dedicated browser worker
+
+Create new Worker('/worker.mjs?v=prod1', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error. A budgetConfirm requires explicit consent before retrying the same request with budgetConfirmed:true.
+
+1. Send {type:'init',id:1}. The ready reply contains registry, snapshotSha, engineSha, engineWireBytes, engineDecodedBytes and savedPacks. Pass engineSha and snapshotSha together to pin a replay. Local development serves the same static tree via baseUrl.
+2. Send {type:'compose',id:2,roots:['hl7.fhir.us.core#8.0.1','hl7.fhir.us.mcode#4.0.0'],release:'R4',editions:{mode:'explicit',use:['sct-us']},language:'en-US',clock:{mode:'fixed',epoch:1750000000},allowCI:false}. Alternatively provide preset:'au-core'. Use editions:{mode:'none',use:[]} for guide data only. Composition leaves any active validator in place.
+3. Send the same selection with type:'mount', optionally including snapshotSha and lockSha. Composition runs in WASM. The mounted reply includes the exact lockJson, lockSha, snapshotSha, exportEnvelope and generation. Export pack.lock using the original UTF-8 lockJson bytes. The lock is generated locally from verified inputs. No prebuilt lock service is used.
+4. Send {type:'validate',id:4,resource:JSON.stringify({resourceType:'Patient'}),profile:'',clock:1750000000}. Read outcome, coverage, composeMs, validationMs, downloadedBytes and fromCacheBytes. Block counts are separate from engine startup. Use validateCode for terminology, resolve for scoped profiles, and tamperTest for a one-byte negative control in an isolated instance.
+
+## Permalinks
+
+Share link defaults to configuration only. Include synthetic example is explicit opt-in. Never share PHI. Copy creates #share=<base64url(raw-DEFLATE(UTF-8 JSON))> with no padding. Accept no query-string equivalent. The JSON fields are v (1), engineSha, snapshotSha, composerRevision (1), release ("R4"), roots (ordered id#version strings), editions (array of objects containing system, version and descriptorSha), lang, clock ({"mode":"fixed","epoch":1750000000}), lockSha, profile (versioned canonical or null), syntax ("json" or "xml") and optional resource (the exact editor text). Omit resource for configuration only. Resolve latest first. Require exact published versions and verify every dependency against the signed snapshot.
+
+Bound input to 87,382 encoded characters, 65,536 compressed bytes, 262,144 inflated bytes and 64 mounted slots. Reject duplicate keys, unknown fields, relative version tags, malformed text and invalid digests. The local preview loads no release files. Run verifies the approved engine and signed snapshot, recomposes, and requires the pinned lock digest before activation. Configuration only leaves the editor empty. The digest covers the rules, not the resource or sender.
+
+The current engine can verify a signed historical snapshot by digest. Display the verified generation date as archival when it differs from the current release or the head is absent. Never retry a failed signature as archival. Re-run with current engine is an explicit migration and computes a new result. Never silently replace a requested engine or snapshot.
+
+Fragments stay out of HTTP requests. They can appear in browser history, clipboard and sync. Anyone with the link can read its contents.
+
+## Offline storage
+
+Use estimateOfflinePack with the same composition request. Display additional bytes, shared files and available storage. After explicit approval send saveOfflinePack with a new packId and the estimated lockSha. Watch saveProgress or send cancelSave for that packId. OPFS commits the saved index only after files verify. Saved objects include the engine, trust store, signed head and snapshot, descriptors and signatures, trees, CAS files and pack.export.json. The static UI is cached on explicit save.
+
+Send init and mount with savedPackId for disconnected use. The worker verifies and recomposes from saved files only. Use listStorage, previewDeletePack, deleteSavedPack and clearTempCache. The temporary cache is separate from saved packs. Extract a browser .fhirpack ZIP before using the CLI with its local registry directory. Supply the trusted runtime independently.
+
+## Node.js SDK and CLI
+
+Use the M1-compatible @fhir-me/packs release kit.
+
+```js
+import {openPack} from '@fhir-me/packs'
+const pack = await openPack({roots:['hl7.fhir.au.core#2.0.0'], editions:[], language:'en-US', clockEpoch:1750000000, source:'range'})
+try { console.log(await pack.validate({resourceType:'Patient'}, {profile:''})) }
+finally { await pack.close() }
+```
+
+```sh
+fhirpack plan au-core --editions none --json
+fhirpack validate au-core --range --editions none --input sample.json
+fhirpack compose hl7.fhir.us.core@8.0.1 hl7.fhir.us.mcode@4.0.0 --range --lang en-US --out composed
+fhirpack verify au-core --range --probe-blocks 0,1
+```
+
+## Hosting the M1 composer in any language
+
+The module has no WASI dependencies. Use a separate instance per concurrent operation. The following eight exports return 1 on success and 0 on failure. Copy the JSON result or error immediately. All byte inputs are pointer/length pairs. Pass identical trust bytes at every step.
+
+1. wasm_verify_registry_head(head, trust, options) checks expectedChannel stable, time and the engine pin. Persist sequence and head digest, reject rollback and forks, and enforce minimumHostRevision and trustEpoch.
+2. wasm_verify_registry_snapshot(snapshot, signature, snapshotSha, trust) authenticates the snapshot against that head.
+3. wasm_compose_begin(snapshot, snapshotSha, engineSha, request) returns a step.
+4. For needDescriptors fetch signed inputs with six concurrent lanes. Call wasm_compose_provide_descriptor(descSha, descriptor, signature, trust) for each item.
+5. Bind each tree with wasm_set_b3tree and install nonzero immutable read handles. Prefetch composeGraphSpans as half-open byte ranges. For needGraphs call wasm_compose_provide_graph_handle(fileSha, handle). Editions need trees but have no graph.
+6. At ready call wasm_compose_finish(). Keep the export envelope. Never persist or send the ephemeral mountToken.
+7. wasm_init_local_composed(mountToken, lockJson, language) consumes the exact lock string. Set the requested clock before validating.
+8. wasm_compose_abort() discards pending state. Rebind trees before retrying.
+
+### Required Host Imports (5 functions in module `"env"`)
+
+| Import | WASM Signature | Semantics |
+|---|---|---|
+| `env.read_at` | `(handle: i32, offset: i64, dst: i32, len: i32) -> i32` | Copy exactly `len` bytes from backing file `handle` starting at byte `offset` into linear memory `memory[dst..dst+len]`. Return `0` on success, nonzero on I/O error. Backing store may be a local `pread`/file descriptor, an extent inside a STORE `.fhirpack` ZIP, an in-memory buffer, or a block-cached HTTP `206` Range client for static packs. |
+| `env.now_ms` | `() -> i64` | Current Unix epoch time in milliseconds (wall clock for SQLite). |
+| `env.sleep_us` | `(us: i32) -> ()` | Sleep `us` microseconds (may be a no-op for read-only single-threaded hosts). |
+| `env.random_fill` | `(dst: i32, len: i32) -> i32` | Fill `memory[dst..dst+len]` with cryptographically random bytes. Return `0` on success. |
+| `env.tz_offset` | `(unix_seconds: i64) -> i32` | Local timezone offset in seconds east of UTC (`0` for UTC). |
+
+### Memory & Output Calling Convention
+
+1. Copy input bytes/UTF-8 strings into WASM via `ptr = wasm_alloc(len)`, write into `memory[ptr..ptr+len]`, invoke the export, then `wasm_dealloc(ptr, len)`. (Always re-read the `memory` buffer slice after any call that might grow memory.)
+2. Existing verification and validation calls including wasm_set_b3tree retain zero on success. Block verification and download calls also report completion.
+3. Immediately read the result/error UTF-8 JSON from `memory[wasm_last_result_ptr() .. +wasm_last_result_len()]` **before** calling another export (including `wasm_coverage` or `wasm_stats`, which overwrite `last_result`).
+
+### Supporting ABI 2 exports
+
+- **Lifecycle & memory:** `memory`, `wasm_abi_version() -> u32` (returns `2`), `wasm_alloc(len: i32) -> i32`, `wasm_dealloc(ptr: i32, len: i32)`, `wasm_last_result_ptr() -> i32`, `wasm_last_result_len() -> i32`, `wasm_memory_pages() -> i32`, `wasm_set_clock(unix_seconds: i64)`, `wasm_unmount()`.
+- **In-WASM cryptographic verification (`pack-trust` + BLAKE3):**
+  - `wasm_set_b3tree(handle: i32, sha_ptr, sha_len, file_bytes: i64, chunk_bytes: i32, root_ptr, root_len, b3tree_ptr, b3tree_len) -> i32` — binds a verified `.b3tree` to `handle`. Once bound, every `xRead` on `handle` fetches aligned blocks of the size specified in the descriptor via `env.read_at`, caches them in an 8 MiB in-WASM LRU, and verifies each block's BLAKE3 hash **before** SQLite sees any byte. Any 1-byte mismatch latches a fatal I/O fault.
+  - `wasm_verify_block(handle: i32, block_index: i64, ptr, len) -> i32`, `wasm_download_block(handle: i32, block_index: i64, ptr, len) -> i32`, `wasm_clear_blocks()`.
+- **Validation, terminology & diagnostics:**
+  - `wasm_validate(res_ptr, res_len, profile_ptr, profile_len) -> i32` — validates JSON or XML FHIR resource against comma/newline-separated profile canonicals (`""` uses declared profiles/resourceType); returns FHIR `OperationOutcome` JSON.
+  - `wasm_validate_code(vs_ptr, vs_len, sys_ptr, sys_len, code_ptr, code_len, disp_ptr, disp_len) -> i32` — direct `$validate-code`.
+  - `wasm_validate_code_ex(req_ptr, req_len) -> i32` — direct `$validate-code` taking JSON `{"vs":null|"url","system":"url","version":null|"ver","code":"c","display":null|"d","displayLanguage":null|"fr-CH"}`. Returns `{"coverage":"Known"|"ProvenAbsent"|"Uncovered","result":true|false|null,"display":...,"version":...,"reason":...,"witness":...}`.
+  - `wasm_resolve(req_ptr, req_len) -> i32` — takes JSON `[scope, kind, url, version|null]` and returns `[handle, rid]` or `null` (proves scoped multi-version resolution).
+  - `wasm_coverage() -> i32` — returns `{"complete":bool,"staticGaps":[...],"missingEditions":[...],"runtimeGaps":[...]}`.
+  - `wasm_stats() -> i32` — returns handle read/byte counters, stage timings, and memory pages.
+
+### Concrete Host Sketches
+
+**Python (`pip install wasmtime`):**
+```python
+import os, time, json, wasmtime
+
+store = wasmtime.Store()
+linker = wasmtime.Linker(store.engine)
+handles = {}  # int -> open binary file (or a Range cache wrapper)
+
+def read_at(caller, h, offset, dst, length):
+    buf = handles[h].pread(length, offset)  # or os.pread(fd, length, offset)
+    if len(buf) != length: return 1
+    mem = caller["memory"]
+    mem.write(store, buf, dst)
+    return 0
+
+linker.define_func("env", "read_at", wasmtime.FuncType([wasmtime.ValType.i32(), wasmtime.ValType.i64(), wasmtime.ValType.i32(), wasmtime.ValType.i32()], [wasmtime.ValType.i32()]), read_at, access_caller=True)
+linker.define_func("env", "now_ms", wasmtime.FuncType([], [wasmtime.ValType.i64()]), lambda: int(time.time() * 1000))
+linker.define_func("env", "sleep_us", wasmtime.FuncType([wasmtime.ValType.i32()], []), lambda us: None)
+linker.define_func("env", "tz_offset", wasmtime.FuncType([wasmtime.ValType.i64()], [wasmtime.ValType.i32()]), lambda s: 0)
+linker.define_func("env", "random_fill", wasmtime.FuncType([wasmtime.ValType.i32(), wasmtime.ValType.i32()], [wasmtime.ValType.i32()]), lambda c, dst, n: (c["memory"].write(store, os.urandom(n), dst), 0)[1], access_caller=True)
+
+mod = wasmtime.Module.from_file(store.engine, "fhir-validator.wasm")
+inst = linker.instantiate(store, mod)
+```
+
+**Go (`github.com/tetratelabs/wazero`):**
+```go
+r := wazero.NewRuntime(ctx)
+_, _ = r.NewHostModuleBuilder("env").
+    NewFunctionBuilder().WithFunc(func(ctx context.Context, m api.Module, h uint32, off int64, dst, n uint32) uint32 {
+        buf, ok := m.Memory().Read(dst, n)
+        if !ok { return 1 }
+        if _, err := handles[h].ReadAt(buf, off); err != nil { return 1 }
+        return 0
+    }).Export("read_at").
+    NewFunctionBuilder().WithFunc(func() int64 { return time.Now().UnixMilli() }).Export("now_ms").
+    NewFunctionBuilder().WithFunc(func(uint32) {}).Export("sleep_us").
+    NewFunctionBuilder().WithFunc(func(int64) int32 { return 0 }).Export("tz_offset").
+    NewFunctionBuilder().WithFunc(func(ctx context.Context, m api.Module, dst, n uint32) uint32 {
+        buf, ok := m.Memory().Read(dst, n); if !ok { return 1 }
+        _, err := rand.Read(buf); if err != nil { return 1 }; return 0
+    }).Export("random_fill").
+    Instantiate(ctx)
+```
+
+### Concurrency & Reuse Notes
+- One compiled `WebAssembly.Module` can be shared across threads/workers; create one `Instance` per concurrent thread/worker (each instance holds its own SQLite connections and 8 MiB verified block cache).
+- Backing `.sqlite` leaves and `tx-terminology/1` editions are strictly read-only and immutable, so any number of instances/processes can safely share the exact same local CAS files or HTTP Range block cache concurrently without locks.

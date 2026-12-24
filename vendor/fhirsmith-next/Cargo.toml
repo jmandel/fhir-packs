@@ -1,0 +1,59 @@
+[package]
+name = "fhirsmith-next"
+version = "0.1.0"
+edition = "2024"
+description = "Standalone FHIR R4 terminology server"
+
+[workspace]
+members = [".", "crates/ecl-compile", "crates/tx-import", "crates/tx-fuzz"]
+default-members = [".", "crates/ecl-compile", "crates/tx-import", "crates/tx-fuzz"]
+
+[dependencies]
+ecl-compile = { path = "crates/ecl-compile" }
+
+form_urlencoded = "1"
+
+language-tags = "0.3"
+icu_collator = "2"
+mime = "0.3"
+regex = "1"
+roxmltree = "0.21"
+# rarray needs SQLite's pointer-binding APIs, absent from the legacy bindings.
+bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+uuid = "1"
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "raw_value", "unbounded_depth"] }
+sha2 = "0.10"
+
+ucum = { package = "ucum-units", version = "=0.1.0" }
+url = "2"
+unicode-normalization = "0.1"
+rust-stemmers = "1.2"
+
+hashbrown = { version = "0.17", default-features = false }
+
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+rusqlite = {version = "=0.44.0", default-features = false, features = ["ffi-sqlite-wasm-rs", "cache", "modern_sqlite", "array", "hooks", "functions", "serialize", "fallible_uint"]}
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rusqlite = {version = "=0.44.0", default-features = false, features = ["bundled", "cache", "modern_sqlite", "array", "hooks", "functions", "serialize", "fallible_uint"]}
+axum = "0.8"
+chrono = "0.4"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio", "server"] }
+tower = { version = "0.5", features = ["util"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "time", "signal"] }
+uuid = { version = "1", features = ["v4"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+tikv-jemallocator = "0.7.0"
+tikv-jemalloc-ctl = "0.7.0"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1", features = ["fs", "process"] }
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,29 @@
+[package]
+name = "pack-trust"
+version = "0.1.0"
+edition = "2021"
+description = "Pure-Rust wasm32-compatible Ed25519 + SHA-256 + strict JSON + BLAKE3-tree verifier for composable FHIR validation packs"
+
+[features]
+default = ["cli"]
+cli = ["dep:clap", "dep:zip"]
+
+[lib]
+name = "pack_trust"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pack-verify"
+path = "src/bin/pack_verify.rs"
+required-features = ["cli"]
+
+[dependencies]
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+blake3 = { version = "1", default-features = false }
+ed25519-dalek = { version = "3", default-features = false, features = ["alloc", "fast", "zeroize"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+clap = { version = "4", features = ["derive"], optional = true }
+zip = { version = "2", default-features = false, optional = true }

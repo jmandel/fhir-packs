@@ -1,0 +1,5 @@
+{
+  "listen": "127.0.0.1:19730",
+  "session_db": "../state/sessions.sqlite",
+  "resources": []
+}

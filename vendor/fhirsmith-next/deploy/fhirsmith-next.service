@@ -1,0 +1,60 @@
+[Unit]
+Description=fhirsmith-next FHIR R3/R4/R5 Terminology Server
+Documentation=https://github.com/jmandel/fhirsmith-next
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=fhirsmith
+Group=fhirsmith
+
+# Writable state directory (/var/lib/fhirsmith) for session_db, closure.db,
+# package_store_dir, and supplement_index_dir; configuration (/etc/fhirsmith)
+# and terminology editions/packages (/usr/share/fhirsmith) stay read-only.
+StateDirectory=fhirsmith
+StateDirectoryMode=0750
+ConfigurationDirectory=fhirsmith
+ConfigurationDirectoryMode=0755
+WorkingDirectory=/var/lib/fhirsmith
+
+# Optional environment overrides (FHIRSMITH_TRACE, FHIRSMITH_ANSWER_REUSE,
+# FHIRSMITH_EXPANSION_ORDER, FHIRSMITH_PACKAGE_STORE_DIR, ECOSYSTEM_REGISTRY_URL).
+EnvironmentFile=-/etc/default/fhirsmith-next
+
+ExecStart=/usr/local/bin/fhirsmith-next --manifest /etc/fhirsmith/manifest.json
+ExecReload=/bin/kill -HUP $MAINPID
+
+Restart=on-failure
+RestartSec=5s
+KillSignal=SIGTERM
+TimeoutStopSec=45s
+LimitNOFILE=65536
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+LockPersonality=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+UMask=0027
+ReadOnlyPaths=/etc/fhirsmith /usr/share/fhirsmith
+ReadWritePaths=/var/lib/fhirsmith
+
+[Install]
+WantedBy=multi-user.target

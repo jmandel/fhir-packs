@@ -1,0 +1,747 @@
+{
+"ABSTRACT_CODE_NOT_ALLOWED": {
+"ar": "Project-Id-Version: FHIR\nReport-Msgid-Bugs-To: you@example.com\nPOT-Creation-Date: 2025-07-19 23:27+0000\nPO-Revision-Date: 2025-07-19 23:27+0000\nLanguage: ar\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n",
+"en": "Code ''{0}#{1}'' is abstract, and not allowed in this context",
+"tl": "Ang code na ''{0}#{1}'' ay abstract, at hindi pinapayagan sa kontekstong ito"
+},
+"CACHE_ID_CLOSED": {
+"en": "The cache ''{0}'' was closed {1} ago by the client, using $cache-control?mode=end (it had been open for {2}). It did not expire and it was not idle: something in the client released this cache while this request was still using it",
+"tl": "Isinara ng client ang cache na ''{0}'' {1} na ang nakalipas, gamit ang $cache-control?mode=end (bukas ito nang {2}). Hindi ito nag-expire at hindi ito idle: may bahagi ng client na nag-release ng cache na ito habang ginagamit pa ito ng request na ito"
+},
+"CACHE_ID_EXPIRED": {
+"en": "The cache ''{0}'' expired: it went {1} without being used, and this server closes caches that have been idle for more than {2} (this one was dropped {3} ago). Every request that uses a cache resets its idle clock, so a client that keeps using a cache will not see this",
+"tl": "Nag-expire ang cache na ''{0}'': hindi ito nagamit nang {1}, at isinasara ng server na ito ang mga cache na idle nang higit sa {2} (inalis ang cache na ito {3} na ang nakalipas). Nire-reset ng bawat request na gumagamit ng cache ang idle na orasan nito, kaya hindi ito makikita ng client na patuloy na gumagamit ng cache"
+},
+"CACHE_ID_UNKNOWN": {
+"en": "The cache ''{0}'' was never issued by this server, and this server has no record of it ever existing. Caches are created with $cache-control?mode=start, and a cache-id is only valid on the server instance and endpoint that issued it - either it was issued somewhere else, or this server has restarted since it was issued",
+"tl": "Hindi kailanman inilabas ng server na ito ang cache na ''{0}'', at walang tala ang server na ito na umiral ito kailanman. Ginagawa ang mga cache gamit ang $cache-control?mode=start, at valid lamang ang isang cache-id sa server instance at endpoint na naglabas nito - alinman sa inilabas ito sa ibang lugar, o nag-restart ang server na ito mula nang ilabas ito"
+},
+"CLOSURE_CONCEPT_AND_VERSION": {
+"en": "A $closure request can add concepts or resynchronise from a version, but not both at once",
+"tl": "Ang isang $closure request ay maaaring magdagdag ng mga concept o mag-resynchronise mula sa isang version, ngunit hindi ang dalawa nang sabay"
+},
+"CLOSURE_CONCEPT_INVALID": {
+"en": "Each concept added to a closure table must be a Coding with a system and a code",
+"tl": "Ang bawat concept na idinaragdag sa isang closure table ay dapat Coding na may system at code"
+},
+"CLOSURE_CONFIG_NOT_ALLOWED": {
+"en": "The parameter ''{0}'' configures a closure table, so it can only be supplied when the table is initialised (or reset)",
+"tl": "Kino-configure ng parameter na ''{0}'' ang isang closure table, kaya maaari lamang itong ibigay kapag ini-initialise (o nire-reset) ang table"
+},
+"CLOSURE_CONFIG_TOO_LARGE": {
+"en": "The configuration supplied for this closure table (mostly the tx-resource parameters) is larger than this server will keep, which is {0} bytes",
+"tl": "Ang configuration na ibinigay para sa closure table na ito (karamihan ay ang mga tx-resource parameter) ay mas malaki kaysa sa itatabi ng server na ito, na {0} byte"
+},
+"CLOSURE_DISPOSE_NOT_ALONE": {
+"en": "A $closure request that disposes of the closure table can only name the table: it cannot also add concepts, resynchronise, reset or configure it"
+},
+"CLOSURE_NAME_INVALID": {
+"en": "The closure table name ''{0}'' is not valid: it must not contain white space, and must be no more than 64 characters long",
+"tl": "Hindi valid ang pangalan ng closure table na ''{0}'': hindi ito dapat may white space, at hindi ito dapat lumampas sa 64 na character"
+},
+"CLOSURE_NAME_NOT_UUID": {
+"en": "The closure table name ''{0}'' is not valid: this server requires closure table names to be UUIDs",
+"tl": "Hindi valid ang pangalan ng closure table na ''{0}'': hinihingi ng server na ito na UUID ang mga pangalan ng closure table"
+},
+"CLOSURE_NAME_REQUIRED": {
+"en": "$closure requires a ''name'' parameter naming the closure table",
+"tl": "Kailangan ng $closure ang parameter na ''name'' na nagpapangalan sa closure table"
+},
+"CLOSURE_POST_ONLY": {
+"en": "$closure changes the closure table held on the server, so it must be invoked with POST",
+"tl": "Binabago ng $closure ang closure table na hawak ng server, kaya dapat itong tawagin gamit ang POST"
+},
+"CLOSURE_RESET_AND_VERSION": {
+"en": "A $closure request can reset the closure table or resynchronise from a version, but not both at once",
+"tl": "Ang isang $closure request ay maaaring mag-reset ng closure table o mag-resynchronise mula sa isang version, ngunit hindi ang dalawa nang sabay"
+},
+"CLOSURE_TABLE_BUSY": {
+"en": "The closure table ''{0}'' is busy with other requests. Try again shortly",
+"tl": "Abala ang closure table na ''{0}'' sa ibang mga request. Subukang muli maya-maya"
+},
+"CLOSURE_TABLE_EXISTS": {
+"en": "The closure table ''{0}'' already exists. To discard its content and start again, include the parameter reset = true",
+"tl": "Umiiral na ang closure table na ''{0}''. Upang itapon ang laman nito at magsimulang muli, isama ang parameter na reset = true"
+},
+"CLOSURE_TABLE_UNKNOWN": {
+"en": "The closure table ''{0}'' does not exist on this server. Initialise it first, with a $closure request that names it and has no concepts",
+"tl": "Hindi umiiral sa server na ito ang closure table na ''{0}''. I-initialise muna ito, gamit ang isang $closure request na nagpapangalan dito at walang mga concept"
+},
+"CLOSURE_TOO_MANY_CONCEPTS": {
+"en": "The closure table ''{0}'' can hold at most {1} concepts on this server",
+"tl": "Hanggang {1} na concept lamang ang maaaring laman ng closure table na ''{0}'' sa server na ito"
+},
+"CLOSURE_TOO_MANY_ENTRIES": {
+"en": "Adding these concepts would put more entries into the closure table ''{0}'' than this server allows, in one request or in total",
+"tl": "Kapag idinagdag ang mga concept na ito, lalampas ang bilang ng mga entry sa closure table na ''{0}'' sa pinapayagan ng server na ito, sa isang request o sa kabuuan"
+},
+"CLOSURE_TOO_MANY_REQUEST_CONCEPTS": {
+"en": "A single $closure request can add at most {0} concepts on this server",
+"tl": "Hanggang {0} na concept lamang ang maaaring idagdag ng isang $closure request sa server na ito"
+},
+"CLOSURE_TOO_MANY_TABLES": {
+"en": "This server holds at most {0} closure tables, and has no room for another",
+"tl": "Hanggang {0} na closure table lamang ang hawak ng server na ito, at wala nang puwang para sa isa pa"
+},
+"CLOSURE_VERSION_INVALID": {
+"en": "The version ''{0}'' is not valid for the closure table ''{1}'': it must be a whole number between 0 and the table''s current version, {2}",
+"tl": "Hindi valid ang version na ''{0}'' para sa closure table na ''{1}'': dapat itong buong numero mula 0 hanggang sa kasalukuyang version ng table, {2}"
+},
+"CODESYSTEM_CS_NO_SUPPLEMENT": {
+"ar": "نظام الترميز {0} هو نظام تكميلي، لذلك لا يمكن استخدامه كقيمة في Coding.system",
+"de": "CodeSystem {0} ist ein Supplement, kann also nicht als Wert in Coding.system verwendet werden",
+"en": "CodeSystem {0} is a supplement, so can''t be used as a value in Coding.system",
+"es": "CodeSystem {0} es un suplemento, asi que no puede usarse en Coding.system",
+"ja": "CodeSystem {0}はsupplementであるため、Coding.systemの値として使用できません",
+"nl": "CodeSystem {0} is een supplement, dus kan niet worden gebruikt als waarde in Coding.system",
+"pt": "CodeSystem {0} é um suplemento, pelo que não pode ser utilizado como um valor em Coding.system",
+"tl": "Ang CodeSystem {0} ay isang supplement, kaya hindi ito magagamit bilang value sa Coding.system"
+},
+"CODESYSTEM_CS_SUPP_SAME_URL": {
+"en": "The supplement ''{0}'' has the url of the code system it supplements, so it claims to be a version of that code system. A supplement needs a canonical url of its own"
+},
+"CODESYSTEM_IMPLICIT_RULES_UNKNOWN": {
+"en": "The code system {0} can''t be processed: it has implicit rules that aren''t understood ({1})"
+},
+"CODESYSTEM_MODIFIER_EXTENSION_UNKNOWN": {
+"en": "The code system {0} can''t be processed: {1} has a modifier extension that isn''t understood ({2})"
+},
+"CODESYSTEM_NOT_ENUMERABLE": {
+"en": "The code system ''{0}'' cannot be expanded because its codes cannot be iterated or enumerated in any meaningful sense",
+"tl": "Hindi ma-expand ang code system na ''{0}'' dahil hindi maiisa-isa o mabibilang ang mga code nito sa anumang makabuluhang paraan"
+},
+"CODESYSTEM_TOO_LARGE_TO_ITERATE": {
+"en": "The code system ''{0}'' is too large to iterate"
+},
+"CODESYSTEM_VERSION_NEEDED": {
+"en": "The code system ''{0}'' says that a version must be specified when it is referenced (versionNeeded = true), but this coding has no version",
+"tl": "Sinasabi ng code system na ''{0}'' na dapat tukuyin ang version kapag nire-reference ito (versionNeeded = true), ngunit walang version ang coding na ito"
+},
+"CODE_CASE_DIFFERENCE": {
+"ar": "يختلف الرمز \" {0}\" عن الرمز الصحيح \" {1}\" حسب حالة الأحرف. على الرغم من أن نظام الرمز \" {2}\" غير حساس لحالة الأحرف، إلا أنه يتم تشجيع المنفذين بشدة على استخدام الحالة الصحيحة على أي حال",
+"en": "The code ''{0}'' differs from the correct code ''{1}'' by case. Although the code system ''{2}'' is case insensitive, implementers are strongly encouraged to use the correct case anyway",
+"nl": "De code ''{0}'' verschilt van de correcte code ''{1}'' op hoofdletters. Hoewel het codesysteem ''{2}'' niet hoofdlettergevolig is, wordt implementers ter zeerste aanbevolen om de juiste schrijfwijze te gebruiken",
+"pt": "O código ''{0}'' difere do código correto ''{1}'' pelas maiúsculas e minúsculas. Embora o sistema de código ''{2}'' seja insensível às maiúsculas e minúsculas, os implementadores são fortemente encorajados a utilizar as maiúsculas e minúsculas corretas de qualquer forma",
+"tl": "Naiiba ang code na ''{0}'' sa tamang code na ''{1}'' sa laki ng titik (case). Bagama''t case insensitive ang code system na ''{2}'', mahigpit na hinihikayat ang mga implementer na gamitin pa rin ang tamang case"
+},
+"CODE_NOT_IN_NORMAL_FORM": {
+"en": "The code ''{0}'' is valid, but it is not the normal form for the code system ''{2}''; the normal form is ''{1}''",
+"tl": "Valid ang code na ''{0}'', ngunit hindi ito ang normal form para sa code system na ''{2}''; ang normal form ay ''{1}''"
+},
+"CONCEPTMAP_IMPLICIT_RULES_UNKNOWN": {
+"en": "The concept map {0} can''t be processed: it has implicit rules that aren''t understood ({1})"
+},
+"CONCEPTMAP_MODIFIER_EXTENSION_UNKNOWN": {
+"en": "The concept map {0} can''t be processed: {1} has a modifier extension that isn''t understood ({2})"
+},
+"CONCEPTMAP_TARGET_NO_RELATIONSHIP": {
+"en": "ConceptMap ''{0}'' target for code ''{1}'' has no relationship (R5 requires ConceptMap.group.element.target.relationship)"
+},
+"CONCEPT_DEPRECATED_IN_VALUESET": {
+"en": "The presence of the concept ''{1}'' in the system ''{0}'' in the value set {3} is marked with a status of {2} and its use should be reviewed",
+"tl": "Ang pagkakasama ng concept na ''{1}'' sa system na ''{0}'' sa value set na {3} ay may status na {2} at dapat suriin ang paggamit nito"
+},
+"Coding_has_no_system__cannot_validate": {
+"ar": "الترميز ليس له نظام. الترميز الذي ليس له نظام ليس له معنى محدد، ولا يمكن التحقق من صحته. يجب توفير نظام",
+"de": "Kodierung hat kein System - kann nicht validiert werden",
+"en": "Coding has no system. A code with no system has no defined meaning, and it cannot be validated. A system should be provided",
+"es": "El Coding no tiene sistema - no puede ser validado",
+"ja": "Codingにはsystemがない - 検証できません",
+"nl": "Coding heeft geen system. een code zonder system heeft geen gedefinieerde betekenis en kan niet worden gevalideerd. Er zou een system moeten zijn",
+"pt": "A codificação não tem sistema. Um código sem sistema não tem um significado definido e não pode ser validado. Deve ser fornecido um sistema",
+"tl": "Walang system ang Coding. Walang tiyak na kahulugan ang isang code na walang system, at hindi ito mava-validate. Dapat magbigay ng system"
+},
+"Coding_has_no_system_or_code__cannot_validate": {
+"en": "Coding has neither a system nor a code, so it cannot be validated. A system and a code should be provided",
+"tl": "Walang system at walang code ang Coding, kaya hindi ito mava-validate. Dapat magbigay ng system at code"
+},
+"DEPRECATED_CONCEPT_FOUND": {
+"en": "The concept ''{1}'' is deprecated and its use should be reviewed",
+"tl": "Deprecated ang concept na ''{1}'' at dapat suriin ang paggamit nito"
+},
+"DUPLICATE_JSON_PROPERTY_REJECTED": {
+"ar": "خاصية JSON ''{0}'' مكررة، لذلك لا يمكن قبول المحتوى",
+"de": "Die JSON-Eigenschaft ''{0}'' ist ein Duplikat, daher kann der Inhalt nicht akzeptiert werden",
+"en": "The JSON property ''{0}'' is a duplicate, so the content can''t be accepted",
+"ja": "JSONプロパティ ''{0}'' が重複しているため、内容を受け付けることができません",
+"nl": "De JSON property ''{0}'' is een duplicaat, dus de inhoud kan niet worden geaccepteerd",
+"pt": "A propriedade JSON ''{0}'' é um duplicado, portanto o conteúdo não pode ser aceito"
+},
+"Display_Name_Not_Fixed_use_Supplement_one": {
+"en": "The display name ''{4}'' is not a known display name for {1}#{2}. Known display is {3} (for the language(s) ''{5}''). Use a supplement to define displays for user assigned codes ",
+"tl": "Ang display name na ''{4}'' ay hindi kilalang display name para sa {1}#{2}. Ang kilalang display ay {3} (para sa (mga) wikang ''{5}''). Gumamit ng supplement upang tukuyin ang mga display para sa mga code na itinakda ng user"
+},
+"Display_Name_Not_Fixed_use_Supplement_other": {
+"en": "The display name ''{4}'' is not a known display name for {1}#{2}. Known displays are {3} (for the language(s) ''{5}''). Use a supplement to define displays for user assigned codes ",
+"tl": "Ang display name na ''{4}'' ay hindi kilalang display name para sa {1}#{2}. Ang mga kilalang display ay {3} (para sa (mga) wikang ''{5}''). Gumamit ng supplement upang tukuyin ang mga display para sa mga code na itinakda ng user"
+},
+"Display_Name_WS_for__should_be_one_of__instead_of_one": {
+"en": "Wrong whitespace in Display Name ''{4}'' for {1}#{2}. Valid display is {3} (for the language(s) ''{5}'')",
+"nl": "Verkeerde whitespace in weergavenaam ''{4}'' voor {1}#{2}. Geldige weergave is {3} (voor de taal/talen ''{5}'')",
+"tl": "Maling whitespace sa Display Name na ''{4}'' para sa {1}#{2}. Ang valid na display ay {3} (para sa (mga) wikang ''{5}'')"
+},
+"Display_Name_WS_for__should_be_one_of__instead_of_other": {
+"en": "Wrong whitespace in Display Name ''{4}'' for {1}#{2}. Valid display is one of {0} choices: {3} (for the language(s) ''{5}'')",
+"nl": "Verkeerde whitespace in weergavenaam ''{4}'' voor {1}#{2}. Geldige weergave is een van de volgende {0} opties: {3} (voor de taal/talen ''{5}'')",
+"tl": "Maling whitespace sa Display Name na ''{4}'' para sa {1}#{2}. Ang valid na display ay isa sa {0} na pagpipilian: {3} (para sa (mga) wikang ''{5}'')"
+},
+"Display_Name_for__should_be_one_of__instead_of_one": {
+"de": "Der Displayname für {1}#{2} sollte einer von ''{3}'' anstelle von ''{4}'' sein.",
+"en": "Wrong Display Name ''{4}'' for {1}#{2}. Valid display is {3} (for the language(s) ''{5}'')",
+"es": "El nombre de display para {1}#{2} debe ser ''{3}'', no ''{4}''",
+"ja": "{1}#{2} の誤ったdisplay ''{4}'' - {3} であるべきです (言語 ''{5}'' のため)",
+"nl": "Verkeerde weergavenaam ''{4}'' voor {1}#{2} - moet zijn ''{3}'' (voor taal/talen ''{5}'')",
+"tl": "Maling Display Name na ''{4}'' para sa {1}#{2}. Ang valid na display ay {3} (para sa (mga) wikang ''{5}'')"
+},
+"Display_Name_for__should_be_one_of__instead_of_other": {
+"de": "Der Displayname für {1}#{2} sollte einer von ''{3}'' anstelle von ''{4}'' sein.",
+"en": "Wrong Display Name ''{4}'' for {1}#{2}. Valid display is one of {0} choices: {3} (for the language(s) ''{5}'')",
+"es": "El nombre de display para {1}#{2} debe ser uno de estas opciones {0} de ''{3}'', no ''{4}''",
+"ja": "{1}#{2} の誤ったdisplay ''{4}'' - {0} の選択肢のうちの一つであるべきです: {3} (言語 ''{5}'' のため)",
+"nl": "Verkeerde weergavenaam ''{4}'' voor {1}#{2} - moet een zijn van {0} keuzes: ''{3}'' voor de taal/talen ''{5}''",
+"tl": "Maling Display Name na ''{4}'' para sa {1}#{2}. Ang valid na display ay isa sa {0} na pagpipilian: {3} (para sa (mga) wikang ''{5}'')"
+},
+"ECOSYSTEM_SERVER_UNAVAILABLE": {
+"en": "''{0}'' could not be looked for on the server in the terminology ecosystem that provides it: {1}"
+},
+"FILTER_CODE_NOT_IN_VALUE_SET": {
+"en": "Code ''{0}'' is not in the value set"
+},
+"FILTER_CODE_NOT_VALID": {
+"en": "Not a valid code: {0}"
+},
+"FILTER_NOT_UNDERSTOOD": {
+"ar": "المرشح \"{0} {1} {1} {2}\" من مجموعة القيمة {3} لم يُفهم في سياق {4}",
+"en": "The filter \"{0} {1} {2}\" is not understood or supported",
+"tl": "Hindi naiintindihan o hindi sinusuportahan ang filter na \"{0} {1} {2}\""
+},
+"ICD11_CLASSIFICATION_CODE_NONE": {
+"en": "The classificationCode extension says ''{0}'', but ''{1}'' has no classification code",
+"tl": "Sinasabi ng classificationCode extension na ''{0}'', ngunit walang classification code ang ''{1}''"
+},
+"ICD11_CLASSIFICATION_CODE_NOT_ID": {
+"en": "The classificationCode extension is only used when the code is an entity id, and ''{0}'' is not one (the entity id is ''{1}'')",
+"tl": "Ginagamit lamang ang classificationCode extension kapag entity id ang code, at hindi entity id ang ''{0}'' (ang entity id ay ''{1}'')"
+},
+"ICD11_CLASSIFICATION_CODE_SYSTEM": {
+"en": "The classificationCode extension is only defined for ICD-11 MMS and ICF codings, not {0}",
+"tl": "Ang classificationCode extension ay tinukoy lamang para sa mga coding ng ICD-11 MMS at ICF, hindi para sa {0}"
+},
+"ICD11_CLASSIFICATION_CODE_WRONG": {
+"en": "The classificationCode extension says ''{0}'', but the classification code of ''{1}'' is ''{2}''",
+"tl": "Sinasabi ng classificationCode extension na ''{0}'', ngunit ang classification code ng ''{1}'' ay ''{2}''"
+},
+"ICD11_PC_AXIS_NOT_MULTIPLE": {
+"en": "''{0}'' takes one value on its {1} axis, but has several: {2}",
+"tl": "Iisang value lamang ang tinatanggap ng ''{0}'' sa {1} axis nito, ngunit marami ang mayroon ito: {2}"
+},
+"ICD11_PC_NO_AXES": {
+"en": "''{0}'' cannot be postcoordinated onto ''{1}'': that concept declares no postcoordination axes",
+"tl": "Hindi maaaring i-postcoordinate ang ''{0}'' sa ''{1}'': walang idinedeklarang postcoordination axis ang concept na iyon"
+},
+"ICD11_PC_REQUIRED_AXIS_EMPTY": {
+"en": "''{0}'' has no value on its required {1} axis"
+},
+"ICD11_PC_VALUE_NOT_ON_AXIS": {
+"en": "''{0}'' is not a permitted value on any postcoordination axis of ''{1}''. That stem declares: {2}",
+"tl": "Ang ''{0}'' ay hindi pinapayagang value sa alinmang postcoordination axis ng ''{1}''. Idinedeklara ng stem na iyon ang: {2}"
+},
+"INACTIVE_CONCEPT_FOUND": {
+"en": "The concept ''{1}'' has a status of {0} and its use should be reviewed",
+"tl": "May status na {0} ang concept na ''{1}'' at dapat suriin ang paggamit nito"
+},
+"INACTIVE_CONCEPT_FOUND_ADD": {
+"en": "The concept ''{1}'' has a status of {0} and {2} and its use should be reviewed",
+"tl": "May status na {0} at {2} ang concept na ''{1}'' at dapat suriin ang paggamit nito"
+},
+"INACTIVE_DISPLAY_FOUND_one": {
+"en": "''{1}'' is no longer considered a correct display for code ''{2}'' (status = {4}). The correct display is ''{3}''",
+"tl": "Hindi na itinuturing na tamang display ang ''{1}'' para sa code na ''{2}'' (status = {4}). Ang tamang display ay ''{3}''"
+},
+"INACTIVE_DISPLAY_FOUND_other": {
+"en": "''{1}'' is no longer considered a correct display for code ''{2}'' (status = {4}). The correct display is one of {3}",
+"tl": "Hindi na itinuturing na tamang display ang ''{1}'' para sa code na ''{2}'' (status = {4}). Ang tamang display ay isa sa {3}"
+},
+"INVALID_DISPLAY_NAME": {
+"ar": "لغة العرض غير صالحة: '' {0}''",
+"en": "Invalid displayLanguage: ''{0}''",
+"nl": "Ongeldige displayLanguage: ''{0}''",
+"pt": "DisplayLanguage inválido: ''{0}''",
+"tl": "Invalid na displayLanguage: ''{0}''"
+},
+"INVALID_ECL": {
+"en": "Invalid ECL expression: ''{0}'': ({1})",
+"tl": "Invalid na ECL expression: ''{0}'': ({1})"
+},
+"INVALID_JSON": {
+"en": "Invalid JSON: {0}"
+},
+"INVALID_REGEX": {
+"en": "The regex ''{0}'' is not valid: {1}",
+"tl": "Hindi valid ang regex na ''{0}'': {1}"
+},
+"MSG_DEPRECATED": {
+"ar": "إشارة إلى {2} مهملة {2} {0}",
+"en": "Reference to deprecated {2} {0}",
+"nl": "Referentie naar verouderde {2} {0}",
+"pt": "Referência a {2} obsoleto {0}",
+"tl": "Reference sa deprecated na {2} {0}"
+},
+"MSG_DRAFT_SRC_STATUS": {
+"en": "Reference to draft {2} {0} from {3} {4} {1}",
+"tl": "Reference sa draft na {2} {0} mula sa {3} {4} {1}"
+},
+"MSG_EXPERIMENTAL": {
+"ar": "إشارة إلى {2} التجريبية {0}",
+"en": "Reference to experimental {2} {0}",
+"nl": "Referentie naar experimentele {2} {0}",
+"pt": "Referência ao experimental {2} {0}",
+"tl": "Reference sa experimental na {2} {0}"
+},
+"MSG_RETIRED": {
+"ar": "إشارة إلى المتقاعدين {2} {0}",
+"en": "Reference to retired {2} {0}",
+"nl": "Referentie naar retired {2} {0}",
+"pt": "Referência a reformados {2} {0}",
+"tl": "Reference sa retired na {2} {0}"
+},
+"MSG_WITHDRAWN": {
+"ar": "إشارة إلى المسحوب {2} {0}",
+"en": "Reference to withdrawn {2} {0}",
+"nl": "Referentie naar teruggetrokken {2} {0}",
+"pt": "Referência a retirado {2} {0}",
+"tl": "Reference sa withdrawn na {2} {0}"
+},
+"NO_KNOWN_DISPLAY_one": {
+"en": "Wrong Display Name ''{4}'' for {1}#{2}. There is no known display for this code (for the language(s) ''{5}''), only the designation {3}"
+},
+"NO_KNOWN_DISPLAY_other": {
+"en": "Wrong Display Name ''{4}'' for {1}#{2}. There is no known display for this code (for the language(s) ''{5}''), only {0} designations: {3}"
+},
+"NO_VALID_DISPLAY_AT_ALL": {
+"ar": "لا يمكن التحقق من صحة اسم العرض ''{0}'' لـ {1} #{2}: لا توجد شاشات عرض معروفة",
+"en": "Cannot validate display ''{0}'' for {1}#{2} in language {3}: No displays are known",
+"nl": "Kan weergavenaam niet valideren ''{0}'' voor {1}#{2}: geen bekende weergavenamen",
+"pt": "Não é possível validar o nome de ecrã ''{0}'' para {1}#{2}: Não são conhecidos ecrãs",
+"tl": "Hindi ma-validate ang display na ''{0}'' para sa {1}#{2} sa wikang {3}: Walang kilalang display"
+},
+"NO_VALID_DISPLAY_FOUND_NONE_FOR_LANG_ERR": {
+"ar": "اسم العرض الخاطئ ''{0}'' لـ {1} #{2}}. لم يتم العثور على أسماء عرض صحيحة للغة (اللغات) ' {3}''. العرض الافتراضي هو ''{4}'''",
+"en": "Wrong Display Name ''{0}'' for {1}#{2}. There are no valid display names found for language(s) ''{3}''. Default display is ''{4}''",
+"nl": "Verkeerde weergavenaam ''{0}'' voor {1}#{2}. Er zijn geen geldige weergavenamen gevonden voor taal/talen ''{3}''. Standaard weergavenaam is ''{4}''",
+"pt": "Nome de apresentação errado ''{0}'' para {1}#{2}. Não foram encontrados nomes de apresentação válidos para a(s) língua(s) ''{3}''. A apresentação predefinida é ''{4}''",
+"tl": "Maling Display Name na ''{0}'' para sa {1}#{2}. Walang nakitang valid na display name para sa (mga) wikang ''{3}''. Ang default na display ay ''{4}''"
+},
+"NO_VALID_DISPLAY_FOUND_NONE_FOR_LANG_OK": {
+"ar": "لم يتم العثور على أسماء عرض صالحة للرمز {1}#{2} للغة (اللغات) ''{3}''. العرض هو '' {4}'' عرض اللغة الافتراضي",
+"en": "There are no valid display names found for the code {1}#{2} for language(s) ''{3}''. The display is ''{0}'' which is a valid display for the default language",
+"nl": "Er zijn geen geldige weergavenamen gevonden voor de code {1}#{2} voor taal/talen ''{3}''. De weergavenaam ''{4}'' is de standaard weergavenaam",
+"pt": "Não foram encontrados nomes de apresentação válidos para o código {1}#{2} para a(s) língua(s) ''{3}''. O ecrã é ''{4}'', o ecrã da língua predefinida",
+"tl": "Walang nakitang valid na display name para sa code na {1}#{2} para sa (mga) wikang ''{3}''. Ang display ay ''{4}'', na isang valid na display para sa default na wika"
+},
+"None_of_the_provided_codes_are_in_the_value_set_one": {
+"de": "Der angegebene Code {2} befindet sich nicht im ValueSet ''{1}''",
+"en": "The provided code {2} is not in the value set ''{1}''",
+"ja": "提供されたcode {2} は、ValueSet ''{1}''にありません",
+"nl": "De opgegeven code {2} staat niet in de waardelijst ''{1}''"
+},
+"PARAMETERS_IMPLICIT_RULES_UNKNOWN": {
+"en": "The request can''t be processed: the Parameters resource has implicit rules that aren''t understood ({0})"
+},
+"PARAMETERS_MODIFIER_EXTENSION_UNKNOWN": {
+"en": "The request can''t be processed: the parameter {0} at {1} has a modifier extension that isn''t understood ({2})"
+},
+"ECL_TOO_COSTLY_TIME": {
+"en": "The ECL expression took too long to evaluate (>{0}sec): ''{1}''"
+},
+"REQUEST_TOO_COSTLY_TIME": {
+"en": "Request took too long to process (>{0}sec)"
+},
+"SNOMED_REFSET_NOT_CONCEPTS": {
+"en": "The members of reference set {0} aren''t concepts (a language reference set''s members are descriptions), so {1} can''t be evaluated for it"
+},
+"STATUS_CODE_WARNING_CODE": {
+"ar": "الرمز ''{1}'' صالح ولكنه {0}",
+"en": "The concept ''{1}'' is valid but is {0}",
+"ja": "The code ''{1}'' is valid but is {0}",
+"nl": "De code ''{1}'' is geldig maar is {0}",
+"pt": "O código ''{1}'' é válido mas é {0}",
+"tl": "Valid ang concept na ''{1}'' ngunit ito ay {0}"
+},
+"SUBSUMPTION_CS_HIERARCHY_MEANING": {
+"en": "The CodeSystem ''{0}'' has hierarchyMeaning = {1}, so its hierarchy does not describe subsumption, and subsumption cannot be tested"
+},
+"SUBSUMPTION_NO_SYSTEM": {
+"en": "No code system is provided for {0}, so subsumption cannot be tested",
+"tl": "Walang ibinigay na code system para sa {0}, kaya hindi masusubok ang subsumption"
+},
+"SUBSUMPTION_SYSTEM_MISMATCH": {
+"en": "Subsumption can only be tested between two codes in the same code system, but the code systems are ''{0}'' and ''{1}''",
+"tl": "Masusubok lamang ang subsumption sa pagitan ng dalawang code sa iisang code system, ngunit ang mga code system ay ''{0}'' at ''{1}''"
+},
+"SYSTEM_VERSION_MULTIPLE_DEFAULT": {
+"en": "Multiple default versions found for system {0}: ''{1}'', ''{2}''",
+"tl": "Maraming default na version ang nakita para sa system na {0}: ''{1}'', ''{2}''"
+},
+"SYSTEM_VERSION_MULTIPLE_OVERRIDE": {
+"en": "Multiple version overrides found for system {0}: ''{1}'', ''{2}''",
+"tl": "Maraming version override ang nakita para sa system na {0}: ''{1}'', ''{2}''"
+},
+"TEXT_SEARCH_NOT_SUPPORTED": {
+"en": "Text search is not supported for the code system ''{0}''"
+},
+"TRANSLATE_CONCEPTMAP_NO_GROUP": {
+"en": "The ConceptMap {0} has no group that maps from {1} to {2}"
+},
+"TRANSLATE_CONCEPTMAP_NO_MAPPING": {
+"en": "The ConceptMap {0} has no mapping for {1}"
+},
+"TRANSLATE_CONCEPTMAP_SOURCE_SCOPE": {
+"en": "The ConceptMap {0} doesn''t apply: {1} is not in its source scope {2}"
+},
+"TRANSLATE_CONCEPTMAP_TARGET_SCOPE": {
+"en": "The ConceptMap {0} maps {1} to {2}, which is not in the target scope {3}"
+},
+"TRANSLATE_CONCEPTMAP_UNKNOWN": {
+"en": "The ConceptMap {0} is not known, so it can''t translate {1}"
+},
+"TRANSLATION_WARNING_DENIED_one": {
+"en": "This CodeableConcept has the codes {1} and {2}, but the ConceptMap {3} says that {1} is not related to {2}"
+},
+"TRANSLATION_WARNING_DENIED_other": {
+"en": "This CodeableConcept has the codes {1} and {2}, but the ConceptMaps {3} say that {1} is not related to {2}"
+},
+"TRANSLATION_WARNING_NOMAP_one": {
+"en": "This CodeableConcept has the codes {1} and {2}, but the ConceptMap {3} says that {1} has no mapping to {4}"
+},
+"TRANSLATION_WARNING_NOMAP_other": {
+"en": "This CodeableConcept has the codes {1} and {2}, but the ConceptMaps {3} say that {1} has no mapping to {4}"
+},
+"TRANSLATION_WARNING_OTHER_one": {
+"en": "This CodeableConcept has the codes {1} and {2}, but the ConceptMap {3} maps {1} to {4}. Check that these codes belong together"
+},
+"TRANSLATION_WARNING_OTHER_other": {
+"en": "This CodeableConcept has the codes {1} and {2}, but the ConceptMaps {3} map {1} to {4}. Check that these codes belong together"
+},
+"TX_BATCH_VALIDATE_ENTRY_PARAMETERS_REQUIRED": {
+"en": "Each validation entry must carry a Parameters resource"
+},
+"TX_BATCH_VALIDATE_PARAMETERS_REQUIRED": {
+"en": "$batch-validate-code requires a Parameters resource body"
+},
+"TX_GENERAL_CC_ERROR_MESSAGE": {
+"ar": "لم يتم العثور على ترميز صالح لمجموعة القيم ''{0}''",
+"en": "No valid coding was found for the value set ''{0}''",
+"nl": "Er is geen geldige coding gevonden voor de waardelijst ''{0}''",
+"pt": "Não foi encontrada nenhuma codificação válida para o conjunto de valores ''{0}''",
+"tl": "Walang nakitang valid na coding para sa value set na ''{0}''"
+},
+"TX_PARAM_CACHE_ID_WITHDRAWN": {
+"en": "The parameter ''cache-id'' is no longer supported: start a cache with $cache-control (mode=start), and send the cache-id it returns in the HTTP header ''X-Cache-Id''"
+},
+"TX_PARAM_INVALID_VALUE": {
+"en": "The parameter ''{0}'' has the value {1} as a {2}, which isn''t valid: a {2} is a JSON {3}"
+},
+"TX_PARAM_MULTIPLE_VALUES": {
+"en": "Parameter ''{0}'' must have at most one value[x], resource, or part"
+},
+"TX_PARAM_NOT_SUPPORTED": {
+"en": "The parameter ''{0}'' is not supported by this system"
+},
+"TX_PARAM_PROFILE_RESOURCE": {
+"en": "The parameter ''profile'' is only supported as an inline Parameters resource, not a resource of type {0}"
+},
+"TX_PARAM_PROFILE_TYPE": {
+"en": "The parameter ''profile'' is only supported as an inline Parameters resource, not a value of type {0}"
+},
+"TX_PARAM_PROFILE_VALUE": {
+"en": "The parameter ''profile'' is only supported as an inline Parameters resource, not the value ''{0}''"
+},
+"TX_PARAM_VERSION_RULE_INVALID": {
+"en": "The value ''{1}'' of the parameter ''{0}'' isn''t valid: it must be the url of a {2}, then ''|'', then the version"
+},
+"TX_PARAM_WRONG_TYPE": {
+"en": "The parameter ''{0}'' has {1}, but its value must be {2}"
+},
+"TX_SEARCH_PARAMS_NOT_OBJECT": {
+"en": "Search parameters must be an object"
+},
+"TX_SEARCH_PARAM_NOT_PRIMITIVE": {
+"en": "Search parameter ''{0}'' must have a primitive value"
+},
+"TX_SPECIAL_CODE_SYSTEM_SENT": {
+"en": "This server supports the code system {0} itself, so it is not to be sent (as a tx-resource): leave it out, and the server uses its own. Only a user who is logged in, with the role ''{1}'', may send it. If you believe you really need to, consult the server''s administrator ({2})"
+},
+"Terminology_TX_System_Relative": {
+"ar": "يجب أن يكون Coding.system مرجعًا مطلقًا وليس مرجعًا محليًا",
+"de": "Coding.system muss eine absolute Referenz sein, nicht eine lokale Referenz",
+"en": "Coding.system must be an absolute reference, not a local reference",
+"es": "Coding.system debe ser una referencia absoluta, no una referencia local",
+"ja": "Coding.systemはローカル参照ではなく、絶対参照である必要があります",
+"nl": "Coding.system moet een absolute referentie zijn, geen lokale referentie",
+"pt": "Coding.system deve ser uma referência absoluta e não uma referência local",
+"tl": "Ang Coding.system ay dapat absolute reference, hindi local reference"
+},
+"Terminology_TX_System_ValueSet2": {
+"ar": "يشير الترميز إلى مجموعة قيم، وليس إلى نظام ترميز (''{0}'')",
+"de": "Die Codierung bezieht sich auf ein ValueSet, nicht auf ein Codesystem (''{0}'').",
+"en": "The Coding references a value set, not a code system (''{0}'')",
+"es": "El elemento Coding referencia un set de valores, no un sistema de codificación (''{0}'')",
+"ja": "CodingがCodeSystemではなく、ValueSetを参照しています（''{0}''）",
+"nl": "De Coding verwijst naar een waardelijst in plaats van een codesysteem (''{0}'')",
+"pt": "A codificação faz referência a um conjunto de valores e não a um sistema de códigos (''{0}'')",
+"tl": "Isang value set ang nire-reference ng Coding, hindi code system (''{0}'')"
+},
+"UNABLE_TO_HANDLE_SYSTEM_FILTER_WITH_NO_VALUE": {
+"ar": "نظام {0} مرشح النظام مع الخاصية = {1}، المرجع = {2} ليس له قيمة",
+"en": "The system {0} filter with property = {1}, op = {2} has no value",
+"nl": "Het systeem {0} filter met property = {1}, op = {2} heeft geen waarde",
+"pt": "O filtro do sistema {0} com propriedade = {1}, op = {2} não tem valor",
+"tl": "Walang value ang filter ng system na {0} na may property = {1}, op = {2}"
+},
+"UNABLE_TO_INFER_CODESYSTEM": {
+"ar": "تعذّر تحديد URI النظام للرمز ''{0}'' في مجموعة القيم ''{1}''",
+"de": "Die System-URI konnte für den Code {0} im ValueSet {1} nicht ermittelt werden",
+"en": "The System URI could not be determined for the code ''{0}'' in the ValueSet ''{1}''",
+"ja": "ValueSet {1}内のコード{0}のシステムURIを決定できませんでした",
+"nl": "De System URI kon niet worden bepaald voor de code ''{0}'' in de waardelijst ''{1}''",
+"pt": "Não foi possível determinar o URI do sistema para o código ''{0}'' no ValueSet ''{1}''",
+"tl": "Hindi matukoy ang System URI para sa code na ''{0}'' sa ValueSet na ''{1}''"
+},
+"UNABLE_TO_INFER_CODESYSTEM_UNKNOWN_SYSTEM": {
+"en": "The System URI could not be determined for the code ''{0}'' in the ValueSet ''{1}'': a definition for the CodeSystem ''{2}'' it includes could not be found",
+"tl": "Hindi matukoy ang System URI para sa code na ''{0}'' sa ValueSet na ''{1}'': hindi mahanap ang definition para sa CodeSystem na ''{2}'' na isinasama nito"
+},
+"UNII_CODE_NOT_FOUND": {
+"en": "UNII Code ''{0}'' not found"
+},
+"UNKNOWN_CODESYSTEM": {
+"ar": "تعذّر العثور على تعريف ل CodeSystem ''{0}''، لذلك لا يمكن التحقق من صحة الرمز",
+"de": "Das CodeSystem {0} ist unbekannt",
+"en": "A definition for CodeSystem ''{0}'' could not be found, so the code cannot be validated",
+"ja": "CodeSystem {0}は未知です",
+"nl": "De definitie voor CodeSystem ''{0}'' is niet gevonden, dus kan de code niet worden gevalideerd",
+"pt": "Não foi possível encontrar uma definição para o CodeSystem ''{0}'', pelo que o código não pode ser validado",
+"tl": "Hindi mahanap ang definition para sa CodeSystem na ''{0}'', kaya hindi mava-validate ang code"
+},
+"UNKNOWN_CODESYSTEM_CODING_NOT_CHECKED": {
+"en": "A definition for the code system ''{0}'' could not be found, so this coding was not checked. The CodeableConcept is still valid: another coding is in the value set",
+"tl": "Hindi mahanap ang definition para sa code system na ''{0}'', kaya hindi nasuri ang coding na ito. Valid pa rin ang CodeableConcept: nasa value set ang isa pang coding"
+},
+"UNKNOWN_CODESYSTEM_EXP": {
+"en": "A definition for CodeSystem ''{0}'' could not be found, so the value set cannot be expanded",
+"tl": "Hindi mahanap ang definition para sa CodeSystem na ''{0}'', kaya hindi ma-expand ang value set"
+},
+"UNKNOWN_CODESYSTEM_VERSION": {
+"ar": "تعذّر العثور على تعريف لنظام CodeSystem ''{0}'' الإصدار ''{1}''، لذلك لا يمكن التحقق من صحة الرمز. إصدارات صالحة: {2}",
+"de": "Das CodeSystem {0} Version {1} ist unbekannt. Gültige Versionen: {2}",
+"en": "A definition for CodeSystem ''{0}'' version ''{1}'' could not be found, so the code cannot be validated. Valid versions: {2}",
+"ja": "CodeSystem {0}のバージョン{1}は未知です。有効なバージョン: {2}",
+"nl": "De definitie voor CodeSystem {0} versie {1} is niet gevonden,  dus kan de code niet worden gevalideerd. Geldige versies: {2}",
+"pt": "Não foi possível encontrar uma definição para a versão ''{0}'' do CodeSystem ''{1}'', pelo que o código não pode ser validado. Versões válidas: {2}",
+"tl": "Hindi mahanap ang definition para sa CodeSystem na ''{0}'' version ''{1}'', kaya hindi mava-validate ang code. Mga valid na version: {2}"
+},
+"UNKNOWN_CODESYSTEM_VERSION_EXP": {
+"en": "A definition for CodeSystem ''{0}'' version ''{1}'' could not be found, so the value set cannot be expanded. Valid versions: {2}",
+"tl": "Hindi mahanap ang definition para sa CodeSystem na ''{0}'' version ''{1}'', kaya hindi ma-expand ang value set. Mga valid na version: {2}"
+},
+"UNKNOWN_CODESYSTEM_VERSION_EXP_NONE": {
+"en": "A definition for CodeSystem ''{0}'' version ''{1}'' could not be found, so the value set cannot be expanded. No versions of this code system are known",
+"tl": "Hindi mahanap ang definition para sa CodeSystem na ''{0}'' version ''{1}'', kaya hindi ma-expand ang value set. Walang kilalang version ng code system na ito"
+},
+"UNKNOWN_CODESYSTEM_VERSION_NONE": {
+"en": "A definition for CodeSystem ''{0}'' version ''{1}'' could not be found, so the code cannot be validated. No versions of this code system are known",
+"tl": "Hindi mahanap ang definition para sa CodeSystem na ''{0}'' version ''{1}'', kaya hindi mava-validate ang code. Walang kilalang version ng code system na ito"
+},
+"UNKNOWN_CODE_IN_FRAGMENT": {
+"ar": "كود غير معروف ''{0}'' في نظام الكود ''{1}'' نسخة ''{2}'' - لاحظ أن نظام التعليمات البرمجية مصنف كجزء، لذلك قد يكون الرمز صالحًا في جزء آخر",
+"en": "Unknown Code ''{0}'' in the CodeSystem ''{1}'' version ''{2}'' - note that the code system is labeled as a fragment, so the code may be valid in some other fragment",
+"es": "Código desconocido {0} en {1} - note que el sistema de codificación está etiquetado como fragmento, así que el código puede ser válido mas allá del fragmento",
+"ja": "system''{1}''で未知のコード''{0}'' - CodeSystemは断片としてラベル付けされているため、そのコードは他の断片では有効である可能性があります",
+"nl": "Onbekende code ‘’{0}’’ in codesysteem ‘’{1}’’ versie ‘’{2}’’ - merk op dat het codesysteem is gemarkeerd als fragment, waardoor de code mogelijk geldig is in een ander fragment",
+"pt": "Código desconhecido ''{0}'' no CodeSystem ''{1}'' versão ''{2}'' - note-se que o sistema de códigos é rotulado como um fragmento, pelo que o código pode ser válido noutro fragmento",
+"tl": "Hindi kilalang code na ''{0}'' sa CodeSystem na ''{1}'' version ''{2}'' - tandaan na may label na fragment ang code system, kaya maaaring valid ang code sa ibang fragment"
+},
+"UNKNOWN_CODE_IN_FRAGMENT_NO_VERSION": {
+"en": "Unknown Code ''{0}'' in the CodeSystem ''{1}'' - note that the code system is labeled as a fragment, so the code may be valid in some other fragment"
+},
+"UNSUPPORTED_ECL": {
+"en": "The ECL expression is not supported: ''{0}'': ({1})",
+"tl": "Hindi sinusuportahan ang ECL expression: ''{0}'': ({1})"
+},
+"Unable_to_resolve_system__value_set_has_multiple_matches": {
+"ar": "تعذر تحديد URI النظام للرمز ' {0}'' في مجموعة القيم ''{1}}'': توسيع مجموعة القيم له عدة تطابقات: {2}",
+"de": "System kann nicht aufgelöst werden - ValueSet-Expansion der Wertemenge hat mehrere Übereinstimmungen: {0}",
+"en": "The System URI could not be determined for the code ''{0}'' in the ValueSet ''{1}'': value set expansion has multiple matches: {2}",
+"es": "Incapaz de resolver el sistema - el conjunto de valores expandido tiene multiples coincidencias: {0}",
+"ja": "systemを解決できません - ValueSetのexpansionに複数の一致があります: {0}",
+"nl": "Kan system uri niet bepalen voor de code ''{0}'' in de ValueSet ''{1}'': waardelijst-expansie heeft meerde matches: {2}",
+"pt": "Não foi possível determinar o URI do sistema para o código ''{0}'' no ValueSet ''{1}'': a expansão do conjunto de valores tem várias correspondências: {2}",
+"tl": "Hindi matukoy ang System URI para sa code na ''{0}'' sa ValueSet na ''{1}'': maraming tugma ang value set expansion: {2}"
+},
+"Unable_to_resolve_value_Set_": {
+"ar": "تعذّر العثور على تعريف لمجموعة القيم ''{0}''",
+"de": "ValueSet {0} kann nicht gefunden werden",
+"en": "A definition for the value Set ''{0}'' could not be found",
+"es": "Incapaz de resolver el conjunto de valores {0}",
+"ja": "ValueSet{0}を解決できません",
+"nl": "De definitie voor de waardelijst ''{0}'' is niet gevonden",
+"pt": "Não foi possível encontrar uma definição para o conjunto de valores ''{0}''",
+"tl": "Hindi mahanap ang definition para sa value set na ''{0}''"
+},
+"Unknown_Code_in": {
+"ar": "رمز غير معروف ''{0}'' في نظام الترميز ''{1}''",
+"de": "Unbekannter Code {0} in {1}",
+"en": "Unknown code ''{0}'' in the CodeSystem ''{1}''",
+"es": "Código desconocido {0} en {1}",
+"ja": "system''{1}''で未知のコード''{0}''",
+"nl": "Onbekende code ''{0}'' in codesysteem ''{1}''",
+"pt": "Código desconhecido ''{0}'' no CodeSystem ''{1}''",
+"tl": "Hindi kilalang code na ''{0}'' sa CodeSystem na ''{1}''"
+},
+"Unknown_Code_in_Version": {
+"ar": "رمز غير معروف ''{0}'' في نظام الترميز ''{1}'' نسخة ''{2}''",
+"de": "Unbekannter Code {0} in {1} Version {2}",
+"en": "Unknown code ''{0}'' in the CodeSystem ''{1}'' version ''{2}''",
+"es": "Código desconocido {0} en {1} versión {2}",
+"ja": "system''{1}''で未知のコード''{0}''",
+"nl": "Onbekende code ''{0}'' in codesysteem ''{1}'' versie ''{2}''",
+"pt": "Código desconhecido ''{0}'' no CodeSystem ''{1}'' versão ''{2}''",
+"tl": "Hindi kilalang code na ''{0}'' sa CodeSystem na ''{1}'' version ''{2}''"
+},
+"Unknown_Code_in_Version_SCT": {
+"en": "Unknown code ''{0}'' in the CodeSystem ''{1}'' version ''{2}'' ({3})",
+"tl": "Hindi kilalang code na ''{0}'' sa CodeSystem na ''{1}'' version ''{2}'' ({3})"
+},
+"VALUESET_BAD_FILTER_VALUE_BOOLEAN": {
+"ar": "يجب أن تكون قيمة المرشح القائم على الخاصية \"{0}\" إما \"صواب\" أو \"خطأ\"، وليس \"{1}",
+"en": "The value for a filter based on property ''{0}'' must be either ''true'' or ''false'', not ''{1}''",
+"nl": "De waarde voor een filter gebaseerd op eigenschap ''{0}'' moet ''true'' of ''false'' zijn, niet ''{1}''",
+"pt": "O valor de um filtro baseado na propriedade ''{0}'' tem de ser ''true'' ou ''false'' e não ''{1}''"
+},
+"VALUESET_BAD_FILTER_VALUE_CODE": {
+"en": "The value for a filter based on property ''{0}'' must be a valid code, not ''{1}''"
+},
+"VALUESET_BAD_FILTER_VALUE_VALID_CODE": {
+"ar": "يجب أن تكون قيمة المرشح المبني على الخاصية ''{0}'' رمزًا صالحًا من النظام ''{2}''، و''{1}'' ليست ({3})",
+"en": "The value for a filter based on property ''{0}'' must be a valid code from the system ''{2}'', and ''{1}'' is not ({3})",
+"nl": "De waarde voor een filter gebaseerd op eigenschap ''{0}'' moet een geldige code van system ''{2}'' en ''{1}'' is niet ''{3}''",
+"pt": "O valor de um filtro baseado na propriedade ''{0}'' deve ser um código válido do sistema ''{2}'', e ''{1}'' não é ({3})"
+},
+"VALUESET_CIRCULAR_REFERENCE": {
+"ar": "وجدت تعميمًا يشير إلى {0} معالجة ValueSet مع المسار {1}",
+"en": "Found a circularity pointing to {0} processing ValueSet with pathway {1}",
+"ja": "ValuSetのpathway {1}を処理中に{0}への循環参照が見つかりました",
+"nl": "Recursieve verwijzing {0} gevonden bij verwerking van ValueSet met pathway {1}",
+"pt": "Encontrada uma circularidade que aponta para o processamento de {0} ValueSet com o percurso {1}",
+"tl": "May nakitang circularity na tumuturo sa {0} habang pinoproseso ang ValueSet na may pathway na {1}"
+},
+"VALUESET_EXPANSION_CODESYSTEM_LIMITED": {
+"en": "Only {1} codes from the code system ''{0}'' can be listed in an expansion (by agreement with its publisher), so this expansion doesn''t list all the codes asked for",
+"tl": "{1} na code lamang mula sa code system na ''{0}'' ang maaaring ilista sa isang expansion (ayon sa kasunduan sa publisher nito), kaya hindi inililista ng expansion na ito ang lahat ng hiniling na code"
+},
+"VALUESET_EXPANSION_FILTER_UNKNOWN_CODE": {
+"en": "The value set include filter ''{0} {1} {2}'' refers to a code that is not in the code system ''{3}'', so the filter matches no codes",
+"tl": "Ang include filter ng value set na ''{0} {1} {2}'' ay tumutukoy sa isang code na wala sa code system na ''{3}'', kaya walang code na tumutugma sa filter"
+},
+"VALUESET_EXPANSION_INCLUDE_UNKNOWN_CODE": {
+"en": "The value set includes the code ''{0}'', which is not in the code system ''{1}'', so it is not in the expansion",
+"tl": "Isinasama ng value set ang code na ''{0}'', na wala sa code system na ''{1}'', kaya wala ito sa expansion"
+},
+"VALUESET_EXPANSION_INCLUDE_UNKNOWN_CODE_ERROR": {
+"en": "The value set includes the code ''{0}'', which is not in the code system ''{1}'', so the value set can''t be expanded",
+"tl": "Isinasama ng value set ang code na ''{0}'', na wala sa code system na ''{1}'', kaya hindi ma-expand ang value set"
+},
+"VALUESET_IMPLICIT_RULES_UNKNOWN": {
+"en": "The value set {0} can''t be processed: it has implicit rules that aren''t understood ({1})"
+},
+"VALUESET_INVALID_FOR_VALIDATION": {
+"en": "The value set ''{0}'' is not valid: {1}",
+"tl": "Hindi valid ang value set na ''{0}'': {1}"
+},
+"VALUESET_MODIFIER_EXTENSION_UNKNOWN": {
+"en": "The value set {0} can''t be processed: {1} has a modifier extension that isn''t understood ({2})",
+"tl": "Hindi maproseso ang value set na {0}: may modifier extension ang {1} na hindi naiintindihan ({2})"
+},
+"VALUESET_NO_COMPOSE": {
+"en": "The value set {0} has no compose and no expansion, so it cannot be expanded",
+"tl": "Walang compose at walang expansion ang value set na {0}, kaya hindi ito ma-expand"
+},
+"VALUESET_STORED_EXPANSION_MISSING": {
+"en": "The value set {0} has a stored expansion with no {1} ''{2}'', which this request asks for, so the stored expansion can''t be used for it"
+},
+"VALUESET_STORED_EXPANSION_PARAMETER": {
+"en": "The value set {0} has a stored expansion made with {1} = ''{2}'', but this request has {1} = ''{3}'', so the stored expansion can''t be used for it"
+},
+"VALUESET_STORED_EXPANSION_PARTIAL": {
+"en": "The value set {0} has a stored expansion that is only part of its expansion ({1}), so the stored expansion can''t be used for this request"
+},
+"VALUESET_STORED_EXPANSION_VERSION": {
+"en": "The value set {0} has a stored expansion made with version {1} of {2}, but this request asks for version {3} ({4}), so the stored expansion can''t be used for it"
+},
+"VALUESET_SUPPLEMENT_MISSING_one": {
+"en": "Required supplement not found: {1}",
+"ja": "必要なsupplementが見つかりません: {1}",
+"nl": "Verplicht supplement niet gevonden: {1}",
+"tl": "Hindi nakita ang kinakailangang supplement: {1}"
+},
+"VALUESET_SUPPLEMENT_MISSING_other": {
+"en": "Required supplements not found: {1}",
+"ja": "必要なsupplementが見つかりません: {1}",
+"nl": "Verplichte supplementen niet gevonden: {1}",
+"tl": "Hindi nakita ang mga kinakailangang supplement: {1}"
+},
+"VALUESET_TOO_COSTLY": {
+"ar": "يحتوي توسيع مجموعة القيم ''{0}'' على رموز كثيرة جدًا لعرضها ({1})",
+"de": "Das ValueSet {0} hat zu viele Codes für die Anzeige ({1})",
+"en": "The value set ''{0}'' expansion has too many codes to produce ({1})",
+"ja": "ValueSet {0}には多すぎるコードがあり、表示できません({1})",
+"nl": "De expansie van waardelijst ''{0}'' heeft teveel codes om weer te geven ({1})",
+"pt": "A expansão do conjunto de valores ''{0}'' tem demasiados códigos para apresentar ({1})",
+"tl": "Masyadong maraming code ang expansion ng value set na ''{0}'' para mabuo ({1})"
+},
+"VALUESET_TOO_COSTLY_PAGE": {
+"en": "The value set ''{0}'' can''t be paged to offset {1} with count {2}: the server walks at most {3} codes to reach a page",
+"tl": "Hindi maaaring i-page ang value set na ''{0}'' sa offset {1} na may count {2}: hanggang {3} na code lamang ang dinadaanan ng server upang maabot ang isang page"
+},
+"VALUESET_VALUE_MISMATCH": {
+"en": "The code system ''{0}'' version ''{1}'' in the ValueSet include is different to the one in the value (''{2}'')",
+"tl": "Ang code system na ''{0}'' version ''{1}'' sa include ng ValueSet ay iba sa nasa value (''{2}'')"
+},
+"VALUESET_VALUE_MISMATCH_CHANGED": {
+"en": "The code system ''{0}'' version ''{1}'' resulting from the version ''{2}'' in the ValueSet include is different to the one in the value (''{3}'')",
+"tl": "Ang code system na ''{0}'' version ''{1}'' na nagmula sa version na ''{2}'' sa include ng ValueSet ay iba sa nasa value (''{3}'')"
+},
+"VALUESET_VALUE_MISMATCH_DEFAULT": {
+"en": "The code system ''{0}'' version ''{1}'' for the versionless include in the ValueSet include is different to the one in the value (''{3}'')",
+"tl": "Ang code system na ''{0}'' version ''{1}'' para sa versionless na include sa ValueSet ay iba sa nasa value (''{3}'')"
+},
+"VALUESET_VCL_INVALID": {
+"en": "The implicit VCL value set ''{0}'' is not valid VCL: {1}"
+},
+"VALUESET_VERSION_CHECK": {
+"en": "The version ''{1}'' is not allowed for system ''{0}'': required to be ''{2}'' by a version-check parameter",
+"tl": "Hindi pinapayagan ang version na ''{1}'' para sa system na ''{0}'': kailangang ''{2}'' ito ayon sa isang version-check parameter"
+},
+"VS_EXP_IMPORT_UNK": {
+"ar": "تعذر العثور على مجموعة القيم المضمنة ''{0}''",
+"en": "Unable to find included value set ''{0}''",
+"nl": "Kan geïncludeerde waardelijst ''{0}'' niet vinden",
+"pt": "Não foi possível encontrar o conjunto de valores incluído ''{0}''",
+"tl": "Hindi mahanap ang isinamang value set na ''{0}''"
+},
+"VS_EXP_IMPORT_UNK_PINNED": {
+"ar": "تعذّر العثور على مجموعة القيم المضمنة ''{0}'' الإصدار ''{1}''",
+"en": "Unable to find included value set ''{0}'' version ''{1}''",
+"nl": "Kan geïncludeerde waardelijst ''{0}'' versie ''{1}'' niet vinden",
+"pt": "Não foi possível encontrar o conjunto de valores incluídos ''{0}'' versão ''{1}''",
+"tl": "Hindi mahanap ang isinamang value set na ''{0}'' version ''{1}''"
+},
+"VS_EXP_PROPERTY_URI_MISMATCH": {
+"en": "The property ''{0}'' can''t be included in the expansion: it has the URI ''{1}'' in one source and ''{2}'' in another"
+},
+"Wrong_type_for_resource_expected": {
+"en": "Wrong type for resource. Expected {0} but found {1} ",
+"tl": "Maling type para sa resource. Inaasahan ang {0} ngunit ang nakita ay {1}"
+}
+}

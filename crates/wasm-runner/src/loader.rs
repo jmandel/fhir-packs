@@ -1,0 +1,296 @@
+//! Signed routes register the directory. Read a terminology row only on its
+//! first resolution. No SQL lock survives decompression or a second query.
+use crate::db::SharedDb;
+use fhir_validator::package::{Entry, LazyBacking, Package, PackageInfo};
+use fhirsmith_next::{Indexed, package_store::ValueSets};
+use rusqlite::types::Value;
+use serde_json::json;
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{HashMap, HashSet},
+    io::Read,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
+struct Store {
+    db: Arc<SharedDb>,
+    path: PathBuf,
+    vs: OnceLock<Result<Arc<ValueSets>, String>>,
+    failed: AtomicBool,
+}
+impl Store {
+    fn inflate(&self, rid: u32) -> Option<Vec<u8>> {
+        let (blob,sha,len):(Vec<u8>,Vec<u8>,usize)=self.db.lock().prepare_cached("SELECT raw_deflate,source_sha,plain_len FROM body JOIN entry USING(rid) WHERE rid=?").ok()?.query_row([rid],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).ok()?;
+        if len > 64 * 1024 * 1024 {
+            return None;
+        }
+        let mut out = Vec::with_capacity(len);
+        let mut decoder = flate2::read::DeflateDecoder::new(blob.as_slice());
+        decoder
+            .by_ref()
+            .take(len as u64 + 1)
+            .read_to_end(&mut out)
+            .ok()?;
+        if out.len() != len
+            || decoder.total_in() != blob.len() as u64
+            || Sha256::digest(&out)[..] != sha
+        {
+            return None;
+        }
+        self.db
+            .metrics
+            .lazy_resource_reads
+            .fetch_add(1, Ordering::Relaxed);
+        self.db
+            .metrics
+            .lazy_bytes_inflated
+            .fetch_add(len, Ordering::Relaxed);
+        Some(out)
+    }
+    fn hydrate(self: &Arc<Self>, rid: u32, key: &Entry) -> Option<Arc<Indexed>> {
+        let (c, v, len): (Option<i64>, Option<i64>, usize) = self
+            .db
+            .lock()
+            .prepare_cached("SELECT cs_idx,vs_row,plain_len FROM entry WHERE rid=?")
+            .ok()?
+            .query_row([rid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .ok()?;
+        let idx = match (c, v) {
+            (Some(id), None) => {
+                self.db
+                    .metrics
+                    .sql_cs_lookups
+                    .fetch_add(1, Ordering::Relaxed);
+                fhirsmith_next::package_store::leaf_systems(&self.path, &HashSet::from([id]))
+                    .ok()?
+                    .pop()?
+                    .1
+            }
+            (None, Some(id)) => {
+                self.db
+                    .metrics
+                    .sql_vs_lookups
+                    .fetch_add(1, Ordering::Relaxed);
+                let vs = self
+                    .vs
+                    .get_or_init(|| ValueSets::leaf(&self.path).map_err(|e| e.message))
+                    .as_ref()
+                    .ok()?;
+                let large = if len >= 65536 {
+                    HashMap::from([(id, rid)])
+                } else {
+                    HashMap::new()
+                };
+                let store = self.clone();
+                vs.read_leaf(&HashSet::from([id]), &large, move |_| {
+                    let bytes = store.inflate(rid).ok_or("invalid expansion body")?;
+                    let mut value: serde_json::Value =
+                        serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+                    let rows = value["expansion"]["contains"].take();
+                    if rows.is_array() {
+                        Ok(rows)
+                    } else {
+                        Err("missing stored expansion".into())
+                    }
+                })
+                .ok()?
+                .pop()?
+                .1
+            }
+            (None, None) => Indexed::new_lazy(serde_json::from_slice(&self.inflate(rid)?).ok()?),
+            _ => return None,
+        };
+        if idx.resource["resourceType"] != key.resource_type
+            || key.url.as_ref().is_some_and(|u| idx.resource["url"] != *u)
+            || key
+                .version
+                .as_ref()
+                .is_some_and(|v| idx.resource["version"] != *v)
+        {
+            return None;
+        }
+        Some(Arc::new(idx))
+    }
+}
+
+pub struct SqlitePackageBacking {
+    store: Arc<Store>,
+    files: HashMap<String, u32>,
+    large: HashMap<String, Arc<Indexed>>,
+}
+impl LazyBacking for SqlitePackageBacking {
+    fn read(&self, file: &str) -> Option<Vec<u8>> {
+        if let Some(index) = self.large.get(file)
+            && let Some(stub) = index.hydrated()?.listed_header()
+        {
+            return serde_json::to_vec(&stub).ok();
+        }
+        let result = self.store.inflate(*self.files.get(file)?);
+        if result.is_none() {
+            self.store.failed.store(true, Ordering::Relaxed)
+        }
+        result
+    }
+}
+
+pub struct Leaf {
+    pub info: PackageInfo,
+    store: Arc<Store>,
+    pub resources: Vec<(u32, Arc<Indexed>)>,
+    pub entries: HashMap<u32, Entry>,
+}
+impl Leaf {
+    pub fn failed(&self) -> bool {
+        self.store.failed.load(Ordering::Relaxed)
+    }
+    pub fn metrics(&self) -> &crate::db::DbMetrics {
+        &self.store.db.metrics
+    }
+    // The validator also indexes ids, derivation and business identifiers. These
+    // are not lock fields. Only resource validation needs that package index.
+    pub fn package(&self) -> Result<(Arc<Package>, HashMap<u32, usize>), String> {
+        let mut files = HashMap::new();
+        let mut sizes = HashMap::new();
+        let mut ord = HashMap::new();
+        let mut main = vec![];
+        let mut other = vec![];
+        let mut large = HashMap::new();
+        let ids: rusqlite::vtab::array::Array = std::rc::Rc::new(
+            self.entries
+                .keys()
+                .map(|&i| Value::Integer(i.into()))
+                .collect(),
+        );
+        let db = self.store.db.lock();
+        let mut stmt=db.prepare("SELECT rid,file,kind,id,url,version,supplements,content,derivation,identifiers,other,plain_len FROM entry WHERE rid IN (SELECT value FROM rarray(?)) ORDER BY rid").map_err(|e|e.to_string())?;
+        let rows = stmt
+            .query_map([ids], |r| {
+                Ok((
+                    r.get::<_, u32>(0)?,
+                    entry(r)?,
+                    r.get::<_, bool>(10)?,
+                    r.get::<_, usize>(11)?,
+                ))
+            })
+            .map_err(|e| e.to_string())?;
+        for row in rows {
+            let (rid, e, aux, len) = row.map_err(|e| e.to_string())?;
+            let key = &self.entries[&rid];
+            if key.resource_type != e.resource_type
+                || key.url != e.url
+                || key.version.is_some() && key.version != e.version
+            {
+                return Err("route/entry mismatch".into());
+            }
+            files.insert(e.file.clone(), rid);
+            sizes.insert(e.file.clone(), len);
+            if len >= 65536 && e.resource_type == "ValueSet" {
+                let idx = self
+                    .resources
+                    .iter()
+                    .find(|(i, _)| *i == rid)
+                    .ok_or("missing indexed set")?;
+                large.insert(e.file.clone(), idx.1.clone());
+            }
+            if aux {
+                other.push(e)
+            } else {
+                ord.insert(rid, main.len());
+                main.push(e)
+            }
+        }
+        if files.len() != self.entries.len() {
+            return Err("missing selected resource".into());
+        }
+        let backing = Arc::new(SqlitePackageBacking {
+            store: self.store.clone(),
+            files,
+            large,
+        });
+        Ok((
+            Arc::new(Package::from_lazy(
+                self.info.clone(),
+                main,
+                other,
+                sizes,
+                backing,
+            )),
+            ord,
+        ))
+    }
+}
+fn entry(r: &rusqlite::Row) -> rusqlite::Result<Entry> {
+    let mut e = Entry::default().with_identifiers(r.get(9)?);
+    e.file = r.get(1)?;
+    e.resource_type = r.get(2)?;
+    e.id = r.get(3)?;
+    e.url = r.get(4)?;
+    e.version = r.get(5)?;
+    e.supplements = r.get(6)?;
+    e.content = r.get(7)?;
+    e.derivation = r.get(8)?;
+    Ok(e)
+}
+pub fn load(
+    db: Arc<SharedDb>,
+    path: &Path,
+    identity: &[String; 2],
+    selected: &[u32],
+    mut entries: HashMap<u32, Entry>,
+    layers: &HashSet<u32>,
+) -> Result<Leaf, String> {
+    let conn = db.lock();
+    let (vid,pkg):(String,String)=conn.query_row("SELECT vid,package_json FROM manifest WHERE singleton=1 AND format='fhir-pkg-leaf/v1' AND complete=1 AND cs_rev=11 AND vs_rev=4 AND (SELECT user_version FROM pragma_user_version)=1 AND (SELECT CAST(value AS INTEGER) FROM meta WHERE key='importer')=11 AND (SELECT CAST(value AS INTEGER) FROM meta WHERE key='vs_importer')=4",[],|r|Ok((r.get(0)?,r.get(1)?))).map_err(|e|format!("manifest: {e}"))?;
+    let info = PackageInfo::read(pkg.as_bytes())?;
+    if info.vid() != identity.join("#") || vid != info.vid() {
+        return Err("package identity mismatch".into());
+    }
+    for rid in selected {
+        if !entries.contains_key(rid) || layers.contains(rid) {
+            // Unrouted resources and signed supplements need their exact metadata.
+            let e=conn.query_row("SELECT rid,file,kind,id,url,version,supplements,content,derivation,identifiers FROM entry WHERE rid=?",[rid],entry).map_err(|e|e.to_string())?;
+            entries.insert(*rid, e);
+        }
+    }
+    if entries.len() != selected.len() {
+        return Err("unselected route".into());
+    }
+    drop(conn);
+    let store = Arc::new(Store {
+        db,
+        path: path.into(),
+        vs: OnceLock::new(),
+        failed: false.into(),
+    });
+    let mut resources = vec![];
+    for &rid in selected {
+        let e = &entries[&rid];
+        if !matches!(
+            e.resource_type.as_str(),
+            "CodeSystem" | "ValueSet" | "ConceptMap" | "NamingSystem"
+        ) {
+            continue;
+        }
+        let meta = json!({"resourceType":e.resource_type,"url":e.url,"version":e.version,"id":e.id,"content":e.content,"supplements":e.supplements});
+        let data = store.clone();
+        let key = e.clone();
+        let idx = Indexed::deferred(meta, move || {
+            let loaded = data.hydrate(rid, &key);
+            if loaded.is_none() {
+                data.failed.store(true, Ordering::Relaxed)
+            }
+            loaded
+        });
+        resources.push((rid, Arc::new(idx)))
+    }
+    Ok(Leaf {
+        info,
+        store,
+        resources,
+        entries,
+    })
+}

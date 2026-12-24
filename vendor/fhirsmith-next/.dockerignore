@@ -1,0 +1,26 @@
+# Version control & editor artifacts
+.git
+.gitignore
+.github
+.DS_Store
+
+# Build artifacts & local state
+target
+/state
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+
+# Documentation, benchmarks, scripts & test fixtures not needed for release builds
+/*.md
+benchmarks
+docs
+examples
+scripts
+tools
+tests
+deploy
+config/*.local.json

@@ -1,0 +1,125 @@
+{
+  "listen": "127.0.0.1:19730",
+  "session_db": "../state/round-one-sessions.sqlite",
+  "ucum_common_enumeration": {
+    "path": "../state/ucum-common-stu3.json",
+    "sha256": "8ae8e6aaa73dc9e86be058b8231a44a93c241c4fc345d6ab7f31a3a91803bdee"
+  },
+  "editions": [
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions/loinc-2.83-ko.db",
+      "sha256": "c8bf63e9ff7d86056494a319a77d78f005e89c136754a332b37848232e6f27b3",
+      "words_sha256": "dc1c35a346c30f48422ded07897aae5cc9ef5c99a99eded34e7ccb8747307146",
+      "ordinals_sha256": "48916f1b51d6a18e5bbad06ca9c52c2ae3d97b2df10f6385812f9aa8b645344f"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions/rxnorm-03022026-disp.db",
+      "sha256": "0c6eaa2f4a8d22fe25d47f9580e7fc62fe7355cf904aa3b2a741421f047a4765",
+      "words_sha256": "25e06e2a3fec5c3e885cf7eab9acceed118d14d5ea6d1749d67de16c1a9c5364"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions/sct-intl-20250201-lo.db",
+      "sha256": "1e33c12c5f35f767454f844ae1bf3141c2f6b4f56c300de8660c518b47ab34df",
+      "words_sha256": "b8b840ea126a0d50d79ac074356020f83386918cf05a4b77c7245b95e254844e",
+      "ordinals_sha256": "d656339bcde3cdd3c2994a32e1118cdf871a86036f25880405e84c77768b8cd3"
+    },
+    {
+      "path": "../../.agent-scratch/fhirsmith-next/editions/sct-us-20250901-lo.db",
+      "sha256": "1b73d00b13bb7188eef4c935198291bc326ce623c6b1380689f9bb9db865866a",
+      "words_sha256": "94fa42c2f931b776b61136271eacb51edfefcdb73c82aa72f54f11bd8375748e",
+      "ordinals_sha256": "4ebe2876d72e83e271a6bcd48a3be5d5f48d312de6d2fbba6d1693f15675f10f"
+    }
+  ],
+  "resources": [
+    {
+      "path": "../../../.fhir/packages/hl7.fhir.r4.core#4.0.1",
+      "sha256": "ea0ec3e0ca1a473a2184c50f393ce19dcaff94800bd63046f7f7651be7333ee9"
+    },
+    {
+      "path": "../../../.fhir/packages/hl7.terminology.r4#7.5.0",
+      "sha256": "fe2fb3816993e7e995f184ed2d87dc9d7755d30fe6e9a925d5fdf5bc866b382d"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-icf-2001a.json",
+      "sha256": "8efb1bbe1802487bdb82a29954ebed33041b63225763c0d2396f6d1955ca78ff"
+    },
+    {
+      "path": "../../.agent-scratch/engine-pr-fixes/cut/tests/data/cs-icf-test.json",
+      "sha256": "e0e07070fb76b5a39867fbe1c6c7c3bb959383b78d74b4956707525287675181"
+    },
+    {
+      "path": "../../../.fhir/packages/hl7.fhir.r4.core#4.0.1/package/ValueSet-ucum-common.json",
+      "sha256": "7466f39f9484c8206c06b56c3695f7fab4b1d650b91ef8e6128bc4eed7021d53"
+    },
+    {
+      "path": "../../.agent-scratch/suppdisk/loinc-supplement-uz.json",
+      "sha256": "de75ea56621a06895ba8924c314002bb6f3826b9b5f5e960db140e7ed4db3da5"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-iso3166.json",
+      "sha256": "26c1d2e975dc7f7988b0ae4d35dbb9a941bc4460f6a82534e4f6a514e1c1bc80"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-iso3166-2.json",
+      "sha256": "959f20399c38a0b62ec65aee2305ea509de6132cd730258f1acd0c0b6acd1ae0"
+    },
+    {
+      "path": "../state/CodeSystem-m49.json",
+      "sha256": "bd7c8a26d42c5155e2c1cfd67edac3a388619d83b1ae4f81014295623557d5ce"
+    }
+  ],
+  "language_registry": {
+    "path": "../../.agent-scratch/engine-pr-fixes/cut/tx/data/lang.dat",
+    "sha256": "ac0d5888a141d2111ac543ef4e71a8f419279acc01394c1e77d1796598fecfc8"
+  },
+  "media_type_registry": {
+    "path": "../../.agent-scratch/chaos-data/src/media-types.xml",
+    "sha256": "c0f5f967c8e9e2a30d956bdcc97f57745e4a38619711c2861cd9cc25bcc8cf47"
+  },
+  "ucum_essence": {
+    "path": "../../.agent-scratch/engine-pr-fixes/cut/tx/data/ucum-essence.xml",
+    "sha256": "dfccea1b5dc284245ebae97edd1dc03c45864da4e87df55bc9851797b4fd0b61"
+  },
+  "supplement_index_dir": "../state/supplements",
+  "global_supplements": [
+    "https://terminology.dhp.uz/fhir/CodeSystem/loinc-supplement-uz|2.82"
+  ],
+  "r5_resources": [
+    {
+      "path": "../../../.fhir/packages/hl7.fhir.r5.core#5.0.0",
+      "sha256": "489c7a7ceaea4afb4418a1be7039b756e6e5cb9fa2f18e1286a0e0303a5b9a12"
+    },
+    {
+      "path": "../../../.fhir/packages/hl7.terminology.r5#7.5.0",
+      "sha256": "af7ad3b8040ae9e11449c01eee88260bc64ae8aaa6fa38378dadac929a6ac197"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-icf-2001a.json",
+      "sha256": "8efb1bbe1802487bdb82a29954ebed33041b63225763c0d2396f6d1955ca78ff"
+    },
+    {
+      "path": "../../.agent-scratch/engine-pr-fixes/cut/tests/data/cs-icf-test.json",
+      "sha256": "e0e07070fb76b5a39867fbe1c6c7c3bb959383b78d74b4956707525287675181"
+    },
+    {
+      "path": "../../../.fhir/packages/hl7.fhir.r5.core#5.0.0/package/ValueSet-ucum-common.json",
+      "sha256": "c2292ec2fe1bf65cf4086ebe63a68bb9b02946a87c9d95082fdc201e736074ad"
+    },
+    {
+      "path": "../../.agent-scratch/suppdisk/loinc-supplement-uz.json",
+      "sha256": "de75ea56621a06895ba8924c314002bb6f3826b9b5f5e960db140e7ed4db3da5"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-iso3166.json",
+      "sha256": "26c1d2e975dc7f7988b0ae4d35dbb9a941bc4460f6a82534e4f6a514e1c1bc80"
+    },
+    {
+      "path": "../../.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-iso3166-2.json",
+      "sha256": "959f20399c38a0b62ec65aee2305ea509de6132cd730258f1acd0c0b6acd1ae0"
+    },
+    {
+      "path": "../state/CodeSystem-m49.json",
+      "sha256": "bd7c8a26d42c5155e2c1cfd67edac3a388619d83b1ae4f81014295623557d5ce"
+    }
+  ]
+}

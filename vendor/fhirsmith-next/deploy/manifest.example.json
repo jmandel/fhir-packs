@@ -1,0 +1,156 @@
+{
+  "listen": "127.0.0.1:19730",
+  "public_base_url": "https://tx.example.org/r4",
+  "administrator_email": "terminology-ops@example.org",
+  "special_code_systems": [],
+
+  "session_db": "/var/lib/fhirsmith/sessions.sqlite",
+  "session_idle_seconds": 1800,
+  "session_max_bytes": 67108864,
+  "session_max_count": 2000,
+  "session_max_total_bytes": 1073741824,
+
+  "workers": 5,
+  "queue": 4096,
+  "timeout_seconds": 30,
+  "max_request_bytes": 33554432,
+  "body_timeout_seconds": 10,
+  "body_min_bytes_per_second": 65536,
+  "connection_idle_seconds": 60,
+  "max_connections": 2048,
+  "max_body_memory_bytes": 268435456,
+  "max_batch_entries": 1000,
+  "max_too_costly_threshold": 100000,
+  "max_costly_per_client": 8,
+  "trust_proxy_headers": true,
+
+  "package_store_dir": "/var/lib/fhirsmith/package-store",
+  "package_store_min_concepts": 500,
+  "supplement_index_dir": "/var/lib/fhirsmith/supplement-indexes",
+  "upload_cache_bytes": 268435456,
+  "answer_reuse": {
+    "listed_ordinals": true,
+    "filter_sets": true,
+    "upload_index": true
+  },
+
+  "trace": "off",
+  "fhirsmith_expansion_order": false,
+  "errors_for_invalid_codes": false,
+
+  "editions": [
+    {
+      "path": "/usr/share/fhirsmith/editions/loinc-2.83.db",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "path": "/usr/share/fhirsmith/editions/sct-intl-20250201.db",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "id": "x-SCT-900000000000207008-20250201",
+      "name": "SNOMED CT International Edition",
+      "lookup_name": "SNOMED CT"
+    },
+    {
+      "path": "/usr/share/fhirsmith/editions/rxnorm-03022026.db",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+
+  "r3_resources": [
+    {
+      "path": "/usr/share/fhirsmith/packages/hl7.fhir.r3.core#3.0.2",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+
+  "resources": [
+    {
+      "path": "/usr/share/fhirsmith/packages/hl7.fhir.r4.core#4.0.1",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "source": {
+        "path": "/usr/share/fhirsmith/packages/hl7.terminology.r4#7.5.0",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "space": "tho"
+    }
+  ],
+
+  "r5_resources": [
+    {
+      "path": "/usr/share/fhirsmith/packages/hl7.fhir.r5.core#5.0.0",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "source": {
+        "path": "/usr/share/fhirsmith/packages/hl7.terminology.r5#7.5.0",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "space": "tho"
+    }
+  ],
+
+  "default_code_system_versions": {
+    "http://snomed.info/sct": "http://snomed.info/sct/900000000000207008/version/20250201"
+  },
+  "global_supplements": [],
+
+  "language_registry": {
+    "path": "/usr/share/fhirsmith/registries/language-subtag-registry",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "media_type_registry": {
+    "path": "/usr/share/fhirsmith/registries/media-types.xml",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "ucum_essence": {
+    "path": "/usr/share/fhirsmith/registries/ucum-essence.xml",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "ucum_common_enumeration": {
+    "path": "/usr/share/fhirsmith/state/ucum-common-stu3.json",
+    "sha256": "8ae8e6aaa73dc9e86be058b8231a44a93c241c4fc345d6ab7f31a3a91803bdee"
+  },
+
+  "hgvs_validation_url": null,
+  "hgvs_max_remote_calls_per_request": 32,
+  "hgvs_max_in_flight": 16,
+
+  "closure": {
+    "enabled": true,
+    "database": "/var/lib/fhirsmith/closure.db",
+    "max_tables": 1000,
+    "max_concepts_per_table": 10000,
+    "max_concepts_per_request": 1000,
+    "max_entries_per_table": 250000,
+    "max_entries_per_request": 50000,
+    "max_config_size": 5242880,
+    "max_queue": 10,
+    "lock_timeout": 60,
+    "retention_days": 30,
+    "require_uuid_names": true
+  },
+
+  "ecosystem": {
+    "enabled": false,
+    "registry_url": "https://ecosystem.hl7.org/tx-reg",
+    "own_url": "https://tx.example.org",
+    "server_name": "fhirsmith-next-prod",
+    "cache_ttl_secs": 3600,
+    "retry_secs": 300,
+    "timeout_ms": 15000,
+    "max_cache_entries": 10000,
+    "max_known_entries": 1000,
+    "authoritative_only": false,
+    "allow_private_addresses": false,
+    "excluded_servers": [
+      "https://tx.example.org"
+    ],
+    "excluded_patterns": [
+      "http://example.org/internal/*"
+    ],
+    "api_keys": {},
+    "servers": {}
+  }
+}

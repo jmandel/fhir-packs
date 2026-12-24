@@ -1,0 +1,4626 @@
+{
+  "languages": {
+    "aa": {
+      "ar": "الأفارية",
+      "de": "Afar",
+      "es": "Afar",
+      "fr": "Afar",
+      "ja": "アファル語",
+      "ru": "Афарский",
+      "sw": "Kiafar",
+      "zh": "阿法尔语"
+    },
+    "ab": {
+      "ar": "الأبخازية",
+      "de": "Abchasisch",
+      "es": "Abjasio",
+      "fr": "Abkhaze",
+      "ja": "アブハズ語",
+      "ru": "Абхазский",
+      "sw": "Kiabkhazi",
+      "zh": "阿布哈兹语"
+    },
+    "ae": {
+      "ar": "الأفستية",
+      "de": "Avestisch",
+      "es": "Avéstico",
+      "fr": "Avestique",
+      "ja": "アヴェスタ語",
+      "ru": "Авестийский",
+      "sw": "Kiavesta",
+      "zh": "阿维斯陀语"
+    },
+    "af": {
+      "ar": "الأفريقانية",
+      "de": "Afrikaans",
+      "es": "Afrikáans",
+      "fr": "Afrikaans",
+      "ja": "アフリカーンス語",
+      "ru": "Африкаанс",
+      "sw": "Kiafrikana",
+      "zh": "南非荷兰语"
+    },
+    "ak": {
+      "ar": "الأكانية",
+      "de": "Akan",
+      "es": "Akan",
+      "fr": "Akan",
+      "ja": "アカン語",
+      "ru": "Акан",
+      "sw": "Kiakan",
+      "zh": "阿肯语"
+    },
+    "am": {
+      "ar": "الأمهرية",
+      "de": "Amharisch",
+      "es": "Amárico",
+      "fr": "Amharique",
+      "ja": "アムハラ語",
+      "ru": "Амхарский",
+      "sw": "Kiamhari",
+      "zh": "阿姆哈拉语"
+    },
+    "an": {
+      "ar": "الأراغونية",
+      "de": "Aragonesisch",
+      "es": "Aragonés",
+      "fr": "Aragonais",
+      "ja": "アラゴン語",
+      "ru": "Арагонский",
+      "sw": "Kiaragoni",
+      "zh": "阿拉贡语"
+    },
+    "ar": {
+      "ar": "العربية",
+      "de": "Arabisch",
+      "es": "Árabe",
+      "fr": "Arabe",
+      "ja": "アラビア語",
+      "ru": "Арабский",
+      "sw": "Kiarabu",
+      "zh": "阿拉伯语"
+    },
+    "as": {
+      "ar": "الأسامية",
+      "de": "Assamesisch",
+      "es": "Asamés",
+      "fr": "Assamais",
+      "ja": "アッサム語",
+      "ru": "Ассамский",
+      "sw": "Kiassam",
+      "zh": "阿萨姆语"
+    },
+    "av": {
+      "ar": "الأفارية",
+      "de": "Awarisch",
+      "es": "Ávaro",
+      "fr": "Avar",
+      "ja": "アヴァル語",
+      "ru": "Аварский",
+      "sw": "Kiavar",
+      "zh": "阿瓦尔语"
+    },
+    "ay": {
+      "ar": "الأيمارية",
+      "de": "Aymara",
+      "es": "Aimara",
+      "fr": "Aymara",
+      "ja": "アイマラ語",
+      "ru": "Аймара",
+      "sw": "Kiaimara",
+      "zh": "艾马拉语"
+    },
+    "az": {
+      "ar": "الأذربيجانية",
+      "de": "Aserbaidschanisch",
+      "es": "Azerbaiyano",
+      "fr": "Azerbaïdjanais",
+      "ja": "アゼルバイジャン語",
+      "ru": "Азербайджанский",
+      "sw": "Kiazabaijani",
+      "zh": "阿塞拜疆语"
+    },
+    "ba": {
+      "ar": "الباشكيرية",
+      "de": "Baschkirisch",
+      "es": "Baskir",
+      "fr": "Bachkir",
+      "ja": "バシキール語",
+      "ru": "Башкирский",
+      "sw": "Kibashkir",
+      "zh": "巴什基尔语"
+    },
+    "be": {
+      "ar": "البيلاروسية",
+      "de": "Belarussisch",
+      "es": "Bielorruso",
+      "fr": "Biélorusse",
+      "ja": "ベラルーシ語",
+      "ru": "Белорусский",
+      "sw": "Kibelarusi",
+      "zh": "白俄罗斯语"
+    },
+    "bg": {
+      "ar": "البلغارية",
+      "de": "Bulgarisch",
+      "es": "Búlgaro",
+      "fr": "Bulgare",
+      "ja": "ブルガリア語",
+      "ru": "Болгарский",
+      "sw": "Kibulgaria",
+      "zh": "保加利亚语"
+    },
+    "bh": {
+      "ar": "البيهارية",
+      "de": "Biharisch",
+      "es": "Lenguas biharies",
+      "fr": "Langues biharies",
+      "ja": "ビハール語",
+      "ru": "Бихарские языки",
+      "sw": "Lugha za Kibihari",
+      "zh": "比哈尔语"
+    },
+    "bi": {
+      "ar": "البيسلامية",
+      "de": "Bislama",
+      "es": "Bislama",
+      "fr": "Bichlamar",
+      "ja": "ビスラマ語",
+      "ru": "Бислама",
+      "sw": "Kibislama",
+      "zh": "比斯拉马语"
+    },
+    "bm": {
+      "ar": "البامبارية",
+      "de": "Bambara",
+      "es": "Bambara",
+      "fr": "Bambara",
+      "ja": "バンバラ語",
+      "ru": "Бамбара",
+      "sw": "Kibambara",
+      "zh": "班巴拉语"
+    },
+    "bn": {
+      "ar": "البنغالية",
+      "de": "Bengalisch",
+      "es": "Bengalí",
+      "fr": "Bengali",
+      "ja": "ベンガル語",
+      "ru": "Бенгальский",
+      "sw": "Kibengali",
+      "zh": "孟加拉语"
+    },
+    "bo": {
+      "ar": "التبتية",
+      "de": "Tibetisch",
+      "es": "Tibetano",
+      "fr": "Tibétain",
+      "ja": "チベット語",
+      "ru": "Тибетский",
+      "sw": "Kitibeti",
+      "zh": "藏语"
+    },
+    "br": {
+      "ar": "البريتونية",
+      "de": "Bretonisch",
+      "es": "Bretón",
+      "fr": "Breton",
+      "ja": "ブルトン語",
+      "ru": "Бретонский",
+      "sw": "Kibretoni",
+      "zh": "布列塔尼语"
+    },
+    "bs": {
+      "ar": "البوسنية",
+      "de": "Bosnisch",
+      "es": "Bosnio",
+      "fr": "Bosnien",
+      "ja": "ボスニア語",
+      "ru": "Боснийский",
+      "sw": "Kibosnia",
+      "zh": "波斯尼亚语"
+    },
+    "ca": {
+      "ar": "الكتالونية",
+      "de": "Katalanisch",
+      "es": "Catalán",
+      "fr": "Catalan",
+      "ja": "カタルーニャ語",
+      "ru": "Каталанский",
+      "sw": "Kikatalani",
+      "zh": "加泰罗尼亚语"
+    },
+    "ce": {
+      "ar": "الشيشانية",
+      "de": "Tschetschenisch",
+      "es": "Checheno",
+      "fr": "Tchétchène",
+      "ja": "チェチェン語",
+      "ru": "Чеченский",
+      "sw": "Kichecheni",
+      "zh": "车臣语"
+    },
+    "ch": {
+      "ar": "التشامورية",
+      "de": "Chamorro",
+      "es": "Chamorro",
+      "fr": "Chamorro",
+      "ja": "チャモロ語",
+      "ru": "Чаморро",
+      "sw": "Kichamoro",
+      "zh": "查莫罗语"
+    },
+    "co": {
+      "ar": "الكورسيكية",
+      "de": "Korsisch",
+      "es": "Corso",
+      "fr": "Corse",
+      "ja": "コルシカ語",
+      "ru": "Корсиканский",
+      "sw": "Kikorsika",
+      "zh": "科西嘉语"
+    },
+    "cr": {
+      "ar": "الكرية",
+      "de": "Cree",
+      "es": "Cree",
+      "fr": "Cri",
+      "ja": "クリー語",
+      "ru": "Кри",
+      "sw": "Kikrii",
+      "zh": "克里语"
+    },
+    "cs": {
+      "ar": "التشيكية",
+      "de": "Tschechisch",
+      "es": "Checo",
+      "fr": "Tchèque",
+      "ja": "チェコ語",
+      "ru": "Чешский",
+      "sw": "Kicheki",
+      "zh": "捷克语"
+    },
+    "cu": {
+      "ar": "السلافية الكنسية",
+      "de": "Kirchenslawisch",
+      "es": "Eslavo eclesiástico",
+      "fr": "Slavon d'église",
+      "ja": "教会スラヴ語",
+      "ru": "Церковнославянский",
+      "sw": "Kislavoni cha Kanisa",
+      "zh": "教会斯拉夫语"
+    },
+    "cv": {
+      "ar": "التشوفاشية",
+      "de": "Tschuwaschisch",
+      "es": "Chuvasio",
+      "fr": "Tchouvache",
+      "ja": "チュヴァシ語",
+      "ru": "Чувашский",
+      "sw": "Kichuvash",
+      "zh": "楚瓦什语"
+    },
+    "cy": {
+      "ar": "الويلزية",
+      "de": "Walisisch",
+      "es": "Galés",
+      "fr": "Gallois",
+      "ja": "ウェールズ語",
+      "ru": "Валлийский",
+      "sw": "Kiwelshi",
+      "zh": "威尔士语"
+    },
+    "da": {
+      "ar": "الدانماركية",
+      "de": "Dänisch",
+      "es": "Danés",
+      "fr": "Danois",
+      "ja": "デンマーク語",
+      "ru": "Датский",
+      "sw": "Kidenmaki",
+      "zh": "丹麦语"
+    },
+    "de": {
+      "ar": "الألمانية",
+      "de": "Deutsch",
+      "es": "Alemán",
+      "fr": "Allemand",
+      "ja": "ドイツ語",
+      "ru": "Немецкий",
+      "sw": "Kijerumani",
+      "zh": "德语"
+    },
+    "dv": {
+      "ar": "الديفيهية",
+      "de": "Dhivehi",
+      "es": "Divehi",
+      "fr": "Divehi",
+      "ja": "ディベヒ語",
+      "ru": "Мальдивский",
+      "sw": "Kidivehi",
+      "zh": "迪维希语"
+    },
+    "dz": {
+      "ar": "الزونخية",
+      "de": "Dzongkha",
+      "es": "Dzongkha",
+      "fr": "Dzongkha",
+      "ja": "ゾンカ語",
+      "ru": "Дзонг-кэ",
+      "sw": "Kidzongkha",
+      "zh": "宗卡语"
+    },
+    "ee": {
+      "ar": "الإيوية",
+      "de": "Ewe",
+      "es": "Ewé",
+      "fr": "Éwé",
+      "ja": "エウェ語",
+      "ru": "Эве",
+      "sw": "Kiewe",
+      "zh": "埃维语"
+    },
+    "el": {
+      "ar": "اليونانية الحديثة",
+      "de": "Neugriechisch (ab 1453)",
+      "es": "Griego moderno (después de 1453)",
+      "fr": "Grec moderne (après 1453)",
+      "ja": "近代ギリシャ語",
+      "ru": "Новогреческий (с 1453)",
+      "sw": "Kigiriki cha Kisasa",
+      "zh": "现代希腊语"
+    },
+    "en": {
+      "ar": "الإنجليزية",
+      "de": "Englisch",
+      "es": "Inglés",
+      "fr": "Anglais",
+      "ja": "英語",
+      "ru": "Английский",
+      "sw": "Kiingereza",
+      "zh": "英语"
+    },
+    "eo": {
+      "ar": "الإسبرانتو",
+      "de": "Esperanto",
+      "es": "Esperanto",
+      "fr": "Espéranto",
+      "ja": "エスペラント語",
+      "ru": "Эсперанто",
+      "sw": "Kiesperanto",
+      "zh": "世界语"
+    },
+    "es": {
+      "ar": "الإسبانية",
+      "de": "Spanisch",
+      "es": "Español",
+      "fr": "Espagnol",
+      "ja": "スペイン語",
+      "ru": "Испанский",
+      "sw": "Kihispania",
+      "zh": "西班牙语"
+    },
+    "et": {
+      "ar": "الإستونية",
+      "de": "Estnisch",
+      "es": "Estonio",
+      "fr": "Estonien",
+      "ja": "エストニア語",
+      "ru": "Эстонский",
+      "sw": "Kiestonia",
+      "zh": "爱沙尼亚语"
+    },
+    "eu": {
+      "ar": "الباسكية",
+      "de": "Baskisch",
+      "es": "Vasco",
+      "fr": "Basque",
+      "ja": "バスク語",
+      "ru": "Баскский",
+      "sw": "Kibask",
+      "zh": "巴斯克语"
+    },
+    "fa": {
+      "ar": "الفارسية",
+      "de": "Persisch",
+      "es": "Persa",
+      "fr": "Persan",
+      "ja": "ペルシア語",
+      "ru": "Персидский",
+      "sw": "Kiajemi",
+      "zh": "波斯语"
+    },
+    "ff": {
+      "ar": "الفولانية",
+      "de": "Fulfulde",
+      "es": "Fula",
+      "fr": "Peul",
+      "ja": "フラ語",
+      "ru": "Фула",
+      "sw": "Kifulani",
+      "zh": "富拉语"
+    },
+    "fi": {
+      "ar": "الفنلندية",
+      "de": "Finnisch",
+      "es": "Finlandés",
+      "fr": "Finnois",
+      "ja": "フィンランド語",
+      "ru": "Финский",
+      "sw": "Kifini",
+      "zh": "芬兰语"
+    },
+    "fj": {
+      "ar": "الفيجية",
+      "de": "Fidschi",
+      "es": "Fiyiano",
+      "fr": "Fidjien",
+      "ja": "フィジー語",
+      "ru": "Фиджийский",
+      "sw": "Kifiji",
+      "zh": "斐济语"
+    },
+    "fo": {
+      "ar": "الفاروية",
+      "de": "Färöisch",
+      "es": "Feroés",
+      "fr": "Féroïen",
+      "ja": "フェロー語",
+      "ru": "Фарерский",
+      "sw": "Kifaroe",
+      "zh": "法罗语"
+    },
+    "fr": {
+      "ar": "الفرنسية",
+      "de": "Französisch",
+      "es": "Francés",
+      "fr": "Français",
+      "ja": "フランス語",
+      "ru": "Французский",
+      "sw": "Kifaransa",
+      "zh": "法语"
+    },
+    "fy": {
+      "ar": "الفريزية الغربية",
+      "de": "Westfriesisch",
+      "es": "Frisón occidental",
+      "fr": "Frison occidental",
+      "ja": "西フリジア語",
+      "ru": "Западнофризский",
+      "sw": "Kifrisia cha Magharibi",
+      "zh": "西弗里西亚语"
+    },
+    "ga": {
+      "ar": "الأيرلندية",
+      "de": "Irisch",
+      "es": "Irlandés",
+      "fr": "Irlandais",
+      "ja": "アイルランド語",
+      "ru": "Ирландский",
+      "sw": "Kiayalandi",
+      "zh": "爱尔兰语"
+    },
+    "gd": {
+      "ar": "الغيلية الاسكتلندية",
+      "de": "Schottisch-Gälisch",
+      "es": "Gaélico escocés",
+      "fr": "Gaélique écossais",
+      "ja": "スコットランド・ゲール語",
+      "ru": "Шотландский гэльский",
+      "sw": "Kigaeli cha Uskoti",
+      "zh": "苏格兰盖尔语"
+    },
+    "gl": {
+      "ar": "الجاليسية",
+      "de": "Galicisch",
+      "es": "Gallego",
+      "fr": "Galicien",
+      "ja": "ガリシア語",
+      "ru": "Галисийский",
+      "sw": "Kigalisia",
+      "zh": "加利西亚语"
+    },
+    "gn": {
+      "ar": "الغوارانية",
+      "de": "Guaraní",
+      "es": "Guaraní",
+      "fr": "Guarani",
+      "ja": "グアラニー語",
+      "ru": "Гуарани",
+      "sw": "Kiguarani",
+      "zh": "瓜拉尼语"
+    },
+    "gu": {
+      "ar": "الغوجاراتية",
+      "de": "Gujarati",
+      "es": "Gujarati",
+      "fr": "Goudjarati",
+      "ja": "グジャラート語",
+      "ru": "Гуджарати",
+      "sw": "Kigujarati",
+      "zh": "古吉拉特语"
+    },
+    "gv": {
+      "ar": "المانكية",
+      "de": "Manx",
+      "es": "Manés",
+      "fr": "Mannois",
+      "ja": "マン島語",
+      "ru": "Мэнский",
+      "sw": "Kimanx",
+      "zh": "马恩语"
+    },
+    "ha": {
+      "ar": "الهوسا",
+      "de": "Hausa",
+      "es": "Hausa",
+      "fr": "Haoussa",
+      "ja": "ハウサ語",
+      "ru": "Хауса",
+      "sw": "Kihausa",
+      "zh": "豪萨语"
+    },
+    "he": {
+      "ar": "العبرية",
+      "de": "Hebräisch",
+      "es": "Hebreo",
+      "fr": "Hébreu",
+      "ja": "ヘブライ語",
+      "ru": "Иврит",
+      "sw": "Kiebrania",
+      "zh": "希伯来语"
+    },
+    "hi": {
+      "ar": "الهندية",
+      "de": "Hindi",
+      "es": "Hindi",
+      "fr": "Hindi",
+      "ja": "ヒンディー語",
+      "ru": "Хинди",
+      "sw": "Kihindi",
+      "zh": "印地语"
+    },
+    "ho": {
+      "ar": "الهيري موتو",
+      "de": "Hiri-Motu",
+      "es": "Hiri motu",
+      "fr": "Hiri motu",
+      "ja": "ヒリモツ語",
+      "ru": "Хири-моту",
+      "sw": "Kihiri Motu",
+      "zh": "希里莫图语"
+    },
+    "hr": {
+      "ar": "الكرواتية",
+      "de": "Kroatisch",
+      "es": "Croata",
+      "fr": "Croate",
+      "ja": "クロアチア語",
+      "ru": "Хорватский",
+      "sw": "Kikroeshia",
+      "zh": "克罗地亚语"
+    },
+    "ht": {
+      "ar": "الكريولية الهايتية",
+      "de": "Haitianisch",
+      "es": "Haitiano",
+      "fr": "Haïtien",
+      "ja": "ハイチ語",
+      "ru": "Гаитянский",
+      "sw": "Kihaiti",
+      "zh": "海地克里奥尔语"
+    },
+    "hu": {
+      "ar": "المجرية",
+      "de": "Ungarisch",
+      "es": "Húngaro",
+      "fr": "Hongrois",
+      "ja": "ハンガリー語",
+      "ru": "Венгерский",
+      "sw": "Kihungaria",
+      "zh": "匈牙利语"
+    },
+    "hy": {
+      "ar": "الأرمنية",
+      "de": "Armenisch",
+      "es": "Armenio",
+      "fr": "Arménien",
+      "ja": "アルメニア語",
+      "ru": "Армянский",
+      "sw": "Kiarmenia",
+      "zh": "亚美尼亚语"
+    },
+    "hz": {
+      "ar": "الهيريرو",
+      "de": "Herero",
+      "es": "Herero",
+      "fr": "Héréro",
+      "ja": "ヘレロ語",
+      "ru": "Гереро",
+      "sw": "Kiherero",
+      "zh": "赫雷罗语"
+    },
+    "ia": {
+      "ar": "الإنترلنغوة",
+      "de": "Interlingua (Internationale Plansprache)",
+      "es": "Interlingua (Lengua Auxiliar Internacional)",
+      "fr": "Interlingua (langue auxiliaire internationale)",
+      "ja": "インターリングア",
+      "ru": "Интерлингва",
+      "sw": "Kiinterlingua",
+      "zh": "国际语"
+    },
+    "id": {
+      "ar": "الإندونيسية",
+      "de": "Indonesisch",
+      "es": "Indonesio",
+      "fr": "Indonésien",
+      "ja": "インドネシア語",
+      "ru": "Индонезийский",
+      "sw": "Kiindonesia",
+      "zh": "印度尼西亚语"
+    },
+    "ie": {
+      "ar": "الإنترلينغ",
+      "de": "Interlingue",
+      "es": "Interlingue",
+      "fr": "Interlingue",
+      "ja": "インターリング語",
+      "ru": "Интерлингве",
+      "sw": "Kiinterlingue",
+      "zh": "国际语E"
+    },
+    "ig": {
+      "ar": "الإيغبوية",
+      "de": "Igbo",
+      "es": "Igbo",
+      "fr": "Igbo",
+      "ja": "イボ語",
+      "ru": "Игбо",
+      "sw": "Kiigbo",
+      "zh": "伊博语"
+    },
+    "ii": {
+      "ar": "اليي السيتشوانية",
+      "de": "Sichuan-Yi",
+      "es": "Yi de Sichuán",
+      "fr": "Yi du Sichuan",
+      "ja": "四川イ語",
+      "ru": "Сычуаньский и",
+      "sw": "Kiyi cha Sichuan",
+      "zh": "四川彝语"
+    },
+    "ik": {
+      "ar": "الإينوبياك",
+      "de": "Inupiaq",
+      "es": "Inupiaq",
+      "fr": "Inupiaq",
+      "ja": "イヌピアク語",
+      "ru": "Инупиак",
+      "sw": "Kiinupiaq",
+      "zh": "伊努皮克语"
+    },
+    "in": {
+      "ar": "الإندونيسية",
+      "de": "Indonesisch",
+      "es": "Indonesio",
+      "fr": "Indonésien",
+      "ja": "インドネシア語",
+      "ru": "Индонезийский",
+      "sw": "Kiindonesia",
+      "zh": "印度尼西亚语"
+    },
+    "io": {
+      "ar": "الإيدو",
+      "de": "Ido",
+      "es": "Ido",
+      "fr": "Ido",
+      "ja": "イド語",
+      "ru": "Идо",
+      "sw": "Kiido",
+      "zh": "伊多语"
+    },
+    "is": {
+      "ar": "الأيسلندية",
+      "de": "Isländisch",
+      "es": "Islandés",
+      "fr": "Islandais",
+      "ja": "アイスランド語",
+      "ru": "Исландский",
+      "sw": "Kiaisilandi",
+      "zh": "冰岛语"
+    },
+    "it": {
+      "ar": "الإيطالية",
+      "de": "Italienisch",
+      "es": "Italiano",
+      "fr": "Italien",
+      "ja": "イタリア語",
+      "ru": "Итальянский",
+      "sw": "Kiitaliano",
+      "zh": "意大利语"
+    },
+    "iu": {
+      "ar": "الإينوكتيتوت",
+      "de": "Inuktitut",
+      "es": "Inuktitut",
+      "fr": "Inuktitut",
+      "ja": "イヌクティトゥット語",
+      "ru": "Инуктитут",
+      "sw": "Kiinuktitut",
+      "zh": "因纽特语"
+    },
+    "iw": {
+      "ar": "العبرية",
+      "de": "Hebräisch",
+      "es": "Hebreo",
+      "fr": "Hébreu",
+      "ja": "ヘブライ語",
+      "ru": "Иврит",
+      "sw": "Kiebrania",
+      "zh": "希伯来语"
+    },
+    "ja": {
+      "ar": "اليابانية",
+      "de": "Japanisch",
+      "es": "Japonés",
+      "fr": "Japonais",
+      "ja": "日本語",
+      "ru": "Японский",
+      "sw": "Kijapani",
+      "zh": "日语"
+    },
+    "ji": {
+      "ar": "اليديشية",
+      "de": "Jiddisch",
+      "es": "Yidis",
+      "fr": "Yiddish",
+      "ja": "イディッシュ語",
+      "ru": "Идиш",
+      "sw": "Kiyidishi",
+      "zh": "意第绪语"
+    },
+    "jv": {
+      "ar": "الجاوية",
+      "de": "Javanisch",
+      "es": "Javanés",
+      "fr": "Javanais",
+      "ja": "ジャワ語",
+      "ru": "Яванский",
+      "sw": "Kijava",
+      "zh": "爪哇语"
+    },
+    "jw": {
+      "ar": "الجاوية",
+      "de": "Javanisch",
+      "es": "Javanés",
+      "fr": "Javanais",
+      "ja": "ジャワ語",
+      "ru": "Яванский",
+      "sw": "Kijava",
+      "zh": "爪哇语"
+    },
+    "ka": {
+      "ar": "الجورجية",
+      "de": "Georgisch",
+      "es": "Georgiano",
+      "fr": "Géorgien",
+      "ja": "ジョージア語",
+      "ru": "Грузинский",
+      "sw": "Kijojia",
+      "zh": "格鲁吉亚语"
+    },
+    "kg": {
+      "ar": "الكونغولية",
+      "de": "Kikongo",
+      "es": "Congo",
+      "fr": "Kongo",
+      "ja": "コンゴ語",
+      "ru": "Конго",
+      "sw": "Kikongo",
+      "zh": "刚果语"
+    },
+    "ki": {
+      "ar": "الكيكويو",
+      "de": "Kikuyu",
+      "es": "Kikuyu",
+      "fr": "Kikuyu",
+      "ja": "キクユ語",
+      "ru": "Кикуйю",
+      "sw": "Kikikuyu",
+      "zh": "基库尤语"
+    },
+    "kj": {
+      "ar": "الكوانياما",
+      "de": "Kwanyama",
+      "es": "Kuanyama",
+      "fr": "Kuanyama",
+      "ja": "クワニャマ語",
+      "ru": "Кваньяма",
+      "sw": "Kikuanyama",
+      "zh": "宽亚玛语"
+    },
+    "kk": {
+      "ar": "الكازاخية",
+      "de": "Kasachisch",
+      "es": "Kazajo",
+      "fr": "Kazakh",
+      "ja": "カザフ語",
+      "ru": "Казахский",
+      "sw": "Kikazaki",
+      "zh": "哈萨克语"
+    },
+    "kl": {
+      "ar": "الكالاليسوتية",
+      "de": "Grönländisch",
+      "es": "Groenlandés",
+      "fr": "Groenlandais",
+      "ja": "グリーンランド語",
+      "ru": "Гренландский",
+      "sw": "Kikalaallisut",
+      "zh": "格陵兰语"
+    },
+    "km": {
+      "ar": "الخميرية",
+      "de": "Khmer",
+      "es": "Jemer",
+      "fr": "Khmer",
+      "ja": "クメール語",
+      "ru": "Кхмерский",
+      "sw": "Kikambodia",
+      "zh": "高棉语"
+    },
+    "kn": {
+      "ar": "الكانادية",
+      "de": "Kannada",
+      "es": "Canarés",
+      "fr": "Kannada",
+      "ja": "カンナダ語",
+      "ru": "Каннада",
+      "sw": "Kikannada",
+      "zh": "卡纳达语"
+    },
+    "ko": {
+      "ar": "الكورية",
+      "de": "Koreanisch",
+      "es": "Coreano",
+      "fr": "Coréen",
+      "ja": "韓国語",
+      "ru": "Корейский",
+      "sw": "Kikorea",
+      "zh": "韩语"
+    },
+    "kr": {
+      "ar": "الكانورية",
+      "de": "Kanuri",
+      "es": "Kanuri",
+      "fr": "Kanouri",
+      "ja": "カヌリ語",
+      "ru": "Канури",
+      "sw": "Kikanuri",
+      "zh": "卡努里语"
+    },
+    "ks": {
+      "ar": "الكشميرية",
+      "de": "Kaschmirisch",
+      "es": "Cachemiro",
+      "fr": "Kashmiri",
+      "ja": "カシミール語",
+      "ru": "Кашмирский",
+      "sw": "Kikashmiri",
+      "zh": "克什米尔语"
+    },
+    "ku": {
+      "ar": "الكردية",
+      "de": "Kurdisch",
+      "es": "Kurdo",
+      "fr": "Kurde",
+      "ja": "クルド語",
+      "ru": "Курдский",
+      "sw": "Kikurdi",
+      "zh": "库尔德语"
+    },
+    "kv": {
+      "ar": "الكومية",
+      "de": "Komi",
+      "es": "Komi",
+      "fr": "Komi",
+      "ja": "コミ語",
+      "ru": "Коми",
+      "sw": "Kikomi",
+      "zh": "科米语"
+    },
+    "kw": {
+      "ar": "الكورنية",
+      "de": "Kornisch",
+      "es": "Córnico",
+      "fr": "Cornique",
+      "ja": "コーンウォール語",
+      "ru": "Корнский",
+      "sw": "Kikornishi",
+      "zh": "康沃尔语"
+    },
+    "ky": {
+      "ar": "القيرغيزية",
+      "de": "Kirgisisch",
+      "es": "Kirguís",
+      "fr": "Kirghize",
+      "ja": "キルギス語",
+      "ru": "Киргизский",
+      "sw": "Kikirigizi",
+      "zh": "柯尔克孜语"
+    },
+    "la": {
+      "ar": "اللاتينية",
+      "de": "Latein",
+      "es": "Latín",
+      "fr": "Latin",
+      "ja": "ラテン語",
+      "ru": "Латинский",
+      "sw": "Kilatini",
+      "zh": "拉丁语"
+    },
+    "lb": {
+      "ar": "اللوكسمبورغية",
+      "de": "Luxemburgisch",
+      "es": "Luxemburgués",
+      "fr": "Luxembourgeois",
+      "ja": "ルクセンブルク語",
+      "ru": "Люксембургский",
+      "sw": "Kiluxemburg",
+      "zh": "卢森堡语"
+    },
+    "lg": {
+      "ar": "الغاندية",
+      "de": "Luganda",
+      "es": "Ganda",
+      "fr": "Ganda",
+      "ja": "ガンダ語",
+      "ru": "Ганда",
+      "sw": "Kiganda",
+      "zh": "干达语"
+    },
+    "li": {
+      "ar": "الليمبورغية",
+      "de": "Limburgisch",
+      "es": "Limburgués",
+      "fr": "Limbourgeois",
+      "ja": "リンブルフ語",
+      "ru": "Лимбургский",
+      "sw": "Kilimburgi",
+      "zh": "林堡语"
+    },
+    "ln": {
+      "ar": "اللينغالية",
+      "de": "Lingala",
+      "es": "Lingala",
+      "fr": "Lingala",
+      "ja": "リンガラ語",
+      "ru": "Лингала",
+      "sw": "Kilingala",
+      "zh": "林加拉语"
+    },
+    "lo": {
+      "ar": "اللاوسية",
+      "de": "Laotisch",
+      "es": "Lao",
+      "fr": "Lao",
+      "ja": "ラオ語",
+      "ru": "Лаосский",
+      "sw": "Kilaosi",
+      "zh": "老挝语"
+    },
+    "lt": {
+      "ar": "الليتوانية",
+      "de": "Litauisch",
+      "es": "Lituano",
+      "fr": "Lituanien",
+      "ja": "リトアニア語",
+      "ru": "Литовский",
+      "sw": "Kilithuania",
+      "zh": "立陶宛语"
+    },
+    "lu": {
+      "ar": "اللوبا كاتانغا",
+      "de": "Luba-Katanga",
+      "es": "Luba-Katanga",
+      "fr": "Luba-Katanga",
+      "ja": "ルバ・カタンガ語",
+      "ru": "Луба-катанга",
+      "sw": "Kiluba-Katanga",
+      "zh": "卢巴-加丹加语"
+    },
+    "lv": {
+      "ar": "اللاتفية",
+      "de": "Lettisch",
+      "es": "Letón",
+      "fr": "Letton",
+      "ja": "ラトビア語",
+      "ru": "Латышский",
+      "sw": "Kilatvia",
+      "zh": "拉脱维亚语"
+    },
+    "mg": {
+      "ar": "المالاغاسية",
+      "de": "Malagasy",
+      "es": "Malgache",
+      "fr": "Malgache",
+      "ja": "マダガスカル語",
+      "ru": "Малагасийский",
+      "sw": "Kimalagasi",
+      "zh": "马达加斯加语"
+    },
+    "mh": {
+      "ar": "المارشالية",
+      "de": "Marshallisch",
+      "es": "Marshalés",
+      "fr": "Marshallais",
+      "ja": "マーシャル語",
+      "ru": "Маршалльский",
+      "sw": "Kimashali",
+      "zh": "马绍尔语"
+    },
+    "mi": {
+      "ar": "الماورية",
+      "de": "Maori",
+      "es": "Maorí",
+      "fr": "Maori",
+      "ja": "マオリ語",
+      "ru": "Маори",
+      "sw": "Kimaori",
+      "zh": "毛利语"
+    },
+    "mk": {
+      "ar": "المقدونية",
+      "de": "Mazedonisch",
+      "es": "Macedonio",
+      "fr": "Macédonien",
+      "ja": "マケドニア語",
+      "ru": "Македонский",
+      "sw": "Kimasedonia",
+      "zh": "马其顿语"
+    },
+    "ml": {
+      "ar": "المالايالامية",
+      "de": "Malayalam",
+      "es": "Malayalam",
+      "fr": "Malayalam",
+      "ja": "マラヤーラム語",
+      "ru": "Малаялам",
+      "sw": "Kimalayalam",
+      "zh": "马拉雅拉姆语"
+    },
+    "mn": {
+      "ar": "المنغولية",
+      "de": "Mongolisch",
+      "es": "Mongol",
+      "fr": "Mongol",
+      "ja": "モンゴル語",
+      "ru": "Монгольский",
+      "sw": "Kimongolia",
+      "zh": "蒙古语"
+    },
+    "mo": {
+      "ar": "المولدافية",
+      "de": "Moldauisch",
+      "es": "Moldavo",
+      "fr": "Moldave",
+      "ja": "モルダヴィア語",
+      "ru": "Молдавский",
+      "sw": "Kimoldova",
+      "zh": "摩尔达维亚语"
+    },
+    "mr": {
+      "ar": "المراثية",
+      "de": "Marathi",
+      "es": "Maratí",
+      "fr": "Marathi",
+      "ja": "マラーティー語",
+      "ru": "Маратхи",
+      "sw": "Kimarathi",
+      "zh": "马拉地语"
+    },
+    "ms": {
+      "ar": "الملايوية",
+      "de": "Malaiisch (Makrosprache)",
+      "es": "Malayo (macrolengua)",
+      "fr": "Malais (macrolangue)",
+      "ja": "マレー語",
+      "ru": "Малайский (макроязык)",
+      "sw": "Kimalei",
+      "zh": "马来语"
+    },
+    "mt": {
+      "ar": "المالطية",
+      "de": "Maltesisch",
+      "es": "Maltés",
+      "fr": "Maltais",
+      "ja": "マルタ語",
+      "ru": "Мальтийский",
+      "sw": "Kimalta",
+      "zh": "马耳他语"
+    },
+    "my": {
+      "ar": "البورمية",
+      "de": "Birmanisch",
+      "es": "Birmano",
+      "fr": "Birman",
+      "ja": "ビルマ語",
+      "ru": "Бирманский",
+      "sw": "Kiburma",
+      "zh": "缅甸语"
+    },
+    "na": {
+      "ar": "النورية",
+      "de": "Nauruisch",
+      "es": "Nauruano",
+      "fr": "Nauruan",
+      "ja": "ナウル語",
+      "ru": "Науруанский",
+      "sw": "Kinauru",
+      "zh": "瑙鲁语"
+    },
+    "nb": {
+      "ar": "البوكمالية النرويجية",
+      "de": "Norwegisch Bokmål",
+      "es": "Noruego bokmål",
+      "fr": "Norvégien bokmål",
+      "ja": "ノルウェー語ブークモール",
+      "ru": "Норвежский букмол",
+      "sw": "Kinorwe cha Bokmål",
+      "zh": "书面挪威语"
+    },
+    "nd": {
+      "ar": "الندبيلية الشمالية",
+      "de": "Nord-Ndebele",
+      "es": "Ndebele del norte",
+      "fr": "Ndébélé du Nord",
+      "ja": "北ンデベレ語",
+      "ru": "Северный ндебеле",
+      "sw": "Kindebele cha Kaskazini",
+      "zh": "北恩德贝勒语"
+    },
+    "ne": {
+      "ar": "النيبالية",
+      "de": "Nepalesisch (Makrosprache)",
+      "es": "Nepalí (macrolengua)",
+      "fr": "Népalais (macrolangue)",
+      "ja": "ネパール語",
+      "ru": "Непальский (макроязык)",
+      "sw": "Kinepali",
+      "zh": "尼泊尔语"
+    },
+    "ng": {
+      "ar": "الندونغا",
+      "de": "Ndonga",
+      "es": "Ndonga",
+      "fr": "Ndonga",
+      "ja": "ンドンガ語",
+      "ru": "Ндонга",
+      "sw": "Kindonga",
+      "zh": "恩敦加语"
+    },
+    "nl": {
+      "ar": "الهولندية",
+      "de": "Niederländisch",
+      "es": "Neerlandés",
+      "fr": "Néerlandais",
+      "ja": "オランダ語",
+      "ru": "Нидерландский",
+      "sw": "Kiholanzi",
+      "zh": "荷兰语"
+    },
+    "nn": {
+      "ar": "النينورسك النرويجية",
+      "de": "Norwegisch Nynorsk",
+      "es": "Noruego nynorsk",
+      "fr": "Norvégien nynorsk",
+      "ja": "ノルウェー語ニーノシュク",
+      "ru": "Норвежский нюнорск",
+      "sw": "Kinorwe cha Nynorsk",
+      "zh": "新挪威语"
+    },
+    "no": {
+      "ar": "النرويجية",
+      "de": "Norwegisch",
+      "es": "Noruego",
+      "fr": "Norvégien",
+      "ja": "ノルウェー語",
+      "ru": "Норвежский",
+      "sw": "Kinorwe",
+      "zh": "挪威语"
+    },
+    "nr": {
+      "ar": "الندبيلية الجنوبية",
+      "de": "Süd-Ndebele",
+      "es": "Ndebele del sur",
+      "fr": "Ndébélé du Sud",
+      "ja": "南ンデベレ語",
+      "ru": "Южный ндебеле",
+      "sw": "Kindebele cha Kusini",
+      "zh": "南恩德贝勒语"
+    },
+    "nv": {
+      "ar": "النافاهو",
+      "de": "Navajo",
+      "es": "Navajo",
+      "fr": "Navajo",
+      "ja": "ナバホ語",
+      "ru": "Навахо",
+      "sw": "Kinavajo",
+      "zh": "纳瓦霍语"
+    },
+    "ny": {
+      "ar": "النيانجية",
+      "de": "Nyanja",
+      "es": "Chichewa",
+      "fr": "Chichewa",
+      "ja": "チェワ語",
+      "ru": "Ньянджа",
+      "sw": "Kinyanja",
+      "zh": "齐切瓦语"
+    },
+    "oc": {
+      "ar": "الأوكسيتانية",
+      "de": "Okzitanisch (nach 1500)",
+      "es": "Occitano (después de 1500)",
+      "fr": "Occitan (après 1500)",
+      "ja": "オック語",
+      "ru": "Окситанский (после 1500)",
+      "sw": "Kioksitani",
+      "zh": "奥克语"
+    },
+    "oj": {
+      "ar": "الأوجيبوا",
+      "de": "Ojibwa",
+      "es": "Ojibwa",
+      "fr": "Ojibwa",
+      "ja": "オジブウェー語",
+      "ru": "Оджибва",
+      "sw": "Kiojibwa",
+      "zh": "奥吉布瓦语"
+    },
+    "om": {
+      "ar": "الأورومية",
+      "de": "Oromo",
+      "es": "Oromo",
+      "fr": "Oromo",
+      "ja": "オロモ語",
+      "ru": "Оромо",
+      "sw": "Kioromo",
+      "zh": "奥罗莫语"
+    },
+    "or": {
+      "ar": "الأوريا",
+      "de": "Oriya (Makrosprache)",
+      "es": "Oriya (macrolengua)",
+      "fr": "Oriya (macrolangue)",
+      "ja": "オリヤー語",
+      "ru": "Ория (макроязык)",
+      "sw": "Kioriya",
+      "zh": "奥里亚语"
+    },
+    "os": {
+      "ar": "الأوسيتية",
+      "de": "Ossetisch",
+      "es": "Osetio",
+      "fr": "Ossète",
+      "ja": "オセット語",
+      "ru": "Осетинский",
+      "sw": "Kiosetia",
+      "zh": "奥塞梯语"
+    },
+    "pa": {
+      "ar": "البنجابية",
+      "de": "Panjabi",
+      "es": "Panyabí",
+      "fr": "Pendjabi",
+      "ja": "パンジャブ語",
+      "ru": "Панджаби",
+      "sw": "Kipanjabi",
+      "zh": "旁遮普语"
+    },
+    "pi": {
+      "ar": "البالية",
+      "de": "Pali",
+      "es": "Pali",
+      "fr": "Pali",
+      "ja": "パーリ語",
+      "ru": "Пали",
+      "sw": "Kipali",
+      "zh": "巴利语"
+    },
+    "pl": {
+      "ar": "البولندية",
+      "de": "Polnisch",
+      "es": "Polaco",
+      "fr": "Polonais",
+      "ja": "ポーランド語",
+      "ru": "Польский",
+      "sw": "Kipolandi",
+      "zh": "波兰语"
+    },
+    "ps": {
+      "ar": "البشتونية",
+      "de": "Paschtu",
+      "es": "Pastún",
+      "fr": "Pachto",
+      "ja": "パシュトゥー語",
+      "ru": "Пушту",
+      "sw": "Kipashto",
+      "zh": "普什图语"
+    },
+    "pt": {
+      "ar": "البرتغالية",
+      "de": "Portugiesisch",
+      "es": "Portugués",
+      "fr": "Portugais",
+      "ja": "ポルトガル語",
+      "ru": "Португальский",
+      "sw": "Kireno",
+      "zh": "葡萄牙语"
+    },
+    "qu": {
+      "ar": "الكيتشوا",
+      "de": "Quechua",
+      "es": "Quechua",
+      "fr": "Quechua",
+      "ja": "ケチュア語",
+      "ru": "Кечуа",
+      "sw": "Kikechua",
+      "zh": "克丘亚语"
+    },
+    "rm": {
+      "ar": "الرومانشية",
+      "de": "Rätoromanisch",
+      "es": "Romanche",
+      "fr": "Romanche",
+      "ja": "ロマンシュ語",
+      "ru": "Романшский",
+      "sw": "Kiromanshi",
+      "zh": "罗曼什语"
+    },
+    "rn": {
+      "ar": "الرندية",
+      "de": "Rundi",
+      "es": "Rundi",
+      "fr": "Rundi",
+      "ja": "ルンディ語",
+      "ru": "Рунди",
+      "sw": "Kirundi",
+      "zh": "基隆迪语"
+    },
+    "ro": {
+      "ar": "الرومانية",
+      "de": "Rumänisch",
+      "es": "Rumano",
+      "fr": "Roumain",
+      "ja": "ルーマニア語",
+      "ru": "Румынский",
+      "sw": "Kiromania",
+      "zh": "罗马尼亚语"
+    },
+    "ru": {
+      "ar": "الروسية",
+      "de": "Russisch",
+      "es": "Ruso",
+      "fr": "Russe",
+      "ja": "ロシア語",
+      "ru": "Русский",
+      "sw": "Kirusi",
+      "zh": "俄语"
+    },
+    "rw": {
+      "ar": "الكينيارواندية",
+      "de": "Kinyarwanda",
+      "es": "Kinyarwanda",
+      "fr": "Kinyarwanda",
+      "ja": "ルワンダ語",
+      "ru": "Киньяруанда",
+      "sw": "Kinyarwanda",
+      "zh": "卢旺达语"
+    },
+    "sa": {
+      "ar": "السنسكريتية",
+      "de": "Sanskrit",
+      "es": "Sánscrito",
+      "fr": "Sanskrit",
+      "ja": "サンスクリット語",
+      "ru": "Санскрит",
+      "sw": "Kisanskriti",
+      "zh": "梵语"
+    },
+    "sc": {
+      "ar": "السردينية",
+      "de": "Sardisch",
+      "es": "Sardo",
+      "fr": "Sarde",
+      "ja": "サルデーニャ語",
+      "ru": "Сардинский",
+      "sw": "Kisardinia",
+      "zh": "萨丁尼亚语"
+    },
+    "sd": {
+      "ar": "السندية",
+      "de": "Sindhi",
+      "es": "Sindhi",
+      "fr": "Sindhi",
+      "ja": "シンド語",
+      "ru": "Синдхи",
+      "sw": "Kisindhi",
+      "zh": "信德语"
+    },
+    "se": {
+      "ar": "السامية الشمالية",
+      "de": "Nordsamisch",
+      "es": "Sami septentrional",
+      "fr": "Sami du Nord",
+      "ja": "北サーミ語",
+      "ru": "Северносаамский",
+      "sw": "Kisami cha Kaskazini",
+      "zh": "北萨米语"
+    },
+    "sg": {
+      "ar": "السانغوية",
+      "de": "Sango",
+      "es": "Sango",
+      "fr": "Sango",
+      "ja": "サンゴ語",
+      "ru": "Санго",
+      "sw": "Kisango",
+      "zh": "桑戈语"
+    },
+    "sh": {
+      "ar": "الصربية الكرواتية",
+      "de": "Serbokroatisch",
+      "es": "Serbocroata",
+      "fr": "Serbo-croate",
+      "ja": "セルボ・クロアチア語",
+      "ru": "Сербско-хорватский",
+      "sw": "Kiserbia-Kroatia",
+      "zh": "塞尔维亚-克罗地亚语"
+    },
+    "si": {
+      "ar": "السنهالية",
+      "de": "Singhalesisch",
+      "es": "Cingalés",
+      "fr": "Cingalais",
+      "ja": "シンハラ語",
+      "ru": "Сингальский",
+      "sw": "Kisinhala",
+      "zh": "僧伽罗语"
+    },
+    "sk": {
+      "ar": "السلوفاكية",
+      "de": "Slowakisch",
+      "es": "Eslovaco",
+      "fr": "Slovaque",
+      "ja": "スロバキア語",
+      "ru": "Словацкий",
+      "sw": "Kislovakia",
+      "zh": "斯洛伐克语"
+    },
+    "sl": {
+      "ar": "السلوفينية",
+      "de": "Slowenisch",
+      "es": "Esloveno",
+      "fr": "Slovène",
+      "ja": "スロベニア語",
+      "ru": "Словенский",
+      "sw": "Kislovenia",
+      "zh": "斯洛文尼亚语"
+    },
+    "sm": {
+      "ar": "الساموائية",
+      "de": "Samoanisch",
+      "es": "Samoano",
+      "fr": "Samoan",
+      "ja": "サモア語",
+      "ru": "Самоанский",
+      "sw": "Kisamoa",
+      "zh": "萨摩亚语"
+    },
+    "sn": {
+      "ar": "الشونية",
+      "de": "Shona",
+      "es": "Shona",
+      "fr": "Shona",
+      "ja": "ショナ語",
+      "ru": "Шона",
+      "sw": "Kishona",
+      "zh": "绍纳语"
+    },
+    "so": {
+      "ar": "الصومالية",
+      "de": "Somali",
+      "es": "Somalí",
+      "fr": "Somali",
+      "ja": "ソマリ語",
+      "ru": "Сомалийский",
+      "sw": "Kisomali",
+      "zh": "索马里语"
+    },
+    "sq": {
+      "ar": "الألبانية",
+      "de": "Albanisch",
+      "es": "Albanés",
+      "fr": "Albanais",
+      "ja": "アルバニア語",
+      "ru": "Албанский",
+      "sw": "Kialbenia",
+      "zh": "阿尔巴尼亚语"
+    },
+    "sr": {
+      "ar": "الصربية",
+      "de": "Serbisch",
+      "es": "Serbio",
+      "fr": "Serbe",
+      "ja": "セルビア語",
+      "ru": "Сербский",
+      "sw": "Kiserbia",
+      "zh": "塞尔维亚语"
+    },
+    "ss": {
+      "ar": "السوازية",
+      "de": "Swati",
+      "es": "Suazi",
+      "fr": "Swati",
+      "ja": "スワジ語",
+      "ru": "Свати",
+      "sw": "Kiswati",
+      "zh": "斯瓦蒂语"
+    },
+    "st": {
+      "ar": "السوتو الجنوبية",
+      "de": "Süd-Sotho",
+      "es": "Sesotho meridional",
+      "fr": "Sotho du Sud",
+      "ja": "南ソト語",
+      "ru": "Южный сото",
+      "sw": "Kisotho cha Kusini",
+      "zh": "南索托语"
+    },
+    "su": {
+      "ar": "السوندانية",
+      "de": "Sundanesisch",
+      "es": "Sundanés",
+      "fr": "Soundanais",
+      "ja": "スンダ語",
+      "ru": "Сунданский",
+      "sw": "Kisunda",
+      "zh": "巽他语"
+    },
+    "sv": {
+      "ar": "السويدية",
+      "de": "Schwedisch",
+      "es": "Sueco",
+      "fr": "Suédois",
+      "ja": "スウェーデン語",
+      "ru": "Шведский",
+      "sw": "Kiswidi",
+      "zh": "瑞典语"
+    },
+    "sw": {
+      "ar": "السواحيلية",
+      "de": "Swahili (Makrosprache)",
+      "es": "Suajili (macrolengua)",
+      "fr": "Swahili (macrolangue)",
+      "ja": "スワヒリ語",
+      "ru": "Суахили (макроязык)",
+      "sw": "Kiswahili",
+      "zh": "斯瓦希里语"
+    },
+    "ta": {
+      "ar": "التاميلية",
+      "de": "Tamil",
+      "es": "Tamil",
+      "fr": "Tamoul",
+      "ja": "タミル語",
+      "ru": "Тамильский",
+      "sw": "Kitamili",
+      "zh": "泰米尔语"
+    },
+    "te": {
+      "ar": "التيلوغوية",
+      "de": "Telugu",
+      "es": "Telugu",
+      "fr": "Télougou",
+      "ja": "テルグ語",
+      "ru": "Телугу",
+      "sw": "Kitelugu",
+      "zh": "泰卢固语"
+    },
+    "tg": {
+      "ar": "الطاجيكية",
+      "de": "Tadschikisch",
+      "es": "Tayiko",
+      "fr": "Tadjik",
+      "ja": "タジク語",
+      "ru": "Таджикский",
+      "sw": "Kitajiki",
+      "zh": "塔吉克语"
+    },
+    "th": {
+      "ar": "التايلاندية",
+      "de": "Thai",
+      "es": "Tailandés",
+      "fr": "Thaï",
+      "ja": "タイ語",
+      "ru": "Тайский",
+      "sw": "Kithai",
+      "zh": "泰语"
+    },
+    "ti": {
+      "ar": "التغرينية",
+      "de": "Tigrinisch",
+      "es": "Tigriña",
+      "fr": "Tigrigna",
+      "ja": "ティグリニア語",
+      "ru": "Тигринья",
+      "sw": "Kitigrinya",
+      "zh": "提格利尼亚语"
+    },
+    "tk": {
+      "ar": "التركمانية",
+      "de": "Turkmenisch",
+      "es": "Turcomano",
+      "fr": "Turkmène",
+      "ja": "トルクメン語",
+      "ru": "Туркменский",
+      "sw": "Kiturukimeni",
+      "zh": "土库曼语"
+    },
+    "tl": {
+      "ar": "التاغالوغية",
+      "de": "Tagalog",
+      "es": "Tagalo",
+      "fr": "Tagalog",
+      "ja": "タガログ語",
+      "ru": "Тагальский",
+      "sw": "Kitagalogi",
+      "zh": "他加禄语"
+    },
+    "tn": {
+      "ar": "التسوانية",
+      "de": "Setswana",
+      "es": "Setsuana",
+      "fr": "Tswana",
+      "ja": "ツワナ語",
+      "ru": "Тсвана",
+      "sw": "Kitswana",
+      "zh": "茨瓦纳语"
+    },
+    "to": {
+      "ar": "التونغوية",
+      "de": "Tongaisch (Tongainseln)",
+      "es": "Tonga (Islas Tonga)",
+      "fr": "Tonga (Îles Tonga)",
+      "ja": "トンガ語",
+      "ru": "Тонганский",
+      "sw": "Kitonga",
+      "zh": "汤加语"
+    },
+    "tr": {
+      "ar": "التركية",
+      "de": "Türkisch",
+      "es": "Turco",
+      "fr": "Turc",
+      "ja": "トルコ語",
+      "ru": "Турецкий",
+      "sw": "Kituruki",
+      "zh": "土耳其语"
+    },
+    "ts": {
+      "ar": "التسونغية",
+      "de": "Tsonga",
+      "es": "Tsonga",
+      "fr": "Tsonga",
+      "ja": "ツォンガ語",
+      "ru": "Тсонга",
+      "sw": "Kitsonga",
+      "zh": "聪加语"
+    },
+    "tt": {
+      "ar": "التتارية",
+      "de": "Tatarisch",
+      "es": "Tártaro",
+      "fr": "Tatar",
+      "ja": "タタール語",
+      "ru": "Татарский",
+      "sw": "Kitatari",
+      "zh": "鞑靼语"
+    },
+    "tw": {
+      "ar": "التوية",
+      "de": "Twi",
+      "es": "Twi",
+      "fr": "Twi",
+      "ja": "トウィ語",
+      "ru": "Тви",
+      "sw": "Kitwi",
+      "zh": "契维语"
+    },
+    "ty": {
+      "ar": "التاهيتية",
+      "de": "Tahitisch",
+      "es": "Tahitiano",
+      "fr": "Tahitien",
+      "ja": "タヒチ語",
+      "ru": "Таитянский",
+      "sw": "Kitahiti",
+      "zh": "塔希提语"
+    },
+    "ug": {
+      "ar": "الأويغورية",
+      "de": "Uigurisch",
+      "es": "Uigur",
+      "fr": "Ouïgour",
+      "ja": "ウイグル語",
+      "ru": "Уйгурский",
+      "sw": "Kiuygur",
+      "zh": "维吾尔语"
+    },
+    "uk": {
+      "ar": "الأوكرانية",
+      "de": "Ukrainisch",
+      "es": "Ucraniano",
+      "fr": "Ukrainien",
+      "ja": "ウクライナ語",
+      "ru": "Украинский",
+      "sw": "Kiukraini",
+      "zh": "乌克兰语"
+    },
+    "ur": {
+      "ar": "الأردية",
+      "de": "Urdu",
+      "es": "Urdu",
+      "fr": "Ourdou",
+      "ja": "ウルドゥー語",
+      "ru": "Урду",
+      "sw": "Kiurdu",
+      "zh": "乌尔都语"
+    },
+    "uz": {
+      "ar": "الأوزبكية",
+      "de": "Usbekisch",
+      "es": "Uzbeko",
+      "fr": "Ouzbek",
+      "ja": "ウズベク語",
+      "ru": "Узбекский",
+      "sw": "Kiuzbeki",
+      "zh": "乌兹别克语"
+    },
+    "ve": {
+      "ar": "الفيندية",
+      "de": "Venda",
+      "es": "Venda",
+      "fr": "Venda",
+      "ja": "ベンダ語",
+      "ru": "Венда",
+      "sw": "Kivenda",
+      "zh": "文达语"
+    },
+    "vi": {
+      "ar": "الفيتنامية",
+      "de": "Vietnamesisch",
+      "es": "Vietnamita",
+      "fr": "Vietnamien",
+      "ja": "ベトナム語",
+      "ru": "Вьетнамский",
+      "sw": "Kivietinamu",
+      "zh": "越南语"
+    },
+    "vo": {
+      "ar": "الفولابوكية",
+      "de": "Volapük",
+      "es": "Volapük",
+      "fr": "Volapük",
+      "ja": "ヴォラピュク語",
+      "ru": "Волапюк",
+      "sw": "Kivolapük",
+      "zh": "沃拉普克语"
+    },
+    "wa": {
+      "ar": "الوالونية",
+      "de": "Wallonisch",
+      "es": "Valón",
+      "fr": "Wallon",
+      "ja": "ワロン語",
+      "ru": "Валлонский",
+      "sw": "Kiwaluni",
+      "zh": "瓦隆语"
+    },
+    "wo": {
+      "ar": "الولوفية",
+      "de": "Wolof",
+      "es": "Wólof",
+      "fr": "Wolof",
+      "ja": "ウォロフ語",
+      "ru": "Волоф",
+      "sw": "Kiwolof",
+      "zh": "沃洛夫语"
+    },
+    "xh": {
+      "ar": "الكوسا",
+      "de": "Xhosa",
+      "es": "Xhosa",
+      "fr": "Xhosa",
+      "ja": "コサ語",
+      "ru": "Коса",
+      "sw": "Kikosa",
+      "zh": "科萨语"
+    },
+    "yi": {
+      "ar": "اليديشية",
+      "de": "Jiddisch",
+      "es": "Yidis",
+      "fr": "Yiddish",
+      "ja": "イディッシュ語",
+      "ru": "Идиш",
+      "sw": "Kiyidishi",
+      "zh": "意第绪语"
+    },
+    "yo": {
+      "ar": "اليوروبا",
+      "de": "Yoruba",
+      "es": "Yoruba",
+      "fr": "Yoruba",
+      "ja": "ヨルバ語",
+      "ru": "Йоруба",
+      "sw": "Kiyoruba",
+      "zh": "约鲁巴语"
+    },
+    "za": {
+      "ar": "الزوانغية",
+      "de": "Zhuang",
+      "es": "Zhuang",
+      "fr": "Zhuang",
+      "ja": "チワン語",
+      "ru": "Чжуанский",
+      "sw": "Kizhuang",
+      "zh": "壮语"
+    },
+    "zh": {
+      "ar": "الصينية",
+      "de": "Chinesisch",
+      "es": "Chino",
+      "fr": "Chinois",
+      "ja": "中国語",
+      "ru": "Китайский",
+      "sw": "Kichina",
+      "zh": "中文"
+    },
+    "zu": {
+      "ar": "الزولو",
+      "de": "Zulu",
+      "es": "Zulú",
+      "fr": "Zoulou",
+      "ja": "ズールー語",
+      "ru": "Зулусский",
+      "sw": "Kizulu",
+      "zh": "祖鲁语"
+    }
+  },
+  "regions": {
+    "AA": {
+      "ar": "استخدام خاص",
+      "de": "Privatnutzung",
+      "es": "Uso privado",
+      "fr": "Usage privé",
+      "ja": "私用",
+      "ru": "Частное использование",
+      "sw": "Matumizi binafsi",
+      "zh": "私人使用"
+    },
+    "AC": {
+      "ar": "جزيرة أسنسيون",
+      "de": "Ascension",
+      "es": "Isla Ascensión",
+      "fr": "Île de l'Ascension",
+      "ja": "アセンション島",
+      "ru": "Остров Вознесения",
+      "sw": "Kisiwa cha Ascension",
+      "zh": "阿森松岛"
+    },
+    "AD": {
+      "ar": "أندورا",
+      "de": "Andorra",
+      "es": "Andorra",
+      "fr": "Andorre",
+      "ja": "アンドラ",
+      "ru": "Андорра",
+      "sw": "Andora",
+      "zh": "安道尔"
+    },
+    "AE": {
+      "ar": "الإمارات العربية المتحدة",
+      "de": "Vereinigte Arabische Emirate",
+      "es": "Emiratos Árabes Unidos",
+      "fr": "Émirats arabes unis",
+      "ja": "アラブ首長国連邦",
+      "ru": "Объединённые Арабские Эмираты",
+      "sw": "Falme za Kiarabu",
+      "zh": "阿拉伯联合酋长国"
+    },
+    "AF": {
+      "ar": "أفغانستان",
+      "de": "Afghanistan",
+      "es": "Afganistán",
+      "fr": "Afghanistan",
+      "ja": "アフガニスタン",
+      "ru": "Афганистан",
+      "sw": "Afghanistan",
+      "zh": "阿富汗"
+    },
+    "AG": {
+      "ar": "أنتيغوا وبربودا",
+      "de": "Antigua und Barbuda",
+      "es": "Antigua y Barbuda",
+      "fr": "Antigua-et-Barbuda",
+      "ja": "アンティグア・バーブーダ",
+      "ru": "Антигуа и Барбуда",
+      "sw": "Antigua na Barbuda",
+      "zh": "安提瓜和巴布达"
+    },
+    "AI": {
+      "ar": "أنغيلا",
+      "de": "Anguilla",
+      "es": "Anguila",
+      "fr": "Anguilla",
+      "ja": "アンギラ",
+      "ru": "Ангилья",
+      "sw": "Anguilla",
+      "zh": "安圭拉"
+    },
+    "AL": {
+      "ar": "ألبانيا",
+      "de": "Albanien",
+      "es": "Albania",
+      "fr": "Albanie",
+      "ja": "アルバニア",
+      "ru": "Албания",
+      "sw": "Albania",
+      "zh": "阿尔巴尼亚"
+    },
+    "AM": {
+      "ar": "أرمينيا",
+      "de": "Armenien",
+      "es": "Armenia",
+      "fr": "Arménie",
+      "ja": "アルメニア",
+      "ru": "Армения",
+      "sw": "Armenia",
+      "zh": "亚美尼亚"
+    },
+    "AN": {
+      "ar": "جزر الأنتيل الهولندية",
+      "de": "Niederländische Antillen",
+      "es": "Antillas Neerlandesas",
+      "fr": "Antilles néerlandaises",
+      "ja": "オランダ領アンティル",
+      "ru": "Нидерландские Антильские острова",
+      "sw": "Antili za Kiholanzi",
+      "zh": "荷属安的列斯"
+    },
+    "AO": {
+      "ar": "أنغولا",
+      "de": "Angola",
+      "es": "Angola",
+      "fr": "Angola",
+      "ja": "アンゴラ",
+      "ru": "Ангола",
+      "sw": "Angola",
+      "zh": "安哥拉"
+    },
+    "AQ": {
+      "ar": "أنتاركتيكا",
+      "de": "Antarktis",
+      "es": "Antártida",
+      "fr": "Antarctique",
+      "ja": "南極大陸",
+      "ru": "Антарктида",
+      "sw": "Antaktika",
+      "zh": "南极洲"
+    },
+    "AR": {
+      "ar": "الأرجنتين",
+      "de": "Argentinien",
+      "es": "Argentina",
+      "fr": "Argentine",
+      "ja": "アルゼンチン",
+      "ru": "Аргентина",
+      "sw": "Ajentina",
+      "zh": "阿根廷"
+    },
+    "AS": {
+      "ar": "ساموا الأمريكية",
+      "de": "Amerikanisch-Samoa",
+      "es": "Samoa Americana",
+      "fr": "Samoa américaines",
+      "ja": "米領サモア",
+      "ru": "Американское Самоа",
+      "sw": "Samoa ya Marekani",
+      "zh": "美属萨摩亚"
+    },
+    "AT": {
+      "ar": "النمسا",
+      "de": "Österreich",
+      "es": "Austria",
+      "fr": "Autriche",
+      "ja": "オーストリア",
+      "ru": "Австрия",
+      "sw": "Austria",
+      "zh": "奥地利"
+    },
+    "AU": {
+      "ar": "أستراليا",
+      "de": "Australien",
+      "es": "Australia",
+      "fr": "Australie",
+      "ja": "オーストラリア",
+      "ru": "Австралия",
+      "sw": "Australia",
+      "zh": "澳大利亚"
+    },
+    "AW": {
+      "ar": "أروبا",
+      "de": "Aruba",
+      "es": "Aruba",
+      "fr": "Aruba",
+      "ja": "アルバ",
+      "ru": "Аруба",
+      "sw": "Aruba",
+      "zh": "阿鲁巴"
+    },
+    "AX": {
+      "ar": "جزر آلاند",
+      "de": "Ålandinseln",
+      "es": "Islas Åland",
+      "fr": "Îles Åland",
+      "ja": "オーランド諸島",
+      "ru": "Аландские острова",
+      "sw": "Visiwa vya Åland",
+      "zh": "奥兰群岛"
+    },
+    "AZ": {
+      "ar": "أذربيجان",
+      "de": "Aserbaidschan",
+      "es": "Azerbaiyán",
+      "fr": "Azerbaïdjan",
+      "ja": "アゼルバイジャン",
+      "ru": "Азербайджан",
+      "sw": "Azabajani",
+      "zh": "阿塞拜疆"
+    },
+    "BA": {
+      "ar": "البوسنة والهرسك",
+      "de": "Bosnien und Herzegowina",
+      "es": "Bosnia y Herzegovina",
+      "fr": "Bosnie-Herzégovine",
+      "ja": "ボスニア・ヘルツェゴビナ",
+      "ru": "Босния и Герцеговина",
+      "sw": "Bosnia na Herzegovina",
+      "zh": "波斯尼亚和黑塞哥维那"
+    },
+    "BB": {
+      "ar": "بربادوس",
+      "de": "Barbados",
+      "es": "Barbados",
+      "fr": "Barbade",
+      "ja": "バルバドス",
+      "ru": "Барбадос",
+      "sw": "Babados",
+      "zh": "巴巴多斯"
+    },
+    "BD": {
+      "ar": "بنغلاديش",
+      "de": "Bangladesch",
+      "es": "Bangladés",
+      "fr": "Bangladesh",
+      "ja": "バングラデシュ",
+      "ru": "Бангладеш",
+      "sw": "Bangladeshi",
+      "zh": "孟加拉国"
+    },
+    "BE": {
+      "ar": "بلجيكا",
+      "de": "Belgien",
+      "es": "Bélgica",
+      "fr": "Belgique",
+      "ja": "ベルギー",
+      "ru": "Бельгия",
+      "sw": "Ubelgiji",
+      "zh": "比利时"
+    },
+    "BF": {
+      "ar": "بوركينا فاسو",
+      "de": "Burkina Faso",
+      "es": "Burkina Faso",
+      "fr": "Burkina Faso",
+      "ja": "ブルキナファソ",
+      "ru": "Буркина-Фасо",
+      "sw": "Burkina Faso",
+      "zh": "布基纳法索"
+    },
+    "BG": {
+      "ar": "بلغاريا",
+      "de": "Bulgarien",
+      "es": "Bulgaria",
+      "fr": "Bulgarie",
+      "ja": "ブルガリア",
+      "ru": "Болгария",
+      "sw": "Bulgaria",
+      "zh": "保加利亚"
+    },
+    "BH": {
+      "ar": "البحرين",
+      "de": "Bahrain",
+      "es": "Baréin",
+      "fr": "Bahreïn",
+      "ja": "バーレーン",
+      "ru": "Бахрейн",
+      "sw": "Bahareni",
+      "zh": "巴林"
+    },
+    "BI": {
+      "ar": "بوروندي",
+      "de": "Burundi",
+      "es": "Burundi",
+      "fr": "Burundi",
+      "ja": "ブルンジ",
+      "ru": "Бурунди",
+      "sw": "Burundi",
+      "zh": "布隆迪"
+    },
+    "BJ": {
+      "ar": "بنين",
+      "de": "Benin",
+      "es": "Benín",
+      "fr": "Bénin",
+      "ja": "ベナン",
+      "ru": "Бенин",
+      "sw": "Benini",
+      "zh": "贝宁"
+    },
+    "BL": {
+      "ar": "سان بارتليمي",
+      "de": "Saint-Barthélemy",
+      "es": "San Bartolomé",
+      "fr": "Saint-Barthélemy",
+      "ja": "サン・バルテルミー",
+      "ru": "Сен-Бартелеми",
+      "sw": "Saint Barthélemy",
+      "zh": "圣巴泰勒米"
+    },
+    "BM": {
+      "ar": "برمودا",
+      "de": "Bermuda",
+      "es": "Bermudas",
+      "fr": "Bermudes",
+      "ja": "バミューダ",
+      "ru": "Бермудские острова",
+      "sw": "Bermuda",
+      "zh": "百慕大"
+    },
+    "BN": {
+      "ar": "بروناي",
+      "de": "Brunei Darussalam",
+      "es": "Brunéi Darussalam",
+      "fr": "Brunei Darussalam",
+      "ja": "ブルネイ",
+      "ru": "Бруней-Даруссалам",
+      "sw": "Brunei",
+      "zh": "文莱"
+    },
+    "BO": {
+      "ar": "بوليفيا",
+      "de": "Bolivien",
+      "es": "Bolivia",
+      "fr": "Bolivie",
+      "ja": "ボリビア",
+      "ru": "Боливия",
+      "sw": "Bolivia",
+      "zh": "玻利维亚"
+    },
+    "BQ": {
+      "ar": "بونير وسانت يوستاتيوس وسابا",
+      "de": "Bonaire, Sint Eustatius und Saba",
+      "es": "Bonaire, San Eustaquio y Saba",
+      "fr": "Bonaire, Saint-Eustache et Saba",
+      "ja": "ボネール・シント・ユースタティウス・サバ",
+      "ru": "Бонэйр, Синт-Эстатиус и Саба",
+      "sw": "Bonaire Sint Eustatius na Saba",
+      "zh": "博奈尔圣尤斯特歇斯和萨巴"
+    },
+    "BR": {
+      "ar": "البرازيل",
+      "de": "Brasilien",
+      "es": "Brasil",
+      "fr": "Brésil",
+      "ja": "ブラジル",
+      "ru": "Бразилия",
+      "sw": "Brazili",
+      "zh": "巴西"
+    },
+    "BS": {
+      "ar": "جزر البهاما",
+      "de": "Bahamas",
+      "es": "Bahamas",
+      "fr": "Bahamas",
+      "ja": "バハマ",
+      "ru": "Багамские Острова",
+      "sw": "Bahama",
+      "zh": "巴哈马"
+    },
+    "BT": {
+      "ar": "بوتان",
+      "de": "Bhutan",
+      "es": "Bután",
+      "fr": "Bhoutan",
+      "ja": "ブータン",
+      "ru": "Бутан",
+      "sw": "Bhutani",
+      "zh": "不丹"
+    },
+    "BU": {
+      "ar": "بورما",
+      "de": "Birma",
+      "es": "Birmania",
+      "fr": "Birmanie",
+      "ja": "ビルマ",
+      "ru": "Бирма",
+      "sw": "Burma",
+      "zh": "缅甸"
+    },
+    "BV": {
+      "ar": "جزيرة بوفيه",
+      "de": "Bouvetinsel",
+      "es": "Isla Bouvet",
+      "fr": "Île Bouvet",
+      "ja": "ブーベ島",
+      "ru": "Остров Буве",
+      "sw": "Kisiwa cha Bouvet",
+      "zh": "布韦岛"
+    },
+    "BW": {
+      "ar": "بوتسوانا",
+      "de": "Botsuana",
+      "es": "Botsuana",
+      "fr": "Botswana",
+      "ja": "ボツワナ",
+      "ru": "Ботсвана",
+      "sw": "Botswana",
+      "zh": "博茨瓦纳"
+    },
+    "BY": {
+      "ar": "بيلاروس",
+      "de": "Belarus",
+      "es": "Bielorrusia",
+      "fr": "Biélorussie",
+      "ja": "ベラルーシ",
+      "ru": "Беларусь",
+      "sw": "Belarusi",
+      "zh": "白俄罗斯"
+    },
+    "BZ": {
+      "ar": "بليز",
+      "de": "Belize",
+      "es": "Belice",
+      "fr": "Belize",
+      "ja": "ベリーズ",
+      "ru": "Белиз",
+      "sw": "Belize",
+      "zh": "伯利兹"
+    },
+    "CA": {
+      "ar": "كندا",
+      "de": "Kanada",
+      "es": "Canadá",
+      "fr": "Canada",
+      "ja": "カナダ",
+      "ru": "Канада",
+      "sw": "Kanada",
+      "zh": "加拿大"
+    },
+    "CC": {
+      "ar": "جزر كوكوس",
+      "de": "Kokosinseln (Keelinginseln)",
+      "es": "Islas Cocos (Keeling)",
+      "fr": "Îles Cocos (Keeling)",
+      "ja": "ココス（キーリング）諸島",
+      "ru": "Кокосовые острова",
+      "sw": "Visiwa vya Cocos",
+      "zh": "科科斯（基林）群岛"
+    },
+    "CD": {
+      "ar": "جمهورية الكونغو الديمقراطية",
+      "de": "Demokratische Republik Kongo",
+      "es": "República Democrática del Congo",
+      "fr": "République démocratique du Congo",
+      "ja": "コンゴ民主共和国",
+      "ru": "Демократическая Республика Конго",
+      "sw": "Jamhuri ya Kidemokrasia ya Kongo",
+      "zh": "刚果民主共和国"
+    },
+    "CF": {
+      "ar": "جمهورية أفريقيا الوسطى",
+      "de": "Zentralafrikanische Republik",
+      "es": "República Centroafricana",
+      "fr": "République centrafricaine",
+      "ja": "中央アフリカ共和国",
+      "ru": "Центральноафриканская Республика",
+      "sw": "Jamhuri ya Afrika ya Kati",
+      "zh": "中非共和国"
+    },
+    "CG": {
+      "ar": "الكونغو",
+      "de": "Kongo",
+      "es": "Congo",
+      "fr": "Congo",
+      "ja": "コンゴ共和国",
+      "ru": "Конго",
+      "sw": "Kongo",
+      "zh": "刚果"
+    },
+    "CH": {
+      "ar": "سويسرا",
+      "de": "Schweiz",
+      "es": "Suiza",
+      "fr": "Suisse",
+      "ja": "スイス",
+      "ru": "Швейцария",
+      "sw": "Uswisi",
+      "zh": "瑞士"
+    },
+    "CI": {
+      "ar": "ساحل العاج",
+      "de": "Côte d'Ivoire",
+      "es": "Costa de Marfil",
+      "fr": "Côte d'Ivoire",
+      "ja": "コートジボワール",
+      "ru": "Кот-д'Ивуар",
+      "sw": "Cote d'Ivoire",
+      "zh": "科特迪瓦"
+    },
+    "CK": {
+      "ar": "جزر كوك",
+      "de": "Cookinseln",
+      "es": "Islas Cook",
+      "fr": "Îles Cook",
+      "ja": "クック諸島",
+      "ru": "Острова Кука",
+      "sw": "Visiwa vya Cook",
+      "zh": "库克群岛"
+    },
+    "CL": {
+      "ar": "تشيلي",
+      "de": "Chile",
+      "es": "Chile",
+      "fr": "Chili",
+      "ja": "チリ",
+      "ru": "Чили",
+      "sw": "Chile",
+      "zh": "智利"
+    },
+    "CM": {
+      "ar": "الكاميرون",
+      "de": "Kamerun",
+      "es": "Camerún",
+      "fr": "Cameroun",
+      "ja": "カメルーン",
+      "ru": "Камерун",
+      "sw": "Kameruni",
+      "zh": "喀麦隆"
+    },
+    "CN": {
+      "ar": "الصين",
+      "de": "China",
+      "es": "China",
+      "fr": "Chine",
+      "ja": "中国",
+      "ru": "Китай",
+      "sw": "China",
+      "zh": "中国"
+    },
+    "CO": {
+      "ar": "كولومبيا",
+      "de": "Kolumbien",
+      "es": "Colombia",
+      "fr": "Colombie",
+      "ja": "コロンビア",
+      "ru": "Колумбия",
+      "sw": "Kolombia",
+      "zh": "哥伦比亚"
+    },
+    "CP": {
+      "ar": "جزيرة كليبرتون",
+      "de": "Clippertoninsel",
+      "es": "Isla Clipperton",
+      "fr": "Île Clipperton",
+      "ja": "クリッパートン島",
+      "ru": "Остров Клиппертон",
+      "sw": "Kisiwa cha Clipperton",
+      "zh": "克利珀顿岛"
+    },
+    "CQ": {
+      "ar": "سارك",
+      "de": "Sark",
+      "es": "Sark",
+      "fr": "Sercq",
+      "ja": "サーク島",
+      "ru": "Сарк",
+      "sw": "Sark",
+      "zh": "萨克岛"
+    },
+    "CR": {
+      "ar": "كوستاريكا",
+      "de": "Costa Rica",
+      "es": "Costa Rica",
+      "fr": "Costa Rica",
+      "ja": "コスタリカ",
+      "ru": "Коста-Рика",
+      "sw": "Kostarika",
+      "zh": "哥斯达黎加"
+    },
+    "CS": {
+      "ar": "صربيا والجبل الأسود",
+      "de": "Serbien und Montenegro",
+      "es": "Serbia y Montenegro",
+      "fr": "Serbie-et-Monténégro",
+      "ja": "セルビア・モンテネグロ",
+      "ru": "Сербия и Черногория",
+      "sw": "Serbia na Montenegro",
+      "zh": "塞尔维亚和黑山"
+    },
+    "CU": {
+      "ar": "كوبا",
+      "de": "Kuba",
+      "es": "Cuba",
+      "fr": "Cuba",
+      "ja": "キューバ",
+      "ru": "Куба",
+      "sw": "Kuba",
+      "zh": "古巴"
+    },
+    "CV": {
+      "ar": "الرأس الأخضر",
+      "de": "Kap Verde",
+      "es": "Cabo Verde",
+      "fr": "Cabo Verde",
+      "ja": "カーボベルデ",
+      "ru": "Кабо-Верде",
+      "sw": "Cabo Verde",
+      "zh": "佛得角"
+    },
+    "CW": {
+      "ar": "كوراساو",
+      "de": "Curaçao",
+      "es": "Curazao",
+      "fr": "Curaçao",
+      "ja": "キュラソー",
+      "ru": "Кюрасао",
+      "sw": "Curaçao",
+      "zh": "库拉索"
+    },
+    "CX": {
+      "ar": "جزيرة عيد الميلاد",
+      "de": "Weihnachtsinsel",
+      "es": "Isla de Navidad",
+      "fr": "Île Christmas",
+      "ja": "クリスマス島",
+      "ru": "Остров Рождества",
+      "sw": "Kisiwa cha Krismasi",
+      "zh": "圣诞岛"
+    },
+    "CY": {
+      "ar": "قبرص",
+      "de": "Zypern",
+      "es": "Chipre",
+      "fr": "Chypre",
+      "ja": "キプロス",
+      "ru": "Кипр",
+      "sw": "Kupro",
+      "zh": "塞浦路斯"
+    },
+    "CZ": {
+      "ar": "التشيك",
+      "de": "Tschechien",
+      "es": "Chequia",
+      "fr": "Tchéquie",
+      "ja": "チェコ",
+      "ru": "Чехия",
+      "sw": "Ucheki",
+      "zh": "捷克"
+    },
+    "DD": {
+      "ar": "جمهورية ألمانيا الديمقراطية",
+      "de": "Deutsche Demokratische Republik",
+      "es": "República Democrática Alemana",
+      "fr": "République démocratique allemande",
+      "ja": "ドイツ民主共和国",
+      "ru": "Германская Демократическая Республика",
+      "sw": "Jamhuri ya Kidemokrasia ya Ujerumani",
+      "zh": "德意志民主共和国"
+    },
+    "DE": {
+      "ar": "ألمانيا",
+      "de": "Deutschland",
+      "es": "Alemania",
+      "fr": "Allemagne",
+      "ja": "ドイツ",
+      "ru": "Германия",
+      "sw": "Ujerumani",
+      "zh": "德国"
+    },
+    "DG": {
+      "ar": "دييغو غارسيا",
+      "de": "Diego Garcia",
+      "es": "Diego García",
+      "fr": "Diego Garcia",
+      "ja": "ディエゴガルシア",
+      "ru": "Диего-Гарсия",
+      "sw": "Diego Garcia",
+      "zh": "迪戈加西亚岛"
+    },
+    "DJ": {
+      "ar": "جيبوتي",
+      "de": "Dschibuti",
+      "es": "Yibuti",
+      "fr": "Djibouti",
+      "ja": "ジブチ",
+      "ru": "Джибути",
+      "sw": "Jibuti",
+      "zh": "吉布提"
+    },
+    "DK": {
+      "ar": "الدنمارك",
+      "de": "Dänemark",
+      "es": "Dinamarca",
+      "fr": "Danemark",
+      "ja": "デンマーク",
+      "ru": "Дания",
+      "sw": "Denmaki",
+      "zh": "丹麦"
+    },
+    "DM": {
+      "ar": "دومينيكا",
+      "de": "Dominica",
+      "es": "Dominica",
+      "fr": "Dominique",
+      "ja": "ドミニカ国",
+      "ru": "Доминика",
+      "sw": "Dominika",
+      "zh": "多米尼克"
+    },
+    "DO": {
+      "ar": "جمهورية الدومينيكان",
+      "de": "Dominikanische Republik",
+      "es": "República Dominicana",
+      "fr": "République dominicaine",
+      "ja": "ドミニカ共和国",
+      "ru": "Доминиканская Республика",
+      "sw": "Jamhuri ya Dominika",
+      "zh": "多米尼加共和国"
+    },
+    "DZ": {
+      "ar": "الجزائر",
+      "de": "Algerien",
+      "es": "Argelia",
+      "fr": "Algérie",
+      "ja": "アルジェリア",
+      "ru": "Алжир",
+      "sw": "Aljeria",
+      "zh": "阿尔及利亚"
+    },
+    "EA": {
+      "ar": "سبتة ومليلية",
+      "de": "Ceuta und Melilla",
+      "es": "Ceuta y Melilla",
+      "fr": "Ceuta et Melilla",
+      "ja": "セウタ・メリリャ",
+      "ru": "Сеута и Мелилья",
+      "sw": "Ceuta na Melilla",
+      "zh": "休达和梅利利亚"
+    },
+    "EC": {
+      "ar": "الإكوادور",
+      "de": "Ecuador",
+      "es": "Ecuador",
+      "fr": "Équateur",
+      "ja": "エクアドル",
+      "ru": "Эквадор",
+      "sw": "Ekwado",
+      "zh": "厄瓜多尔"
+    },
+    "EE": {
+      "ar": "إستونيا",
+      "de": "Estland",
+      "es": "Estonia",
+      "fr": "Estonie",
+      "ja": "エストニア",
+      "ru": "Эстония",
+      "sw": "Estonia",
+      "zh": "爱沙尼亚"
+    },
+    "EG": {
+      "ar": "مصر",
+      "de": "Ägypten",
+      "es": "Egipto",
+      "fr": "Égypte",
+      "ja": "エジプト",
+      "ru": "Египет",
+      "sw": "Misri",
+      "zh": "埃及"
+    },
+    "EH": {
+      "ar": "الصحراء الغربية",
+      "de": "Westsahara",
+      "es": "Sáhara Occidental",
+      "fr": "Sahara occidental",
+      "ja": "西サハラ",
+      "ru": "Западная Сахара",
+      "sw": "Sahara Magharibi",
+      "zh": "西撒哈拉"
+    },
+    "ER": {
+      "ar": "إريتريا",
+      "de": "Eritrea",
+      "es": "Eritrea",
+      "fr": "Érythrée",
+      "ja": "エリトリア",
+      "ru": "Эритрея",
+      "sw": "Eritrea",
+      "zh": "厄立特里亚"
+    },
+    "ES": {
+      "ar": "إسبانيا",
+      "de": "Spanien",
+      "es": "España",
+      "fr": "Espagne",
+      "ja": "スペイン",
+      "ru": "Испания",
+      "sw": "Uhispania",
+      "zh": "西班牙"
+    },
+    "ET": {
+      "ar": "إثيوبيا",
+      "de": "Äthiopien",
+      "es": "Etiopía",
+      "fr": "Éthiopie",
+      "ja": "エチオピア",
+      "ru": "Эфиопия",
+      "sw": "Uhabeshi",
+      "zh": "埃塞俄比亚"
+    },
+    "EU": {
+      "ar": "الاتحاد الأوروبي",
+      "de": "Europäische Union",
+      "es": "Unión Europea",
+      "fr": "Union européenne",
+      "ja": "欧州連合",
+      "ru": "Европейский союз",
+      "sw": "Umoja wa Ulaya",
+      "zh": "欧盟"
+    },
+    "EZ": {
+      "ar": "منطقة اليورو",
+      "de": "Eurozone",
+      "es": "Eurozona",
+      "fr": "Zone euro",
+      "ja": "ユーロ圏",
+      "ru": "Еврозона",
+      "sw": "Eneo la Euro",
+      "zh": "欧元区"
+    },
+    "FI": {
+      "ar": "فنلندا",
+      "de": "Finnland",
+      "es": "Finlandia",
+      "fr": "Finlande",
+      "ja": "フィンランド",
+      "ru": "Финляндия",
+      "sw": "Ufini",
+      "zh": "芬兰"
+    },
+    "FJ": {
+      "ar": "فيجي",
+      "de": "Fidschi",
+      "es": "Fiyi",
+      "fr": "Fidji",
+      "ja": "フィジー",
+      "ru": "Фиджи",
+      "sw": "Fiji",
+      "zh": "斐济"
+    },
+    "FK": {
+      "ar": "جزر فوكلاند",
+      "de": "Falklandinseln (Malwinen)",
+      "es": "Islas Malvinas (Falkland)",
+      "fr": "Îles Malouines (Falkland)",
+      "ja": "フォークランド諸島",
+      "ru": "Фолклендские острова",
+      "sw": "Visiwa vya Falkland",
+      "zh": "福克兰群岛"
+    },
+    "FM": {
+      "ar": "ولايات ميكرونيزيا المتحدة",
+      "de": "Föderierte Staaten von Mikronesien",
+      "es": "Estados Federados de Micronesia",
+      "fr": "États fédérés de Micronésie",
+      "ja": "ミクロネシア連邦",
+      "ru": "Федеративные Штаты Микронезии",
+      "sw": "Mikronesia",
+      "zh": "密克罗尼西亚联邦"
+    },
+    "FO": {
+      "ar": "جزر فارو",
+      "de": "Färöer",
+      "es": "Islas Feroe",
+      "fr": "Îles Féroé",
+      "ja": "フェロー諸島",
+      "ru": "Фарерские острова",
+      "sw": "Visiwa vya Faroe",
+      "zh": "法罗群岛"
+    },
+    "FR": {
+      "ar": "فرنسا",
+      "de": "Frankreich",
+      "es": "Francia",
+      "fr": "France",
+      "ja": "フランス",
+      "ru": "Франция",
+      "sw": "Ufaransa",
+      "zh": "法国"
+    },
+    "FX": {
+      "ar": "فرنسا الأوروبية",
+      "de": "Metropolitan-Frankreich",
+      "es": "Francia metropolitana",
+      "fr": "France métropolitaine",
+      "ja": "フランス本土",
+      "ru": "Метрополия Франция",
+      "sw": "Ufaransa Bara",
+      "zh": "法国本土"
+    },
+    "GA": {
+      "ar": "الغابون",
+      "de": "Gabun",
+      "es": "Gabón",
+      "fr": "Gabon",
+      "ja": "ガボン",
+      "ru": "Габон",
+      "sw": "Gaboni",
+      "zh": "加蓬"
+    },
+    "GB": {
+      "ar": "المملكة المتحدة",
+      "de": "Vereinigtes Königreich",
+      "es": "Reino Unido",
+      "fr": "Royaume-Uni",
+      "ja": "イギリス",
+      "ru": "Великобритания",
+      "sw": "Uingereza",
+      "zh": "英国"
+    },
+    "GD": {
+      "ar": "غرينادا",
+      "de": "Grenada",
+      "es": "Granada",
+      "fr": "Grenade",
+      "ja": "グレナダ",
+      "ru": "Гренада",
+      "sw": "Grenada",
+      "zh": "格林纳达"
+    },
+    "GE": {
+      "ar": "جورجيا",
+      "de": "Georgien",
+      "es": "Georgia",
+      "fr": "Géorgie",
+      "ja": "ジョージア",
+      "ru": "Грузия",
+      "sw": "Jojia",
+      "zh": "格鲁吉亚"
+    },
+    "GF": {
+      "ar": "غويانا الفرنسية",
+      "de": "Französisch-Guayana",
+      "es": "Guayana Francesa",
+      "fr": "Guyane française",
+      "ja": "仏領ギアナ",
+      "ru": "Французская Гвиана",
+      "sw": "Gwiyana ya Ufaransa",
+      "zh": "法属圭亚那"
+    },
+    "GG": {
+      "ar": "غيرنزي",
+      "de": "Guernsey",
+      "es": "Guernsey",
+      "fr": "Guernesey",
+      "ja": "ガーンジー",
+      "ru": "Гернси",
+      "sw": "Guernsey",
+      "zh": "根西岛"
+    },
+    "GH": {
+      "ar": "غانا",
+      "de": "Ghana",
+      "es": "Ghana",
+      "fr": "Ghana",
+      "ja": "ガーナ",
+      "ru": "Гана",
+      "sw": "Ghana",
+      "zh": "加纳"
+    },
+    "GI": {
+      "ar": "جبل طارق",
+      "de": "Gibraltar",
+      "es": "Gibraltar",
+      "fr": "Gibraltar",
+      "ja": "ジブラルタル",
+      "ru": "Гибралтар",
+      "sw": "Jibralta",
+      "zh": "直布罗陀"
+    },
+    "GL": {
+      "ar": "غرينلاند",
+      "de": "Grönland",
+      "es": "Groenlandia",
+      "fr": "Groenland",
+      "ja": "グリーンランド",
+      "ru": "Гренландия",
+      "sw": "Grinlandi",
+      "zh": "格陵兰"
+    },
+    "GM": {
+      "ar": "غامبيا",
+      "de": "Gambia",
+      "es": "Gambia",
+      "fr": "Gambie",
+      "ja": "ガンビア",
+      "ru": "Гамбия",
+      "sw": "Gambia",
+      "zh": "冈比亚"
+    },
+    "GN": {
+      "ar": "غينيا",
+      "de": "Guinea",
+      "es": "Guinea",
+      "fr": "Guinée",
+      "ja": "ギニア",
+      "ru": "Гвинея",
+      "sw": "Gine",
+      "zh": "几内亚"
+    },
+    "GP": {
+      "ar": "غوادلوب",
+      "de": "Guadeloupe",
+      "es": "Guadalupe",
+      "fr": "Guadeloupe",
+      "ja": "グアドループ",
+      "ru": "Гваделупа",
+      "sw": "Gwadelupe",
+      "zh": "瓜德罗普"
+    },
+    "GQ": {
+      "ar": "غينيا الاستوائية",
+      "de": "Äquatorialguinea",
+      "es": "Guinea Ecuatorial",
+      "fr": "Guinée équatoriale",
+      "ja": "赤道ギニア",
+      "ru": "Экваториальная Гвинея",
+      "sw": "Gine ya Ikweta",
+      "zh": "赤道几内亚"
+    },
+    "GR": {
+      "ar": "اليونان",
+      "de": "Griechenland",
+      "es": "Grecia",
+      "fr": "Grèce",
+      "ja": "ギリシャ",
+      "ru": "Греция",
+      "sw": "Ugiriki",
+      "zh": "希腊"
+    },
+    "GS": {
+      "ar": "جورجيا الجنوبية وجزر ساندويتش الجنوبية",
+      "de": "Südgeorgien und die Südlichen Sandwichinseln",
+      "es": "Georgia del Sur y las Islas Sandwich del Sur",
+      "fr": "Géorgie du Sud-et-les Îles Sandwich du Sud",
+      "ja": "サウスジョージア・サウスサンドウィッチ諸島",
+      "ru": "Южная Георгия и Южные Сандвичевы Острова",
+      "sw": "Jojia Kusini na Visiwa vya Sandwich Kusini",
+      "zh": "南乔治亚和南桑威奇群岛"
+    },
+    "GT": {
+      "ar": "غواتيمالا",
+      "de": "Guatemala",
+      "es": "Guatemala",
+      "fr": "Guatemala",
+      "ja": "グアテマラ",
+      "ru": "Гватемала",
+      "sw": "Guatemala",
+      "zh": "危地马拉"
+    },
+    "GU": {
+      "ar": "غوام",
+      "de": "Guam",
+      "es": "Guam",
+      "fr": "Guam",
+      "ja": "グアム",
+      "ru": "Гуам",
+      "sw": "Guam",
+      "zh": "关岛"
+    },
+    "GW": {
+      "ar": "غينيا بيساو",
+      "de": "Guinea-Bissau",
+      "es": "Guinea-Bisáu",
+      "fr": "Guinée-Bissau",
+      "ja": "ギニアビサウ",
+      "ru": "Гвинея-Бисау",
+      "sw": "Gine Bisau",
+      "zh": "几内亚比绍"
+    },
+    "GY": {
+      "ar": "غيانا",
+      "de": "Guyana",
+      "es": "Guyana",
+      "fr": "Guyana",
+      "ja": "ガイアナ",
+      "ru": "Гайана",
+      "sw": "Guyana",
+      "zh": "圭亚那"
+    },
+    "HK": {
+      "ar": "هونغ كونغ",
+      "de": "Hongkong",
+      "es": "Hong Kong",
+      "fr": "Hong Kong",
+      "ja": "香港",
+      "ru": "Гонконг",
+      "sw": "Hong Kong",
+      "zh": "香港"
+    },
+    "HM": {
+      "ar": "جزيرة هيرد وجزر ماكدونالد",
+      "de": "Heard und McDonaldinseln",
+      "es": "Islas Heard y McDonald",
+      "fr": "Îles Heard-et-MacDonald",
+      "ja": "ハード島・マクドナルド諸島",
+      "ru": "Остров Херд и Острова Макдональд",
+      "sw": "Kisiwa cha Heard na Visiwa vya McDonald",
+      "zh": "赫德岛和麦克唐纳群岛"
+    },
+    "HN": {
+      "ar": "هندوراس",
+      "de": "Honduras",
+      "es": "Honduras",
+      "fr": "Honduras",
+      "ja": "ホンジュラス",
+      "ru": "Гондурас",
+      "sw": "Hondurasi",
+      "zh": "洪都拉斯"
+    },
+    "HR": {
+      "ar": "كرواتيا",
+      "de": "Kroatien",
+      "es": "Croacia",
+      "fr": "Croatie",
+      "ja": "クロアチア",
+      "ru": "Хорватия",
+      "sw": "Kroeshia",
+      "zh": "克罗地亚"
+    },
+    "HT": {
+      "ar": "هايتي",
+      "de": "Haiti",
+      "es": "Haití",
+      "fr": "Haïti",
+      "ja": "ハイチ",
+      "ru": "Гаити",
+      "sw": "Haiti",
+      "zh": "海地"
+    },
+    "HU": {
+      "ar": "المجر",
+      "de": "Ungarn",
+      "es": "Hungría",
+      "fr": "Hongrie",
+      "ja": "ハンガリー",
+      "ru": "Венгрия",
+      "sw": "Hungaria",
+      "zh": "匈牙利"
+    },
+    "IC": {
+      "ar": "جزر الكناري",
+      "de": "Kanarische Inseln",
+      "es": "Islas Canarias",
+      "fr": "Îles Canaries",
+      "ja": "カナリア諸島",
+      "ru": "Канарские острова",
+      "sw": "Visiwa vya Kanari",
+      "zh": "加那利群岛"
+    },
+    "ID": {
+      "ar": "إندونيسيا",
+      "de": "Indonesien",
+      "es": "Indonesia",
+      "fr": "Indonésie",
+      "ja": "インドネシア",
+      "ru": "Индонезия",
+      "sw": "Indonesia",
+      "zh": "印度尼西亚"
+    },
+    "IE": {
+      "ar": "أيرلندا",
+      "de": "Irland",
+      "es": "Irlanda",
+      "fr": "Irlande",
+      "ja": "アイルランド",
+      "ru": "Ирландия",
+      "sw": "Ayalandi",
+      "zh": "爱尔兰"
+    },
+    "IL": {
+      "ar": "إسرائيل",
+      "de": "Israel",
+      "es": "Israel",
+      "fr": "Israël",
+      "ja": "イスラエル",
+      "ru": "Израиль",
+      "sw": "Israeli",
+      "zh": "以色列"
+    },
+    "IM": {
+      "ar": "جزيرة مان",
+      "de": "Isle of Man",
+      "es": "Isla de Man",
+      "fr": "Île de Man",
+      "ja": "マン島",
+      "ru": "Остров Мэн",
+      "sw": "Kisiwa cha Man",
+      "zh": "马恩岛"
+    },
+    "IN": {
+      "ar": "الهند",
+      "de": "Indien",
+      "es": "India",
+      "fr": "Inde",
+      "ja": "インド",
+      "ru": "Индия",
+      "sw": "India",
+      "zh": "印度"
+    },
+    "IO": {
+      "ar": "إقليم المحيط الهندي البريطاني",
+      "de": "Britisches Territorium im Indischen Ozean",
+      "es": "Territorio Británico del Océano Índico",
+      "fr": "Territoire britannique de l'océan Indien",
+      "ja": "英領インド洋地域",
+      "ru": "Британская территория в Индийском океане",
+      "sw": "Eneo la Uingereza katika Bahari Hindi",
+      "zh": "英属印度洋领地"
+    },
+    "IQ": {
+      "ar": "العراق",
+      "de": "Irak",
+      "es": "Irak",
+      "fr": "Irak",
+      "ja": "イラク",
+      "ru": "Ирак",
+      "sw": "Iraki",
+      "zh": "伊拉克"
+    },
+    "IR": {
+      "ar": "جمهورية إيران الإسلامية",
+      "de": "Islamische Republik Iran",
+      "es": "República Islámica de Irán",
+      "fr": "République islamique d'Iran",
+      "ja": "イラン・イスラム共和国",
+      "ru": "Исламская Республика Иран",
+      "sw": "Jamhuri ya Kiislamu ya Iran",
+      "zh": "伊朗伊斯兰共和国"
+    },
+    "IS": {
+      "ar": "آيسلندا",
+      "de": "Island",
+      "es": "Islandia",
+      "fr": "Islande",
+      "ja": "アイスランド",
+      "ru": "Исландия",
+      "sw": "Aisilandi",
+      "zh": "冰岛"
+    },
+    "IT": {
+      "ar": "إيطاليا",
+      "de": "Italien",
+      "es": "Italia",
+      "fr": "Italie",
+      "ja": "イタリア",
+      "ru": "Италия",
+      "sw": "Italia",
+      "zh": "意大利"
+    },
+    "JE": {
+      "ar": "جيرزي",
+      "de": "Jersey",
+      "es": "Jersey",
+      "fr": "Jersey",
+      "ja": "ジャージー",
+      "ru": "Джерси",
+      "sw": "Jersey",
+      "zh": "泽西岛"
+    },
+    "JM": {
+      "ar": "جامايكا",
+      "de": "Jamaika",
+      "es": "Jamaica",
+      "fr": "Jamaïque",
+      "ja": "ジャマイカ",
+      "ru": "Ямайка",
+      "sw": "Jamaika",
+      "zh": "牙买加"
+    },
+    "JO": {
+      "ar": "الأردن",
+      "de": "Jordanien",
+      "es": "Jordania",
+      "fr": "Jordanie",
+      "ja": "ヨルダン",
+      "ru": "Иордания",
+      "sw": "Jordani",
+      "zh": "约旦"
+    },
+    "JP": {
+      "ar": "اليابان",
+      "de": "Japan",
+      "es": "Japón",
+      "fr": "Japon",
+      "ja": "日本",
+      "ru": "Япония",
+      "sw": "Japani",
+      "zh": "日本"
+    },
+    "KE": {
+      "ar": "كينيا",
+      "de": "Kenia",
+      "es": "Kenia",
+      "fr": "Kenya",
+      "ja": "ケニア",
+      "ru": "Кения",
+      "sw": "Kenya",
+      "zh": "肯尼亚"
+    },
+    "KG": {
+      "ar": "قيرغيزستان",
+      "de": "Kirgisistan",
+      "es": "Kirguistán",
+      "fr": "Kirghizistan",
+      "ja": "キルギス",
+      "ru": "Киргизия",
+      "sw": "Kirigizistani",
+      "zh": "吉尔吉斯斯坦"
+    },
+    "KH": {
+      "ar": "كمبوديا",
+      "de": "Kambodscha",
+      "es": "Camboya",
+      "fr": "Cambodge",
+      "ja": "カンボジア",
+      "ru": "Камбоджа",
+      "sw": "Kambodia",
+      "zh": "柬埔寨"
+    },
+    "KI": {
+      "ar": "كيريباتي",
+      "de": "Kiribati",
+      "es": "Kiribati",
+      "fr": "Kiribati",
+      "ja": "キリバス",
+      "ru": "Кирибати",
+      "sw": "Kiribati",
+      "zh": "基里巴斯"
+    },
+    "KM": {
+      "ar": "جزر القمر",
+      "de": "Komoren",
+      "es": "Comoras",
+      "fr": "Comores",
+      "ja": "コモロ",
+      "ru": "Коморские Острова",
+      "sw": "Komoro",
+      "zh": "科摩罗"
+    },
+    "KN": {
+      "ar": "سانت كيتس ونيفيس",
+      "de": "St. Kitts und Nevis",
+      "es": "San Cristóbal y Nieves",
+      "fr": "Saint-Kitts-et-Nevis",
+      "ja": "セントクリストファー・ネイビス",
+      "ru": "Сент-Китс и Невис",
+      "sw": "Saint Kitts na Nevis",
+      "zh": "圣基茨和尼维斯"
+    },
+    "KP": {
+      "ar": "جمهورية كوريا الشعبية الديمقراطية",
+      "de": "Demokratische Volksrepublik Korea",
+      "es": "República Popular Democrática de Corea",
+      "fr": "République populaire démocratique de Corée",
+      "ja": "朝鮮民主主義人民共和国",
+      "ru": "Корейская Народно-Демократическая Республика",
+      "sw": "Jamhuri ya Watu wa Kidemokrasia ya Korea",
+      "zh": "朝鲜民主主义人民共和国"
+    },
+    "KR": {
+      "ar": "جمهورية كوريا",
+      "de": "Republik Korea",
+      "es": "República de Corea",
+      "fr": "République de Corée",
+      "ja": "大韓民国",
+      "ru": "Республика Корея",
+      "sw": "Jamhuri ya Korea",
+      "zh": "大韩民国"
+    },
+    "KW": {
+      "ar": "الكويت",
+      "de": "Kuwait",
+      "es": "Kuwait",
+      "fr": "Koweït",
+      "ja": "クウェート",
+      "ru": "Кувейт",
+      "sw": "Kuwait",
+      "zh": "科威特"
+    },
+    "KY": {
+      "ar": "جزر كايمان",
+      "de": "Kaimaninseln",
+      "es": "Islas Caimán",
+      "fr": "Îles Caïmans",
+      "ja": "ケイマン諸島",
+      "ru": "Каймановы острова",
+      "sw": "Visiwa vya Cayman",
+      "zh": "开曼群岛"
+    },
+    "KZ": {
+      "ar": "كازاخستان",
+      "de": "Kasachstan",
+      "es": "Kazajistán",
+      "fr": "Kazakhstan",
+      "ja": "カザフスタン",
+      "ru": "Казахстан",
+      "sw": "Kazakistani",
+      "zh": "哈萨克斯坦"
+    },
+    "LA": {
+      "ar": "جمهورية لاو الديمقراطية الشعبية",
+      "de": "Demokratische Volksrepublik Laos",
+      "es": "República Democrática Popular Lao",
+      "fr": "République démocratique populaire lao",
+      "ja": "ラオス人民民主共和国",
+      "ru": "Лаосская Народно-Демократическая Республика",
+      "sw": "Jamhuri ya Kidemokrasia ya Watu wa Lao",
+      "zh": "老挝人民民主共和国"
+    },
+    "LB": {
+      "ar": "لبنان",
+      "de": "Libanon",
+      "es": "Líbano",
+      "fr": "Liban",
+      "ja": "レバノン",
+      "ru": "Ливан",
+      "sw": "Lebanoni",
+      "zh": "黎巴嫩"
+    },
+    "LC": {
+      "ar": "سانت لوسيا",
+      "de": "St. Lucia",
+      "es": "Santa Lucía",
+      "fr": "Sainte-Lucie",
+      "ja": "セントルシア",
+      "ru": "Сент-Люсия",
+      "sw": "Saint Lucia",
+      "zh": "圣卢西亚"
+    },
+    "LI": {
+      "ar": "ليختنشتاين",
+      "de": "Liechtenstein",
+      "es": "Liechtenstein",
+      "fr": "Liechtenstein",
+      "ja": "リヒテンシュタイン",
+      "ru": "Лихтенштейн",
+      "sw": "Liechtenstein",
+      "zh": "列支敦士登"
+    },
+    "LK": {
+      "ar": "سريلانكا",
+      "de": "Sri Lanka",
+      "es": "Sri Lanka",
+      "fr": "Sri Lanka",
+      "ja": "スリランカ",
+      "ru": "Шри-Ланка",
+      "sw": "Sri Lanka",
+      "zh": "斯里兰卡"
+    },
+    "LR": {
+      "ar": "ليبيريا",
+      "de": "Liberia",
+      "es": "Liberia",
+      "fr": "Libéria",
+      "ja": "リベリア",
+      "ru": "Либерия",
+      "sw": "Liberia",
+      "zh": "利比里亚"
+    },
+    "LS": {
+      "ar": "ليسوتو",
+      "de": "Lesotho",
+      "es": "Lesoto",
+      "fr": "Lesotho",
+      "ja": "レソト",
+      "ru": "Лесото",
+      "sw": "Lesotho",
+      "zh": "莱索托"
+    },
+    "LT": {
+      "ar": "ليتوانيا",
+      "de": "Litauen",
+      "es": "Lituania",
+      "fr": "Lituanie",
+      "ja": "リトアニア",
+      "ru": "Литва",
+      "sw": "Lithuania",
+      "zh": "立陶宛"
+    },
+    "LU": {
+      "ar": "لوكسمبورغ",
+      "de": "Luxemburg",
+      "es": "Luxemburgo",
+      "fr": "Luxembourg",
+      "ja": "ルクセンブルク",
+      "ru": "Люксембург",
+      "sw": "Luxemburg",
+      "zh": "卢森堡"
+    },
+    "LV": {
+      "ar": "لاتفيا",
+      "de": "Lettland",
+      "es": "Letonia",
+      "fr": "Lettonie",
+      "ja": "ラトビア",
+      "ru": "Латвия",
+      "sw": "Latvia",
+      "zh": "拉脱维亚"
+    },
+    "LY": {
+      "ar": "ليبيا",
+      "de": "Libyen",
+      "es": "Libia",
+      "fr": "Libye",
+      "ja": "リビア",
+      "ru": "Ливия",
+      "sw": "Libya",
+      "zh": "利比亚"
+    },
+    "MA": {
+      "ar": "المغرب",
+      "de": "Marokko",
+      "es": "Marruecos",
+      "fr": "Maroc",
+      "ja": "モロッコ",
+      "ru": "Марокко",
+      "sw": "Moroko",
+      "zh": "摩洛哥"
+    },
+    "MC": {
+      "ar": "موناكو",
+      "de": "Monaco",
+      "es": "Mónaco",
+      "fr": "Monaco",
+      "ja": "モナコ",
+      "ru": "Монако",
+      "sw": "Monako",
+      "zh": "摩纳哥"
+    },
+    "MD": {
+      "ar": "مولدوفا",
+      "de": "Moldau",
+      "es": "Moldavia",
+      "fr": "Moldavie",
+      "ja": "モルドバ",
+      "ru": "Молдова",
+      "sw": "Moldova",
+      "zh": "摩尔多瓦"
+    },
+    "ME": {
+      "ar": "الجبل الأسود",
+      "de": "Montenegro",
+      "es": "Montenegro",
+      "fr": "Monténégro",
+      "ja": "モンテネグロ",
+      "ru": "Черногория",
+      "sw": "Montenegro",
+      "zh": "黑山"
+    },
+    "MF": {
+      "ar": "سان مارتن (الجزء الفرنسي)",
+      "de": "Saint-Martin (franz. Teil)",
+      "es": "San Martín (parte francesa)",
+      "fr": "Saint-Martin (partie française)",
+      "ja": "サン・マルタン",
+      "ru": "Сен-Мартен (фр. часть)",
+      "sw": "Saint Martin (sehemu ya Ufaransa)",
+      "zh": "法属圣马丁"
+    },
+    "MG": {
+      "ar": "مدغشقر",
+      "de": "Madagaskar",
+      "es": "Madagascar",
+      "fr": "Madagascar",
+      "ja": "マダガスカル",
+      "ru": "Мадагаскар",
+      "sw": "Madagaska",
+      "zh": "马达加斯加"
+    },
+    "MH": {
+      "ar": "جزر مارشال",
+      "de": "Marshallinseln",
+      "es": "Islas Marshall",
+      "fr": "Îles Marshall",
+      "ja": "マーシャル諸島",
+      "ru": "Маршалловы Острова",
+      "sw": "Visiwa vya Marshall",
+      "zh": "马绍尔群岛"
+    },
+    "MK": {
+      "ar": "مقدونيا الشمالية",
+      "de": "Nordmazedonien",
+      "es": "Macedonia del Norte",
+      "fr": "Macédoine du Nord",
+      "ja": "北マケドニア",
+      "ru": "Северная Македония",
+      "sw": "Masedonia ya Kaskazini",
+      "zh": "北马其顿"
+    },
+    "ML": {
+      "ar": "مالي",
+      "de": "Mali",
+      "es": "Malí",
+      "fr": "Mali",
+      "ja": "マリ",
+      "ru": "Мали",
+      "sw": "Mali",
+      "zh": "马里"
+    },
+    "MM": {
+      "ar": "ميانمار",
+      "de": "Myanmar",
+      "es": "Myanmar",
+      "fr": "Myanmar",
+      "ja": "ミャンマー",
+      "ru": "Мьянма",
+      "sw": "Myanmar",
+      "zh": "缅甸"
+    },
+    "MN": {
+      "ar": "منغوليا",
+      "de": "Mongolei",
+      "es": "Mongolia",
+      "fr": "Mongolie",
+      "ja": "モンゴル",
+      "ru": "Монголия",
+      "sw": "Mongolia",
+      "zh": "蒙古"
+    },
+    "MO": {
+      "ar": "ماكاو",
+      "de": "Macau",
+      "es": "Macao",
+      "fr": "Macao",
+      "ja": "マカオ",
+      "ru": "Макао",
+      "sw": "Makao",
+      "zh": "澳门"
+    },
+    "MP": {
+      "ar": "جزر ماريانا الشمالية",
+      "de": "Nördliche Marianen",
+      "es": "Islas Marianas del Norte",
+      "fr": "Îles Mariannes du Nord",
+      "ja": "北マリアナ諸島",
+      "ru": "Северные Марианские острова",
+      "sw": "Visiwa vya Mariana vya Kaskazini",
+      "zh": "北马里亚纳群岛"
+    },
+    "MQ": {
+      "ar": "مارتينيك",
+      "de": "Martinique",
+      "es": "Martinica",
+      "fr": "Martinique",
+      "ja": "マルティニーク",
+      "ru": "Мартиника",
+      "sw": "Martiniki",
+      "zh": "马提尼克"
+    },
+    "MR": {
+      "ar": "موريتانيا",
+      "de": "Mauretanien",
+      "es": "Mauritania",
+      "fr": "Mauritanie",
+      "ja": "モーリタニア",
+      "ru": "Мавритания",
+      "sw": "Moritania",
+      "zh": "毛里塔尼亚"
+    },
+    "MS": {
+      "ar": "مونتسرات",
+      "de": "Montserrat",
+      "es": "Montserrat",
+      "fr": "Montserrat",
+      "ja": "モントセラト",
+      "ru": "Монтсеррат",
+      "sw": "Montserrat",
+      "zh": "蒙特塞拉特"
+    },
+    "MT": {
+      "ar": "مالطا",
+      "de": "Malta",
+      "es": "Malta",
+      "fr": "Malte",
+      "ja": "マルタ",
+      "ru": "Мальта",
+      "sw": "Malta",
+      "zh": "马耳他"
+    },
+    "MU": {
+      "ar": "موريشيوس",
+      "de": "Mauritius",
+      "es": "Mauricio",
+      "fr": "Maurice",
+      "ja": "モーリシャス",
+      "ru": "Маврикий",
+      "sw": "Morisi",
+      "zh": "毛里求斯"
+    },
+    "MV": {
+      "ar": "جزر المالديف",
+      "de": "Malediven",
+      "es": "Maldivas",
+      "fr": "Maldives",
+      "ja": "モルディブ",
+      "ru": "Мальдивы",
+      "sw": "Maldivi",
+      "zh": "马尔代夫"
+    },
+    "MW": {
+      "ar": "ملاوي",
+      "de": "Malawi",
+      "es": "Malaui",
+      "fr": "Malawi",
+      "ja": "マラウイ",
+      "ru": "Малави",
+      "sw": "Malawi",
+      "zh": "马拉维"
+    },
+    "MX": {
+      "ar": "المكسيك",
+      "de": "Mexiko",
+      "es": "México",
+      "fr": "Mexique",
+      "ja": "メキシコ",
+      "ru": "Мексика",
+      "sw": "Meksiko",
+      "zh": "墨西哥"
+    },
+    "MY": {
+      "ar": "ماليزيا",
+      "de": "Malaysia",
+      "es": "Malasia",
+      "fr": "Malaisie",
+      "ja": "マレーシア",
+      "ru": "Малайзия",
+      "sw": "Malesia",
+      "zh": "马来西亚"
+    },
+    "MZ": {
+      "ar": "موزمبيق",
+      "de": "Mosambik",
+      "es": "Mozambique",
+      "fr": "Mozambique",
+      "ja": "モザンビーク",
+      "ru": "Мозамбик",
+      "sw": "Msumbiji",
+      "zh": "莫桑比克"
+    },
+    "NA": {
+      "ar": "ناميبيا",
+      "de": "Namibia",
+      "es": "Namibia",
+      "fr": "Namibie",
+      "ja": "ナミビア",
+      "ru": "Намибия",
+      "sw": "Namibia",
+      "zh": "纳米比亚"
+    },
+    "NC": {
+      "ar": "كاليدونيا الجديدة",
+      "de": "Neukaledonien",
+      "es": "Nueva Caledonia",
+      "fr": "Nouvelle-Calédonie",
+      "ja": "ニューカレドニア",
+      "ru": "Новая Каледония",
+      "sw": "Nyukaledonia",
+      "zh": "新喀里多尼亚"
+    },
+    "NE": {
+      "ar": "النيجر",
+      "de": "Niger",
+      "es": "Níger",
+      "fr": "Niger",
+      "ja": "ニジェール",
+      "ru": "Нигер",
+      "sw": "Nijeri",
+      "zh": "尼日尔"
+    },
+    "NF": {
+      "ar": "جزيرة نورفولك",
+      "de": "Norfolkinsel",
+      "es": "Isla Norfolk",
+      "fr": "Île Norfolk",
+      "ja": "ノーフォーク島",
+      "ru": "Остров Норфолк",
+      "sw": "Kisiwa cha Norfolk",
+      "zh": "诺福克岛"
+    },
+    "NG": {
+      "ar": "نيجيريا",
+      "de": "Nigeria",
+      "es": "Nigeria",
+      "fr": "Nigéria",
+      "ja": "ナイジェリア",
+      "ru": "Нигерия",
+      "sw": "Nijeria",
+      "zh": "尼日利亚"
+    },
+    "NI": {
+      "ar": "نيكاراغوا",
+      "de": "Nicaragua",
+      "es": "Nicaragua",
+      "fr": "Nicaragua",
+      "ja": "ニカラグア",
+      "ru": "Никарагуа",
+      "sw": "Nikaragua",
+      "zh": "尼加拉瓜"
+    },
+    "NL": {
+      "ar": "هولندا",
+      "de": "Niederlande",
+      "es": "Países Bajos",
+      "fr": "Pays-Bas",
+      "ja": "オランダ",
+      "ru": "Нидерланды",
+      "sw": "Uholanzi",
+      "zh": "荷兰"
+    },
+    "NO": {
+      "ar": "النرويج",
+      "de": "Norwegen",
+      "es": "Noruega",
+      "fr": "Norvège",
+      "ja": "ノルウェー",
+      "ru": "Норвегия",
+      "sw": "Norwe",
+      "zh": "挪威"
+    },
+    "NP": {
+      "ar": "نيبال",
+      "de": "Nepal",
+      "es": "Nepal",
+      "fr": "Népal",
+      "ja": "ネパール",
+      "ru": "Непал",
+      "sw": "Nepali",
+      "zh": "尼泊尔"
+    },
+    "NR": {
+      "ar": "ناورو",
+      "de": "Nauru",
+      "es": "Nauru",
+      "fr": "Nauru",
+      "ja": "ナウル",
+      "ru": "Науру",
+      "sw": "Nauru",
+      "zh": "瑙鲁"
+    },
+    "NT": {
+      "ar": "المنطقة المحايدة",
+      "de": "Neutrale Zone",
+      "es": "Zona neutral",
+      "fr": "Zone neutre",
+      "ja": "中立地帯",
+      "ru": "Нейтральная зона",
+      "sw": "Eneo la Kutoegemea",
+      "zh": "中立区"
+    },
+    "NU": {
+      "ar": "نييوي",
+      "de": "Niue",
+      "es": "Niue",
+      "fr": "Niue",
+      "ja": "ニウエ",
+      "ru": "Ниуэ",
+      "sw": "Niue",
+      "zh": "纽埃"
+    },
+    "NZ": {
+      "ar": "نيوزيلندا",
+      "de": "Neuseeland",
+      "es": "Nueva Zelanda",
+      "fr": "Nouvelle-Zélande",
+      "ja": "ニュージーランド",
+      "ru": "Новая Зеландия",
+      "sw": "Nyuzilandi",
+      "zh": "新西兰"
+    },
+    "OM": {
+      "ar": "عُمان",
+      "de": "Oman",
+      "es": "Omán",
+      "fr": "Oman",
+      "ja": "オマーン",
+      "ru": "Оман",
+      "sw": "Omani",
+      "zh": "阿曼"
+    },
+    "PA": {
+      "ar": "بنما",
+      "de": "Panama",
+      "es": "Panamá",
+      "fr": "Panama",
+      "ja": "パナマ",
+      "ru": "Панама",
+      "sw": "Panama",
+      "zh": "巴拿马"
+    },
+    "PE": {
+      "ar": "بيرو",
+      "de": "Peru",
+      "es": "Perú",
+      "fr": "Pérou",
+      "ja": "ペルー",
+      "ru": "Перу",
+      "sw": "Peru",
+      "zh": "秘鲁"
+    },
+    "PF": {
+      "ar": "بولينيزيا الفرنسية",
+      "de": "Französisch-Polynesien",
+      "es": "Polinesia Francesa",
+      "fr": "Polynésie française",
+      "ja": "仏領ポリネシア",
+      "ru": "Французская Полинезия",
+      "sw": "Polinesia ya Ufaransa",
+      "zh": "法属波利尼西亚"
+    },
+    "PG": {
+      "ar": "بابوا غينيا الجديدة",
+      "de": "Papua-Neuguinea",
+      "es": "Papúa Nueva Guinea",
+      "fr": "Papouasie-Nouvelle-Guinée",
+      "ja": "パプアニューギニア",
+      "ru": "Папуа — Новая Гвинея",
+      "sw": "Papua Guinea Mpya",
+      "zh": "巴布亚新几内亚"
+    },
+    "PH": {
+      "ar": "الفلبين",
+      "de": "Philippinen",
+      "es": "Filipinas",
+      "fr": "Philippines",
+      "ja": "フィリピン",
+      "ru": "Филиппины",
+      "sw": "Ufilipino",
+      "zh": "菲律宾"
+    },
+    "PK": {
+      "ar": "باكستان",
+      "de": "Pakistan",
+      "es": "Pakistán",
+      "fr": "Pakistan",
+      "ja": "パキスタン",
+      "ru": "Пакистан",
+      "sw": "Pakistani",
+      "zh": "巴基斯坦"
+    },
+    "PL": {
+      "ar": "بولندا",
+      "de": "Polen",
+      "es": "Polonia",
+      "fr": "Pologne",
+      "ja": "ポーランド",
+      "ru": "Польша",
+      "sw": "Polandi",
+      "zh": "波兰"
+    },
+    "PM": {
+      "ar": "سان بيير وميكلون",
+      "de": "Saint-Pierre und Miquelon",
+      "es": "San Pedro y Miquelón",
+      "fr": "Saint-Pierre-et-Miquelon",
+      "ja": "サンピエール島・ミクロン島",
+      "ru": "Сен-Пьер и Микелон",
+      "sw": "Saint Pierre na Miquelon",
+      "zh": "圣皮埃尔和密克隆"
+    },
+    "PN": {
+      "ar": "بيتكيرن",
+      "de": "Pitcairninseln",
+      "es": "Pitcairn",
+      "fr": "Pitcairn",
+      "ja": "ピトケアン諸島",
+      "ru": "Острова Питкэрн",
+      "sw": "Pitkairni",
+      "zh": "皮特凯恩群岛"
+    },
+    "PR": {
+      "ar": "بورتوريكو",
+      "de": "Puerto Rico",
+      "es": "Puerto Rico",
+      "fr": "Porto Rico",
+      "ja": "プエルトリコ",
+      "ru": "Пуэрто-Рико",
+      "sw": "Puerto Rico",
+      "zh": "波多黎各"
+    },
+    "PS": {
+      "ar": "دولة فلسطين",
+      "de": "Staat Palästina",
+      "es": "Estado de Palestina",
+      "fr": "État de Palestine",
+      "ja": "パレスチナ国",
+      "ru": "Государство Палестина",
+      "sw": "Nchi ya Palestina",
+      "zh": "巴勒斯坦国"
+    },
+    "PT": {
+      "ar": "البرتغال",
+      "de": "Portugal",
+      "es": "Portugal",
+      "fr": "Portugal",
+      "ja": "ポルトガル",
+      "ru": "Португалия",
+      "sw": "Ureno",
+      "zh": "葡萄牙"
+    },
+    "PW": {
+      "ar": "بالاو",
+      "de": "Palau",
+      "es": "Palaos",
+      "fr": "Palaos",
+      "ja": "パラオ",
+      "ru": "Палау",
+      "sw": "Palau",
+      "zh": "帕劳"
+    },
+    "PY": {
+      "ar": "باراغواي",
+      "de": "Paraguay",
+      "es": "Paraguay",
+      "fr": "Paraguay",
+      "ja": "パラグアイ",
+      "ru": "Парагвай",
+      "sw": "Paragwai",
+      "zh": "巴拉圭"
+    },
+    "QA": {
+      "ar": "قطر",
+      "de": "Katar",
+      "es": "Catar",
+      "fr": "Qatar",
+      "ja": "カタール",
+      "ru": "Катар",
+      "sw": "Katari",
+      "zh": "卡塔尔"
+    },
+    "QM..QZ": {
+      "ar": "استخدام خاص",
+      "de": "Privatnutzung",
+      "es": "Uso privado",
+      "fr": "Usage privé",
+      "ja": "私用",
+      "ru": "Частное использование",
+      "sw": "Matumizi binafsi",
+      "zh": "私人使用"
+    },
+    "RE": {
+      "ar": "ريونيون",
+      "de": "Réunion",
+      "es": "Reunión",
+      "fr": "La Réunion",
+      "ja": "レユニオン",
+      "ru": "Реюньон",
+      "sw": "Reunion",
+      "zh": "留尼汪"
+    },
+    "RO": {
+      "ar": "رومانيا",
+      "de": "Rumänien",
+      "es": "Rumanía",
+      "fr": "Roumanie",
+      "ja": "ルーマニア",
+      "ru": "Румыния",
+      "sw": "Romania",
+      "zh": "罗马尼亚"
+    },
+    "RS": {
+      "ar": "صربيا",
+      "de": "Serbien",
+      "es": "Serbia",
+      "fr": "Serbie",
+      "ja": "セルビア",
+      "ru": "Сербия",
+      "sw": "Serbia",
+      "zh": "塞尔维亚"
+    },
+    "RU": {
+      "ar": "الاتحاد الروسي",
+      "de": "Russische Föderation",
+      "es": "Federación de Rusia",
+      "fr": "Fédération de Russie",
+      "ja": "ロシア連邦",
+      "ru": "Российская Федерация",
+      "sw": "Shirikisho la Urusi",
+      "zh": "俄罗斯联邦"
+    },
+    "RW": {
+      "ar": "رواندا",
+      "de": "Ruanda",
+      "es": "Ruanda",
+      "fr": "Rwanda",
+      "ja": "ルワンダ",
+      "ru": "Руанда",
+      "sw": "Rwanda",
+      "zh": "卢旺达"
+    },
+    "SA": {
+      "ar": "المملكة العربية السعودية",
+      "de": "Saudi-Arabien",
+      "es": "Arabia Saudita",
+      "fr": "Arabie saoudite",
+      "ja": "サウジアラビア",
+      "ru": "Саудовская Аравия",
+      "sw": "Saudia",
+      "zh": "沙特阿拉伯"
+    },
+    "SB": {
+      "ar": "جزر سليمان",
+      "de": "Salomonen",
+      "es": "Islas Salomón",
+      "fr": "Îles Salomon",
+      "ja": "ソロモン諸島",
+      "ru": "Соломоновы Острова",
+      "sw": "Visiwa vya Solomon",
+      "zh": "所罗门群岛"
+    },
+    "SC": {
+      "ar": "سيشل",
+      "de": "Seychellen",
+      "es": "Seychelles",
+      "fr": "Seychelles",
+      "ja": "セーシェル",
+      "ru": "Сейшельские Острова",
+      "sw": "Shelisheli",
+      "zh": "塞舌尔"
+    },
+    "SD": {
+      "ar": "السودان",
+      "de": "Sudan",
+      "es": "Sudán",
+      "fr": "Soudan",
+      "ja": "スーダン",
+      "ru": "Судан",
+      "sw": "Sudani",
+      "zh": "苏丹"
+    },
+    "SE": {
+      "ar": "السويد",
+      "de": "Schweden",
+      "es": "Suecia",
+      "fr": "Suède",
+      "ja": "スウェーデン",
+      "ru": "Швеция",
+      "sw": "Uswidi",
+      "zh": "瑞典"
+    },
+    "SG": {
+      "ar": "سنغافورة",
+      "de": "Singapur",
+      "es": "Singapur",
+      "fr": "Singapour",
+      "ja": "シンガポール",
+      "ru": "Сингапур",
+      "sw": "Singapuri",
+      "zh": "新加坡"
+    },
+    "SH": {
+      "ar": "سانت هيلينا وأسنسيون وتريستان دا كونا",
+      "de": "St. Helena, Ascension und Tristan da Cunha",
+      "es": "Santa Elena, Ascensión y Tristán de Acuña",
+      "fr": "Sainte-Hélène, Ascension et Tristan da Cunha",
+      "ja": "セントヘレナ・アセンションおよびトリスタンダクーニャ",
+      "ru": "Острова Святой Елены, Вознесения и Тристан-да-Кунья",
+      "sw": "Saint Helena Ascension na Tristan da Cunha",
+      "zh": "圣赫勒拿阿森松和特里斯坦-达库尼亚"
+    },
+    "SI": {
+      "ar": "سلوفينيا",
+      "de": "Slowenien",
+      "es": "Eslovenia",
+      "fr": "Slovénie",
+      "ja": "スロベニア",
+      "ru": "Словения",
+      "sw": "Slovenia",
+      "zh": "斯洛文尼亚"
+    },
+    "SJ": {
+      "ar": "سفالبارد ويان ماين",
+      "de": "Svalbard und Jan Mayen",
+      "es": "Svalbard y Jan Mayen",
+      "fr": "Svalbard et Jan Mayen",
+      "ja": "スヴァールバル諸島・ヤンマイエン島",
+      "ru": "Шпицберген и Ян-Майен",
+      "sw": "Svalbard na Jan Mayen",
+      "zh": "斯瓦尔巴和扬马延"
+    },
+    "SK": {
+      "ar": "سلوفاكيا",
+      "de": "Slowakei",
+      "es": "Eslovaquia",
+      "fr": "Slovaquie",
+      "ja": "スロバキア",
+      "ru": "Словакия",
+      "sw": "Slovakia",
+      "zh": "斯洛伐克"
+    },
+    "SL": {
+      "ar": "سيراليون",
+      "de": "Sierra Leone",
+      "es": "Sierra Leona",
+      "fr": "Sierra Leone",
+      "ja": "シエラレオネ",
+      "ru": "Сьерра-Леоне",
+      "sw": "Siera Leoni",
+      "zh": "塞拉利昂"
+    },
+    "SM": {
+      "ar": "سان مارينو",
+      "de": "San Marino",
+      "es": "San Marino",
+      "fr": "Saint-Marin",
+      "ja": "サンマリノ",
+      "ru": "Сан-Марино",
+      "sw": "San Marino",
+      "zh": "圣马力诺"
+    },
+    "SN": {
+      "ar": "السنغال",
+      "de": "Senegal",
+      "es": "Senegal",
+      "fr": "Sénégal",
+      "ja": "セネガル",
+      "ru": "Сенегал",
+      "sw": "Senegali",
+      "zh": "塞内加尔"
+    },
+    "SO": {
+      "ar": "الصومال",
+      "de": "Somalia",
+      "es": "Somalia",
+      "fr": "Somalie",
+      "ja": "ソマリア",
+      "ru": "Сомали",
+      "sw": "Somalia",
+      "zh": "索马里"
+    },
+    "SR": {
+      "ar": "سورينام",
+      "de": "Suriname",
+      "es": "Surinam",
+      "fr": "Suriname",
+      "ja": "スリナム",
+      "ru": "Суринам",
+      "sw": "Surinamu",
+      "zh": "苏里南"
+    },
+    "SS": {
+      "ar": "جنوب السودان",
+      "de": "Südsudan",
+      "es": "Sudán del Sur",
+      "fr": "Soudan du Sud",
+      "ja": "南スーダン",
+      "ru": "Южный Судан",
+      "sw": "Sudani Kusini",
+      "zh": "南苏丹"
+    },
+    "ST": {
+      "ar": "ساو تومي وبرينسيبي",
+      "de": "São Tomé und Príncipe",
+      "es": "Santo Tomé y Príncipe",
+      "fr": "Sao Tomé-et-Príncipe",
+      "ja": "サントメ・プリンシペ",
+      "ru": "Сан-Томе и Принсипи",
+      "sw": "Sao Tome na Principe",
+      "zh": "圣多美和普林西比"
+    },
+    "SU": {
+      "ar": "اتحاد الجمهوريات الاشتراكية السوفيتية",
+      "de": "Union der Sozialistischen Sowjetrepubliken",
+      "es": "Unión de Repúblicas Socialistas Soviéticas",
+      "fr": "Union des républiques socialistes soviétiques",
+      "ja": "ソビエト社会主義共和国連邦",
+      "ru": "Союз Советских Социалистических Республик",
+      "sw": "Muungano wa Jamhuri za Kisoshalisti za Sovieti",
+      "zh": "苏维埃社会主义共和国联盟"
+    },
+    "SV": {
+      "ar": "السلفادور",
+      "de": "El Salvador",
+      "es": "El Salvador",
+      "fr": "El Salvador",
+      "ja": "エルサルバドル",
+      "ru": "Сальвадор",
+      "sw": "El Salvador",
+      "zh": "萨尔瓦多"
+    },
+    "SX": {
+      "ar": "سينت مارتن (الجزء الهولندي)",
+      "de": "Sint Maarten (niederl. Teil)",
+      "es": "San Martín (parte neerlandesa)",
+      "fr": "Saint-Martin (partie néerlandaise)",
+      "ja": "シント・マールテン",
+      "ru": "Синт-Мартен (нидерл. часть)",
+      "sw": "Sint Maarten (sehemu ya Kiholanzi)",
+      "zh": "荷属圣马丁"
+    },
+    "SY": {
+      "ar": "الجمهورية العربية السورية",
+      "de": "Arabische Republik Syrien",
+      "es": "República Árabe Siria",
+      "fr": "République arabe syrienne",
+      "ja": "シリア・アラブ共和国",
+      "ru": "Сирийская Арабская Республика",
+      "sw": "Jamhuri ya Kiarabu ya Syria",
+      "zh": "阿拉伯叙利亚共和国"
+    },
+    "SZ": {
+      "ar": "إسواتيني",
+      "de": "Eswatini",
+      "es": "Esuatini",
+      "fr": "Eswatini",
+      "ja": "エスワティニ",
+      "ru": "Эсватини",
+      "sw": "Eswatini",
+      "zh": "斯威士兰"
+    },
+    "TA": {
+      "ar": "تريستان دا كونا",
+      "de": "Tristan da Cunha",
+      "es": "Tristán de Acuña",
+      "fr": "Tristan da Cunha",
+      "ja": "トリスタンダクーニャ",
+      "ru": "Тристан-да-Кунья",
+      "sw": "Tristan da Cunha",
+      "zh": "特里斯坦-达库尼亚"
+    },
+    "TC": {
+      "ar": "جزر تركس وكايكوس",
+      "de": "Turks- und Caicosinseln",
+      "es": "Islas Turcas y Caicos",
+      "fr": "Îles Turques-et-Caïques",
+      "ja": "タークス・カイコス諸島",
+      "ru": "Тёркс и Кайкос",
+      "sw": "Visiwa vya Turks na Caicos",
+      "zh": "特克斯和凯科斯群岛"
+    },
+    "TD": {
+      "ar": "تشاد",
+      "de": "Tschad",
+      "es": "Chad",
+      "fr": "Tchad",
+      "ja": "チャド",
+      "ru": "Чад",
+      "sw": "Chadi",
+      "zh": "乍得"
+    },
+    "TF": {
+      "ar": "الأراضي الفرنسية الجنوبية",
+      "de": "Französische Südgebiete",
+      "es": "Tierras Australes Francesas",
+      "fr": "Terres australes françaises",
+      "ja": "仏領南方地域",
+      "ru": "Французские Южные Территории",
+      "sw": "Maeneo ya Kusini ya Ufaransa",
+      "zh": "法属南部领地"
+    },
+    "TG": {
+      "ar": "توغو",
+      "de": "Togo",
+      "es": "Togo",
+      "fr": "Togo",
+      "ja": "トーゴ",
+      "ru": "Того",
+      "sw": "Togo",
+      "zh": "多哥"
+    },
+    "TH": {
+      "ar": "تايلاند",
+      "de": "Thailand",
+      "es": "Tailandia",
+      "fr": "Thaïlande",
+      "ja": "タイ",
+      "ru": "Таиланд",
+      "sw": "Thailandi",
+      "zh": "泰国"
+    },
+    "TJ": {
+      "ar": "طاجيكستان",
+      "de": "Tadschikistan",
+      "es": "Tayikistán",
+      "fr": "Tadjikistan",
+      "ja": "タジキスタン",
+      "ru": "Таджикистан",
+      "sw": "Tajikistani",
+      "zh": "塔吉克斯坦"
+    },
+    "TK": {
+      "ar": "توكيلاو",
+      "de": "Tokelau",
+      "es": "Tokelau",
+      "fr": "Tokelau",
+      "ja": "トケラウ",
+      "ru": "Токелау",
+      "sw": "Tokelau",
+      "zh": "托克劳"
+    },
+    "TL": {
+      "ar": "تيمور الشرقية",
+      "de": "Timor-Leste",
+      "es": "Timor-Leste",
+      "fr": "Timor-Leste",
+      "ja": "東ティモール",
+      "ru": "Тимор-Лешти",
+      "sw": "Timor-Leste",
+      "zh": "东帝汶"
+    },
+    "TM": {
+      "ar": "تركمانستان",
+      "de": "Turkmenistan",
+      "es": "Turkmenistán",
+      "fr": "Turkménistan",
+      "ja": "トルクメニスタン",
+      "ru": "Туркменистан",
+      "sw": "Turukimenistani",
+      "zh": "土库曼斯坦"
+    },
+    "TN": {
+      "ar": "تونس",
+      "de": "Tunesien",
+      "es": "Túnez",
+      "fr": "Tunisie",
+      "ja": "チュニジア",
+      "ru": "Тунис",
+      "sw": "Tunisia",
+      "zh": "突尼斯"
+    },
+    "TO": {
+      "ar": "تونغا",
+      "de": "Tonga",
+      "es": "Tonga",
+      "fr": "Tonga",
+      "ja": "トンガ",
+      "ru": "Тонга",
+      "sw": "Tonga",
+      "zh": "汤加"
+    },
+    "TP": {
+      "ar": "تيمور الشرقية",
+      "de": "Osttimor",
+      "es": "Timor Oriental",
+      "fr": "Timor oriental",
+      "ja": "東ティモール",
+      "ru": "Восточный Тимор",
+      "sw": "Timor ya Mashariki",
+      "zh": "东帝汶"
+    },
+    "TR": {
+      "ar": "تركيا",
+      "de": "Türkiye",
+      "es": "Türkiye",
+      "fr": "Türkiye",
+      "ja": "トルコ",
+      "ru": "Турция",
+      "sw": "Uturuki",
+      "zh": "土耳其"
+    },
+    "TT": {
+      "ar": "ترينيداد وتوباغو",
+      "de": "Trinidad und Tobago",
+      "es": "Trinidad y Tobago",
+      "fr": "Trinité-et-Tobago",
+      "ja": "トリニダード・トバゴ",
+      "ru": "Тринидад и Тобаго",
+      "sw": "Trinidad na Tobago",
+      "zh": "特立尼达和多巴哥"
+    },
+    "TV": {
+      "ar": "توفالو",
+      "de": "Tuvalu",
+      "es": "Tuvalu",
+      "fr": "Tuvalu",
+      "ja": "ツバル",
+      "ru": "Тувалу",
+      "sw": "Tuvalu",
+      "zh": "图瓦卢"
+    },
+    "TW": {
+      "ar": "تايوان",
+      "de": "Taiwan, Provinz Chinas",
+      "es": "Taiwán, provincia de China",
+      "fr": "Taïwan, province de Chine",
+      "ja": "台湾",
+      "ru": "Тайвань, провинция Китая",
+      "sw": "Taiwan",
+      "zh": "中国台湾省"
+    },
+    "TZ": {
+      "ar": "جمهورية تنزانيا المتحدة",
+      "de": "Vereinigte Republik Tansania",
+      "es": "República Unida de Tanzania",
+      "fr": "République-Unie de Tanzanie",
+      "ja": "タンザニア連合共和国",
+      "ru": "Объединённая Республика Танзания",
+      "sw": "Jamhuri ya Muungano wa Tanzania",
+      "zh": "坦桑尼亚联合共和国"
+    },
+    "UA": {
+      "ar": "أوكرانيا",
+      "de": "Ukraine",
+      "es": "Ucrania",
+      "fr": "Ukraine",
+      "ja": "ウクライナ",
+      "ru": "Украина",
+      "sw": "Ukraine",
+      "zh": "乌克兰"
+    },
+    "UG": {
+      "ar": "أوغندا",
+      "de": "Uganda",
+      "es": "Uganda",
+      "fr": "Ouganda",
+      "ja": "ウガンダ",
+      "ru": "Уганда",
+      "sw": "Uganda",
+      "zh": "乌干达"
+    },
+    "UM": {
+      "ar": "جزر الولايات المتحدة الصغيرة النائية",
+      "de": "Kleinere Amerikanische Überseeinseln",
+      "es": "Islas Ultramarinas Menores de Estados Unidos",
+      "fr": "Îles mineures éloignées des États-Unis",
+      "ja": "合衆国領有小離島",
+      "ru": "Малые Тихоокеанские Отдалённые Острова США",
+      "sw": "Visiwa Vidogo vya Nje vya Marekani",
+      "zh": "美国本土外小岛屿"
+    },
+    "UN": {
+      "ar": "الأمم المتحدة",
+      "de": "Vereinte Nationen",
+      "es": "Naciones Unidas",
+      "fr": "Nations Unies",
+      "ja": "国際連合",
+      "ru": "Организация Объединённых Наций",
+      "sw": "Umoja wa Mataifa",
+      "zh": "联合国"
+    },
+    "US": {
+      "ar": "الولايات المتحدة",
+      "de": "Vereinigte Staaten",
+      "es": "Estados Unidos",
+      "fr": "États-Unis",
+      "ja": "アメリカ合衆国",
+      "ru": "Соединённые Штаты",
+      "sw": "Marekani",
+      "zh": "美国"
+    },
+    "UY": {
+      "ar": "أوروغواي",
+      "de": "Uruguay",
+      "es": "Uruguay",
+      "fr": "Uruguay",
+      "ja": "ウルグアイ",
+      "ru": "Уругвай",
+      "sw": "Urugwai",
+      "zh": "乌拉圭"
+    },
+    "UZ": {
+      "ar": "أوزبكستان",
+      "de": "Usbekistan",
+      "es": "Uzbekistán",
+      "fr": "Ouzbékistan",
+      "ja": "ウズベキスタン",
+      "ru": "Узбекистан",
+      "sw": "Uzibekistani",
+      "zh": "乌兹别克斯坦"
+    },
+    "VA": {
+      "ar": "الكرسي الرسولي (دولة مدينة الفاتيكان)",
+      "de": "Heiliger Stuhl (Staat Vatikanstadt)",
+      "es": "Santa Sede (Estado de la Ciudad del Vaticano)",
+      "fr": "Saint-Siège (État de la Cité du Vatican)",
+      "ja": "バチカン市国",
+      "ru": "Святой Престол (Государство Ватикан)",
+      "sw": "Vatican",
+      "zh": "梵蒂冈"
+    },
+    "VC": {
+      "ar": "سانت فنسنت وجزر غرينادين",
+      "de": "St. Vincent und die Grenadinen",
+      "es": "San Vicente y las Granadinas",
+      "fr": "Saint-Vincent-et-les-Grenadines",
+      "ja": "セントビンセント・グレナディーン",
+      "ru": "Сент-Винсент и Гренадины",
+      "sw": "Saint Vincent na Grenadini",
+      "zh": "圣文森特和格林纳丁斯"
+    },
+    "VE": {
+      "ar": "فنزويلا",
+      "de": "Venezuela",
+      "es": "Venezuela",
+      "fr": "Venezuela",
+      "ja": "ベネズエラ",
+      "ru": "Венесуэла",
+      "sw": "Venezuela",
+      "zh": "委内瑞拉"
+    },
+    "VG": {
+      "ar": "جزر العذراء البريطانية",
+      "de": "Britische Jungferninseln",
+      "es": "Islas Vírgenes Británicas",
+      "fr": "Îles Vierges britanniques",
+      "ja": "英領ヴァージン諸島",
+      "ru": "Британские Виргинские острова",
+      "sw": "Visiwa vya Virgin vya Uingereza",
+      "zh": "英属维尔京群岛"
+    },
+    "VI": {
+      "ar": "جزر العذراء الأمريكية",
+      "de": "Amerikanische Jungferninseln",
+      "es": "Islas Vírgenes de los Estados Unidos",
+      "fr": "Îles Vierges américaines",
+      "ja": "米領ヴァージン諸島",
+      "ru": "Виргинские острова США",
+      "sw": "Visiwa vya Virgin vya Marekani",
+      "zh": "美属维尔京群岛"
+    },
+    "VN": {
+      "ar": "فيتنام",
+      "de": "Vietnam",
+      "es": "Vietnam",
+      "fr": "Viêt Nam",
+      "ja": "ベトナム",
+      "ru": "Вьетнам",
+      "sw": "Vietnamu",
+      "zh": "越南"
+    },
+    "VU": {
+      "ar": "فانواتو",
+      "de": "Vanuatu",
+      "es": "Vanuatu",
+      "fr": "Vanuatu",
+      "ja": "バヌアツ",
+      "ru": "Вануату",
+      "sw": "Vanuatu",
+      "zh": "瓦努阿图"
+    },
+    "WF": {
+      "ar": "واليس وفوتونا",
+      "de": "Wallis und Futuna",
+      "es": "Wallis y Futuna",
+      "fr": "Wallis-et-Futuna",
+      "ja": "ウォリス・フツナ",
+      "ru": "Уоллис и Футуна",
+      "sw": "Wallis na Futuna",
+      "zh": "瓦利斯和富图纳"
+    },
+    "WS": {
+      "ar": "ساموا",
+      "de": "Samoa",
+      "es": "Samoa",
+      "fr": "Samoa",
+      "ja": "サモア",
+      "ru": "Самоа",
+      "sw": "Samoa",
+      "zh": "萨摩亚"
+    },
+    "YD": {
+      "ar": "اليمن الديمقراطي",
+      "de": "Demokratischer Jemen",
+      "es": "Yemen Democrático",
+      "fr": "Yémen démocratique",
+      "ja": "民主イエメン",
+      "ru": "Демократический Йемен",
+      "sw": "Yemen ya Kidemokrasia",
+      "zh": "民主也门"
+    },
+    "YE": {
+      "ar": "اليمن",
+      "de": "Jemen",
+      "es": "Yemen",
+      "fr": "Yémen",
+      "ja": "イエメン",
+      "ru": "Йемен",
+      "sw": "Yemen",
+      "zh": "也门"
+    },
+    "YT": {
+      "ar": "مايوت",
+      "de": "Mayotte",
+      "es": "Mayotte",
+      "fr": "Mayotte",
+      "ja": "マヨット",
+      "ru": "Майотта",
+      "sw": "Mayotte",
+      "zh": "马约特"
+    },
+    "YU": {
+      "ar": "يوغوسلافيا",
+      "de": "Jugoslawien",
+      "es": "Yugoslavia",
+      "fr": "Yougoslavie",
+      "ja": "ユーゴスラビア",
+      "ru": "Югославия",
+      "sw": "Yugoslavia",
+      "zh": "南斯拉夫"
+    },
+    "ZA": {
+      "ar": "جنوب أفريقيا",
+      "de": "Südafrika",
+      "es": "Sudáfrica",
+      "fr": "Afrique du Sud",
+      "ja": "南アフリカ",
+      "ru": "Южная Африка",
+      "sw": "Afrika Kusini",
+      "zh": "南非"
+    },
+    "ZM": {
+      "ar": "زامبيا",
+      "de": "Sambia",
+      "es": "Zambia",
+      "fr": "Zambie",
+      "ja": "ザンビア",
+      "ru": "Замбия",
+      "sw": "Zambia",
+      "zh": "赞比亚"
+    },
+    "ZR": {
+      "ar": "زائير",
+      "de": "Zaire",
+      "es": "Zaire",
+      "fr": "Zaïre",
+      "ja": "ザイール",
+      "ru": "Заир",
+      "sw": "Zaire",
+      "zh": "扎伊尔"
+    },
+    "ZW": {
+      "ar": "زيمبابوي",
+      "de": "Simbabwe",
+      "es": "Zimbabue",
+      "fr": "Zimbabwe",
+      "ja": "ジンバブエ",
+      "ru": "Зимбабве",
+      "sw": "Zimbabwe",
+      "zh": "津巴布韦"
+    }
+  }
+}

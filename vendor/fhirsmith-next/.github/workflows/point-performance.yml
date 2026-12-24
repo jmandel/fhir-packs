@@ -1,0 +1,42 @@
+name: Paired terminology performance
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - name: Compare optimized binaries on the same runner
+        run: |
+          if [[ ! -f base/Cargo.toml ]]; then
+            echo 'The PR base predates the server crate.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          (cd base && cargo build --release --locked)
+          (cd head && cargo build --release --locked)
+          python3 head/tools/benchmark_pr.py --base base/target/release/fhirsmith-next \
+            --head head/target/release/fhirsmith-next --out "$RUNNER_TEMP/point-report"
+      - name: Render measured results
+        if: always()
+        run: |
+          if [[ -f "$RUNNER_TEMP/point-report/report.json" ]]; then
+            python3 head/tools/benchmark_pr.py --render "$RUNNER_TEMP/point-report/report.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Retain paired measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: point-performance
+          path: ${{ runner.temp }}/point-report/report.json
+          if-no-files-found: ignore

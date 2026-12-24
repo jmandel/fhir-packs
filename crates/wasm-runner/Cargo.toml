@@ -1,0 +1,47 @@
+[package]
+name = "fhir-wasm-sqlite-runner"
+version = "0.1.0"
+edition = "2024"
+description = "WASM entry point for fhir-validator-rs + SQLite-in-WASM single-DB IG pack"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pack-compose = { path = "../pack-compose" }
+pack-trust = { path = "../pack-trust", default-features = false }
+fhirsmith-next = {path = "../../vendor/fhirsmith-next"}
+fhir-validator = { path = "../../vendor/fhir-validator", default-features = false }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+rusqlite = { version = "=0.44.0", default-features = false, features = ["cache", "ffi-sqlite-wasm-rs", "modern_sqlite", "array", "hooks", "functions", "serialize"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rusqlite = { version = "=0.44.0", default-features = false, features = ["bundled", "cache", "modern_sqlite", "array", "hooks", "functions", "serialize"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+
+[profile.wasm-size]
+inherits = "release"
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+
+[features]
+# A/B benchmark control, otherwise identical to release.
+bench-eager = []
+
+[profile.wasm-small]
+inherits = "wasm-size"
+opt-level = "s"
+
+[dev-dependencies]
+ed25519-dalek = { version = "3", default-features = false, features = ["alloc", "fast", "zeroize"] }

@@ -1,0 +1,23 @@
+{
+  "name": "@fhir-me/packs",
+  "version": "0.1.0",
+  "description": "Zero-dependency Node.js SDK and fhirpack CLI for composable, cryptographically verified offline FHIR validation packs",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./examples": "./src/examples.mjs",
+    "./blake3": "./src/blake3.mjs",
+    "./trust": "./src/trust.mjs",
+    "./zip": "./src/zip.mjs"
+  },
+  "bin": {
+    "fhirpack": "./bin/fhirpack.mjs"
+  },
+  "scripts": {
+    "test": "node test/cli.test.mjs"
+  }
+}

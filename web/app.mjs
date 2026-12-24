@@ -1,0 +1,2906 @@
+import { examples, guides, probes } from './examples.mjs?v=prod1'
+
+const $ = (id) => document.getElementById(id)
+const all = (s) => [...document.querySelectorAll(s)]
+const esc = (v) =>
+  String(v ?? '—')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+const json = (x) => JSON.stringify(x, null, 2)
+const size = (n) =>
+  Number.isFinite(n)
+    ? n >= 1048576
+      ? (n / 1048576).toFixed(2) + ' MiB'
+      : n >= 1024
+      ? (n / 1024).toFixed(1) + ' KiB'
+      : n + ' B'
+    : '—'
+const ms = (n) => (Number.isFinite(n) ? n.toFixed(2) + ' ms' : '—')
+const sum = (a, key) => a.reduce((v, x) => v + (x[key] || 0), 0)
+const set = (id, v) => ($(id).textContent = v)
+const html = (id, v) => ($(id).innerHTML = v)
+const click = (id, fn) => ($(id).onclick = fn)
+const go = (id) => $(id).scrollIntoView({ block: 'start' })
+const table = (heads, rows) =>
+  '<div class="scroll" tabindex="0"><table><thead><tr>' +
+  heads.map((h) => '<th>' + esc(h) + '</th>').join('') +
+  '</tr></thead><tbody>' +
+  rows.map((row) => '<tr>' + row.map((v) => '<td>' + v + '</td>').join('') + '</tr>').join('') +
+  '</tbody></table></div>'
+const raw = (label, id, obj) =>
+  `<details><summary>${esc(
+    label
+  )}</summary><button data-copy="${id}">Copy JSON</button><pre tabindex="0" class="json" id="${id}">${esc(
+    json(obj)
+  )}</pre></details>`
+function segment(id, i) {
+  all('#' + id + ' button').forEach((b, j) => b.setAttribute('aria-pressed', i === j))
+}
+function bind(id, fn) {
+  all('#' + id + ' button').forEach((b, i) => (b.onclick = () => fn(i)))
+  segment(id, 0)
+}
+let toastTimer
+function toast(message) {
+  set('toast', message)
+  $('toast').hidden = false
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => ($('toast').hidden = true), 4200)
+}
+async function copy(value) {
+  try {
+    await navigator.clipboard.writeText(value)
+    toast('Copied to clipboard')
+  } catch {
+    toast('Clipboard unavailable. Select and copy the text manually.')
+  }
+}
+document.addEventListener('click', (e) => {
+  const id = e.target.dataset.copy
+  if (id) copy($(id).textContent)
+})
+function save(name, data) {
+  const a = document.createElement('a')
+  a.href =
+    typeof data === 'string'
+      ? data
+      : URL.createObjectURL(
+          data instanceof Blob ? data : new Blob([json(data)], { type: 'application/json' })
+        )
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+}
+const scheme = matchMedia('(prefers-color-scheme:dark)')
+const dark = () =>
+  document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : scheme.matches
+function theme() {
+  set('theme', dark() ? '☀' : '☾')
+  $('theme').title = 'Switch to ' + (dark() ? 'light' : 'dark') + ' theme'
+}
+click('theme', () => {
+  document.documentElement.dataset.theme = dark() ? 'light' : 'dark'
+  theme()
+})
+scheme.onchange = theme
+theme()
+const base = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+  ? location.origin + '/catalog-v2'
+  : 'https://packs.fhir.me'
+const digest = /^[0-9a-f]{64}$/
+// The builder is a draft. Saving it never changes the active validation session.
+const build = { roots: [0], lab: false, mask: [] }
+let offline = null
+const cacheLimit = 64 * 1024 * 1024
+const storage = { savedPacks: [], tempCacheLimitBytes: cacheLimit }
+let transfer = null,
+  completedPack = null,
+  storageBusy = false
+const guideLabel = (ids) => ids.map((i) => guides[i].title + ' ' + guides[i].version).join(' + ')
+function engine(sha, verified = false) {
+  set('engine', sha ? 'SHA-256 · ' + sha + (verified ? ' ✓' : '') : 'Awaiting validator')
+}
+let catalog,
+  ready,
+  worker,
+  seq = 0,
+  busy = false,
+  mounted,
+  lastReport,
+  peak = 0
+let fixture = examples[0],
+  broken = 0,
+  syntax = 0,
+  drafts = {},
+  edited = false
+let roots = [0],
+  lab = false,
+  mask = ['sct-us'],
+  tab = 0
+let previous,
+  baseline,
+  probeRun,
+  cliText = '',
+  renderTime
+const duo = (ids = roots) => ids.length === 2 && ids.includes(0) && ids.includes(6)
+const versions = new Map()
+let preview,
+  previewKey = '',
+  planTimer,
+  planning = false,
+  planError = '',
+  pinnedClock,
+  sharePin,
+  replayRelease
+const bySpec = (spec) => guides.findIndex((g) => g.spec === spec)
+const specOf = (i) => guides[i].spec
+const activeClock = () => pinnedClock ?? (edited ? (pinnedClock = Math.floor(Date.now() / 1000)) : 1750000000)
+function selection(config = build, clock = 1750000000) {
+  return {
+    roots: config.roots.map(specOf),
+    release: 'R4',
+    editions: { mode: config.mask.length ? 'explicit' : 'none', use: [...config.mask] },
+    language: $('lang').value,
+    clock: { mode: 'fixed', epoch: clock },
+    allowCI: false,
+  }
+}
+function acceptRegistry(response) {
+  const r = response.registry
+  if (r?.schema !== 'fhir-registry/1' || !digest.test(response.snapshotSha)) throw Error('Invalid registry')
+  catalog = {
+    ...r,
+    engineSha: response.engineSha,
+    editions: r.editions.map((e) => ({ ...e, id: e.key, bytes: e.fileSize })),
+  }
+  versions.clear()
+  for (const v of r.versions) {
+    if (v.status !== 'ok' || v.release !== 'R4') continue
+    const id = r.pkgIds[v.idIdx],
+      spec = id + '#' + v.version
+    versions.set(spec, v)
+    if (bySpec(spec) < 0) {
+      const index = guides.length
+      const known = guides.slice(0, 7).find((g) => g.spec.startsWith(id + '#'))
+      guides.push({ spec, version: v.version, roots: [index], title: known?.title || id })
+    }
+  }
+  renderPackages()
+  controls()
+}
+function published(spec) {
+  const row = versions.get(spec)
+  return (
+    !!row &&
+    catalog.versions.filter((v) => v.status === 'ok' && v.idIdx === row.idIdx && v.version === row.version)
+      .length === 1 &&
+    ['stable', 'published'].includes(row.channel) &&
+    !/#(?:current|latest|.*\.x)$/i.test(spec)
+  )
+}
+function publishedPack(pack) {
+  return (
+    pack.roots.every(published) &&
+    pack.slots.every(
+      (s) =>
+        s.format === 'tx-terminology/1' ||
+        (published(s.label) && versions.get(s.label).descSha === s.descriptorSha)
+    )
+  )
+}
+function shareState() {
+  const blocked = roots.map(specOf).find((spec) => !published(spec))
+  const ok = !!ready && roots.length && !blocked
+  const message = ok
+    ? 'Share settings only, or include a synthetic example.'
+    : ready
+    ? 'Only published versions can be shared. ' + blocked + ' is unavailable or a CI build.'
+    : 'Checking published releases…'
+  $('share').disabled = busy || !ok
+  $('share').title = message
+  set('shareNote', message)
+}
+const currentEngine = '478a8a9b79db9ae390315b7e1db0877c7e7c5e21b7cc914d44191c06e0fca0b8'
+let routing = false,
+  view = '',
+  navigation = 0,
+  originalText,
+  longReplay
+const editorText = () => originalText ?? $('resource').value
+function resetPin() {
+  if (replayRelease && location.hash.startsWith('#share=') && !routing) history.replaceState(null, '', '#try')
+  replayRelease = undefined
+  originalText = undefined
+  pinnedClock = undefined
+  $('pinned').hidden = true
+  $('includeExample').checked = false
+}
+function ensure(ok, reason = 'Unable to open this link.') {
+  if (!ok) throw Error(reason)
+}
+const isText = (x) => typeof x === 'string'
+function exactFields(value, fields) {
+  ensure(
+    value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      Object.keys(value).length === fields.length &&
+      fields.every((k) => Object.hasOwn(value, k)),
+    'Missing or unknown replay field.'
+  )
+}
+// JSON.parse retains only the last occurrence of a key. Check the original tokens too,
+// including equivalent escaped spellings, before consuming any fields.
+function parseReplay(source) {
+  const stack = []
+  for (const m of source.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}\[\]]/g)) {
+    const token = m[0]
+    if (token === '{' || token === '[') {
+      stack.push(new Set())
+      ensure(stack.length <= 4)
+    } else if (token === '}' || token === ']') stack.pop()
+    else if (token.endsWith(':')) {
+      const key = JSON.parse(token.slice(0, -1)),
+        keys = stack.at(-1)
+      ensure(keys && !keys.has(key), 'Duplicate replay field.')
+      keys.add(key)
+    }
+  }
+  const v = JSON.parse(source)
+  const fields = [
+    'v',
+    'engineSha',
+    'snapshotSha',
+    'composerRevision',
+    'release',
+    'roots',
+    'editions',
+    'lang',
+    'clock',
+    'lockSha',
+    'profile',
+    'syntax',
+  ]
+  if (Object.hasOwn(v, 'resource')) fields.push('resource')
+  exactFields(v, fields)
+  ensure(
+    v.v === 1 && v.release === 'R4' && v.composerRevision === 1,
+    'Unsupported replay version or FHIR release.'
+  )
+  ensure([v.engineSha, v.snapshotSha, v.lockSha].every((x) => isText(x) && digest.test(x)))
+  exactFields(v.clock, ['mode', 'epoch'])
+  ensure(
+    v.clock.mode === 'fixed' &&
+      Number.isSafeInteger(v.clock.epoch) &&
+      v.clock.epoch >= 0 &&
+      v.clock.epoch <= 253402300799
+  )
+  ensure(
+    Array.isArray(v.roots) &&
+      v.roots.length &&
+      Array.isArray(v.editions) &&
+      v.roots.length + v.editions.length <= 64
+  )
+  ensure(
+    new Set(v.roots).size === v.roots.length &&
+      v.roots.every((x) => isText(x) && /^[a-z0-9][a-z0-9.-]*#\d+\.\d+\.\d+(?:[-+][a-z0-9.-]+)?$/i.test(x)),
+    'Links require exact published package versions. Relative tags and CI builds are unsupported.'
+  )
+  for (const e of v.editions) {
+    exactFields(e, ['system', 'version', 'descriptorSha'])
+    ensure(
+      [e.system, e.version, e.descriptorSha].every((x) => isText(x) && x.length > 0 && x.length <= 1024) &&
+        digest.test(e.descriptorSha)
+    )
+  }
+  ensure(new Set(v.editions.map((e) => e.descriptorSha)).size === v.editions.length)
+  ensure(['json', 'xml'].includes(v.syntax) && (v.resource === undefined || isText(v.resource)))
+  ensure(
+    v.profile === null ||
+      (isText(v.profile) &&
+        v.profile.length <= 4096 &&
+        /^(https?:\/\/|urn:)[^\s|]+(?:\|[^\s|]+)?$/.test(v.profile))
+  )
+  ensure(isText(v.lang) && v.lang.length <= 64 && Intl.getCanonicalLocales(v.lang).length === 1)
+  return v
+}
+async function transform(input, inflate) {
+  const stream = inflate ? new DecompressionStream('deflate-raw') : new CompressionStream('deflate-raw')
+  const reader = new Blob([input]).stream().pipeThrough(stream).getReader()
+  const bytes = new Uint8Array(inflate ? 262144 : 65536)
+  let n = 0
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) return bytes.slice(0, n)
+      ensure(n + value.length <= bytes.length, 'Replay exceeds the link size limit.')
+      bytes.set(value, n)
+      n += value.length
+    }
+  } finally {
+    await reader.cancel().catch(() => {})
+  }
+}
+function encode64(bytes) {
+  let s = ''
+  for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192))
+  return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+}
+async function decodeShare(hash) {
+  const encoded = hash.slice(7)
+  ensure(encoded.length <= 87382 && /^[A-Za-z0-9_-]+$/.test(encoded))
+  const bytes = Uint8Array.from(atob(encoded.replaceAll('-', '+').replaceAll('_', '/')), (c) =>
+    c.charCodeAt(0)
+  )
+  ensure(bytes.length <= 65536 && encode64(bytes) === encoded)
+  const raw = await transform(bytes, true)
+  return parseReplay(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(raw))
+}
+let longURL
+function shareChoice() {
+  longURL = longReplay = null
+  set('copyLink', 'Copy link')
+  $('copyLink').disabled = false
+  $('saveReplay').hidden = true
+  set('shareWarning', '')
+  set(
+    'shareMode',
+    $('includeExample').checked
+      ? 'The link will include the entire resource in the editor.'
+      : 'Only your settings will be shared. The resource stays out of the link.'
+  )
+}
+$('includeExample').onchange = shareChoice
+click('share', () => {
+  $('includeExample').checked = false
+  $('includeExample').disabled = !editorText()
+  shareChoice()
+  $('shareDialog').showModal()
+})
+click('closeShare', () => $('shareDialog').close())
+$('shareDialog').onclose = () => {
+  if (!$('shareDialog').open) longReplay = longURL = null
+}
+click('saveReplay', () => {
+  if (longReplay) save('replay.json', longReplay)
+})
+click('copyLink', () => {
+  if (longURL) {
+    copy(longURL)
+    $('shareDialog').close()
+    return
+  }
+  const include = $('includeExample').checked
+  $('shareDialog').close()
+  const generation = navigation
+  run(async () => {
+    await mount()
+    ensure(publishedPack(mounted), 'Sharing requires published versions for every package.')
+    const { snapshotSha, lockSha } = mounted
+    const editions = mask.map((id) => {
+      const e = catalog.editions.find((e) => e.id === id && e.availability === 'available')
+      ensure(e, 'This vocabulary version is unavailable.')
+      return { system: e.system, version: e.version, descriptorSha: e.descSha }
+    })
+    const v = {
+      v: 1,
+      engineSha: ready.engineSha,
+      snapshotSha,
+      composerRevision: 1,
+      release: 'R4',
+      roots: mounted.roots,
+      editions,
+      lang: $('lang').value,
+      clock: { mode: 'fixed', epoch: activeClock() },
+      lockSha,
+      profile: $('profile').value || null,
+      syntax: syntax ? 'xml' : 'json',
+    }
+    if (include) v.resource = editorText()
+    const text = JSON.stringify(v)
+    const data = new TextEncoder().encode(text)
+    let url
+    if (data.length <= 262144) {
+      parseReplay(text)
+      try {
+        url = location.origin + location.pathname + '#share=' + encode64(await transform(data, false))
+      } catch (e) {
+        if (!e.message.includes('size limit')) throw e
+      }
+    }
+    if (generation !== navigation) return
+    if (!url || url.length > 8192) {
+      longReplay = v
+      $('saveReplay').hidden = false
+      set(
+        'shareWarning',
+        url
+          ? 'This link exceeds 8 KiB. Some apps cut off long links. Download the JSON or leave out the example.'
+          : 'Too large for a link. Download the JSON or leave out the example.'
+      )
+      $('shareDialog').showModal()
+      longURL = url
+      set('copyLink', 'Copy long link')
+      $('copyLink').disabled = !url
+      status('Review the link length before sharing.')
+      return
+    }
+    await copy(url)
+    status('✓ Share link ready')
+  })
+})
+function matchEditions(v) {
+  return v.editions.map((e) => {
+    const matches = catalog.editions.filter(
+      (r) =>
+        r.system === e.system &&
+        r.version === e.version &&
+        r.descSha === e.descriptorSha &&
+        r.availability === 'available'
+    )
+    ensure(matches.length === 1, 'Couldn’t identify the vocabulary version in this link.')
+    return matches[0].id
+  })
+}
+const editionDefaults = [
+  ['sct-us', 'SNOMED CT US', '20250901', 948609024],
+  ['loinc', 'LOINC', '2.83', 992493568],
+  ['rxnorm', 'RxNorm', '03022026', 311365632],
+  ['sct-sct', 'SNOMED Test', '20250909', 4001792],
+]
+function editions() {
+  return editionDefaults.map(([id, name, version, bytes]) => ({
+    id,
+    name,
+    version,
+    bytes,
+    ...catalog?.editions.find((e) => e.id === id),
+  }))
+}
+function editionName(id) {
+  const e = editions().find((x) => x.id === id)
+  return e ? e.name + (id === 'loinc' ? ' ' + e.version : '') : id
+}
+function fileLabel(label) {
+  const edition = editions().find((e) => e.system + '#' + e.version === label || e.id === label)
+  if (edition) return editionName(edition.id)
+  const guide = guides.find((g) => g.spec === label)
+  return guide ? guide.title + ' ' + guide.version : label
+}
+function switches(config, builder) {
+  return editions()
+    .filter((e) => (e.id === 'sct-sct') === config.lab)
+    .map((e) => {
+      const missing = !builder && offline && !offline.editions.includes(e.id)
+      return `<label title="${esc(e.version)}"><input type="checkbox" value="${e.id}" ${
+        config.mask.includes(e.id) ? 'checked' : ''
+      } ${config.lab || missing || busy ? 'disabled' : ''}>${esc(editionName(e.id))}${
+        builder
+          ? ' <small>' + Math.round(e.bytes / 1048576) + ' MiB</small>'
+          : missing
+          ? ' <small>Not saved</small>'
+          : ''
+      }</label>`
+    })
+    .join(' ')
+}
+function editionBar() {
+  html(
+    'editions',
+    '<strong>Clinical vocabularies</strong> ' +
+      switches({ lab, mask }, false) +
+      ' <small class="caption">' +
+      (offline
+        ? 'Offline. Only saved vocabularies are available.'
+        : 'Only the parts needed to check your codes are downloaded.') +
+      '</small>'
+  )
+  packOptions()
+  set('connection', offline ? '● Saved offline ▾' : '● On demand ▾')
+  $('reverse').disabled = busy || !!offline
+  $('cold').disabled = busy || !!offline
+  $('saveCurrent').hidden = !!offline
+  $('graph').hidden = !!offline
+  $('onDemand').innerHTML = (offline ? '' : '✓ ') + 'On demand <small>Download data as needed</small>'
+}
+$('editions').onchange = () => {
+  resetPin()
+  mask = all('#editions input:checked').map((x) => x.value)
+  exampleHint()
+  if (previous || probeRun) status('Vocabularies changed. Run again to compare results.')
+}
+$('companions').onchange = () => {
+  build.mask = all('#companions input:checked').map((x) => x.value)
+  plan()
+}
+function changeRoots(ids, test = false) {
+  roots = [...ids]
+  lab = test
+  if (lab) mask = ['sct-sct']
+  else mask = mask.filter((v) => v !== 'sct-sct')
+  set('winners', 'Compare the default Patient profile with the version each guide uses.')
+  controls()
+}
+function controls() {
+  if (catalog) $('addRoot').disabled = busy || !$('package').value
+  $('playOrder').hidden = $('scopes').hidden = !duo()
+  $('reverse').checked = duo() && roots[0] === 6
+  $('order').hidden = !duo(build.roots)
+  $('flip').checked = duo(build.roots) && build.roots[0] === 6
+  $('test').checked = build.lab
+  all('#roots input').forEach((x, i) => (x.checked = build.roots.includes(i)))
+  html('companions', switches(build, true))
+  editionBar()
+  orderedRoots()
+  shareState()
+  plan()
+}
+function xml(resource) {
+  const node = (k, v, depth) => {
+    const pad = '  '.repeat(depth)
+    if (Array.isArray(v)) return v.map((x) => node(k, x, depth)).join('\n')
+    if (k === 'div') return pad + v
+    if (typeof v !== 'object') return pad + '<' + k + ' value="' + esc(v) + '"/>'
+    const nested = v.resourceType && k !== v.resourceType
+    const inner = nested
+      ? node(v.resourceType, v, depth + 1)
+      : Object.entries(v)
+          .filter(([key]) => key !== 'resourceType')
+          .map(([key, x]) => node(key, x, depth + 1))
+          .join('\n')
+    return (
+      pad +
+      '<' +
+      k +
+      (depth ? '' : ' xmlns="http://hl7.org/fhir"') +
+      '>\n' +
+      inner +
+      '\n' +
+      pad +
+      '</' +
+      k +
+      '>'
+    )
+  }
+  return node(resource.resourceType, resource, 0)
+}
+function lines() {
+  set(
+    'numbers',
+    $('resource')
+      .value.split('\n')
+      .map((_, i) => i + 1)
+      .join('\n')
+  )
+  $('numbers').scrollTop = $('resource').scrollTop
+  set(
+    'clock',
+    pinnedClock != null
+      ? 'Validation date · ' + new Date(pinnedClock * 1000).toISOString().slice(0, 10) + ' UTC'
+      : edited
+      ? 'Current time'
+      : 'Example date · 2025-06-15 UTC'
+  )
+}
+$('resource').onscroll = () => ($('numbers').scrollTop = $('resource').scrollTop)
+new ResizeObserver(() => ($('numbers').style.height = $('resource').offsetHeight + 'px')).observe(
+  $('resource')
+)
+function showDraft() {
+  const sample = broken ? fixture.broken : fixture.valid
+  $('variant').hidden = fixture === custom
+  $('resource').value = drafts[syntax] ?? (fixture === custom ? '' : syntax ? xml(sample) : json(sample))
+  edited = fixture === custom || drafts[syntax] != null || $('profile').value !== fixture.profile
+  $('resource').scrollTop = 0
+  $('profile').title = $('profile').value
+  lines()
+  segment('variant', broken)
+  segment('syntax', syntax)
+  exampleHint()
+}
+function exampleHint() {
+  const missing = (fixture.editions || []).filter((id) => !mask.includes(id))
+  set(
+    'hint',
+    (missing.length ? 'For full code checks, include ' + missing.map(editionName).join(', ') + '. ' : '') +
+      fixture.note +
+      (broken
+        ? ' Expected ' +
+          (fixture.id === 'medication-listed' ? 'warning' : 'error') +
+          ' at ' +
+          fixture.path +
+          '.'
+        : '')
+  )
+}
+function reset() {
+  if (!sharePin) resetPin()
+  drafts = {}
+  $('profile').value = fixture.profile
+  showDraft()
+  clearResults()
+  recipes()
+}
+// Pack selection owns the guide order and initial editions. A fixture only owns editor content.
+const custom = { id: 'custom', profile: '', note: 'Paste a FHIR resource and optionally specify a profile.' }
+const composed = new Map()
+const packKey = (ids, test) => ids.join('+') + (test ? ':test' : '')
+const showcase = new Map(guides.map((g) => [packKey(g.roots), g]))
+function packOptions() {
+  const select = $('active')
+  const key = packKey(roots, lab)
+  if (!offline && !showcase.has(key) && !composed.has(key))
+    composed.set(key, { roots: [...roots], lab, mask: [...mask] })
+  const saved = storage.savedPacks.filter((p) => p.ready)
+  if (offline && !saved.some((p) => p.packId === offline.packId)) saved.push(offline)
+  function group(title, items) {
+    if (!items.length) return ''
+    return (
+      '<optgroup label="' +
+      title +
+      '">' +
+      items.map(([id, label]) => '<option value="' + esc(id) + '">' + esc(label) + '</option>').join('') +
+      '</optgroup>'
+    )
+  }
+  const label = (g) => guideLabel(g.roots) + (g.lab ? ' · SNOMED Test' : '')
+  const markup =
+    group(
+      'On demand',
+      [...showcase].map(([id, g]) => [id, label(g)])
+    ) +
+    group(
+      'Custom guides · On demand',
+      [...composed].map(([id, g]) => [id, label(g)])
+    ) +
+    group(
+      'Saved offline',
+      saved.map((p) => ['saved:' + p.packId, p.label + ' · ' + names(p)])
+    )
+  if (select.innerHTML !== markup) select.innerHTML = markup
+  select.value = offline ? 'saved:' + offline.packId : key
+  select.title = select.selectedOptions[0].text
+  set('packTitle', (offline?.label || select.title).replace(/ (?=\d+\.\d+\.\d+)/g, '\u00a0'))
+}
+$('active').onchange = (event) => {
+  if (busy || storageBusy || transfer) {
+    packOptions()
+    return toast('Finish or cancel the current operation first.')
+  }
+  const key = event.target.value
+  const pack = storage.savedPacks.find((p) => 'saved:' + p.packId === key)
+  if (pack) return useSaved(pack)
+  const config = composed.get(key) || showcase.get(key)
+  if (config) openPack(config)
+}
+function openPack(config) {
+  if (busy || storageBusy || transfer) return toast('Finish or cancel the current operation first.')
+  resetPin()
+  showChoices(false)
+  if (ready && (ready.engineSha !== ready.stableEngineSha || ready.archival)) terminate()
+  offline = mounted = null
+  clearInspector()
+  $('tamper').disabled = true
+  const defaults = config.roots.flatMap((id) => examples.find((x) => x.guide === id)?.editions || [])
+  mask = config.mask ? [...config.mask] : [...new Set(defaults)]
+  if (config === build && !showcase.has(packKey(config.roots, config.lab)))
+    composed.set(packKey(config.roots, config.lab), {
+      roots: [...config.roots],
+      lab: config.lab,
+      mask: [...mask],
+    })
+  const language = $('lang').value
+  changeRoots(config.roots, !!config.lab)
+  scopeExamples(true)
+  if (config === build) $('lang').value = language
+  plan()
+  if (!ready) init().catch((e) => toast(e.message))
+}
+function scopeExamples(preserve) {
+  const groups = duo() ? [7, ...roots] : roots
+  const items = groups.flatMap((i) => examples.filter((x) => x.guide === i))
+  html(
+    'fixture',
+    groups
+      .map((i) => {
+        const options = items
+          .filter((x) => x.guide === i)
+          .map((x) => '<option value="' + x.id + '">' + esc(x.title) + '</option>')
+          .join('')
+        return groups.length > 1
+          ? '<optgroup label="' + esc(guides[i].title) + '">' + options + '</optgroup>'
+          : options
+      })
+      .join('') + '<option value="custom">Paste your own resource…</option>'
+  )
+  if (preserve && edited) {
+    if (fixture !== custom && $('profile').value === fixture.profile) $('profile').value = ''
+    drafts[syntax] = $('resource').value
+    fixture = custom
+    broken = 0
+    $('fixture').value = custom.id
+    showDraft()
+    clearResults()
+    return
+  }
+  $('lang').value = items[0]?.guide === 2 ? 'de-CH' : 'en-US'
+  choose(items[0] || custom)
+}
+function choose(x) {
+  fixture = x
+  broken = syntax = 0
+  $('fixture').value = x.id
+  reset()
+}
+$('fixture').onchange = (e) => {
+  choose(examples.find((x) => x.id === e.target.value) || custom)
+  if (fixture === custom) $('resource').focus()
+}
+bind('variant', (i) => {
+  if (i !== broken) {
+    broken = i
+    reset()
+  }
+})
+bind('syntax', (i) => {
+  if (i !== syntax) {
+    resetPin()
+    syntax = i
+    showDraft()
+    clearResults()
+    toast('Your JSON and XML edits stay separate.')
+  }
+})
+$('resource').oninput = $('profile').oninput = () => {
+  resetPin()
+  edited = true
+  drafts[syntax] = $('resource').value
+  lines()
+  clearResults()
+}
+$('lang').onchange = () => {
+  resetPin()
+  clearResults()
+  plan()
+}
+click('reset', reset)
+click('format', () => {
+  try {
+    const r = $('resource')
+    if (!syntax) r.value = json(JSON.parse(r.value))
+    else {
+      if (/<!DOCTYPE|<!ENTITY/i.test(r.value)) throw Error('External entities are unsupported')
+      const doc = new DOMParser().parseFromString(r.value, 'application/xml')
+      if (doc.querySelector('parsererror') || doc.doctype) throw Error('Check XML syntax')
+      function indent(el, n) {
+        if (
+          !el.children.length ||
+          el.namespaceURI !== 'http://hl7.org/fhir' ||
+          [...el.childNodes].some((x) => x.nodeType === 3 && x.data.trim())
+        )
+          return
+        for (const x of [...el.childNodes]) if (x.nodeType === 3) x.remove()
+        for (const x of [...el.children]) {
+          indent(x, n + 1)
+          el.insertBefore(doc.createTextNode('\n' + '  '.repeat(n + 1)), x)
+        }
+        el.append('\n' + '  '.repeat(n))
+      }
+      indent(doc.documentElement, 0)
+      r.value = new XMLSerializer().serializeToString(doc)
+    }
+    resetPin()
+    drafts[syntax] = r.value
+    lines()
+    clearResults()
+  } catch {
+    status('Check ' + (syntax ? 'XML' : 'JSON') + ' syntax before formatting.', 'error')
+  }
+})
+
+function status(message, kind = '') {
+  set('status', message)
+  $('status').className = kind
+  if (busy) set('progress', message)
+}
+
+// Requests can overlap when a user cancels an OPFS write or refreshes storage.
+// Keep each progress stream and final reply tied to its originating request.
+const pending = new Map()
+let initializing = null,
+  initTime,
+  engineFresh = false
+function terminate(message = 'Cancelled') {
+  worker?.terminate()
+  worker = ready = mounted = initializing = null
+  engineFresh = false
+  for (const call of pending.values()) call.reject(Error(message))
+  pending.clear()
+  $('tamper').disabled = true
+}
+function request(type, args = {}, progress) {
+  if (!worker) {
+    const w = (worker = new Worker('./worker.mjs?v=prod1', { type: 'module' }))
+    w.onerror = () => {
+      if (w === worker) terminate('Could not start the validator. Reload and try again.')
+    }
+    w.onmessage = ({ data: d }) => {
+      if (w !== worker) return
+      const call = pending.get(d.id)
+      if (!call) return
+      if (d.type === 'progress' || d.type === 'saveProgress') {
+        call.progress?.(d)
+        return
+      }
+      pending.delete(d.id)
+      if (d.type === 'error')
+        call.reject(Object.assign(Error(d.message || 'Request failed'), { code: d.code }))
+      else if (
+        ['validated', 'codeValidated', 'resolved'].includes(d.type) &&
+        d.generation !== mounted?.generation
+      )
+        call.reject(Error('Your selection changed. Run the check again.'))
+      else call.resolve(d)
+    }
+  }
+  const id = ++seq
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject, progress })
+    try {
+      worker.postMessage({ type, id, ...args })
+    } catch (e) {
+      pending.delete(id)
+      reject(e)
+    }
+  })
+}
+const activityLabels = {
+  init: 'Starting the validator',
+  mount: 'Loading guides',
+  validate: 'Validating',
+  validateCode: 'Checking the code',
+  resolve: 'Checking guide versions',
+  tamperTest: 'Testing integrity',
+}
+async function send(type, args = {}) {
+  const metered = !offline && ['mount', 'validate', 'validateCode'].includes(type)
+  const payload = metered ? { ...args, budgetWarnBytes: 8 * 1024 * 1024 } : args
+  const report = (d) =>
+    status(
+      [d.stage, d.detail, d.total ? d.completed + ' / ' + d.total : '', ms(d.elapsedMs)]
+        .filter(Boolean)
+        .join(' · '),
+      'busy'
+    )
+  status(activityLabels[type] || 'Working…', 'busy')
+  const d = await request(type, payload, report)
+  if (d.type !== 'budgetConfirm') return d
+  if (!metered) throw Error('Offline mode blocks network requests.')
+  const approved = await ask(
+    'On demand',
+    'Download ' + quantity(d.plannedBytes) + ' to continue?',
+    '<p>The validator needs additional data from these files.</p>' +
+      d.breakdown.map((item) => pair(fileLabel(item.label), quantity(item.bytes))).join('') +
+      '<p>This check needs more than 8 MiB. Continuing won’t save anything for offline use.</p>',
+    'Continue download'
+  )
+  if (!approved) throw Error('Download cancelled.')
+  const result = await request(type, { ...payload, budgetConfirmed: true }, report)
+  if (result.type === 'budgetConfirm') throw Error('Download size changed. Please try again.')
+  return result
+}
+async function run(job) {
+  if (busy) return
+  if (transfer || storageBusy) return toast('Finish or cancel the current storage operation first.')
+  const ticket = navigation
+  busy = true
+  $('activity').hidden = false
+  $('cancel').disabled = false
+  const locked = all('main button,main select,main input,textarea').filter(
+    (x) => !x.disabled && x.id !== 'cancel' && !x.dataset.copy
+  )
+  locked.forEach((x) => (x.disabled = true))
+  try {
+    await job(performance.now())
+  } catch (e) {
+    if (ticket !== navigation) return
+    status('! ' + e.message, 'error')
+    toast(e.message)
+    mounted = null
+    clearInspector()
+    $('runSummary').hidden = true
+  } finally {
+    busy = false
+    $('activity').hidden = true
+    locked.forEach((x) => (x.disabled = false))
+    $('cancel').disabled = true
+    $('tamper').disabled = !mounted
+    $('export').disabled = !lastReport
+    controls()
+    if (ticket === navigation && !sharePin) refreshStorage(false)
+  }
+}
+async function init(savedPackId = offline?.packId) {
+  const saved = storage.savedPacks.find((p) => p.packId === savedPackId)
+  if (ready && saved && (saved.engineSha !== ready.engineSha || saved.snapshotSha !== ready.snapshotSha))
+    terminate()
+  if (ready) return
+  if (initializing) return initializing
+  const t = performance.now()
+  const starting = (initializing = (async () => {
+    const response = await (busy ? send : request)('init', {
+      baseUrl: base,
+      savedPackId,
+      snapshotSha: sharePin?.snapshotSha ?? replayRelease?.snapshotSha,
+      engineSha: sharePin?.engineSha ?? replayRelease?.engineSha,
+    })
+    if (response.type !== 'ready') throw Error('Could not initialize the validator.')
+    initTime = performance.now() - t
+
+    ready = response
+    engineFresh = !ready.engineCached
+    acceptRegistry(response)
+    engine(response.engineSha, true)
+    updateStorage(response)
+  })())
+  try {
+    await starting
+  } finally {
+    if (initializing === starting) initializing = null
+  }
+}
+async function mount(fresh = false, lockSha) {
+  await init()
+  const args = offline
+    ? { savedPackId: offline.packId, editions: [...mask], language: $('lang').value, clock: activeClock() }
+    : { ...selection({ roots, mask }, activeClock()), snapshotSha: ready.snapshotSha }
+  const key = json(args)
+  if (!fresh && mounted?.key === key) return
+  set('blocked', '')
+  renderTime = undefined
+  mounted = null
+  lockSha ??= replayRelease?.lockSha
+  const reply = await send('mount', { ...args, lockSha })
+  if (reply.type !== 'mounted' || (lockSha && reply.lockSha !== lockSha))
+    throw Error('The downloaded versions don’t match your settings.')
+  mounted = { ...reply, key, args }
+  $('desk').dataset.lockSha = reply.lockSha
+  inspect(reply)
+}
+click('cancel', () => {
+  if (busy) terminate()
+})
+click('stop', () => $('cancel').click())
+click('cold', () => {
+  if (transfer || storageBusy || offline)
+    return toast('Switch to on demand and finish storage operations before restarting.')
+  terminate()
+  peak = 0
+  clearResults()
+  clearInspector()
+  plan()
+  engine(catalog?.engineSha)
+  status('○ Validator restarted. Saved packs are unchanged.')
+  init().catch((e) => status(e.message, 'error'))
+})
+function clearInspector() {
+  set('transfer', '')
+  lastReport = null
+  $('export').disabled = true
+  set('reads', 'Run a check to see details.')
+  delete $('desk').dataset.lockSha
+  set('trust', '○ No checks yet.')
+  set('timeline', 'No timings yet.')
+  set('memory', 'Run a check to see details.')
+  set('blocked', '')
+}
+// Worker run totals exclude initial engine setup. File counters are cumulative
+// within a mount, so subtract the preceding snapshot only for the same handle.
+function reportRun(d, control, before, code, elapsed, openedPack) {
+  const final = control?.telemetry || d.telemetry
+  const run = d.telemetry.run
+  const engineInfo = final.engine || {}
+  const wire = engineFresh && !engineInfo.cached ? engineInfo.wireBytes ?? ready.engineWireBytes : 0
+  const decoded = engineInfo.decodedBytes ?? ready.engineDecodedBytes ?? ready.engineBytes
+  const totals = [0, 0]
+  for (const h of final.handles) {
+    const last =
+      !openedPack && before?.telemetry.handles.find((x) => x.handle === h.handle && x.fileSha === h.fileSha)
+    const edition = h.format === 'tx-terminology/1' || catalog.editions.some((x) => x.fileSha === h.fileSha)
+    totals[+edition] += Math.max(0, h.wireBytes - (last?.wireBytes || 0))
+  }
+  // Include each worker operation once, and keep engine startup separate.
+  const calls = [openedPack ? mounted.telemetry.run : null, run, control?.telemetry.run].filter(Boolean)
+  const downloaded = calls.length ? sum(calls, 'downloadedBytes') : totals[0] + totals[1]
+  const duration = run?.validationMs ?? d.durationMs
+  const cached = calls.length ? sum(calls, 'fromCacheBytes') : undefined
+  status(code ? '✓ Code check complete' : '✓ Validation complete')
+  $('runSummary').hidden = false
+  html(
+    'runSummary',
+    pair('Downloaded', quantity(downloaded)) +
+      pair('From cache', quantity(cached)) +
+      pair(code ? 'Code check time' : 'Validation time', ms(duration)) +
+      '<a href="#inspector" id="showInspector">Technical &amp; integrity details ▸</a>'
+  )
+  click('showInspector', (event) => {
+    event.preventDefault()
+    $('inspector').open = true
+    go('inspector')
+  })
+  html(
+    'transfer',
+    pair('Total time including setup', ms(elapsed)) +
+      pair('Composition', ms(openedPack ? mounted.composeMs : 0)) +
+      table(
+        ['Component', 'Downloaded', 'Uncompressed'],
+        [
+          ['Validator engine' + (wire === 0 ? ' (already loaded)' : ''), size(wire), size(decoded)],
+          ['Guide data', quantity(totals[0]), quantity(totals[0])],
+          ['Terminology', quantity(totals[1]), quantity(totals[1])],
+        ]
+      ) +
+      '<p>Totals include setup and any separate code check. Guide and vocabulary files are read without compression.</p>'
+  )
+  engineFresh = false
+}
+function inspect(d) {
+  const { handles, totals: t, memory: m, stagesMs } = d.telemetry
+  lastReport = { fixture: fixture.id, lockSha: mounted.lockSha, telemetry: d.telemetry }
+  $('export').disabled = false
+  const chunks = sum(handles, 'totalBlocks'),
+    tr = d.trust || mounted.trust
+  peak = Math.max(peak, m.peakWasmBytes || m.wasmBytes)
+  const bar = (n, total) =>
+    `<progress value="${Number(n)}" max="${Number(total) || 1}" aria-label="Share of total"></progress>`
+  html(
+    'reads',
+    `<div class="metrics"><b>${size(t.uniqueVerifiedBytes)}</b> verified of ${size(
+      t.totalSignedBytes
+    )} · ${size(t.wireBytes)} downloaded · ${t.http206Count} range requests · ${
+      t.cacheHits
+    } cache hits · ${size(sum(handles, 'b3treeBytes'))} verification data</div>` +
+      table(
+        [
+          'Slot / handle',
+          'Package or edition',
+          'File SHA',
+          'Signed bytes',
+          'Verified blocks',
+          'xReads',
+          'Logical bytes',
+          '206',
+          'RAM / disk hits',
+          'Downloaded bytes',
+          'Proof bytes',
+          'Faults',
+        ],
+        handles.map((h) => [
+          h.slot + ' / ' + h.handle,
+          esc(h.label),
+          esc(h.fileSha.slice(0, 12)),
+          h.signedBytes.toLocaleString('en-US'),
+          h.uniqueBlocks +
+            ' / ' +
+            h.totalBlocks +
+            ' · ' +
+            ((100 * h.uniqueBlocks) / h.totalBlocks).toFixed(2) +
+            '%' +
+            bar(h.uniqueBlocks, h.totalBlocks),
+          h.xReadCalls,
+          h.xReadBytes,
+          h.http206Count,
+          h.memHits + ' / ' + h.diskHits,
+          h.wireBytes,
+          h.b3treeBytes,
+          h.faults,
+        ])
+      ) +
+      raw('Pack manifest and coverage gaps', 'mountedLock', mounted.lock)
+  )
+  const stages = { init: initTime, compile: ready.compileMs, ...stagesMs, render: renderTime }
+  html(
+    'timeline',
+    Object.entries(stages)
+      .filter(([, v]) => Number.isFinite(v))
+      .map(
+        ([name, n]) =>
+          `<div class="stage">${esc(name)}${bar(
+            n,
+            Math.max(...Object.values(stages).filter(Number.isFinite))
+          )}<span>${n.toFixed(1)} ms</span></div>`
+      )
+      .join('') +
+      '<small>Startup includes downloading and compiling the validator. Some steps overlap.</small>'
+  )
+  const flag = (b) => (b ? '✓' : '○')
+  html(
+    'trust',
+    `${flag(tr.engineShaVerified)} Engine SHA-256<br>${flag(
+      tr.registryVerified
+    )} Ed25519 registry signatures · ${esc(tr.composerKeyId?.slice(0, 10))}<br>
+    ${flag(tr.descriptorsVerified === tr.descriptorsTotal)} File signatures · ${tr.descriptorsVerified}/${
+      tr.descriptorsTotal
+    } · ${esc(tr.leafSignerKeyIds.map((id) => id.slice(0, 10)).join(', '))}<br>
+    Snapshot · <code>${esc(mounted.snapshotSha.slice(0, 16))}</code><br>Lock · <code>${esc(
+      mounted.lockSha.slice(0, 16)
+    )}</code><br>◇ BLAKE3 · ${tr.chunksVerified}/${chunks} blocks<br>Whole-file SHA-256 · ${
+      tr.wholeFileVerifiedHandles?.length || 0
+    }/${handles.length} files`
+  )
+  html(
+    'memory',
+    `<b>${size(m.wasmBytes)}</b> WebAssembly memory · peak ${size(peak)}<br>${
+      m.pages
+    } pages × 65,536 bytes<br>JS cache · ${size(m.jsCacheBytes)}<br>On disk · ${size(
+      m.persistedBytes
+    )}<br><small>The browser also uses memory outside WebAssembly.</small>`
+  )
+}
+click('export', () => {
+  if (lastReport) save('counters.json', lastReport)
+})
+function tamper() {
+  if (view === 'try') {
+    $('inspector').open = true
+    go('trust')
+  }
+  run(async () => {
+    await mount()
+    const r = await send('tamperTest')
+    const msg =
+      (r.blocked ? '✓ Blocked' : '! Accepted') +
+      ' · handle ' +
+      r.handle +
+      ' · block ' +
+      r.blockIndex +
+      ' · ' +
+      r.error
+    set('blocked', msg)
+    set(
+      'integrityResult',
+      r.blocked
+        ? '✓ The validator detected the changed byte and rejected the data before using it.'
+        : 'The validator accepted the changed data.'
+    )
+    status($('integrityResult').textContent, r.blocked ? '' : 'error')
+  })
+}
+click('attack', tamper)
+click('tamper', tamper)
+
+function clearResults() {
+  $('runSummary').hidden = true
+  previous = baseline = probeRun = null
+  $('probeActions').hidden = true
+  $('save').disabled = $('replay').disabled = true
+  $('restore').hidden = true
+  for (const id of ['raw', 'diff', 'answer']) set(id, '')
+  status('○ Ready to validate')
+  set('replay', '↻ Run again & compare')
+  const steps = [
+    [
+      fixture === custom ? 'Validate your resource' : 'Validate this ' + fixture.valid.resourceType,
+      'Check required fields and codes against the selected profile.',
+    ],
+    ['Review the results', 'Select an issue to jump to its line in the editor.'],
+    ['Compare code checks', 'Change the selected vocabularies, then run the same check again.'],
+  ]
+  html(
+    'outcome',
+    '<div class="empty">' +
+      steps
+        .map(
+          ([title, text], i) =>
+            `<div class="step"><b>0${i + 1}</b><div><strong>${title}</strong><p>${text}</p></div></div>`
+        )
+        .join('') +
+      '</div>'
+  )
+}
+function jump(path, line) {
+  const r = $('resource'),
+    rows = r.value.split('\n')
+  let index = 0
+  if (line) index = Math.min(rows.length - 1, line - 1)
+  else
+    for (const part of path.split('.').slice(1)) {
+      const name = part.split('[')[0]
+      const found = rows.findIndex((s, i) => i >= index && s.includes(syntax ? '<' + name : '"' + name + '"'))
+      if (found >= 0) index = found
+    }
+  const offset = rows.slice(0, index).reduce((n, l) => n + l.length + 1, 0)
+  r.focus()
+  r.setSelectionRange(offset, offset + rows[index].length)
+  r.scrollTop = Math.max(0, index * 21 - 80)
+}
+function outcome(d) {
+  const issues = d.outcome.issue || []
+  const errors = issues.filter((i) => ['error', 'fatal'].includes(i.severity)).length
+  const warnings = issues.filter((i) => i.severity === 'warning').length
+  const complete = d.coverage?.complete
+  const notes = issues.length - errors - warnings
+  const summary =
+    `${errors ? '!' : '✓'} ${errors} error${errors === 1 ? '' : 's'} · ${warnings} warning${
+      warnings === 1 ? '' : 's'
+    }` + (notes ? ` · ${notes} note${notes === 1 ? '' : 's'}` : '')
+  const locations = []
+  html(
+    'outcome',
+    `<strong>${summary}</strong><p>Profile language · ${esc(
+      d.effectiveLanguage || mounted.lock.policy?.language
+    )}<br>Code checks · ${
+      complete === true
+        ? '✓ Complete'
+        : complete === false
+        ? '△ Some codes couldn’t be checked'
+        : 'Unreported'
+    }</p>` +
+      issues
+        .map((i) => {
+          const ext = (s) => i.extension?.find((x) => x.url.endsWith(s))
+          const path = i.expression?.[0] || i.location?.[0] || ''
+          const line = ext('issue-line')?.valueInteger || i.line
+          const source =
+            ext('issue-source')?.valueString || ext('issue-source')?.valueCode || i.source || i.code
+          locations.push([path, line])
+          return `<div class="issue"><span class="pill ${esc(i.severity)}">${
+            i.severity === 'information' ? 'ⓘ' : '!'
+          } ${esc(i.severity)}</span> <small>${esc(source)}</small>
+        <button class="link" data-line="${locations.length - 1}">${esc(path || 'Resource')}${
+            line ? ' · line ' + Number(line) : ''
+          } ↗</button>
+        <div>${esc(i.details?.text || i.diagnostics || i.code)}</div></div>`
+        })
+        .join('')
+  )
+  all('[data-line]').forEach((b) => (b.onclick = () => jump(...locations[b.dataset.line])))
+  html(
+    'raw',
+    raw('OperationOutcome JSON', 'ooJson', d.outcome) + raw('Code coverage JSON', 'coverageJson', d.coverage)
+  )
+  $('save').disabled = false
+  return summary
+}
+click('save', () => save('OperationOutcome.json', previous.d.outcome))
+function evidence(d) {
+  const result = d.result || d.control?.result || {}
+  return (
+    [
+      ...new Set(
+        [
+          result.coverage,
+          result.reason,
+          result.witness,
+          result.message,
+          ...(d.coverage?.gaps || []).flatMap((g) => [g.reason, g.witness || g.target]),
+        ]
+          .filter(Boolean)
+          .map((x) => (typeof x === 'object' ? json(x) : x))
+      ),
+    ].join(' · ') || (d.coverage?.complete ? 'Complete' : 'No further details')
+  )
+}
+function compare(old, current) {
+  const describe = (r) =>
+    `<p><b>${esc(r.mask.map(editionName).join(', ') || 'Guides only')}</b> · ${esc(r.summary)} · ${size(
+      r.d.telemetry.totals.wireBytes
+    )} downloaded<br>${esc(evidence(r.d))}</p>`
+  const same = json(baseline.mask) === json(current.mask)
+  const fingerprint = (r) => json([r.d.outcome, r.d.result, r.d.control?.result, r.d.coverage?.gaps])
+  html(
+    'diff',
+    '<div class="note warn"><strong>Before → after</strong>' +
+      describe(old) +
+      describe(current) +
+      (same
+        ? fingerprint(baseline) === fingerprint(current)
+          ? '✓ Original answer reproduced'
+          : '! Answer differs from original'
+        : '') +
+      '</div>'
+  )
+  $('restore').hidden = same
+}
+function execute(replay = false, probe = null) {
+  const prior = probeRun || previous
+  const args = replay
+    ? prior.args
+    : probe
+    ? { displayLanguage: $('lang').value, ...probe.args }
+    : {
+        resource: editorText(),
+        profile: $('profile').value,
+        displayLanguage: $('lang').value,
+        clock: activeClock(),
+      }
+  const code = !!args.system
+  run(async (start) => {
+    const before = lastReport,
+      priorMount = mounted
+    await mount(replay)
+    if (!code && /^\s*</.test(args.resource) && /<!DOCTYPE|<!ENTITY/i.test(args.resource))
+      throw Error('External XML declarations are unsupported.')
+    const d = await send(code ? 'validateCode' : 'validate', args)
+    // Preserve validation coverage before the separate self-membership control.
+    let control
+    if (!code && !edited && ['condition-valid', 'medication-listed', 'lab'].includes(fixture.id)) {
+      const sample = broken ? fixture.broken : fixture.valid
+      const coding = (sample.code || sample.medicationCodeableConcept).coding[0]
+      control = await send('validateCode', { ...coding, displayLanguage: args.displayLanguage })
+      d.control = control
+    }
+    const paint = performance.now()
+    const current = { args, d, mask: [...mask] }
+    if (code) {
+      const r = d.result
+      current.summary = String(r.result) + ' · ' + (r.coverage || '—')
+      html(
+        'answer',
+        `<div class="note"><b>${esc(r.domain || 'Code')} · ${esc(args.code)} · result ${esc(
+          current.summary
+        )}</b> · display ${esc(r.display)} · version ${esc(r.version)} · ${ms(d.durationMs)}<br>${esc(
+          evidence(d)
+        )}</div>` +
+          raw('Code check request and result', 'probeJson', { args, result: r, coverage: d.coverage })
+      )
+      probeRun = current
+      $('probeActions').hidden = false
+      set('replay', '↻ Check again & compare')
+    } else {
+      current.summary = outcome(d)
+      previous = current
+      probeRun = null
+      set('answer', '')
+      $('probeActions').hidden = true
+      set('replay', '↻ Run again & compare')
+      if (control) {
+        const r = control.result
+        $('outcome').insertAdjacentHTML(
+          'afterbegin',
+          '<div class="note">' +
+            esc(
+              r.coverage === 'Known' && r.result === true
+                ? '✓ Code found'
+                : r.coverage === 'ProvenAbsent'
+                ? 'Code not found in this version'
+                : r.coverage === 'Uncovered'
+                ? 'Not enough data to check this code'
+                : 'Code check · ' + r.coverage
+            ) +
+            ' · ' +
+            esc(r.display || r.witness || r.message || r.code) +
+            '</div>'
+        )
+        $('raw').insertAdjacentHTML('beforeend', raw('Separate code check', 'selfJson', r))
+      }
+    }
+    if (replay) compare(prior, current)
+    else {
+      baseline = current
+      set('diff', '')
+      $('restore').hidden = true
+    }
+    $('replay').disabled = false
+    renderTime = performance.now() - paint
+    inspect(
+      control
+        ? {
+            ...control,
+            telemetry: {
+              ...control.telemetry,
+              stagesMs: { ...d.telemetry.stagesMs, codeCheck: control.durationMs },
+            },
+          }
+        : d
+    )
+    reportRun(d, control, before, code, performance.now() - start, priorMount !== mounted)
+    if (duo()) {
+      const timing = $('status').textContent
+      await resolveScopes()
+      status(timing)
+    }
+    if (replay) go('diff')
+    else if (code) go('answer')
+    else if (!code && matchMedia('(max-width:820px)').matches) go('status')
+  })
+}
+click('validate', () => execute())
+click('replay', () => execute(true))
+click('probeEdit', () => go('editions'))
+click('probeReplay', () => execute(true))
+click('restore', () => {
+  mask = [...baseline.mask]
+  exampleHint()
+  controls()
+  execute(true)
+})
+probes.forEach((p, i) => {
+  const b = document.createElement('button')
+  b.textContent = p.label
+  b.title = json(p.args)
+  b.onclick = () => execute(false, p)
+  $([0, 1, 2, 4, 5, 6, 10, 12, 13, 14].includes(i) ? 'probes' : 'more').append(b)
+})
+
+async function resolveScopes() {
+  const [us, mc] = [0, 6].map((i) => mounted.lock.roots[roots.indexOf(i)])
+  const url = examples.find((x) => x.id === 'duo').profile.split('|')[0]
+  const queries = [
+    [0, null],
+    [us, null],
+    [mc, null],
+    [0, '8.0.1'],
+    [0, '6.1.0'],
+  ].map(([scope, v]) => [scope, 'StructureDefinition', url, v])
+  const { results } = await send('resolve', { queries })
+  const handles = mounted.telemetry.handles
+  const labels = ['Default', 'US Core', 'mCODE', 'Request 8.0.1', 'Request 6.1.0']
+  const versions = []
+  const rows = results.map(([handleId, rid], i) => {
+    const handle = handles.find((h) => h.handle === handleId)
+    versions.push(handle?.label.split('#').pop())
+    return [labels[i], queries[i][0], esc(handle?.label), esc(handle?.slot), handleId, rid]
+  })
+  const ok =
+    versions.join() === [roots[0] === 0 ? '8.0.1' : '6.1.0', '8.0.1', '6.1.0', '8.0.1', '6.1.0'].join()
+  html(
+    'winners',
+    '<p>' +
+      esc(url) +
+      ' · ' +
+      (ok
+        ? '✓ Both versions are available. The first guide sets the default.'
+        : '! The versions differ from the expected guide order.') +
+      '</p>' +
+      table(['Query', 'Scope', 'Package', 'Slot', 'Handle', 'RID'], rows)
+  )
+  status('Version check · ' + (ok ? '✓ matched' : '! inspect results'))
+}
+function resolvePair() {
+  run(async () => {
+    await mount()
+    await resolveScopes()
+  })
+}
+click('resolve', resolvePair)
+function reverse() {
+  resetPin()
+  changeRoots([...roots].reverse())
+  clearResults()
+}
+$('reverse').onchange = () => {
+  reverse()
+  resolvePair()
+}
+$('flip').onchange = () => {
+  build.roots.reverse()
+  controls()
+}
+guides.forEach((g, i) => {
+  const b = document.createElement('button')
+  b.innerHTML = `<span class="mono">${
+    [
+      'United States',
+      'Australia',
+      'Switzerland',
+      'Germany',
+      'Patient summaries',
+      'Questionnaires',
+      'Cancer care',
+      'Two guides together',
+    ][i]
+  }</span> <strong>${g.title}</strong> <span class="pill">${g.version || '8.0.1 + 4.0.0'}</span> <small>${
+    g.description
+  }</small> <span>Try examples →</span>`
+  b.onclick = () => {
+    openPack(g)
+    showTry()
+  }
+  $('cards').append(b)
+  if (i === 7) return
+  $('roots').insertAdjacentHTML(
+    'beforeend',
+    `<label><input type="checkbox" value="${i}">${g.title} <small>${g.version}</small></label> `
+  )
+})
+// The version menu remembers the latest label. Requests always use its resolved coordinate.
+const tags = new Set()
+function renderPackages() {
+  if (!catalog) return
+  const filter = $('search').value.toLowerCase()
+  const options = []
+  for (const p of catalog.packages) {
+    const id = catalog.pkgIds[p.idIdx]
+    if (
+      ![
+        id,
+        p.title,
+        p.canonical,
+        ...catalog.versions.filter((v) => v.idIdx === p.idIdx).map((v) => v.version),
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(filter)
+    )
+      continue
+    const latest = p.latestIdx == null ? null : catalog.versions[p.latestIdx]
+    if (latest && versions.has(id + '#' + latest.version))
+      options.push(
+        '<option value="' +
+          bySpec(id + '#' + latest.version) +
+          '">' +
+          esc(id) +
+          ' · latest (' +
+          esc(latest.version) +
+          ')</option>'
+      )
+  }
+  html('package', options.join('') || '<option value="">No matching packages</option>')
+  $('addRoot').disabled = !options.length || busy
+}
+function orderedRoots() {
+  if (!catalog) return
+  html(
+    'rootOrder',
+    build.roots
+      .map((i, n) => {
+        const g = guides[i],
+          v = versions.get(g.spec)
+        if (!v) return '<p>Release unavailable · ' + esc(g.spec) + '</p>'
+        const id = catalog.pkgIds[v.idIdx],
+          latest = catalog.versions[catalog.packages.find((p) => p.idIdx === v.idIdx).latestIdx]
+        const choices = [...versions].filter(([, row]) => row.idIdx === v.idIdx)
+        return (
+          '<div class="rootRow"><strong>' +
+          (n + 1) +
+          '. ' +
+          esc(g.title) +
+          '</strong><div class="row"><select aria-label="Version of ' +
+          esc(id) +
+          '" data-version="' +
+          n +
+          '">' +
+          (latest
+            ? '<option value="latest" ' +
+              (tags.has(i) ? 'selected' : '') +
+              '>Latest · ' +
+              esc(latest.version) +
+              '</option>'
+            : '') +
+          choices
+            .map(
+              ([spec, row]) =>
+                '<option value="' +
+                bySpec(spec) +
+                '" ' +
+                (spec === g.spec && !tags.has(i) ? 'selected' : '') +
+                '>' +
+                esc(row.version) +
+                '</option>'
+            )
+            .join('') +
+          '</select>' +
+          ['↑', '↓', '×']
+            .map(
+              (symbol, k) =>
+                '<button data-at="' +
+                n +
+                '" data-action="' +
+                k +
+                '" aria-label="' +
+                ['Move up', 'Move down', 'Remove'][k] +
+                ' ' +
+                esc(id) +
+                '" ' +
+                ((k === 0 && !n) || (k === 1 && n === build.roots.length - 1) || busy ? 'disabled' : '') +
+                '>' +
+                symbol +
+                '</button>'
+            )
+            .join('') +
+          '</div></div>'
+        )
+      })
+      .join('')
+  )
+}
+function editRoots(next) {
+  if (new Set(next).size !== next.length) {
+    toast('This release is already selected.')
+    orderedRoots()
+    return
+  }
+  build.roots = next
+  if (build.lab) {
+    build.lab = false
+    build.mask = []
+  }
+  controls()
+}
+click('addRoot', () => {
+  const i = +$('package').value
+  if (!build.roots.includes(i)) tags.add(i)
+  editRoots([...build.roots, i])
+})
+$('rootOrder').onclick = (e) => {
+  const { at, action } = e.target.dataset
+  if (at == null) return
+  const ids = [...build.roots],
+    n = +at
+  const [moved] = ids.splice(n, 1)
+  if (action !== '2') ids.splice(n + (action === '0' ? -1 : 1), 0, moved)
+  else tags.delete(moved)
+  editRoots(ids)
+}
+$('rootOrder').onchange = (e) => {
+  const ids = [...build.roots],
+    n = +e.target.dataset.version,
+    old = ids[n]
+  const v = versions.get(specOf(old))
+  const latest = catalog.versions[catalog.packages.find((p) => p.idIdx === v.idIdx).latestIdx]
+  const relative = e.target.value === 'latest'
+  ids[n] = relative ? bySpec(catalog.pkgIds[v.idIdx] + '#' + latest.version) : +e.target.value
+  if (new Set(ids).size === ids.length) {
+    tags.delete(old)
+    if (relative) tags.add(ids[n])
+  }
+  editRoots(ids)
+}
+$('search').oninput = renderPackages
+$('roots').onchange = (e) => {
+  const i = +e.target.value
+  tags.delete(i)
+  editRoots(e.target.checked ? [...build.roots, i] : build.roots.filter((x) => x !== i))
+}
+$('test').onchange = (e) => {
+  build.lab = e.target.checked
+  build.mask = build.lab ? ['sct-sct'] : []
+  controls()
+}
+function selectedExample(ids = build.roots) {
+  if (duo(ids)) return examples.find((e) => e.guide === 7)
+  return ids.includes(fixture.guide)
+    ? fixture
+    : examples.find((e) => ids.includes(e.guide)) || {
+        id: 'generic',
+        title: 'Patient',
+        profile: '',
+        valid: { resourceType: 'Patient' },
+      }
+}
+click('here', () => {
+  openPack(build)
+  showTry()
+})
+click('exportLock', () => {
+  if (preview) save('pack.lock', new Blob([preview.lockJson], { type: 'application/json' }))
+})
+click('cli', () => copy(cliText))
+const exact = (n) => (Number.isFinite(n) ? n.toLocaleString('en-US') + ' B' : 'Unknown')
+const quantity = (n) => (n >= 2 ** 30 ? (n / 2 ** 30).toFixed(2) + ' GiB' : size(n))
+function pair(label, value) {
+  return `<div class="pair"><span>${esc(label)}</span> <b>${esc(value)}</b></div>`
+}
+function plan() {
+  const args = selection()
+  const key = JSON.stringify([ready?.snapshotSha, args])
+  if (key !== previewKey) {
+    preview = null
+    planError = ''
+    previewKey = key
+    set('lockJson', '')
+    delete $('network').dataset.lock
+    set('network', '')
+  }
+  clearTimeout(planTimer)
+  const available = !!preview && !!build.roots.length
+  for (const id of ['here', 'savePack', 'download', 'cli', 'exportLock'])
+    $(id).disabled = busy || !available || !!transfer || storageBusy || !!offline
+  $('savePack').disabled ||= storage.opfsSupported === false
+  $('lockDetails').hidden = !available
+  for (const b of all('[data-copy="recipe"],[data-copy="verification"]')) b.disabled = !available
+  if (offline) {
+    html(
+      'plan',
+      'Switch online to look up other guides. <button id="backOnline">Switch to on demand</button>'
+    )
+    click('backOnline', onDemand)
+    return
+  }
+  if (!available) {
+    for (const id of ['cost', 'verification', 'recipe', 'recipeInfo']) set(id, '')
+    if (!build.roots.length) return set('plan', 'Select at least one guide.')
+    if (planError) {
+      set('plan', planError + ' ')
+      const b = document.createElement('button')
+      b.textContent = 'Retry'
+      b.onclick = () => {
+        planError = ''
+        plan()
+      }
+      $('plan').append(b)
+      return
+    }
+    set('plan', catalog ? 'Checking which versions work together…' : 'Looking up guide versions…')
+    if (
+      ['build', 'learn'].includes(view) &&
+      ready &&
+      !sharePin &&
+      !planning &&
+      !storageBusy &&
+      !transfer &&
+      !busy &&
+      navigator.onLine
+    )
+      planTimer = setTimeout(async () => {
+        planning = true
+        try {
+          const d = await request('compose', args)
+          if (key !== previewKey || offline) return
+          if (d.type === 'budgetConfirm') {
+            planError = 'Checking these guides requires a ' + quantity(d.plannedBytes) + ' download.'
+            if (
+              await ask(
+                'Check guide versions',
+                planError,
+                'Download the required package data?',
+                'Download and continue'
+              )
+            ) {
+              const result = await request('compose', { ...args, budgetConfirmed: true })
+              if (key === previewKey) preview = result
+            }
+          } else preview = d
+        } catch (e) {
+          if (key === previewKey) planError = e.message
+        } finally {
+          planning = false
+          plan()
+        }
+      }, 260)
+    return
+  }
+  const packages = preview.slots.filter((s) => s.format !== 'tx-terminology/1')
+  const data = sum(packages, 'bytes'),
+    extra = sum(preview.slots, 'bytes') - data
+  html(
+    'plan',
+    '<strong>' +
+      esc(guideLabel(build.roots)) +
+      '</strong><p>' +
+      packages.length +
+      (packages.length === 1 ? ' guide file' : ' guide files') +
+      ' included · ✓ Ready</p>'
+  )
+  set('lockInfo', 'Built in ' + ms(preview.composeMs) + ' · Lock SHA-256 · ' + preview.lockSha)
+  html(
+    'cost',
+    pair('Guide data', quantity(data)) +
+      pair('Additional vocabularies', quantity(extra)) +
+      pair('Estimated size', quantity(data + extra)) +
+      '<small>Before you save, we’ll add the validator and subtract files already saved here.</small>'
+  )
+  if ($('lockDetails').open) set('lockJson', json(preview.lock))
+  recipes()
+  if ($('graph').open && $('network').dataset.lock !== preview.lockSha) network(preview)
+}
+$('lockDetails').ontoggle = () => {
+  if (preview && $('lockDetails').open) set('lockJson', json(preview.lock))
+}
+$('graph').ontoggle = () => {
+  if ($('graph').open && preview) network(preview)
+}
+let graphSeq = 0
+async function network(entry) {
+  $('network').dataset.lock = entry.lockSha
+  const id = ++graphSeq
+  set('network', 'Loading dependencies…')
+  try {
+    const { lock, slots } = entry
+    if (id !== graphSeq || entry !== preview) return
+    const bySlot = (n) => slots.find((s) => s.slot === n)
+    const name = (n) => (n ? bySlot(n)?.label : 'Default')
+    const nodes = slots.filter((s) => s.required)
+    const routes = lock.routes
+    const collisions = [...new Set(routes.filter((r) => r[0]).map((r) => r[2]))].sort()
+    html(
+      'network',
+      `<small>Manifest SHA-256 · <code>${esc(entry.lockSha)}</code></small><p>${
+        routes.filter((r) => r[1] === 'StructureDefinition' && !r[3] && !r[0]).length
+      } default profiles · ${
+        routes.filter((r) => r[1] === 'ValueSet' && !r[3] && !r[0]).length
+      } default ValueSets · ${lock.supplements.length} supplements</p>
+      <label>Requesting package<select id="node">${nodes
+        .map((n) => `<option value="${n.slot}">${esc(n.label)}</option>`)
+        .join('')}</select></label>
+      <div class="scroll" id="diagram"></div>
+      <details><summary>All dependencies as a table</summary>${table(
+        ['Requester', 'Requested', 'Resolved'],
+        lock.dependencies.map((d) => [esc(name(d.fromSlot)), esc(d.requested), esc(name(d.toSlot))])
+      )}</details>
+      <label>Profile or terminology URL<select id="canonical">${
+        collisions.map((url) => '<option>' + esc(url) + '</option>').join('') ||
+        '<option>No package-specific rules</option>'
+      }</select></label><div id="routes"></div>
+      ${raw('Pack manifest and coverage gaps', 'lockPreview', lock)}
+      ${table(
+        ['Slot', 'Package or edition', 'Resources', 'Bytes', 'Requirement'],
+        slots.map((s) => [
+          s.slot,
+          esc(s.label),
+          s.selectedRids.length,
+          s.bytes,
+          s.required ? 'Required' : 'Optional',
+        ])
+      )}`
+    )
+    function draw() {
+      const n = +$('node').value
+      const deps = lock.dependencies.filter((d) => d.fromSlot === n)
+      const h = Math.max(58, 34 * deps.length)
+      const node = (slot, x, y) =>
+        `<a href="#graph" data-slot="${slot}"><rect x="${x}" y="${
+          y - 13
+        }" width="360" height="26" rx="4" fill="var(--tint)"/><text x="${x + 8}" y="${y + 4}">${slot} · ${esc(
+          name(slot)
+        )}</text></a>`
+      html(
+        'diagram',
+        `<svg width="820" height="${h}" style="max-width:100%;height:auto" viewBox="0 0 820 ${h}" role="group" aria-label="Package dependencies">${node(
+          n,
+          0,
+          h / 2
+        )}${deps
+          .map(
+            (d, i) =>
+              `<path d="M360 ${h / 2} C410 ${h / 2} 410 ${17 + i * 34} 460 ${
+                17 + i * 34
+              }" stroke="var(--accent)" fill="none"/>` + node(d.toSlot, 460, 17 + i * 34)
+          )
+          .join('')}</svg>` + (deps.length ? '' : 'This package has no dependencies.')
+      )
+      all('[data-slot]').forEach(
+        (a) =>
+          (a.onclick = (e) => {
+            e.preventDefault()
+            $('node').value = a.dataset.slot
+            draw()
+            $('node').focus()
+          })
+      )
+    }
+    $('node').value = lock.roots[0]
+    $('node').onchange = draw
+    draw()
+    const winners = () =>
+      html(
+        'routes',
+        table(
+          ['Package', 'Requested version', 'Resolved package', 'Slot', 'RID'],
+          routes
+            .filter((r) => r[2] === $('canonical').value)
+            .map(([scope, , , v, slot, rid]) => [
+              esc(name(scope)),
+              esc(v || 'Default'),
+              esc(name(slot)),
+              slot,
+              rid,
+            ])
+        )
+      )
+    $('canonical').onchange = winners
+    winners()
+  } catch {
+    delete $('network').dataset.lock
+    if (id === graphSeq)
+      set('network', 'Could not load dependencies. Close and reopen this section to try again.')
+  }
+}
+
+function recipes() {
+  const { roots, mask } = build
+  const entry = preview
+  if (!entry) return
+  const key = entry.roots.join(',')
+  const x = selectedExample(),
+    lang = $('lang').value
+  const sample = x === fixture && broken ? x.broken : x.valid
+  const options = selection()
+  const browser = `// Console on https://packs.fhir.me/
+{
+  const w = new Worker('/worker.mjs?v=prod1', {type:'module'})
+  const sample = ${JSON.stringify(sample)}
+  let request, id = 1
+  const send = args => w.postMessage(request = {...args, id:++id})
+  w.onmessage = ({data:d}) => {
+    if (d.type === 'budgetConfirm') {
+      if (confirm('Download '+d.plannedBytes+' bytes?')) send({...request,budgetConfirmed:true})
+      else w.terminate()
+    }
+    if (d.type === 'ready') send({type:'mount',lockSha:'${entry.lockSha}',snapshotSha:'${entry.snapshotSha}',
+      ...${JSON.stringify(options)}})
+    if (d.type === 'mounted') send({type:'validate',
+      resource:JSON.stringify(sample), profile:'${x.profile}',
+      displayLanguage:'${lang}', clock:1750000000})
+    if (['validated','error'].includes(d.type)) {
+      console.log(d)
+      w.terminate()
+    }
+  }
+  w.postMessage({type:'init', id:1})
+}`
+  const node = `npm install --save-exact @fhir-me/packs@0.1.0
+node <<'JS'
+;(async () => {
+const {openPack} = await import('@fhir-me/packs')
+const p = await openPack({
+  ...${json({ roots: entry.roots, editions: mask, language: lang, source: 'range' })},
+  clockEpoch:1750000000, cacheDir:'.fhirpack/cache'
+})
+try {
+  console.log(await p.validate(${JSON.stringify(sample)}, {
+    profile:'${x.profile}', displayLanguage:'${lang}'
+  }))
+  console.log(await p.stats())
+} finally { await p.close() }
+})().catch(error => { console.error(error); process.exitCode = 3 })
+JS`
+  const eds = mask.join(',') || 'none'
+  const validation = `--input sample.json --profile '${x.profile}' --lang ${lang} --clock 1750000000`
+  cliText = `# Node 22+ with the fhirpack kit on PATH
+P='${key}'
+# Lock ${entry.lockSha}
+cat > sample.json <<'FHIR'
+${JSON.stringify(sample)}
+FHIR
+fhirpack plan "$P" --editions ${eds} --json
+fhirpack validate "$P" --range --editions ${eds} ${validation}
+# Compose locally in this guide order
+# fhirpack compose ${roots
+    .map((i) => guides[i].spec.replace('#', '@'))
+    .join(' ')} --editions ${eds} --lang ${lang} --range --out composed
+# After downloading the .fhirpack file from Build
+# unzip ./${entry.lockSha}.fhirpack -d selected
+# fhirpack validate ./selected --catalog-dir ./selected --offline ${validation}`
+  const expect =
+    sample === x.broken
+      ? 'Expected ' + (x.id === 'medication-listed' ? 'warning' : 'error') + ' at ' + x.path
+      : 'This example uses synthetic data'
+  set(
+    'recipeInfo',
+    guideLabel(roots) +
+      ' · ' +
+      x.title +
+      ' · ' +
+      lang +
+      (mask.length ? ' · ' + mask.map(editionName).join(', ') : '') +
+      '. ' +
+      expect +
+      '. ' +
+      [
+        'Run this in the browser console on packs.fhir.me.',
+        'Install Node.js 22+ and the release kit before running this example.',
+        'Install Node.js 22+ and put fhirpack on your PATH.',
+      ][tab]
+  )
+  set('recipe', [browser, node, cliText][tab])
+  set(
+    'verification',
+    `# Check a .fhirpack downloaded from Build
+unzip ./${entry.lockSha}.fhirpack -d selected
+fhirpack verify ./selected --offline --catalog-dir ./selected
+# Check the first two parts of each file online, then simulate a change
+fhirpack verify '${key}' --range --probe-blocks 0,1
+fhirpack verify '${key}' --range --probe-blocks 0,1 --tamper-test`
+  )
+}
+bind('tabs', (i) => {
+  tab = i
+  segment('tabs', i)
+  recipes()
+})
+
+// Storage controls are independent from the active editor and validation result.
+function showChoices(open) {
+  $('choices').hidden = !open
+  $('connection').setAttribute('aria-expanded', String(open))
+}
+click('connection', () => {
+  showChoices($('choices').hidden)
+  if (!$('choices').hidden) refreshStorage(false)
+})
+document.addEventListener('click', (event) => {
+  if (!$('picker').contains(event.target)) showChoices(false)
+})
+$('picker').onkeydown = (e) => {
+  if (e.key === 'Escape') {
+    showChoices(false)
+    $('connection').focus()
+  }
+}
+click('manageLink', () => showChoices(false))
+click('onDemand', onDemand)
+function onDemand() {
+  if (transfer || busy || storageBusy) return
+  showChoices(false)
+  if (!offline) return
+  resetPin()
+  if (ready && (ready.engineSha !== ready.stableEngineSha || ready.archival)) terminate()
+  offline = null
+  mounted = null
+  clearInspector()
+  clearResults()
+  controls()
+  if (!ready) init().catch((e) => toast(e.message))
+}
+function rootIds(p) {
+  const ids = p.roots.map(bySpec)
+  if (!ids.length || ids.includes(-1)) throw Error('The saved guide versions are unavailable.')
+  return ids
+}
+function useSaved(pack) {
+  if (!pack?.ready || busy || storageBusy || transfer) return
+  showChoices(false)
+  $('finish').hidden = true
+  // Set offline before resolving the lock. Failures must never choose a remote pack.
+  resetPin()
+  offline = pack
+  mounted = null
+  clearInspector()
+  clearResults()
+  editionBar()
+  showTry()
+  run(async () => {
+    await init()
+    const ids = rootIds(pack)
+    mask = [...pack.editions]
+    changeRoots(ids, mask.includes('sct-sct'))
+    scopeExamples(true)
+    $('lang').value = pack.request.language
+    pinnedClock = pack.request.clock.epoch
+    lines()
+    await mount(true, pack.lockSha)
+    engineFresh = false
+    status('✓ Ready offline · ' + pack.label)
+    set('pinned', 'Saved offline · ' + dateSaved(pack.savedAt))
+    $('pinned').hidden = false
+  })
+}
+function dateSaved(n) {
+  return new Date(n < 1e12 ? n * 1000 : n).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  })
+}
+const names = (p) => p.editions.map(editionName).join(', ') || 'Guides only'
+function displayStorage() {
+  packOptions()
+  const packs = storage.savedPacks
+  const estimate = storage.storageEstimate
+  const available =
+    Number.isFinite(estimate?.quota) && Number.isFinite(estimate?.usage)
+      ? Math.max(0, estimate.quota - estimate.usage)
+      : null
+  html(
+    'usage',
+    available != null
+      ? '<p>Site storage · About ' +
+          quantity(estimate.usage) +
+          ' used · ' +
+          quantity(available) +
+          ' available</p>'
+      : '<p>Browser storage estimates are unavailable.</p>'
+  )
+  set('packCount', packs.length)
+  set(
+    'cacheUsage',
+    (Number.isFinite(storage.tempCacheBytes) ? quantity(storage.tempCacheBytes) + ' used · ' : '') +
+      Math.round(Math.min(storage.tempCacheLimitBytes, cacheLimit) / 1048576) +
+      ' MiB limit'
+  )
+  const empty =
+    storage.opfsSupported === false
+      ? 'This browser doesn’t support offline packs. You can download a .fhirpack file instead.'
+      : storage.error || 'You haven’t saved any guides in this browser yet.'
+  html(
+    'localChoices',
+    packs
+      .map(
+        (p, i) =>
+          `<button data-use="${i}" ${!p.ready ? 'disabled' : ''}>${
+            p.packId === offline?.packId ? '✓ ' : ''
+          }${esc(p.label)} <small>${esc(names(p))} · ${quantity(p.totalBytes)}</small></button>`
+      )
+      .join('') || '<p>' + esc(empty) + '</p>'
+  )
+  html(
+    'packs',
+    packs
+      .map(
+        (p, i) => `
+    <article class="stored">
+      <div class="row"><strong>${esc(p.label)}</strong>
+        <span class="pill ${p.ready ? 'good' : 'warning'}">${
+          p.ready ? '✓ Ready' : '! Save again in Build'
+        }</span>
+        <span class="push mono">${quantity(p.totalBytes)}</span></div>
+      <p>${esc(names(p))} · Saved ${esc(dateSaved(p.savedAt))}</p>
+      <div class="row">
+        <button data-use="${i}" ${!p.ready ? 'disabled' : ''}>${
+          offline?.packId === p.packId ? '✓ In use' : 'Use offline'
+        }</button>
+        <button data-details="${i}" aria-expanded="false" aria-controls="detail-${i}">Details</button>
+        <button class="danger push" data-delete="${i}">Delete</button>
+      </div>
+      <div id="detail-${i}" class="note" hidden>
+        ${pair('Pack size', exact(p.totalBytes))}${pair('Unique files', exact(p.uniqueBytes))}
+        <p>${esc(p.roots.join(' + '))}</p>
+        <small>Manifest SHA-256</small><br><code>${esc(p.lockSha)}</code>
+      </div>
+    </article>`
+      )
+      .join('') || '<p class="note">' + esc(empty) + '</p>'
+  )
+  all('[data-use]').forEach((btn) => (btn.onclick = () => useSaved(packs[btn.dataset.use])))
+  all('[data-details]').forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        const box = $('detail-' + btn.dataset.details)
+        box.hidden = !box.hidden
+        btn.setAttribute('aria-expanded', String(!box.hidden))
+      })
+  )
+  all('[data-delete]').forEach((btn) => (btn.onclick = () => deletePack(packs[btn.dataset.delete])))
+  $('saveCurrent').disabled = busy || storageBusy || storage.opfsSupported === false
+  $('clear').disabled = $('refresh').disabled = busy || storageBusy
+}
+let estimateId = 0
+async function measureStorage() {
+  const id = ++estimateId
+  try {
+    const estimate = await navigator.storage?.estimate()
+    if (estimate && id === estimateId) {
+      storage.storageEstimate = estimate
+      displayStorage()
+    }
+  } catch {
+    /* Storage estimates are optional in private browsing. */
+  }
+}
+// Only a generated pack identifier is remembered. Pack data and the
+// authoritative list of saved files stay in worker-managed storage.
+const localKey = 'fhir-packs:production:last-saved-id'
+function rememberedPack() {
+  try {
+    return localStorage.getItem(localKey)
+  } catch {
+    return null
+  }
+}
+function forgetPack() {
+  try {
+    localStorage.removeItem(localKey)
+  } catch {}
+}
+function updateStorage(d) {
+  const saved = d.savedPacks?.find((pack) => pack.ready)
+  if (saved) {
+    try {
+      localStorage.setItem(localKey, saved.packId)
+    } catch {}
+  } else if (d.savedPacks && d.opfsSupported !== false) forgetPack()
+  for (const key of [
+    'savedPacks',
+    'opfsSupported',
+    'tempCacheBytes',
+    'tempCacheLimitBytes',
+    'storageEstimate',
+  ]) {
+    if (d[key] != null) storage[key] = d[key]
+  }
+  storage.error = ''
+  displayStorage()
+  measureStorage()
+}
+async function refreshStorage(report = true) {
+  if (transfer || busy || storageBusy) return
+  try {
+    let d = await request('listStorage')
+    if (d.type !== 'storageState') return
+    // Older V2 workers have a larger disk ring. Bound what is retained
+    // between runs, using only the temporary-cache operation.
+    if (!busy && !transfer && d.tempCacheBytes > cacheLimit) {
+      d = await request('clearTempCache')
+      if (d.type !== 'tempCacheCleared') throw Error('Couldn’t free space in the temporary cache.')
+    }
+    // Some workers only open OPFS during init. Bootstrap those workers
+    // from a previously confirmed pack, without fetching a remote engine.
+    if (!ready && d.opfsSupported === false && navigator.storage?.getDirectory && navigator.locks) {
+      const id = rememberedPack()
+      if (id) {
+        try {
+          await init(id)
+          return
+        } catch {
+          forgetPack()
+        }
+      }
+      displayStorage()
+      measureStorage()
+      return
+    }
+    updateStorage(d)
+  } catch (e) {
+    if (report) toast(e.message)
+    storage.error = ready
+      ? 'Could not read storage. Try refreshing.'
+      : 'Open the validator to check for saved packs.'
+    displayStorage()
+    measureStorage()
+  }
+}
+click('refresh', () => refreshStorage())
+function ask(kind, title, content, confirmText, disabled = false) {
+  const dialog = $('review')
+  set('reviewKind', kind)
+  set('reviewTitle', title)
+  html('reviewBody', content)
+  set('confirm', confirmText)
+  $('confirm').disabled = disabled
+  $('confirm').classList.toggle('destructive', confirmText === 'Delete pack')
+  dialog.returnValue = ''
+  return new Promise((resolve) => {
+    dialog.onclose = () => resolve(dialog.returnValue === 'yes')
+    click('dismiss', () => dialog.close('no'))
+    click('confirm', () => dialog.close('yes'))
+    dialog.showModal()
+    $('dismiss').focus()
+    dialog.scrollTop = 0
+  })
+}
+async function storageTask(action) {
+  if (busy || storageBusy || transfer) return
+  storageBusy = true
+  $('finish').hidden = true
+  displayStorage()
+  plan()
+  try {
+    await action()
+  } catch (e) {
+    const message = e.message || 'Storage operation failed.'
+    set('downloadStatus', message)
+    toast(message)
+  } finally {
+    storageBusy = false
+    displayStorage()
+    plan()
+    refreshStorage(false)
+  }
+}
+function deletePack(pack) {
+  storageTask(async () => {
+    const args = { packId: pack.packId }
+    const d = await request('previewDeletePack', args)
+    if (d.type !== 'deletePreview' || d.packId !== pack.packId) throw Error('Could not check shared files.')
+    const active = offline?.packId === pack.packId
+    if (
+      !(await ask(
+        'Offline storage',
+        'Delete ' + pack.label + '?',
+        '<p>' +
+          esc(names(pack)) +
+          '</p>' +
+          pair('Space freed', exact(d.reclaimedBytes)) +
+          pair('Shared files kept', exact(d.sharedKeptBytes)) +
+          '<p>Other packs will keep their files.' +
+          (active ? ' This ends your offline session. No data will be downloaded.' : '') +
+          '</p>',
+        'Delete pack'
+      ))
+    )
+      return
+    const result = await request('deleteSavedPack', args)
+    if (result.type !== 'packDeleted') throw Error('Could not delete this pack.')
+    if (active) {
+      offline = mounted = null
+      clearResults()
+      clearInspector()
+      controls()
+    }
+    updateStorage(result)
+    toast('Deleted · ' + quantity(result.reclaimedBytes) + ' freed')
+  })
+}
+click('clear', () =>
+  storageTask(async () => {
+    const d = await request('clearTempCache')
+    if (d.type !== 'tempCacheCleared') throw Error('Could not clear temporary data.')
+    updateStorage(d)
+    toast('Temporary cache cleared. Saved packs are unchanged.')
+  })
+)
+
+function downloadDetails(estimate) {
+  const groups = { guides: 'Guide files', edition: 'Terminology', engine: 'Validator' }
+  return Object.entries(groups)
+    .map(([role, label]) => {
+      const items = estimate.items.filter((x) => x.role === role)
+      if (!items.length) return ''
+      return (
+        `<details class="items" ${items.length <= 3 ? 'open' : ''}><summary>${label} · ${quantity(
+          sum(items, 'additionalBytes')
+        )}</summary>` +
+        items
+          .map(
+            (x) => `<div class="file"><strong>${esc(fileLabel(x.label))}</strong> <small>${exact(
+              x.totalBytes
+            )} total</small>
+        <span class="${x.alreadySaved ? 'good' : ''}">${
+              x.alreadySaved ? 'Already saved · 0 additional bytes' : exact(x.additionalBytes) + ' additional'
+            }</span></div>`
+          )
+          .join('') +
+        '</details>'
+      )
+    })
+    .join('')
+}
+click('saveCurrent', () => {
+  showChoices(false)
+  reviewSave({ roots, lab, mask })
+})
+click('savePack', () => reviewSave(build))
+click('download', () => reviewSave(build, true))
+function reviewSave(config, file = false) {
+  if (offline) return toast('Switch to on demand before downloading a pack.')
+  const snapshot = structuredClone(config)
+  storageTask(async () => {
+    set('downloadStatus', 'Checking file sizes…')
+    $('activity').hidden = false
+    $('stop').hidden = true
+    set('progress', 'Checking file sizes…')
+    let args,
+      body,
+      disabled = false
+    const label = guideLabel(snapshot.roots) + (snapshot.lab ? ' · SNOMED Test' : '')
+    try {
+      await init()
+      args = selection(snapshot, config === build ? 1750000000 : activeClock())
+      args.snapshotSha = ready.snapshotSha
+      if (file) {
+        const { bytes, slots, lockSha } = await request('estimateArchive', args)
+        args.lockSha = lockSha
+        const extras = editions().filter((e) => snapshot.mask.includes(e.id))
+        body =
+          '<p>Unzip this file to validate from the command line. It includes all selected guides and vocabularies, even those already saved in this browser.</p>' +
+          pair(
+            'Guide data',
+            quantity(
+              sum(
+                slots.filter((s) => s.format !== 'tx-terminology/1'),
+                'bytes'
+              )
+            )
+          ) +
+          extras.map((e) => pair(e.name, quantity(e.bytes))).join('') +
+          pair('File size', exact(bytes)) +
+          '<p>' +
+          quantity(bytes) +
+          ' · ' +
+          slots.filter((s) => s.required).length +
+          ' required files plus signatures. Install the validator separately.</p>'
+      } else {
+        if (storage.opfsSupported === false)
+          throw Error('Browser storage unavailable. Choose Download .fhirpack instead.')
+        const d = await request('estimateOfflinePack', args)
+        args.lockSha = d.lockSha
+        if (d.type !== 'offlineEstimate') throw Error('Could not verify the size of this pack.')
+        const duplicate = storage.savedPacks.some(
+          (p) =>
+            p.ready &&
+            p.lockSha === args.lockSha &&
+            [...p.editions].sort().join() === [...args.editions.use].sort().join()
+        )
+        const short = Number.isFinite(d.availableBytes) && d.storageBytes > d.availableBytes
+        disabled = short || duplicate
+        body =
+          '<p>Save these files in this browser for offline validation.</p>' +
+          pair('Estimated download', quantity(d.downloadBytes)) +
+          pair('Additional storage', quantity(d.storageBytes)) +
+          '<small>' +
+          exact(d.storageBytes) +
+          ' required</small>' +
+          pair('Available in browser', quantity(d.availableBytes)) +
+          (short
+            ? '<p class="error">There isn’t enough space. Deselect a vocabulary or delete another saved pack.</p>'
+            : '') +
+          (duplicate ? '<p class="good">✓ This selection is already saved.</p>' : '') +
+          downloadDetails(d)
+      }
+    } finally {
+      $('activity').hidden = true
+      $('stop').hidden = false
+      set('downloadStatus', '')
+    }
+    if (
+      !(await ask(
+        file ? 'Portable .fhirpack' : 'Offline storage',
+        (file ? 'Download ' : 'Save ') + label + (file ? '?' : ' for offline use?'),
+        body,
+        file ? 'Download .fhirpack' : 'Download and save',
+        disabled
+      ))
+    )
+      return
+    await startTransfer(args, label, file)
+  })
+}
+
+function remaining(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return 'Estimating time…'
+  if (seconds < 60) return Math.ceil(seconds) + 's left'
+  return Math.floor(seconds / 60) + 'm ' + Math.round(seconds % 60) + 's left'
+}
+function stageName(label) {
+  return (
+    {
+      'Verify metadata': 'Check the file list',
+      'Save verified files': 'Verify and save files',
+      Commit: 'Finish saving',
+    }[label] || label
+  )
+}
+function drawTransfer(d) {
+  if (!transfer || transfer.canceling) return
+  const done = d.bytesDone ?? d.completed ?? 0,
+    total = d.bytesTotal ?? d.total
+  const rate = d.bytesPerSec ?? (d.elapsedMs ? (done * 1000) / d.elapsedMs : 0)
+  const eta = d.etaSec ?? (rate ? (total - done) / rate : null)
+  const value = total ? Math.min(100, Math.floor((done * 100) / total)) : null
+  if (value == null) $('meter').removeAttribute('value')
+  else $('meter').value = value
+  set('percent', value == null ? 'Preparing…' : value + '%')
+  set('currentItem', fileLabel(d.currentItem || d.detail || transfer.label))
+  set('transferStage', stageName(d.stage) || 'Preparing download')
+  set(
+    'speed',
+    total
+      ? quantity(done) +
+          ' of ' +
+          quantity(total) +
+          (rate ? ' · ' + quantity(rate) + '/s' : '') +
+          ' · ' +
+          (value === 100 ? 'Finishing…' : remaining(eta))
+      : ''
+  )
+  set(
+    'expandTransfer',
+    (transfer.file ? 'Downloading' : 'Saving') + ' · ' + (value == null ? 'Preparing…' : value + '%') + ' ↗'
+  )
+  html(
+    'steps',
+    (d.steps || [])
+      .map(
+        (s) =>
+          '<div class="' +
+          (s.state === 'done' ? 'good' : '') +
+          '">' +
+          ({ done: '✓', active: '↓', pending: '○' }[s.state] || '○') +
+          ' ' +
+          esc(stageName(s.label)) +
+          '</div>'
+      )
+      .join('')
+  )
+}
+async function cancelTransfer() {
+  const task = transfer
+  if (!task || task.canceling) return
+  task.canceling = true
+  $('abortSave').disabled = $('cancelPill').disabled = true
+  set('expandTransfer', 'Cancelling…')
+  set('transferStage', 'Cancelling…')
+  if (task.file) {
+    terminate('Download cancelled.')
+    return
+  }
+  try {
+    const ack = await request('cancelSave', { packId: task.packId })
+    if (ack.type === 'saveCanceled' && ack.packId === task.packId) task.cancel(ack)
+    else throw Error('Cancellation was not confirmed.')
+  } catch (e) {
+    if (transfer === task) {
+      task.canceling = false
+      $('abortSave').disabled = $('cancelPill').disabled = false
+      toast(e.message)
+    }
+  }
+}
+async function prepareOfflinePage() {
+  if (!navigator.serviceWorker) return false
+  const scope = new URL('./', location.href).href
+  const url = new URL('./examples.mjs', location.href).href
+  const existing = await navigator.serviceWorker.getRegistration(scope)
+  if (existing?.scope === scope && existing.active?.scriptURL !== url) return false
+  const registration = await navigator.serviceWorker.register(url, {
+    type: 'module',
+    scope,
+    updateViaCache: 'none',
+  })
+  const script = registration.installing || registration.waiting || registration.active
+  if (!script) return false
+  if (script.state === 'activated') return true
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), 10000)
+    script.onstatechange = () => {
+      if (['activated', 'redundant'].includes(script.state)) {
+        clearTimeout(timer)
+        resolve(script.state === 'activated')
+      }
+    }
+  })
+}
+async function startTransfer(args, label, file) {
+  const packId = crypto.randomUUID()
+  const task = (transfer = { packId, label, file })
+  const cancelled = new Promise((resolve) => (task.cancel = resolve))
+  $('abortSave').disabled = $('cancelPill').disabled = false
+  set('transferTitle', (file ? 'Downloading ' : 'Saving ') + label)
+  drawTransfer({})
+  $('transferView').showModal()
+  const success = (msg, pack = null) => {
+    completedPack = pack
+    set('finishText', msg)
+    $('useNow').hidden = !pack
+    $('seeStorage').hidden = !pack
+    $('finish').hidden = false
+  }
+  try {
+    if (file) await init()
+    const type = file ? 'downloadCompact' : 'saveOfflinePack'
+    const params = file ? args : { ...args, label, packId }
+    const response = request(type, params, (d) => {
+      if (task !== transfer || (d.packId && d.packId !== packId)) return
+      if (file && d.stage !== 'download') return
+      drawTransfer(d)
+    })
+    const id = seq
+    const d = await Promise.race([response, cancelled])
+    if (d.type === 'saveCanceled') {
+      pending.delete(id)
+      success('Download cancelled. No pack was saved.')
+    } else if (d.type === 'downloadReady') {
+      save(d.filename, d.blob)
+      success('✓ File ready · ' + quantity(d.bytes))
+    } else if (d.type === 'offlineSaved' && d.pack.ready) {
+      updateStorage(d)
+      set('transferStage', 'Saving the validator page for offline use')
+      $('abortSave').disabled = $('cancelPill').disabled = true
+      const pageSaved = await prepareOfflinePage().catch(() => false)
+      success(
+        '✓ Ready offline · ' +
+          d.pack.label +
+          (pageSaved ? '' : ' · Keep this tab open. Offline reload unavailable.'),
+        d.pack
+      )
+    } else throw Error('The download did not finish.')
+  } catch (e) {
+    success(task.canceling && file ? 'Download cancelled.' : 'Download failed · ' + e.message)
+  } finally {
+    transfer = null
+    $('transferView').close()
+    $('transferPill').hidden = true
+  }
+}
+click('minimize', () => $('transferView').close())
+$('transferView').onclose = () => {
+  $('transferPill').hidden = !transfer
+}
+click('expandTransfer', () => {
+  $('transferPill').hidden = true
+  $('transferView').showModal()
+})
+click('abortSave', cancelTransfer)
+click('cancelPill', cancelTransfer)
+click('useNow', () => useSaved(completedPack))
+for (const id of ['closeFinish', 'seeStorage']) click(id, () => ($('finish').hidden = true))
+const hostSamples = [
+  [
+    'Python · Wasmtime',
+    `from wasmtime import Engine, Module
+engine = Engine()
+module = Module.from_file(engine, "fhir-validator.wasm")
+for entry in module.imports:
+    print(entry.module, entry.name)`,
+  ],
+  [
+    'Go · wazero',
+    `// In a function returning error, with ctx of type context.Context
+runtime := wazero.NewRuntime(ctx)
+defer runtime.Close(ctx)
+data, err := os.ReadFile("fhir-validator.wasm")
+if err != nil { return err }
+module, err := runtime.CompileModule(ctx, data)
+if err != nil { return err }
+for _, f := range module.ImportedFunctions() {
+    pkg, name, _ := f.Import()
+    fmt.Println(pkg, name)
+}
+return nil`,
+  ],
+  [
+    'Rust · Wasmtime',
+    `fn main() -> wasmtime::Result<()> {
+    let engine = wasmtime::Engine::default();
+    let module = wasmtime::Module::from_file(&engine, "fhir-validator.wasm")?;
+    for item in module.imports() {
+        println!("{} {}", item.module(), item.name());
+    }
+    Ok(())
+}`,
+  ],
+]
+html('hosts', hostSamples.map(([name, code], i) => raw(name, 'host' + i, {})).join(''))
+hostSamples.forEach(([, code], i) => set('host' + i, code))
+function displayView(next) {
+  view = next
+  for (const section of all('[data-view]')) section.hidden = section.dataset.view !== view
+  for (const a of all('nav a')) {
+    if ((a.hash.slice(1) || 'overview') === view) a.setAttribute('aria-current', 'page')
+    else a.removeAttribute('aria-current')
+  }
+  showChoices(false)
+  scrollTo(0, 0)
+  document.title =
+    'packs.fhir.me · ' +
+    { overview: 'Local FHIR validation', try: 'Try', build: 'Build', manage: 'Manage', learn: 'Learn' }[view]
+}
+function showTry() {
+  if (view !== 'try') {
+    history.pushState(null, '', '#try')
+    displayView('try')
+    $('workspace').hidden = false
+    $('preview').hidden = true
+  }
+  go('desk')
+}
+function clearReplay() {
+  resetPin()
+  sharePin = null
+  drafts = {}
+  edited = false
+  offline = mounted = null
+  clearInspector()
+  clearResults()
+  $('resource').value = $('profile').value = ''
+  $('clearReplay').hidden = true
+  set('preview', '')
+  $('preview').hidden = true
+  $('workspace').hidden = false
+}
+click('clearReplay', () => {
+  history.replaceState(null, '', '#try')
+  terminate()
+  clearReplay()
+  changeRoots([0])
+  mask = ['sct-us']
+  scopeExamples(false)
+  controls()
+  init().catch((e) => toast(e.message))
+})
+function previewReplay(v) {
+  const old = v.engineSha !== currentEngine
+  const info = [
+    ['Guides in priority order', v.roots.map((spec) => fileLabel(spec)).join(' → ')],
+    [
+      'Terminology',
+      v.editions
+        .map(
+          (e) =>
+            (({
+              'http://snomed.info/sct': 'SNOMED CT',
+              'http://loinc.org': 'LOINC',
+              'http://www.nlm.nih.gov/research/umls/rxnorm': 'RxNorm',
+            }[e.system] || e.system) +
+            ' · ' +
+            e.version.split('/').pop())
+        )
+        .join(', ') || 'Guides only',
+    ],
+    ['Profile', v.profile || 'Base resource'],
+    [
+      'Validation settings',
+      v.lang + ' · ' + new Date(v.clock.epoch * 1000).toISOString() + ' · ' + v.syntax.toUpperCase(),
+    ],
+    [
+      'Resource',
+      v.resource === undefined
+        ? 'No resource included. Paste your own after loading the settings.'
+        : 'Included · ' +
+          quantity(new TextEncoder().encode(v.resource).length) +
+          ' · Content supplied by the sender',
+    ],
+    [
+      'Estimated download',
+      'About 4.1 MiB for the validator the first time, plus the parts of guides and vocabularies you need.',
+    ],
+  ]
+  html(
+    'preview',
+    '<div class="kicker">Shared link · Not yet verified</div><h2>Review this setup</h2><dl>' +
+      info.map(([k, t]) => '<dt>' + k + '</dt><dd>' + esc(t) + '</dd>').join('') +
+      '</dl><details><summary>Technical details</summary>' +
+      [
+        ['Validator', v.engineSha],
+        ['Guide list', v.snapshotSha],
+        ['Lock file', v.lockSha],
+      ]
+        .map(([name, sha]) => '<p>' + name + ' SHA-256<br><code>' + esc(sha) + '</code></p>')
+        .join('') +
+      '</details><p>Run downloads and verifies the selected versions.' +
+      (v.resource === undefined
+        ? ''
+        : ' It also checks the included resource. The link can’t confirm who sent it.') +
+      '</p>' +
+      (old
+        ? '<p class="warn">The requested validator version is unavailable. Using the current validator requires a production-signed guide list and may change the result.</p>'
+        : '') +
+      '<div class="row">' +
+      (old ? '' : '<button class="primary" id="runShared">Run</button>') +
+      (old ? '<button id="migrate">Re-run with current engine</button>' : '') +
+      '<button id="exitPreview">Leave shared setup</button></div><p class="warn" role="alert" id="replayError"></p>'
+  )
+  click('exitPreview', () => $('clearReplay').click())
+  if (!old) click('runShared', () => launchReplay(v, false))
+  if (old) click('migrate', () => launchReplay(v, true))
+}
+async function launchReplay(v, migrate) {
+  const ticket = navigation
+  if (busy || transfer || storageBusy) return toast('Finish the current operation first.')
+  terminate()
+  offline = null
+  sharePin = migrate ? { ...v, engineSha: currentEngine } : v
+  set('replayError', '')
+  let success = false
+  await run(async () => {
+    await init()
+    ensure(ticket === navigation)
+    ensure(
+      ready.engineSha === sharePin.engineSha && ready.snapshotSha === v.snapshotSha,
+      'The validator or guide list differs from the shared setup.'
+    )
+    ensure(v.roots.every(published), 'The requested guide versions are unavailable.')
+    mask = matchEditions(v)
+    changeRoots(v.roots.map(bySpec), mask.includes('sct-sct'))
+    scopeExamples(false)
+    if (!all('#lang option').some((o) => o.value === v.lang)) $('lang').add(new Option(v.lang, v.lang))
+    $('lang').value = v.lang
+    fixture = custom
+    $('fixture').value = 'custom'
+    syntax = Number(v.syntax === 'xml')
+    originalText = v.resource ?? ''
+    drafts = { [syntax]: originalText }
+    $('profile').value = v.profile || ''
+    pinnedClock = v.clock.epoch
+    showDraft()
+    clearResults()
+    await mount(true, migrate ? undefined : v.lockSha)
+    ensure(ticket === navigation)
+    ensure(publishedPack(mounted), 'Only published versions can be shared.')
+    replayRelease = { engineSha: ready.engineSha, snapshotSha: ready.snapshotSha, lockSha: mounted.lockSha }
+    const date = new Date(ready.generatedAt * 1000).toISOString().slice(0, 10)
+    set(
+      'pinned',
+      (migrate ? 'New result · ' : '') +
+        (ready.archival ? 'Archived guides from ' : 'Shared setup · Guides from ') +
+        date +
+        ' UTC'
+    )
+    $('pinned').hidden = false
+    $('clearReplay').hidden = false
+    $('workspace').hidden = false
+    $('preview').hidden = true
+    status(
+      '✓ Settings verified · ' +
+        (v.resource === undefined ? 'Paste a resource to validate' : 'Ready to validate')
+    )
+    sharePin = null
+    success = true
+  })
+  if (ticket !== navigation) return
+  if (!success) {
+    const reason = $('status').textContent
+    set(
+      'replayError',
+      reason.includes('HTTP 404')
+        ? 'A file needed for this setup is unavailable. Validation stopped.'
+        : reason
+    )
+    return
+  }
+  if (migrate) history.replaceState(null, '', '#try')
+  scrollTo(0, 0)
+  if (v.resource !== undefined) execute()
+}
+async function route() {
+  clearTimeout(planTimer)
+  const ticket = ++navigation
+  const hash = location.hash
+  const replay = hash.startsWith('#share=')
+  const alias = {
+    play: 'try',
+    compose: 'build',
+    storage: 'manage',
+    guides: 'learn',
+    run: 'learn',
+    verify: 'learn',
+    inspector: 'try',
+    graph: 'build',
+  }
+  const name = hash.slice(1)
+  const next = replay
+    ? 'try'
+    : (Object.hasOwn(alias, name) ? alias[name] : null) ||
+      (['try', 'build', 'manage', 'learn'].includes(name) ? name : 'overview')
+  const leaving = !!sharePin || !!replayRelease || !$('preview').hidden
+  if (!transfer && !storageBusy && (busy || planning || initializing || replay || leaving)) {
+    if ($('review').open) $('review').close('no')
+    terminate()
+  }
+  if ($('shareDialog').open) $('shareDialog').close()
+  if (replay || leaving) {
+    routing = true
+    clearReplay()
+    mask = ['sct-us']
+    changeRoots([0])
+    if (!replay) scopeExamples(false)
+    routing = false
+  }
+  displayView(next)
+  if (replay) {
+    $('workspace').hidden = true
+    $('preview').hidden = false
+    set('preview', 'Reading the link locally…')
+    try {
+      const v = await decodeShare(hash)
+      if (ticket !== navigation) return
+      sharePin = v
+      previewReplay(v)
+    } catch {
+      if (ticket !== navigation) return
+      html(
+        'preview',
+        '<h2>Unable to open this link</h2><p>Check that the full link was copied. Only exact published releases are supported.</p><button id="exitPreview">Open a fresh validator</button>'
+      )
+      click('exitPreview', () => $('clearReplay').click())
+    }
+    return
+  }
+  if (next === 'overview') return
+  if (name === 'verify' || name === 'run' || name === 'inspector') $(name).scrollIntoView()
+  if (next === 'manage') return refreshStorage()
+  if (transfer || storageBusy) return
+  try {
+    const saved = !navigator.onLine ? rememberedPack() : undefined
+    await init(saved)
+    if (ticket !== navigation) return
+    if (saved && next === 'try' && !offline) {
+      const pack = storage.savedPacks.find((p) => p.ready && p.packId === saved)
+      if (pack) useSaved(pack)
+    }
+    if (next === 'build' || next === 'learn') plan()
+  } catch (e) {
+    if (ticket !== navigation) return
+    set('plan', e.message)
+    status('! ' + e.message, 'error')
+    toast(e.message)
+  }
+}
+changeRoots([0])
+scopeExamples(false)
+addEventListener('hashchange', route)
+route()
