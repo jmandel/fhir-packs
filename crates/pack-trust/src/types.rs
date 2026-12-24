@@ -74,17 +74,7 @@ impl fmt::Display for TrustError {
 
 impl std::error::Error for TrustError {}
 
-/// Optional BLAKE3 chunked Merkle tree descriptor (`blake3-tree-v1`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MerkleInfo {
-    pub algorithm: String,
-    pub chunk_bytes: u32,
-    pub root: String,
-}
-
-/// Exact §4 `fhir-leaf-descriptor/1` in required producer field order.
-/// Note: `merkle` is always present (serialized as `null` when absent).
+/// Artifact metadata authenticated by the registry snapshot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LeafDescriptor {
@@ -100,7 +90,7 @@ pub struct LeafDescriptor {
     pub page_bytes: u32,
     pub capabilities: Vec<String>,
     pub rights: String,
-    pub merkle: Option<MerkleInfo>,
+    pub sqz: Option<crate::sqz::Info>,
 }
 
 /// Exact §4 `fhir-composite/1` (`abi = 2`) in required producer field order.
@@ -383,6 +373,8 @@ pub struct RegistryHeadVerifyOptions {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RegistrySnapshot {
+    #[serde(default,skip_serializing_if="std::collections::BTreeMap::is_empty")]
+    pub artifacts: std::collections::BTreeMap<String, LeafDescriptor>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     pub ambient_tx: Option<AmbientTx>,
     pub schema: String,

@@ -11,6 +11,12 @@ use std::{
     process::{Command, Stdio},
 };
 
+fn package(b:&[u8],path:&str)->sqz::Info{
+    let mut out=std::io::Cursor::new(vec![]);
+    let info=sqz::write(std::io::Cursor::new(b),&mut out,sqz::FRAME).unwrap();
+    fs::write(path,out.into_inner()).unwrap();
+    info
+}
 fn projection(db: &Connection, g: &LeafGraphInput) {
     db.execute_batch(
         "CREATE TABLE compose_graph(part INTEGER PRIMARY KEY,plain_len INTEGER,raw_deflate BLOB)",
@@ -72,18 +78,8 @@ fn signed_registry_and_composition() {
         .unwrap_or_else(|| "0".repeat(64));
     let mut trust: TrustStore = serde_json::from_slice(&read("trust-store.json")).unwrap();
     trust.pinned_engine_sha = Some(engine.clone());
-    // Use NIST Post-Quantum Hybrid Ed25519 + ML-DSA-65 keys for BOTH leaf and registry signers!
-    let leaf = HybridSigningKey::from_seed_64(&[0x11; 64]);
-    let signer = HybridSigningKey::from_seed_64(&[0x33; 64]);
-    let (leaf_ed, leaf_ml) = leaf.verifying_keys();
-    let (reg_ed, reg_ml) = signer.verifying_keys();
-    trust.leaf_signers.push(TrustedLeafSigner {
-        key_id: leaf.key_id_hex(),
-        algorithm: Some(SIG_ALG_HYBRID.into()),
-        public_key_hex: hex_encode(&leaf_ed),
-        ml_dsa_65_public_key_hex: Some(hex_encode(&leaf_ml)),
-        ..trust.leaf_signers[0].clone()
-    });
+    let signer=HybridSigningKey::from_seed_64(&[0x33;64]);
+    let (reg_ed,reg_ml)=signer.verifying_keys();
     trust.registry_signers.push(TrustedComposer {
         key_id: signer.key_id_hex(),
         algorithm: Some(SIG_ALG_HYBRID.into()),
@@ -92,7 +88,7 @@ fn signed_registry_and_composition() {
         ..trust.composers[0].clone()
     });
     let lock: serde_json::Value = serde_json::from_slice(&read("composed/pack.lock")).unwrap();
-    let mut snap = RegistrySnapshot {
+    let mut snap = RegistrySnapshot { artifacts: Default::default(),
         ambient_tx: None,
         schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
         snapshot_revision: 1,
@@ -108,15 +104,24 @@ fn signed_registry_and_composition() {
     let mut graphs = Vec::new();
     let mut descriptors = Vec::new();
     for (idx, slot) in lock["slots"].as_array().unwrap().iter().take(2).enumerate() {
-        let mut desc = parse_strict_descriptor(&read(&format!(
-            "cas/descriptors/{}.json",
-            slot["descriptorSha"].as_str().unwrap()
-        )))
-        .unwrap();
-        let f = &desc.file_sha;
+        // The fixture supplies SQLite input only. No legacy proofs enter the engine.
+        let mut meta:serde_json::Value=serde_json::from_slice(&read(&format!("cas/descriptors/{}.json",slot["descriptorSha"].as_str().unwrap()))).unwrap();
+        meta.as_object_mut().unwrap().remove("merkle");
+        let mut desc: LeafDescriptor=serde_json::from_value(meta).unwrap();
+        let f=&desc.file_sha;
         let path = format!("{dir}/{idx}.sqlite");
         fs::copy(format!("{tiny}/cas/sha256/{}/{f}", &f[..2]), &path).unwrap();
         let db = Connection::open(&path).unwrap();
+        // Convert the archived fixture's original JSON column to the current schema.
+        db.execute_batch("ALTER TABLE body RENAME COLUMN raw_deflate TO raw").unwrap();
+        let rows=db.prepare("SELECT rid,raw FROM body").unwrap()
+            .query_map([],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,Vec<u8>>(1)?)))
+            .unwrap().collect::<rusqlite::Result<Vec<_>>>().unwrap();
+        for (rid,blob) in rows {
+            let mut raw=Vec::new();
+            std::io::Read::read_to_end(&mut flate2::read::DeflateDecoder::new(&blob[..]),&mut raw).unwrap();
+            db.execute("UPDATE body SET raw=? WHERE rid=?",params![raw,rid]).unwrap();
+        }
         let g = graph::read(&db).unwrap();
         if idx == 1 {
             projection(&db, &g);
@@ -133,16 +138,10 @@ fn signed_registry_and_composition() {
         drop(db);
         let b = fs::read(&path).unwrap();
         let hash = sha256_bytes(&b);
-        let tree = compute_merkle_tree(&b, &hash, 32768).unwrap();
-        desc.file_sha = hex_encode(&hash);
-        desc.bytes = b.len() as u64;
-        desc.merkle = Some(MerkleInfo {
-            algorithm: "blake3-tree-v1".into(),
-            chunk_bytes: 32768,
-            root: hex_encode(&tree.root()),
-        });
+        desc.file_sha=hex_encode(&hash);
+        desc.bytes=b.len() as u64;
+        desc.sqz=Some(package(&b,&path));
         let raw = serde_json::to_vec(&desc).unwrap();
-        let sig = leaf.sign_detached(ROLE_DESCRIPTOR, &raw).unwrap();
         let sha = sha256_hex(&raw);
         let id = idx as u32;
         snap.pkg_ids.push(desc.identity[0].clone());
@@ -172,7 +171,8 @@ fn signed_registry_and_composition() {
             ready: None,
             unresolvable_reason: None,
         });
-        files.push(json!({"raw":String::from_utf8(raw).unwrap(),"sig":hex_encode(&sig),"tree":hex_encode(&encode_b3tree(&tree.levels[0])),"path":path}));
+        snap.artifacts.insert(sha.clone(),desc.clone());
+        files.push(json!({"raw":String::from_utf8(raw).unwrap(),"path":path}));
         graphs.push((desc.file_sha.clone(), g));
         descriptors.push((sha, desc));
     }
@@ -180,7 +180,7 @@ fn signed_registry_and_composition() {
     let ed_bytes = fs::read(&ed_path).unwrap();
     let ed_sha_raw = sha256_bytes(&ed_bytes);
     let ed_sha = hex_encode(&ed_sha_raw);
-    let ed_tree = compute_merkle_tree(&ed_bytes, &ed_sha_raw, 131072).unwrap();
+    let ed_path=format!("{dir}/edition.sqz");
     let desc = LeafDescriptor {
         schema: SCHEMA_DESCRIPTOR.into(),
         format: FORMAT_TX_EDITION.into(),
@@ -195,19 +195,14 @@ fn signed_registry_and_composition() {
         file_sha: ed_sha,
         bytes: ed_bytes.len() as u64,
         page_bytes: 4096,
-        capabilities: vec![FORMAT_TX_EDITION.into(), "blake3-tree-v1".into()],
+        capabilities: vec![FORMAT_TX_EDITION.into(), "sqz/1".into()],
         rights: "test-fixture".into(),
-        merkle: Some(MerkleInfo {
-            algorithm: "blake3-tree-v1".into(),
-            chunk_bytes: 131072,
-            root: hex_encode(&ed_tree.root()),
-        }),
+        sqz:Some(package(&ed_bytes,&ed_path)),
     };
     let raw = serde_json::to_vec(&desc).unwrap();
     let sha = sha256_hex(&raw);
-    let sig = leaf.sign_detached(ROLE_DESCRIPTOR, &raw).unwrap();
-    let tree = encode_b3tree(&ed_tree.levels[0]);
-    files.push(json!({"raw":String::from_utf8(raw).unwrap(),"sig":hex_encode(&sig),"tree":hex_encode(&tree),"path":ed_path}));
+    snap.artifacts.insert(sha.clone(),desc.clone());
+    files.push(json!({"raw":String::from_utf8(raw).unwrap(),"path":ed_path}));
     snap.editions.push(RegistryEditionRow {
         key: "sct-test".into(),
         system: desc.identity[0].clone(),
@@ -303,7 +298,7 @@ fn signed_registry_and_composition() {
     .unwrap();
     for (sha, desc) in descriptors {
         session
-            .provide_descriptor(&sha, desc, leaf.key_id_hex())
+            .provide_descriptor(&sha, desc, signer.key_id_hex())
             .unwrap();
     }
     for (file, g) in graphs {

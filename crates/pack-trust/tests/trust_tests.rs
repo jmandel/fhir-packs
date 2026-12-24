@@ -1,12 +1,12 @@
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use pack_trust::verify::sequence_state_key;
 use pack_trust::{
-    compute_merkle_tree, hex_decode_exact, hex_encode, key_id_from_pubkey, parse_strict_descriptor,
-    sha256_bytes, sha256_hex, sign_payload, validate_strict_json, verify_chunk_proof,
+    hex_decode_exact, hex_encode, key_id_from_pubkey, parse_strict_descriptor,
+    sha256_hex, sign_payload, validate_strict_json,
     verify_composed_pack, verify_descriptor_bytes, DependencyEdge, FileCheck, GapEntry,
-    LeafDescriptor, LockPolicy, MerkleInfo, PackLock, RouteRow, SequenceRecord, SlotEntry,
+    LeafDescriptor, LockPolicy, PackLock, RouteRow, SequenceRecord, SlotEntry,
     SupplementEdge, TrustStore, TrustedComposer, TrustedLeafSigner, VerifyOptions,
-    DEFAULT_CHUNK_BYTES, FORMAT_PKG_LEAF, FORMAT_TX_EDITION, MAX_DESCRIPTOR_BYTES, ROLE_DESCRIPTOR,
+    FORMAT_PKG_LEAF, FORMAT_TX_EDITION, MAX_DESCRIPTOR_BYTES, ROLE_DESCRIPTOR,
     ROLE_LOCK, SCHEMA_DESCRIPTOR, SCHEMA_LOCK, SCHEMA_TRUST_STORE,
 };
 use std::collections::BTreeMap;
@@ -83,7 +83,7 @@ fn make_signed_fixture() -> (
         page_bytes: 4096,
         capabilities: vec!["fhir-pkg-leaf/v1".into()],
         rights: "test-fixture".into(),
-        merkle: None,
+        sqz: None,
     };
     let desc1_bytes = serde_json::to_vec(&desc1).unwrap();
     let desc1_sha = sha256_hex(&desc1_bytes);
@@ -109,7 +109,7 @@ fn make_signed_fixture() -> (
         page_bytes: 4096,
         capabilities: vec!["tx-terminology/1".into()],
         rights: "test-fixture".into(),
-        merkle: None,
+        sqz: None,
     };
     let desc2_bytes = serde_json::to_vec(&desc2).unwrap();
     let desc2_sha = sha256_hex(&desc2_bytes);
@@ -511,7 +511,7 @@ fn strict_json_rejects_duplicate_keys_floats_negatives_bom_trailing() {
     );
     // Unknown field rejected by serde deny_unknown_fields
     let unknown = format!(
-        r#"{{"schema":"fhir-leaf-descriptor/1","format":"fhir-pkg-leaf/v1","identity":["a","1"],"release":"R4","sourceKind":"tree-v1","sourceSha":"{}","builderSha":"{}","fileSha":"{}","bytes":10,"pageBytes":4096,"capabilities":[],"rights":"x","merkle":null,"evil":1}}"#,
+        r#"{{"schema":"fhir-leaf-descriptor/1","format":"fhir-pkg-leaf/v1","identity":["a","1"],"release":"R4","sourceKind":"tree-v1","sourceSha":"{}","builderSha":"{}","fileSha":"{}","bytes":10,"pageBytes":4096,"capabilities":[],"rights":"x","sqz":null,"evil":1}}"#,
         "a".repeat(64),
         "b".repeat(64),
         "c".repeat(64),
@@ -525,95 +525,6 @@ fn strict_json_rejects_duplicate_keys_floats_negatives_bom_trailing() {
 }
 
 #[test]
-fn blake3_tree_v1_single_even_odd_and_tamper() {
-    for &(size, chunk_bytes) in &[
-        (100usize, DEFAULT_CHUNK_BYTES),
-        (32_768 * 5 + 1234, pack_trust::LEAF_CHUNK_BYTES),
-        (65_536 * 4, 65_536u32),
-        (131_072 * 5 + 777, DEFAULT_CHUNK_BYTES),
-    ] {
-        let data: Vec<u8> = (0..size).map(|i| ((i * 31 + 7) & 0xFF) as u8).collect();
-        let file_sha = sha256_bytes(&data);
-        let tree = compute_merkle_tree(&data, &file_sha, chunk_bytes).unwrap();
-        let root = tree.root();
-
-        for idx in 0..tree.leaf_count() as u64 {
-            let start = (idx as usize) * (chunk_bytes as usize);
-            let end = (start + chunk_bytes as usize).min(data.len());
-            let proof = tree.proof(idx).unwrap();
-            verify_chunk_proof(
-                &file_sha,
-                data.len() as u64,
-                chunk_bytes,
-                &root,
-                idx,
-                &data[start..end],
-                &proof,
-            )
-            .unwrap();
-
-            // Tampering 1 byte of chunk must fail
-            let mut bad = data[start..end].to_vec();
-            bad[0] ^= 0x01;
-            let err = verify_chunk_proof(
-                &file_sha,
-                data.len() as u64,
-                chunk_bytes,
-                &root,
-                idx,
-                &bad,
-                &proof,
-            )
-            .unwrap_err();
-            assert!(
-                matches!(
-                    err.code.as_str(),
-                    "MERKLE_ROOT_MISMATCH" | "ODD_SIBLING_MISMATCH"
-                ),
-                "unexpected error code: {}",
-                err.code
-            );
-        }
-
-        // Verify `.b3tree` flat leaf-hash table encode + decode + root verification + tamper rejection
-        let b3 = pack_trust::encode_b3tree(&tree.levels[0]);
-        assert_eq!(b3.len(), tree.leaf_count() * 32);
-        let decoded =
-            pack_trust::decode_and_verify_b3tree(&b3, data.len() as u64, chunk_bytes, &root)
-                .unwrap();
-        assert_eq!(decoded, tree.levels[0]);
-
-        let mut bad_b3 = b3.clone();
-        bad_b3[0] ^= 0x80;
-        assert_eq!(
-            pack_trust::decode_and_verify_b3tree(&bad_b3, data.len() as u64, chunk_bytes, &root)
-                .unwrap_err()
-                .code,
-            "B3TREE_ROOT_MISMATCH"
-        );
-        assert_eq!(
-            pack_trust::decode_and_verify_b3tree(
-                &b3[..b3.len() - 1],
-                data.len() as u64,
-                chunk_bytes,
-                &root
-            )
-            .unwrap_err()
-            .code,
-            "B3TREE_LENGTH_MISMATCH"
-        );
-
-        // Verify MerkleInfo serializes properly
-        let info = MerkleInfo {
-            algorithm: "blake3-tree-v1".into(),
-            chunk_bytes,
-            root: hex_encode(&root),
-        };
-        let _ = serde_json::to_vec(&info).unwrap();
-    }
-}
-
-#[test]
 fn registry_head_and_snapshot_verification_and_negatives() {
     use pack_trust::{
         sign_registry_head_envelope, verify_registry_head_bytes, verify_registry_snapshot_bytes,
@@ -624,7 +535,7 @@ fn registry_head_and_snapshot_verification_and_negatives() {
 
     let (_leaf_sk, comp_sk, mut store) = test_keys();
 
-    let snap = RegistrySnapshot { ambient_tx: None,
+    let snap = RegistrySnapshot { artifacts: Default::default(), ambient_tx: None,
         schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
         snapshot_revision: 1,
         generated_at: 1_750_000_000,
@@ -916,7 +827,7 @@ fn hybrid_ed25519_mldsa65_roundtrip_and_adversarial_tests() {
         page_bytes: 4096,
         capabilities: vec![FORMAT_PKG_LEAF.into()],
         rights: "test-fixture".into(),
-        merkle: None,
+        sqz: None,
     };
     let desc_bytes = serde_json::to_vec(&desc).unwrap();
     let desc_sha = sha256_hex(&desc_bytes);
@@ -1034,7 +945,7 @@ fn hybrid_ed25519_mldsa65_roundtrip_and_adversarial_tests() {
     assert_eq!(vkid, comp_hk.key_id_hex());
 
     // 3. Registry Snapshot (ROLE_REGISTRY_SNAPSHOT = 4)
-    let snap = RegistrySnapshot { ambient_tx: None,
+    let snap = RegistrySnapshot { artifacts: Default::default(), ambient_tx: None,
         schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
         snapshot_revision: 1,
         generated_at: 1_750_000_000,
@@ -1152,95 +1063,4 @@ fn hybrid_ed25519_mldsa65_roundtrip_and_adversarial_tests() {
             .code,
         "SIGNATURE_INVALID"
     );
-}
-
-#[test]
-fn b3top_two_level_paged_merkle_proofs_and_negatives() {
-    use pack_trust::{
-        compute_b3top, encode_b3tree, verify_b3leaf_page, verify_b3top, B3TOP_GROUP_LEAVES,
-        B3TOP_HEADER_LEN, B3TOP_PAGE_BYTES, LEAF_CHUNK_BYTES,
-    };
-
-    let chunk_bytes = LEAF_CHUNK_BYTES; // 32 KiB
-    for leaf_count in [1usize, 127, 128, 129, 513, 1000] {
-        // Build synthetic leaf hashes directly for exact `leaf_count` (with short tail chunk!)
-        let file_bytes = ((leaf_count - 1) as u64) * u64::from(chunk_bytes) + 12345;
-        let file_sha = sha256_bytes(format!("b3top-test-{leaf_count}").as_bytes());
-        let leaves: Vec<[u8; 32]> = (0..leaf_count)
-            .map(|i| {
-                let mut h = blake3::Hasher::new();
-                h.update(&file_sha);
-                h.update(&(i as u64).to_le_bytes());
-                *h.finalize().as_bytes()
-            })
-            .collect();
-
-        let tree =
-            pack_trust::merkle::build_tree_from_leaves(leaves.clone(), file_bytes, chunk_bytes)
-                .unwrap();
-        let flat_b3tree = encode_b3tree(&tree.levels[0]);
-        let root = tree.root();
-
-        let b3top = compute_b3top(&tree);
-        let expected_groups = leaf_count.div_ceil(B3TOP_GROUP_LEAVES);
-        assert_eq!(b3top.len(), B3TOP_HEADER_LEN + expected_groups * 32);
-
-        let parsed =
-            verify_b3top(&b3top, &file_sha, file_bytes, chunk_bytes, &root).unwrap();
-        assert_eq!(parsed.group_count as usize, expected_groups);
-        assert_eq!(parsed.leaf_count as usize, leaf_count);
-        assert_eq!(parsed.root, root);
-
-        // Verify EVERY 4 KiB (or short tail) leaf page sliced directly from flat `.b3tree`
-        for g in 0..parsed.group_count {
-            let n_in_g = parsed.leaves_in_group(g).unwrap();
-            let start = (g as usize) * B3TOP_PAGE_BYTES;
-            let end = start + n_in_g * 32;
-            let page = &flat_b3tree[start..end];
-            let decoded_leaves =
-                verify_b3leaf_page(g, page, &parsed.group_roots[g as usize], n_in_g).unwrap();
-            let leaf_start = (g as usize) * B3TOP_GROUP_LEAVES;
-            assert_eq!(decoded_leaves, leaves[leaf_start..leaf_start + n_in_g]);
-
-            // Negative 1: 1-bit flip in leaf page -> MUST FAIL
-            let mut bad_page = page.to_vec();
-            let mid = bad_page.len() / 2;
-            bad_page[mid] ^= 0x01;
-            assert_eq!(
-                verify_b3leaf_page(g, &bad_page, &parsed.group_roots[g as usize], n_in_g)
-                    .unwrap_err()
-                    .code,
-                "B3PAGE_ROOT_MISMATCH"
-            );
-
-            // Negative 2: truncated tail page -> MUST FAIL
-            assert_eq!(
-                verify_b3leaf_page(g, &page[..page.len() - 1], &parsed.group_roots[g as usize], n_in_g)
-                    .unwrap_err()
-                    .code,
-                "B3PAGE_LENGTH_MISMATCH"
-            );
-
-            // Negative 3: wrong group index against another group's root -> MUST FAIL
-            if parsed.group_count > 1 {
-                let other = (g + 1) % parsed.group_count;
-                assert_eq!(
-                    verify_b3leaf_page(g, page, &parsed.group_roots[other as usize], n_in_g)
-                        .unwrap_err()
-                        .code,
-                    "B3PAGE_ROOT_MISMATCH"
-                );
-            }
-        }
-
-        // Negative 4: 1-bit flip in `.b3top` group root -> MUST FAIL
-        let mut bad_b3top = b3top.clone();
-        bad_b3top[B3TOP_HEADER_LEN] ^= 0x80;
-        assert_eq!(
-            verify_b3top(&bad_b3top, &file_sha, file_bytes, chunk_bytes, &root)
-                .unwrap_err()
-                .code,
-            "B3TOP_ROOT_MISMATCH"
-        );
-    }
 }

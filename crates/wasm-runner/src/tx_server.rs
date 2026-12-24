@@ -237,20 +237,10 @@ impl Server for TxServer {
             return None;
         }
         let view = self.catalog.view(vec![], &Value::Null);
-        let versions = view.presented_versions(s);
-        let complete = view.can_decide_code_absence(s, v);
-        // A listed version may be a metadata-only declaration. Match the
-        // TerminologyCapabilities rule for non-executable package resources.
-        if !complete
-            && !view
-                .resolve("CodeSystem", s, v)
-                .is_some_and(|cs| cs["content"] == "fragment")
-        {
-            return None;
-        }
-        Some(Declaration {
-            versions,
-            content: Some(if complete { "complete" } else { "fragment" }.into()),
+        let content = view.terminology_content(s);
+        (content != "not-present").then(|| Declaration {
+            versions: view.presented_versions(s),
+            content: Some(content.into()),
         })
     }
     fn find(&self, kind: &str, c: &str) -> Result<Lookup, ServerError> {
@@ -290,33 +280,7 @@ impl TxServer {
         let params: Value =
             serde_json::from_str(&r.parameters.to_string()).map_err(|e| failed(e.to_string()))?;
         let witness = r.value_set.clone().unwrap_or_else(|| r.systems.join(","));
-        let mut result = self.run(kind, op, params.clone());
-        // A CodeableConcept needs just one member. Only retry an unsupported
-        // union, never reinterpret a proven negative or a transport failure.
-        if validation && result.as_ref().is_err_and(|e| e.code == "not-supported") {
-            if let Some(codings) = field(&params, "codeableConcept")
-                .and_then(|c| c["coding"].as_array())
-                .filter(|a| a.len() > 1)
-            {
-                for coding in codings {
-                    let mut single = params.clone();
-                    let Some(p) = single["parameter"]
-                        .as_array_mut()
-                        .and_then(|a| a.iter_mut().find(|p| p["name"] == "codeableConcept"))
-                    else {
-                        break;
-                    };
-                    p["valueCodeableConcept"]["coding"] = json!([coding]);
-                    if let Ok(answer) = self.run(kind, op, single) {
-                        if field(&answer, "result") == Some(&Value::Bool(true)) {
-                            result = Ok(answer);
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        let answer = match result {
+        let answer = match self.run(kind, op, params.clone()) {
             Ok(answer) => answer,
             Err(e) => {
                 self.gap(&e.message, &witness);

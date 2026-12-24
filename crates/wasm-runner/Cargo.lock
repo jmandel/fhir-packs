@@ -629,7 +629,6 @@ dependencies = [
  "bytes",
  "chrono",
  "ecl-compile",
- "flate2",
  "form_urlencoded",
  "hashbrown",
  "http-body-util",

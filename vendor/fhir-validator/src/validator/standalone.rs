@@ -6,6 +6,28 @@ use crate::context::Context;
 use crate::element::Tree;
 use std::sync::Arc;
 
+use super::advisor::{ReferencePolicy, Standard};
+use super::settings::Settings;
+use crate::terminology::model::Coding;
+
+pub const DEFAULT_COUNTRY: &str = "US";
+
+pub fn settings(mut base: Settings, language: Option<String>, jurisdiction: Option<(&str, &str)>) -> Settings {
+    base.locale = "en".into();
+    base.language = language;
+    base.jurisdiction = jurisdiction.map(|(system, code)| Coding::new(Some(system), None, Some(code)));
+    base
+}
+
+pub fn defaults(language: Option<String>, allow_examples: bool) -> Settings {
+    settings(Settings { allow_examples, ..Settings::default() }, language, Some(("urn:iso:std:iso:3166", DEFAULT_COUNTRY)))
+}
+
+pub fn advisor(check_references: bool) -> Standard {
+    let references = if check_references { ReferencePolicy::CheckValid } else { ReferencePolicy::Ignore };
+    Standard { references, check_references_to: Vec::new() }
+}
+
 /// URLs of other specifications that definitions are mapped to.
 #[rustfmt::skip]
 const MAPPINGS: &[&str] = &[
@@ -54,6 +76,7 @@ pub(crate) fn base_url(context: &Context, url: &str) -> Option<String> {
 /// Apply local URL rules without consulting the package network. Unrelated
 /// external identifiers stay opaque. A missing HL7 definition is testable.
 pub fn resolves_pack_uri(context: &Context, url: &str, kind: &str) -> bool {
+    if kind == "canonical" { return context.fetch_any(url).is_some(); }
     !super::urls::is_known_space(url)
         || (kind == "uri" && is_mapping(url))
         || resolves_locally(context, url).unwrap_or(false)

@@ -78,8 +78,8 @@ Usage:
                     [--lang de-CH] [--strict] [--save-case FILE]
   fhirpack replay FILE [--engine PATH] [--trust-store PATH]
   fhirpack compose <root1> [<root2> ...] --out <dir> [--editions none|sct-us,loinc,rxnorm] [--offline|--range]
-  fhirpack pull <preset> --legacy [--offline] [--with-editions sct-us,loinc,rxnorm] [--full] --out <file.fhirpack>
-  fhirpack verify <preset|roots|zip|dir> [--range --probe-blocks 0,1] [--tamper-test]
+  fhirpack pull <preset> [--offline] [--with-editions sct-us,loinc,rxnorm] --out <file.fhirpack>
+  fhirpack verify <preset|roots|zip|dir> [--range] [--tamper-test]
 
 Options: --engine <path> (or FHIR_WASM_PATH), --clock <epoch-seconds>
 
@@ -94,7 +94,7 @@ async function main() {
     console.log(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version);
     return;
   }
-  for (const name of ['privacy-mode','privacy','compact-tier','compact','unknowables-policy','allow-fallback']) {
+  for (const name of ['probe-blocks','full','cas','privacy-mode','privacy','compact-tier','compact','unknowables-policy','allow-fallback']) {
     if (name in flags) throw Error('Unsupported option --' + name + '. Use --offline with full local artifacts.');
   }
   const cmd = pos[0];
@@ -109,7 +109,6 @@ async function main() {
   const common = {
     release: flags.release,
     captureCase: Boolean(flags['save-case']),
-    legacy: flags.legacy === true,
     clockEpoch,
     gcsBase: flags['gcs-base'] || process.env.FHIRPACK_GCS_BASE || DEFAULT_GCS_BASE,
     localCatalogDir:
@@ -170,14 +169,13 @@ async function main() {
     const preset = pos[1];
     const out = flags.out;
     if (!preset || !out) {
-      throw new Error('Usage: fhirpack pull <preset> [--offline] [--with-editions ...] [--full] --out <file.fhirpack>');
+      throw new Error('Usage: fhirpack pull <preset> [--offline] [--with-editions ...] --out <file.fhirpack>');
     }
     const rep = await pullPack({
       ...common,
       preset,
       out,
       offline: Boolean(flags.offline || flags['no-network']),
-      full: Boolean(flags.full),
       withEditions: flags['with-editions'] ? splitList(flags['with-editions']) : [],
     });
     console.log(JSON.stringify(rep, null, 2));
@@ -187,19 +185,14 @@ async function main() {
   if (cmd === 'verify') {
     const target = pos[1];
     if (!target) {
-      throw new Error('Usage: fhirpack verify <preset|roots|zip|dir> [--range --probe-blocks 0,1] [--tamper-test]');
+      throw new Error('Usage: fhirpack verify <preset|roots|zip|dir> [--range] [--tamper-test]');
     }
-    const probeBlocks = flags['probe-blocks']
-      ? splitList(flags['probe-blocks']).map((x) => Number(x))
-      : [0, 1];
     const rep = await verifyPack({
       ...common,
       target,
       offline: Boolean(flags.offline),
       editions: parseEditionsFlag(flags.editions, ['sct-us', 'loinc', 'rxnorm']),
-      probeBlocks,
       tamperTest: Boolean(flags['tamper-test']),
-      casDir: flags.cas || undefined,
     });
     console.log(JSON.stringify(rep, null, 2));
     process.exit(0);

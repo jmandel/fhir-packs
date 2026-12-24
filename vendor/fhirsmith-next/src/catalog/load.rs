@@ -616,7 +616,6 @@ impl Catalog {
             code_system_defaults: HashMap::new(),
             pack_routes: None,
             fallback: None,
-            point: None,
             registries: Arc::default(),
             ucum_enumeration: None,
             ucum_canonical: Arc::default(),

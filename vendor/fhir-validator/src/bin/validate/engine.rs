@@ -20,10 +20,10 @@ use fhir_validator::online::packages::{resources_in_list, Packages, Published};
 use fhir_validator::online::terminology::{release_name, Live, Options as LiveOptions};
 use fhir_validator::online::Client;
 use fhir_validator::package::{digest, Cache, Lock, Locked, Package, PackageInfo, Store};
-use fhir_validator::terminology::model::Coding;
+use fhir_validator::validator::standalone;
 use fhir_validator::terminology::parameters::Parameters;
 use fhir_validator::terminology::{NoServer, Server, Shared, Terminology};
-use fhir_validator::validator::advisor::{Advisor, Fetcher, ReferencePolicy, Standard, Suppressions};
+use fhir_validator::validator::advisor::{Advisor, Fetcher, Standard, Suppressions};
 use fhir_validator::validator::settings::Settings;
 use fhir_validator::validator::{ends_java, Validator};
 use fhir_validator::version;
@@ -868,19 +868,15 @@ impl Engine {
 
     /// The settings that the options give.
     pub fn settings(&self) -> Settings {
-        Settings {
-            jurisdiction: self.options.jurisdiction.as_ref().map(|(system, code)| Coding::new(Some(system), None, Some(code))),
-            language: self.options.language.clone(),
-            ..self.options.validation.clone()
-        }
+        standalone::settings(self.options.validation.clone(), self.options.language.clone(),
+            self.options.jurisdiction.as_ref().map(|(s, c)| (s.as_str(), c.as_str())))
     }
 
     /// A validator with these answers about codes, which has to be for the same packages.
     pub fn validator(&self, world: &World, mut terminology: Terminology, online: Arc<Online>, settings: Settings) -> Validator {
         let o = &self.options;
         // References are not followed unless Java is told to.
-        let references = if o.check_references && !o.no_fetcher { ReferencePolicy::CheckValid } else { ReferencePolicy::Ignore };
-        let mut advisor: Rc<dyn Advisor> = Rc::new(Standard { references, check_references_to: Vec::new() });
+        let mut advisor: Rc<dyn Advisor> = Rc::new(standalone::advisor(o.check_references && !o.no_fetcher));
         if let Some(Ok(suppressions)) = self.advice.as_ref().map(|a| a.over(advisor.clone())) {
             advisor = Rc::new(suppressions);
         }

@@ -30,7 +30,7 @@ fn make_desc(
         page_bytes: 4096,
         capabilities: vec![format.into()],
         rights: "test".into(),
-        merkle: None,
+        sqz: None,
     };
     let dsha = sha256_hex(&serde_json::to_vec(&desc).unwrap());
     (dsha, desc)
@@ -120,7 +120,7 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
         99999,
     );
 
-    let snap = RegistrySnapshot { ambient_tx: None,
+    let snap = RegistrySnapshot { artifacts: Default::default(), ambient_tx: None,
         schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
         snapshot_revision: 1,
         generated_at: 1_750_000_000,

@@ -144,9 +144,6 @@ impl View {
         v: Option<&str>,
         code: &str,
     ) -> Result<Option<Fact>, TxError> {
-        if let Some(p) = self.point(sys, v) {
-            return Ok(p.lookup(sys, v, code)?.as_ref().map(Fact::from_value));
-        }
         Ok(if let Some(s) = self.specialized(sys, v) {
             let key = (s.path.clone(), code.to_owned());
             let cached = self.fact_cache.borrow().get(&key).cloned();
@@ -541,13 +538,6 @@ impl View {
         self.check()?;
         let version = self.version(sys, v)?;
         let v = nonempty(&version);
-        if let Some(p) = self.point(sys, v) {
-            let mut found = HashMap::new();
-            for code in codes {
-                if p.lookup(sys, v, code)?.is_some() { found.insert(code.clone(), code.clone()); }
-            }
-            return Ok(found);
-        }
         if let Some(s) = self.specialized(sys, v) {
             return self.edition(s)?.probe_codes(codes).map_err(TxError::from);
         }

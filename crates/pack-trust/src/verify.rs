@@ -6,7 +6,7 @@ use crate::crypto::{
     sign_payload_raw64, verify_detached_sig, verify_hybrid_detached_sig, verify_hybrid_raw_sig,
     verify_raw64_sig, HybridSigningKey,
 };
-use crate::merkle::validate_chunk_bytes;
+
 use crate::strict_json::{
     parse_strict_descriptor, parse_strict_lock, parse_strict_registry_head_envelope,
     parse_strict_registry_head_payload, parse_strict_registry_snapshot,
@@ -355,22 +355,6 @@ pub fn verify_descriptor_bytes(
             "Descriptor pageBytes must be > 0",
         ));
     }
-    if let Some(m) = &desc.merkle {
-        if m.algorithm != "blake3-tree-v1" {
-            return Err(TrustError::new(
-                "UNSUPPORTED_MERKLE",
-                format!("Unsupported merkle algorithm '{}'", m.algorithm),
-            ));
-        }
-        validate_chunk_bytes(m.chunk_bytes)?;
-        if !is_lowercase_hex(&m.root, 32) {
-            return Err(TrustError::new(
-                "INVALID_MERKLE_ROOT",
-                format!("Invalid merkle root hex '{}'", m.root),
-            ));
-        }
-    }
-
     // Scope checks against leaf signer authority.
     if !pattern_matches(&signer.allowed_formats, &desc.format) {
         return Err(TrustError::new(

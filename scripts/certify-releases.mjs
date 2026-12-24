@@ -26,8 +26,8 @@ const releases = [
   ['R4B', 'hl7.fhir.r4b.core', '4.3.0', r4b],
   ['R5', 'hl7.fhir.r5.core', '5.0.0', r5],
 ];
-const leaf = key(),
-  signer = key();
+const built = new Map();
+const signer = key();
 const authority = { ...signer.identity, allowedChannels: ['stable'], allowedReleases: ['R4B', 'R5'] };
 const trustStore = {
   schema: 'fhir-trust-store/1',
@@ -36,15 +36,7 @@ const trustStore = {
   registrySigners: [authority],
   revokedKeyIds: [],
   sequenceState: {},
-  leafSigners: [
-    {
-      ...leaf.identity,
-      allowedFormats: ['fhir-pkg-leaf/v1'],
-      allowedIds: releases.map((r) => r[1]),
-      allowedSystems: [],
-      allowedRights: ['hl7-cc0'],
-    },
-  ],
+  leafSigners: [],
 };
 const opts = {
   enginePath,
@@ -60,20 +52,16 @@ globalThis.fetch = () => {
 };
 try {
   for (const [release, id, version, dir] of releases) {
-    const build = (dest) =>
-      run(
-        ['leaf', '--pkg-dir', dir, '--cas', path.join(home, dest), '--merkle', '--key-env', 'TEST_SIGNER'],
-        leaf.seedHex
-      );
-    const a = build('cas'),
+    const build = (dest) => run(['leaf', '--pkg-dir', dir, '--cas', path.join(home, dest)]);
+    const a = build('.'),
       b = build('again');
     assert.deepEqual(a.identity, [id, version]);
     assert.equal(a.fileSha, b.fileSha);
     assert.equal(a.descriptorSha, b.descriptorSha);
-    assert.equal(JSON.parse(fs.readFileSync(a.descriptorPath)).release, release);
+    assert.deepEqual(a.sqz, b.sqz);
+    built.set(id, a.sqz.sha256);
     console.log(release, a.bytes, a.fileSha);
   }
-  for (const name of ['descriptors', 'merkle']) fs.symlinkSync('cas/' + name, path.join(home, name), 'dir');
   const report = run(
     [
       'registry',
@@ -110,16 +98,18 @@ try {
       } finally {
         await offline.close();
       }
-      const file = path.join(home,'cas/sha256',pack.exportEnvelope.resolved[0].fileSha.slice(0,2),pack.exportEnvelope.resolved[0].fileSha);
+      const file = path.join(home, 'sqz', built.get(id) + '.sqz');
       const clean = fs.readFileSync(file);
       const damaged = Buffer.from(clean);
       damaged[0] ^= 1;
       try {
-        fs.writeFileSync(file,damaged);
+        fs.writeFileSync(file, damaged);
         await assert.rejects(openPack(settings), /I\/O error|unauthenticated|proof|mismatch/i);
         fs.unlinkSync(file);
         await assert.rejects(openPack(settings), /missing/i);
-      } finally { fs.writeFileSync(file,clean); }
+      } finally {
+        fs.writeFileSync(file, clean);
+      }
       const errors = (r) => {
         const v = pack.validate(r);
         assert.ok(!v.valid && v.complete);

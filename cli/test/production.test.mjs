@@ -24,7 +24,6 @@ test('fresh CLI install, hybrid plan, authenticated pages and warm replay', t =>
   const args = ['au-core', '--editions', 'none', '--clock', '1750000000'];
   const plan = ['plan', ...args, '--json'];
   assert.match(run([...plan, '--offline'], 3).stderr, /--engine/);
-  assert.match(run(['pull', 'au-core', '--out', 'x.fhirpack'], 3).stderr, /LEGACY_ONLY/);
   const first = JSON.parse(run(plan).stdout);
   const engine = path.join(home, '.cache/fhir-packs/engine', DEFAULT_ENGINE_SHA, 'fhir-validator.wasm');
   assert.equal(sha256Hex(fs.readFileSync(engine)), DEFAULT_ENGINE_SHA);
@@ -39,13 +38,13 @@ test('fresh CLI install, hybrid plan, authenticated pages and warm replay', t =>
     assert.equal(stats.lockSha, first.lockSha);
     if (warm) assert.equal(stats.http206Count, 0);
   }
-  const blocks = path.join(home, '.fhirpack/cache/blocks');
-  const page = fs.readdirSync(blocks, { recursive: true }).find(p => p.endsWith('-0.page'));
+  const blocks = path.join(home, '.fhirpack/cache/sqz');
+  const page = fs.readdirSync(blocks, { recursive: true }).find(p => p.includes('/0-'));
   assert.ok(page);
   const bytes = fs.readFileSync(path.join(blocks, page));
   bytes[0] ^= 1;
   fs.writeFileSync(path.join(blocks, page), bytes);
-  assert.match(run(plan, 3).stderr, /provide_b3page/);
+  assert.match(run(plan, 3).stderr, /disk I\/O|fault|VFS|database/i);
   fs.writeFileSync(engine, 'invalid');
   assert.match(run(plan, 3).stderr, /digest mismatch/);
 });

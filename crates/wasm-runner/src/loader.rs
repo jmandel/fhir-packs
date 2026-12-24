@@ -8,7 +8,6 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
-    io::Read,
     path::{Path, PathBuf},
     sync::{
         Arc, OnceLock,
@@ -25,22 +24,20 @@ struct Store {
     failed: AtomicBool,
 }
 impl Store {
-    fn inflate(&self, rid: u32) -> Option<Vec<u8>> {
-        let (blob,sha,len):(Vec<u8>,Vec<u8>,usize)=self.db.lock().prepare_cached("SELECT raw_deflate,source_sha,plain_len FROM body JOIN entry USING(rid) WHERE rid=?").ok()?.query_row([rid],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).ok()?;
+    fn body(&self, rid: u32) -> Option<Vec<u8>> {
+        let (blob, sha, len): (Vec<u8>, Vec<u8>, usize) = self
+            .db
+            .lock()
+            .prepare_cached(
+                "SELECT raw,source_sha,plain_len FROM body JOIN entry USING(rid) WHERE rid=?",
+            )
+            .ok()?
+            .query_row([rid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .ok()?;
         if len > 64 * 1024 * 1024 {
             return None;
         }
-        let mut out = Vec::with_capacity(len);
-        let mut decoder = flate2::read::DeflateDecoder::new(blob.as_slice());
-        decoder
-            .by_ref()
-            .take(len as u64 + 1)
-            .read_to_end(&mut out)
-            .ok()?;
-        if out.len() != len
-            || decoder.total_in() != blob.len() as u64
-            || Sha256::digest(&out)[..] != sha
-        {
+        if blob.len() != len || Sha256::digest(&blob)[..] != sha {
             return None;
         }
         self.db
@@ -51,7 +48,7 @@ impl Store {
             .metrics
             .lazy_bytes_inflated
             .fetch_add(len, Ordering::Relaxed);
-        Some(out)
+        Some(blob)
     }
     fn hydrate(self: &Arc<Self>, rid: u32, key: &Entry) -> Option<Arc<Indexed>> {
         let (c, v, len): (Option<i64>, Option<i64>, usize) = self
@@ -89,7 +86,7 @@ impl Store {
                 };
                 let store = self.clone();
                 vs.read_leaf(&HashSet::from([id]), &large, move |_| {
-                    let bytes = store.inflate(rid).ok_or("invalid expansion body")?;
+                    let bytes = store.body(rid).ok_or("invalid expansion body")?;
                     let mut value: serde_json::Value =
                         serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
                     let rows = value["expansion"]["contains"].take();
@@ -103,7 +100,7 @@ impl Store {
                 .pop()?
                 .1
             }
-            (None, None) => Indexed::new_lazy(serde_json::from_slice(&self.inflate(rid)?).ok()?),
+            (None, None) => Indexed::new_lazy(serde_json::from_slice(&self.body(rid)?).ok()?),
             _ => return None,
         };
         if idx.resource["resourceType"] != key.resource_type
@@ -131,7 +128,7 @@ impl LazyBacking for SqlitePackageBacking {
         {
             return serde_json::to_vec(&stub).ok();
         }
-        let result = self.store.inflate(*self.files.get(file)?);
+        let result = self.store.body(*self.files.get(file)?);
         if result.is_none() {
             self.store.failed.store(true, Ordering::Relaxed)
         }

@@ -1,6 +1,6 @@
 // `@fhir-me/packs`: Zero-dependency Node.js SDK for composable, cryptographically verified
 // FHIR offline validation packs (M1 in-WASM deterministic composer + signed registry +
-// live HTTP 206 Range VFS + persistent block cache + offline STORE ZIP & CAS VFS).
+// live HTTP 206 Range VFS + persistent block cache + offline STORE ZIP & SQZ VFS).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,19 +9,11 @@ import { createHash, randomFillSync, randomUUID } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import {
-  DEFAULT_CHUNK_BYTES,
-  hexToBytes,
-  verifyB3Tree,
-  verifyChunkAgainstB3Tree,
-} from './blake3.mjs';
-import {
   DEFAULT_PINNED_ENGINE_SHA,
   DEFAULT_TRUST_STORE,
   DEFAULT_TRUST_STORE_BYTES,
   sha256Hex,
   TrustError,
-  verifyDescriptor,
-  verifyLock,
 } from './trust.mjs';
 import { openStoreZip, writeStoreZip } from './zip.mjs';
 import { EXAMPLES } from './examples.mjs';
@@ -33,8 +25,6 @@ export {
   EXAMPLES,
   sha256Hex,
   TrustError,
-  verifyB3Tree,
-  verifyChunkAgainstB3Tree,
   openStoreZip,
   writeStoreZip,
 };
@@ -44,16 +34,19 @@ const SPIKE_ROOT = path.resolve(__dirname, '..', '..');
 
 export const DEFAULT_GCS_BASE = 'https://packs.fhir.me';
 export const DEFAULT_BASE = DEFAULT_GCS_BASE;
-export const DEFAULT_LOCAL_CATALOG = path.join(SPIKE_ROOT, 'catalog-v2');
-export const DEFAULT_LOCAL_EDITIONS = path.join(SPIKE_ROOT, 'editions');
+export const DEFAULT_LOCAL_CATALOG = path.join(SPIKE_ROOT, 'catalog');
 export const DEFAULT_ENGINE_SHA = DEFAULT_PINNED_ENGINE_SHA;
 export const DEFAULT_ENGINE_WASM = path.join(
-  homedir(), '.cache', 'fhir-packs', 'engine', DEFAULT_ENGINE_SHA, 'fhir-validator.wasm'
+  homedir(),
+  '.cache',
+  'fhir-packs',
+  'engine',
+  DEFAULT_ENGINE_SHA,
+  'fhir-validator.wasm'
 );
 
 const RANGE_WORKER_URL = new URL('./range_worker.mjs', import.meta.url);
-const MAX_RANGE_BUF = 1024 * 1024; // 1 MiB shared mailbox payload
-const MAX_PREFETCH_RUN_BLOCKS = 16; // 2 MiB max single coalesced Range GET
+const MAX_RANGE_BUF = 4 * 1024 * 1024; // 4 MiB shared mailbox payload
 const compiledWasmCache = new Map();
 
 // -----------------------------------------------------------------------------
@@ -123,99 +116,23 @@ class SyncRangeClient {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Verified block handle (Range VFS + Persistent Disk Cache + .b3tree)
-// -----------------------------------------------------------------------------
-
-const GROUP = 128;
 async function rangeBytes(url, start, end, total, signal) {
   const res = await fetch(url, {
     signal,
     headers: { Range: `bytes=${start}-${end}`, 'Accept-Encoding': 'identity' },
     redirect: 'error',
   });
-  if (res.status !== 206 || res.headers.get('content-range') !== `bytes ${start}-${end}/${total}` ||
-      (res.headers.get('content-encoding') || 'identity') !== 'identity') {
+  if (
+    res.status !== 206 ||
+    res.headers.get('content-range') !== `bytes ${start}-${end}/${total}` ||
+    (res.headers.get('content-encoding') || 'identity') !== 'identity'
+  ) {
     await res.body?.cancel();
     throw new Error(`Invalid Range response for ${url} bytes=${start}-${end}`);
   }
   const bytes = Buffer.from(await res.arrayBuffer());
   if (bytes.length !== end - start + 1) throw new Error('Truncated Range response');
   return bytes;
-}
-
-// Geometry-specific trees are headerless. A missing optional top may fall back
-// to a flat tree. A bad top or page must fail verification in the engine.
-async function flatTree(desc, opts) {
-  const stem = `merkle/${desc.fileSha}`;
-  try {
-    return await fetchArtifactBytes(`${stem}.${desc.merkle.chunkBytes}.b3tree`, opts);
-  } catch (err) {
-    if (!err.message.startsWith('ARTIFACT_NOT_FOUND:')) throw err;
-    return fetchArtifactBytes(stem + '.b3tree', opts);
-  }
-}
-
-async function bindProof(session, id, desc, opts) {
-  const chunk = desc.merkle.chunkBytes;
-  const count = Math.ceil(desc.bytes / chunk);
-  const args = [id, desc.fileSha, BigInt(desc.bytes), chunk, desc.merkle.root];
-  if ((opts.capsule ? Object.hasOwn(opts.capsule.entries,'merkle/'+desc.fileSha+'.'+chunk+'.b3top') : !opts.offline && opts.gcsBase) && count > 512 &&
-      session.exports.wasm_set_b3top && session.exports.wasm_provide_b3page) {
-    const stem = `merkle/${desc.fileSha}.${chunk}`;
-    const top = await fetchArtifactBytes(stem + '.b3top', opts).catch(err => {
-      if (!err.message.startsWith('ARTIFACT_NOT_FOUND:')) throw err;
-    });
-    if (top) {
-      session.callM1('set_b3top', [...args, top]);
-      const url = (opts.gcsBase || "").replace(/\/+$/, '') + '/' + stem + '.b3tree';
-      const pages = new Map();
-      const total = count * 32;
-      const install = (group, data) => {
-        session.callM1('provide_b3page', [id, group, data]);
-        pages.set(group, data);
-      };
-      return { bytes: top, pages, url, total, install };
-    }
-  }
-  const bytes = await flatTree(desc, opts);
-  session.callLegacy('set_b3tree', [...args, bytes]);
-  return { bytes };
-}
-
-// Optional FPHB transport. The signed descriptor supplies all bounds.
-// Keep this decoder identical in the standalone worker and Node distribution.
-const MAX_HOT = 1536 * 1024;
-function decodeHot(bytes, chunk, size) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let pos = 0;
-  const u32 = () => view.getUint32((pos += 4) - 4, true);
-  const check = (ok) => {
-    if (!ok) throw Error("Malformed hot bundle");
-  };
-  check(bytes.length <= MAX_HOT && u32() === 0x42485046 && u32() === 1 && u32() === chunk);
-  const groups = u32(),
-    count = u32(),
-    total = Math.ceil(size / chunk);
-  check(groups > 0 && groups <= count && count <= Math.ceil(MAX_HOT / chunk));
-  function records(n, stride, length) {
-    const map = new Map();
-    for (let k = 0; k < n; k++) {
-      const i = u32(),
-        len = u32();
-      check(len > 0 && len === Math.min(stride, length - i * stride) && !map.has(i));
-      check(pos + len <= bytes.length);
-      map.set(i, bytes.subarray(pos, pos + len));
-      pos += len;
-    }
-    return map;
-  }
-  const pages = records(groups, 4096, total * 32),
-    blocks = records(count, chunk, size);
-  const needed = new Set([...blocks.keys()].map((i) => Math.floor(i / 128)));
-  check(pos === bytes.length && blocks.has(0) && needed.size === groups);
-  for (const g of needed) check(pages.has(g));
-  return { pages, blocks };
 }
 
 // One FIFO across files. Only real I/O occupies a lane, never dependencies.
@@ -248,418 +165,136 @@ function scheduler(signal) {
 // Settle outstanding lanes before disposing the WASM instance on failure.
 async function drain(tasks) {
   const results = await Promise.allSettled(tasks);
-  const failed = results.find((r) => r.status === "rejected");
+  const failed = results.find((r) => r.status === 'rejected');
   if (failed) throw failed.reason;
   return results.map((r) => r.value);
-}
-
-async function tryHot(session, h, base, budget, signal) {
-  const manifest = h.blockDir && path.join(h.blockDir, 'hot.json');
-  try {
-    if (manifest && fs.existsSync(manifest)) {
-      const ids = JSON.parse(fs.readFileSync(manifest, 'utf8'));
-      if (ids.length && ids.every(i => Number.isSafeInteger(i) && fs.existsSync(path.join(h.blockDir, i + '.blk')))) return;
-    }
-    const url = base + '/hot/' + h.fileSha + '.' + h.chunkBytes + '.pack?v=1';
-    if (budget.left < MAX_HOT) return;
-    budget.left -= MAX_HOT;
-    let r;
-    try {
-      r = await fetch(url, { signal, redirect: 'error', headers: { 'Accept-Encoding': 'identity' } });
-    } finally {
-      budget.left += MAX_HOT;
-    }
-    const n = Number(r.headers.get('Content-Length'));
-    if (r.status !== 200 || !Number.isInteger(n) || n < 20 || n > MAX_HOT || n > budget.left ||
-        ![null, 'identity'].includes(r.headers.get('Content-Encoding'))) {
-      await r.body?.cancel();
-      return;
-    }
-    budget.left -= n;
-    const bytes = Buffer.from(await r.arrayBuffer());
-    h.stats.hotBytes = bytes.length;
-    h.stats.httpBytes += bytes.length;
-    if (bytes.length !== n) return;
-    const { pages, blocks } = decodeHot(bytes, h.chunkBytes, h.fileBytes);
-    for (const [g, page] of pages) {
-      if (h.proof.pages) {
-        h.proof.install(g, Buffer.from(page));
-        h.stats.proofBytes += page.length;
-        if (h.blockDir) cacheBytes(h.pagePath(g), page);
-      } else if (!page.equals(h.b3Bytes.subarray(g * 4096, (g + 1) * 4096))) return;
-    }
-    for (const [i, data] of blocks) session.callLegacy('verify_block', [h.slot, BigInt(i), data]);
-    for (const [i, data] of blocks) {
-      h.writeBlockToDisk(i, data);
-      h.putMem(i, Buffer.from(data));
-      h.stats.prefetchBlocks++;
-    }
-    if (manifest) cacheBytes(manifest, JSON.stringify([...blocks.keys()]));
-  } catch (e) {
-    signal?.throwIfAborted();
-    if (e instanceof WebAssembly.RuntimeError) throw e;
-    // Optional optimization. Fall back to normal authenticated ranges.
-  }
-}
-
-// Sequential SQLite scans otherwise cost a round trip per block. Grow only
-// after adjacent misses, never across a proof boundary or an existing hit.
-function scanEnd(state, i, chunk, size, present, allowance = Infinity) {
-  const adjacent = state.end + 1 === i;
-  state.width = adjacent ? Math.min(524288 / chunk, state.width * 4) : 1;
-  const stop = Math.min(
-    i + state.width,
-    Math.ceil(size / chunk),
-    (Math.floor(i / GROUP) + 1) * GROUP,
-    i + Math.max(1, Math.floor(allowance / chunk))
-  );
-  let last = i;
-  while (last + 1 < stop && !present(last + 1)) last++;
-  state.end = last;
-  return last;
-}
-
-class VerifiedRangeHandle {
-  constructor({ slot, desc, b3Bytes, url, cacheDir, rangeClient, localFallbackPath = null, maxMemBlocks = 96 }) {
-    this.slot = slot;
-    this.desc = desc;
-    this.fileSha = desc.fileSha;
-    this.fileShaRaw = hexToBytes(desc.fileSha);
-    this.fileBytes = desc.bytes;
-    this.chunkBytes = desc.merkle?.chunkBytes || DEFAULT_CHUNK_BYTES;
-    this.b3Bytes = b3Bytes;
-    this.url = url;
-    this.localFallbackPath = localFallbackPath;
-    this.localFallbackFd = null;
-    this.cacheDir = cacheDir;
-    this.blockDir = cacheDir ? path.join(cacheDir, 'blocks', this.fileSha, String(this.chunkBytes)) : null;
-    this.rangeClient = rangeClient;
-    this.maxMemBlocks = maxMemBlocks;
-    this.memCache = new Map(); // chunkIdx -> Buffer (LRU via Map insertion order)
-    this.uniqueBlocks = new Set();
-    this.stats = {
-      slot,
-      identity: desc.identity,
-      fileSha: desc.fileSha,
-      fileBytes: desc.bytes,
-      xReadCalls: 0,
-      xReadBytes: 0,
-      memHits: 0,
-      diskHits: 0,
-      prefetchBlocks: 0,
-      http206Count: 0,
-      httpBytes: 0,
-      proofBytes: b3Bytes ? b3Bytes.length : 0,
-      faults: 0,
-    };
-  }
-
-  pagePath(group) {
-    return path.join(this.blockDir, this.proof.total + '-' + this.desc.merkle.root + '-' + group + '.page');
-  }
-
-  ensureProof(group, asyncRead = false) {
-    const proof = this.proof;
-    if (!proof?.pages || proof.pages.has(group)) return;
-    if (this.capsule) {
-      proof.install(group, caseBytes(this.capsule,'page/'+this.fileSha+'/'+this.chunkBytes+'/'+group));
-      return;
-    }
-    const start = group * GROUP * 32;
-    const end = Math.min(start + GROUP * 32, proof.total) - 1;
-    const file = this.blockDir && this.pagePath(group);
-    if (file && fs.existsSync(file)) {
-      proof.install(group, fs.readFileSync(file));
-      return;
-    }
-    const accept = data => {
-      proof.install(group, data);
-      if (file) cacheBytes(file, data);
-      this.stats.proofBytes += data.length;
-      this.stats.proof206Count = (this.stats.proof206Count || 0) + 1;
-    };
-    if (asyncRead) return rangeBytes(proof.url, start, end, proof.total, this.signal).then(accept);
-    accept(this.rangeClient.fetchRangeSync(proof.url, BigInt(start), BigInt(end), BigInt(proof.total)));
-  }
-
-  verifyBlock(idx, data) {
-    const group = Math.floor(idx / GROUP);
-    const pages = this.proof?.pages;
-    verifyChunkAgainstB3Tree(pages ? pages.get(group) : this.b3Bytes,
-      this.fileShaRaw, this.fileBytes, this.chunkBytes, idx, data, pages ? group * GROUP : 0);
-  }
-
-  writeBlockToDisk(chunkIdx, buf) {
-    if (!this.blockDir) return;
-    const blockPath = path.join(this.blockDir, `${chunkIdx}.blk`);
-    cacheBytes(blockPath, buf);
-  }
-
-  tryLoadDiskBlock(chunkIdx) {
-    if (!this.blockDir) return null;
-    const blockPath = path.join(this.blockDir, `${chunkIdx}.blk`);
-    if (!fs.existsSync(blockPath)) return null;
-    const diskBuf = fs.readFileSync(blockPath);
-    try {
-      this.verifyBlock(chunkIdx, diskBuf);
-      this.stats.diskHits++;
-      this.putMem(chunkIdx, diskBuf);
-      return diskBuf;
-    } catch {
-      try { fs.unlinkSync(blockPath); } catch {}
-      return null;
-    }
-  }
-
-  readLocalFallbackChunkSync(chunkIdx) {
-    if (!this.localFallbackPath || !fs.existsSync(this.localFallbackPath)) return null;
-    if (this.localFallbackFd == null) {
-      this.localFallbackFd = fs.openSync(this.localFallbackPath, 'r');
-    }
-    const start = chunkIdx * this.chunkBytes;
-    const expectedLen = Math.min(this.chunkBytes, this.fileBytes - start);
-    const buf = Buffer.allocUnsafe(expectedLen);
-    const n = fs.readSync(this.localFallbackFd, buf, 0, expectedLen, BigInt(start));
-    if (n !== expectedLen) return null;
-    this.verifyBlock(chunkIdx, buf);
-    this.putMem(chunkIdx, buf);
-    return buf;
-  }
-
-  /**
-   * Coalesced async Range prefetch for `composeGraphSpans: [[startByte, endByte], ...]`.
-   * Verifies every chunk against `.b3tree` before placing it in memory/disk cache.
-   */
-  async prefetchSpansAsync(spans, schedule, checkDisk = true) {
-    if (!Array.isArray(spans) || spans.length === 0) return;
-    const totalChunks = Math.ceil(this.fileBytes / this.chunkBytes);
-    const neededSet = new Set();
-    for (const [rawStart, rawEnd] of spans) {
-      const start = Math.max(0, Number(rawStart));
-      const end = Math.min(this.fileBytes, Number(rawEnd));
-      if (end <= start) continue;
-      const first = Math.floor(start / this.chunkBytes);
-      const last = Math.min(totalChunks - 1, Math.floor((end - 1) / this.chunkBytes));
-      for (let idx = first; idx <= last; idx++) neededSet.add(idx);
-    }
-
-    const groups = new Set([...neededSet].map(idx => Math.floor(idx / GROUP)));
-    const ready = drain([...groups].map(g => schedule(() => this.ensureProof(g, true))));
-    const uncached = [], disk = [];
-    for (const idx of [...neededSet].sort((a, b) => a - b)) {
-      if (this.memCache.has(idx)) continue;
-      if (checkDisk && this.blockDir && fs.existsSync(path.join(this.blockDir, idx + '.blk'))) disk.push(idx);
-      else uncached.push(idx);
-    }
-    const restore = ready.then(async () => {
-      const misses = disk.filter(i => !this.tryLoadDiskBlock(i));
-      if (misses.length) {
-        const spans = misses.map(i => [i * this.chunkBytes, (i + 1) * this.chunkBytes]);
-        await this.prefetchSpansAsync(spans, schedule, false);
-      }
-    });
-    if (uncached.length === 0) return restore;
-
-    // Group contiguous chunk indices into coalesced Range requests
-    const runs = [];
-    let cur = [uncached[0]];
-    for (let i = 1; i < uncached.length; i++) {
-      if (uncached[i] === uncached[i - 1] + 1 && cur.length < MAX_PREFETCH_RUN_BLOCKS) {
-        cur.push(uncached[i]);
-      } else {
-        runs.push(cur);
-        cur = [uncached[i]];
-      }
-    }
-    runs.push(cur);
-
-    await drain([restore,
-      ...runs.map(async (run) => {
-        const firstIdx = run[0];
-        const lastIdx = run[run.length - 1];
-        const startByte = firstIdx * this.chunkBytes;
-        const endByte = Math.min(this.fileBytes - 1, (lastIdx + 1) * this.chunkBytes - 1);
-        const [buf] = await drain([schedule(() => rangeBytes(this.url, startByte, endByte, this.fileBytes, this.signal)), ready]);
-        this.stats.http206Count++;
-        this.stats.httpBytes += buf.length;
-        let offset = 0;
-        for (const idx of run) {
-          const chunkLen = Math.min(this.chunkBytes, this.fileBytes - idx * this.chunkBytes);
-          const slice = Buffer.from(buf.subarray(offset, offset + chunkLen));
-          offset += chunkLen;
-          this.verifyBlock(idx, slice);
-          this.writeBlockToDisk(idx, slice);
-          this.putMem(idx, slice);
-          this.stats.prefetchBlocks++;
-        }
-      })
-    ]);
-  }
-
-  getBlockSync(chunkIdx) {
-    if (this.capsule) return caseBytes(this.capsule,'block/'+this.fileSha+'/'+this.chunkBytes+'/'+chunkIdx);
-    // 1. In-memory verified LRU cache
-    const cached = this.memCache.get(chunkIdx);
-    if (cached) {
-      this.memCache.delete(chunkIdx);
-      this.memCache.set(chunkIdx, cached);
-      this.stats.memHits++;
-      return cached;
-    }
-
-    // 2. Persistent disk cache (re-verified against `.b3tree` on reload!)
-    const fromDisk = this.tryLoadDiskBlock(chunkIdx);
-    if (fromDisk) return fromDisk;
-
-    // 3. Synchronous HTTP 206 Range fetch via worker_threads mailbox
-    const start = chunkIdx * this.chunkBytes;
-    const last = scanEnd(this.scan ??= {}, chunkIdx, this.chunkBytes, this.fileBytes,
-      i => this.memCache.has(i) || (this.blockDir && fs.existsSync(path.join(this.blockDir, i + '.blk'))));
-    const end = Math.min(this.fileBytes, (last + 1) * this.chunkBytes) - 1;
-    let buf;
-    try {
-      buf = this.rangeClient.fetchRangeSync(
-        this.url,
-        BigInt(start),
-        BigInt(end),
-        BigInt(this.fileBytes)
-      );
-      this.stats.http206Count++;
-      this.stats.httpBytes += buf.length;
-    } catch (err) {
-      const local = this.readLocalFallbackChunkSync(chunkIdx);
-      if (local) return local;
-      throw err;
-    }
-
-    // Authenticate BEFORE caching or exposing a single byte to SQLite!
-    for (let i = chunkIdx; i <= last; i++) {
-      const offset = (i - chunkIdx) * this.chunkBytes;
-      const block = Buffer.from(buf.subarray(offset, offset + this.chunkBytes));
-      this.verifyBlock(i, block);
-      this.writeBlockToDisk(i, block);
-      this.putMem(i, block);
-    }
-    return buf.subarray(0, this.chunkBytes);
-  }
-
-  putMem(chunkIdx, buf) {
-    this.uniqueBlocks.add(chunkIdx);
-    this.memCache.set(chunkIdx, buf);
-    while (this.memCache.size > this.maxMemBlocks) {
-      const oldest = this.memCache.keys().next().value;
-      this.memCache.delete(oldest);
-    }
-  }
-
-  readAtSync(offsetBigInt, dstBuf, len) {
-    this.stats.xReadCalls++;
-    this.stats.xReadBytes += len;
-    const off = Number(offsetBigInt);
-    if (off < 0 || off + len > this.fileBytes) {
-      this.stats.faults++;
-      return 1;
-    }
-    try {
-      const first = Math.floor(off / this.chunkBytes);
-      const last = Math.floor((off + len - 1) / this.chunkBytes);
-      let dstPos = 0;
-      for (let idx = first; idx <= last; idx++) {
-        const block = this.getBlockSync(idx);
-        const blockStart = idx * this.chunkBytes;
-        const sliceStart = Math.max(0, off - blockStart);
-        const sliceEnd = Math.min(block.length, off + len - blockStart);
-        block.copy(dstBuf, dstPos, sliceStart, sliceEnd);
-        dstPos += sliceEnd - sliceStart;
-      }
-      return dstPos === len ? 0 : 1;
-    } catch (err) {
-      this.fault=err;
-      this.stats.faults++;
-      return 1;
-    }
-  }
-
-  snapshot() {
-    return {
-      ...this.stats,
-      uniqueBlocks: this.uniqueBlocks.size,
-      uniqueVerifiedBytes: Math.min(this.fileBytes, this.uniqueBlocks.size * this.chunkBytes),
-    };
-  }
-
-  close() {
-    if (this.localFallbackFd != null) {
-      try { fs.closeSync(this.localFallbackFd); } catch {}
-      this.localFallbackFd = null;
-    }
-  }
-}
-
-// -----------------------------------------------------------------------------
-// Local File / ZIP Extent Handle (Offline Mode)
-// -----------------------------------------------------------------------------
-
-class LocalExtentHandle {
-  constructor({ slot, desc, fd = null, zip = null, zipEntryName = null, proofBytes = 0 }) {
-    this.slot = slot;
-    this.desc = desc;
-    this.fd = fd;
-    this.zip = zip;
-    this.zipEntryName = zipEntryName;
-    this.stats = {
-      slot,
-      identity: desc.identity,
-      fileSha: desc.fileSha,
-      fileBytes: desc.bytes,
-      xReadCalls: 0,
-      xReadBytes: 0,
-      memHits: 0,
-      diskHits: 0,
-      prefetchBlocks: 0,
-      http206Count: 0,
-      httpBytes: 0,
-      proofBytes,
-      faults: 0,
-    };
-  }
-
-  readAtSync(offsetBigInt, dstBuf, len) {
-    this.stats.xReadCalls++;
-    this.stats.xReadBytes += len;
-    try {
-      if (this.zip) {
-        const rc = this.zip.readExtentSync(this.zipEntryName, offsetBigInt, dstBuf, len);
-        if (rc !== 0) this.stats.faults++;
-        return rc === 0 ? 0 : 1;
-      }
-      const n = fs.readSync(this.fd, dstBuf, 0, len, offsetBigInt);
-      if (n !== len) {
-        this.stats.faults++;
-        return 1;
-      }
-      return 0;
-    } catch {
-      this.stats.faults++;
-      return 1;
-    }
-  }
-
-  snapshot() {
-    return { ...this.stats, uniqueBlocks: 0, uniqueVerifiedBytes: this.desc.bytes };
-  }
-
-  close() {
-    if (this.fd != null) {
-      try { fs.closeSync(this.fd); } catch {}
-      this.fd = null;
-    }
-  }
 }
 
 // -----------------------------------------------------------------------------
 // Artifact Fetch & Resolution Helpers
 // -----------------------------------------------------------------------------
+
+function objectKey(desc) {
+  if (!/^[0-9a-f]{64}$/.test(desc.sqz?.sha256)) throw Error('Invalid SQZ address');
+  return 'sqz/' + desc.sqz.sha256 + '.sqz';
+}
+
+// Only encoded extents cross the ABI. Even disk and capsule hits are
+// authenticated inside the engine, before any bytes reach SQLite.
+class SqzHandle {
+  constructor(slot, desc, opts) {
+    this.slot = slot;
+    this.desc = desc;
+    this.opts = opts;
+    this.key = objectKey(desc);
+    this.url = opts.base + '/' + this.key + '?edge=1';
+    this.stats = {
+      slot,
+      identity: desc.identity,
+      fileSha: desc.fileSha,
+      sqzSha: desc.sqz.sha256,
+      bytes: desc.sqz.sqzBytes,
+      rawBytes: desc.bytes,
+      xReadCalls: 0,
+      xReadBytes: 0,
+      http206Count: 0,
+      httpBytes: 0,
+      proofBytes: 0,
+      uniqueVerifiedBytes: 0,
+      diskHits: 0,
+      memHits: 0,
+      faults: 0,
+    };
+    this.seen = new Set();
+    this.pages = new Map();
+    if (opts.offline && !opts.zip && !opts.capsule) {
+      const file = path.join(opts.localCatalogDir || '', this.key);
+      if (!opts.localCatalogDir || !fs.existsSync(file)) throw Error('Missing offline SQZ ' + this.key);
+      this.fd = fs.openSync(file, 'r');
+    }
+  }
+  file(off, n) {
+    return this.opts.cacheDir && path.join(this.opts.cacheDir, this.key, off + '-' + n);
+  }
+  count(n) {
+    this.stats.http206Count++;
+    this.stats.httpBytes += n;
+  }
+  async preload() {
+    const n = this.desc.sqz.prefixBytes;
+    if (this.opts.offline || fs.existsSync(this.file(0, n) || '')) return;
+    this.prefix = await rangeBytes(this.url, 0, n - 1, this.stats.bytes, this.opts.signal);
+    this.count(n);
+  }
+  readAtSync(offset, dst, n) {
+    const off = Number(offset),
+      { zip, capsule, record, client, signal } = this.opts;
+    if (!Number.isSafeInteger(off) || off < 0 || off + n > this.stats.bytes)
+      throw Error('Invalid SQZ extent');
+    signal?.throwIfAborted();
+    const k = this.key + '/' + off + '-' + n,
+      file = this.file(off, n);
+    const stats = this.stats;
+    stats.xReadCalls++;
+    stats.xReadBytes += n;
+    const proof = off >= this.desc.sqz.prefixBytes && off < this.frames;
+    let persist = false;
+    if (capsule) {
+      const bytes = caseBytes(capsule, k);
+      if (bytes.length !== n) throw Error('Truncated SQZ replay');
+      dst.set(bytes);
+    } else if (zip) {
+      if (zip.readExtentSync(this.key, offset, dst, n) !== 0) throw Error('ZIP extent missing');
+    } else if (this.fd != null) {
+      if (fs.readSync(this.fd, dst, 0, n, offset) !== n) throw Error('Truncated SQZ');
+    } else if (this.run && off >= this.run.start && off + n <= this.run.end) {
+      dst.set(this.run.data.subarray(off - this.run.start, off - this.run.start + n));
+      stats.memHits++;
+    } else if (proof && this.pages.has(off)) {
+      dst.set(this.pages.get(off));
+      stats.memHits++;
+    } else if (!off && this.prefix) {
+      dst.set(this.prefix);
+      this.prefix = null;
+      persist = true;
+    } else if (file && fs.existsSync(file)) {
+      const b = fs.readFileSync(file);
+      if (b.length !== n) throw Error('Invalid cached extent');
+      dst.set(b);
+      stats.diskHits++;
+    } else {
+      // Sequential encoded extents can share one request. Proof reads
+      // leave this cursor intact. WASM still authenticates each frame.
+      const extra = !proof && off && off === this.next ? Math.min(96 * 1024, stats.bytes - off - n) : 0;
+      const b = client.fetchRangeSync(this.url, offset, offset + BigInt(n + extra) - 1n, BigInt(stats.bytes));
+      if (b.length !== n + extra) throw Error('Truncated SQZ range');
+      if (extra) this.run = { start: off, end: off + n + extra, data: b };
+      dst.set(b.subarray(0, n));
+      this.count(b.length);
+      persist = true;
+    }
+    if (off && !proof) this.next = off + n;
+    if (file && (persist || (this.run && off >= this.run.start && off + n <= this.run.end)))
+      cacheBytes(file, dst);
+    if (!off) this.frames = Number(dst.readBigUInt64LE(40));
+    if (proof && this.pages.size < 64) this.pages.set(off, Buffer.from(dst));
+    if (!this.seen.has(off)) {
+      this.seen.add(off);
+      if (proof || !off) stats.proofBytes += n;
+      else stats.uniqueVerifiedBytes += n;
+    }
+    record?.set(k, Buffer.from(dst));
+    if (this.opts.tamper && !off) dst[0] ^= 1;
+    return 0;
+  }
+  snapshot() {
+    return { ...this.stats };
+  }
+  close() {
+    if (this.fd != null) fs.closeSync(this.fd);
+    this.fd = null;
+  }
+}
 
 function cacheBytes(file, bytes) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -673,8 +308,12 @@ function cacheBytes(file, bytes) {
 }
 
 async function fetchArtifactBytes(relPath, opts) {
-  const b = opts.capsule ? caseBytes(opts.capsule,relPath) : await fetchArtifactRaw(relPath,opts);
-  opts.record?.set(relPath,b);
+  const b = opts.zip
+    ? opts.zip.readEntryBytes(relPath)
+    : opts.capsule
+    ? caseBytes(opts.capsule, relPath)
+    : await fetchArtifactRaw(relPath, opts);
+  opts.record?.set(relPath, b);
   return b;
 }
 async function fetchArtifactRaw(relPath, { gcsBase, localCatalogDir, cacheDir, offline = false }) {
@@ -703,17 +342,11 @@ async function fetchArtifactRaw(relPath, { gcsBase, localCatalogDir, cacheDir, o
     }
   }
 
-  // 3. Fallback to local catalog directory (catalog-v2)
+  // 3. Fallback to local catalog directory (catalog)
   if (localCatalogDir) {
     const lp = path.join(localCatalogDir, relPath);
     if (fs.existsSync(lp)) {
       return fs.readFileSync(lp);
-    }
-    if (relPath.startsWith('descriptors/')) {
-      const legacyDesc = path.join(localCatalogDir, '.golden-pre-m1-descriptors', relPath.slice('descriptors/'.length));
-      if (fs.existsSync(legacyDesc)) {
-        return fs.readFileSync(legacyDesc);
-      }
     }
   }
 
@@ -739,53 +372,24 @@ export function resolveTrustStore(options = {}) {
   return { trustStore: DEFAULT_TRUST_STORE, trustBytes: DEFAULT_TRUST_STORE_BYTES };
 }
 
-export async function loadCatalogAndTrust(opts = {}) {
-  if (!opts.legacy) throw new Error('LEGACY_ONLY: catalog.json and Ed25519 pull require explicit --legacy. Use compose for hybrid registry packs.');
-  const gcsBase = opts.gcsBase ?? DEFAULT_GCS_BASE;
-  const localCatalogDir =
-    opts.localCatalogDir !== undefined
-      ? opts.localCatalogDir
-      : (fs.existsSync(DEFAULT_LOCAL_CATALOG) ? DEFAULT_LOCAL_CATALOG : null);
-  const offline = opts.offline === true;
-  const { trustStore, trustBytes } = resolveTrustStore(opts);
-
-  let catalogBuf = await fetchArtifactBytes('releases/v1/catalog.json', {
-    gcsBase,
-    localCatalogDir,
-    cacheDir: opts.cacheDir,
-    offline,
-  });
-  let catalog = JSON.parse(catalogBuf.toString('utf8'));
-
-  // If remote catalog.json is pinned to an older engineSha while local catalog-v2 matches our pinned trust store,
-  // use the local catalog-v2 index (signatures are still strictly verified against trustStore!).
-  if (
-    !offline &&
-    localCatalogDir &&
-    trustStore.pinnedEngineSha &&
-    catalog.engineSha &&
-    catalog.engineSha !== trustStore.pinnedEngineSha
-  ) {
-    const localCatPath = path.join(localCatalogDir, 'releases/v1/catalog.json');
-    if (fs.existsSync(localCatPath)) {
-      const localCat = JSON.parse(fs.readFileSync(localCatPath, 'utf8'));
-      if (localCat.engineSha === trustStore.pinnedEngineSha) {
-        catalog = localCat;
-      }
-    }
-  }
-
-  return { catalog, trustStore, trustBytes, gcsBase, localCatalogDir };
-}
-
 export async function loadRegistryArtifacts(opts = {}) {
   const gcsBase = opts.gcsBase ?? DEFAULT_GCS_BASE;
   const localCatalogDir =
     opts.localCatalogDir !== undefined
       ? opts.localCatalogDir
-      : (fs.existsSync(DEFAULT_LOCAL_CATALOG) ? DEFAULT_LOCAL_CATALOG : null);
+      : fs.existsSync(DEFAULT_LOCAL_CATALOG)
+      ? DEFAULT_LOCAL_CATALOG
+      : null;
   const offline = opts.offline === true;
-  const fetchOpts = { gcsBase, localCatalogDir, cacheDir: opts.cacheDir, offline, capsule:opts.capsule, record:opts.record };
+  const fetchOpts = {
+    gcsBase,
+    localCatalogDir,
+    cacheDir: opts.cacheDir,
+    offline,
+    zip: opts.zip,
+    capsule: opts.capsule,
+    record: opts.record,
+  };
 
   const headBuf = await fetchArtifactBytes('releases/v1/registry.json', fetchOpts);
   // Decode unverified snapshotSha ONLY as a fetch address; WASM verifies head + snapshot before use.
@@ -802,62 +406,6 @@ export async function loadRegistryArtifacts(opts = {}) {
   ]);
 
   return { headBuf, snapshotBuf, snapshotSigBuf, snapshotSha, gcsBase, localCatalogDir };
-}
-
-function resolveLockEntryFromCatalog(catalog, { preset, lockSha }) {
-  if (lockSha) {
-    return {
-      name: lockSha.slice(0, 12),
-      lockSha,
-      lockPath: `locks/by-sha/${lockSha}/pack.lock`,
-    };
-  }
-  const key = preset || 'us-core-8.0.1';
-  if (catalog.presets?.[key]) {
-    return catalog.presets[key];
-  }
-  if (catalog.subsets?.[key]) {
-    return catalog.subsets[key];
-  }
-  // Map short preset aliases (us-core -> us-core-8.0.1, us-core-mcode -> us-core+mcode, etc.)
-  const shortMap = {
-    'us-core': 'us-core-8.0.1',
-    'au-core': 'au-core-2.0.0',
-    'ch-core': 'ch-core-6.0.0',
-    'de-basisprofil': 'de-basisprofil-1.5.4',
-    ips: 'ips-2.0.0',
-    sdc: 'sdc-3.0.0',
-    mcode: 'mcode-4.0.0',
-    'us-core-mcode': 'us-core+mcode',
-    'mcode-us-core': 'mcode+us-core',
-  };
-  const mapped = shortMap[key];
-  if (mapped) {
-    if (catalog.presets?.[mapped]) return catalog.presets[mapped];
-  }
-  const norm = key.replaceAll('@', '#');
-  if (catalog.subsets?.[norm]) {
-    return catalog.subsets[norm];
-  }
-  const guide = catalog.guides?.find((g) => g.slug === key || g.spec === norm);
-  if (guide) {
-    return {
-      name: guide.slug,
-      lockSha: guide.presetLockSha,
-      lockPath: guide.presetLockPath,
-    };
-  }
-  throw new Error(`UNKNOWN_PRESET: '${key}' not found in catalog.json`);
-}
-
-function editionAliasForIdentity(identity) {
-  const [sys, ver] = identity;
-  if (sys === 'http://snomed.info/sct') {
-    return ver.includes('31000003106') ? 'sct-sct' : 'sct-us';
-  }
-  if (sys === 'http://loinc.org') return 'loinc';
-  if (sys === 'http://www.nlm.nih.gov/research/umls/rxnorm') return 'rxnorm';
-  return sys;
 }
 
 function normalizeEditionSelection(editionsOpt, presetObj = null) {
@@ -878,7 +426,10 @@ function normalizeEditionSelection(editionsOpt, presetObj = null) {
   }
   const list = Array.isArray(editionsOpt)
     ? editionsOpt.map((s) => String(s).trim()).filter(Boolean)
-    : String(editionsOpt).split(',').map((s) => s.trim()).filter(Boolean);
+    : String(editionsOpt)
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
   if (list.length === 0 || (list.length === 1 && list[0] === 'none')) {
     return { mode: 'none', use: [] };
   }
@@ -893,9 +444,7 @@ function resolveComposeSpec(snapshot, options = {}) {
   let roots;
 
   if (options.roots !== undefined && options.roots !== null) {
-    const rawList = Array.isArray(options.roots)
-      ? options.roots
-      : String(options.roots).split(',');
+    const rawList = Array.isArray(options.roots) ? options.roots : String(options.roots).split(',');
     roots = rawList.map((r) => String(r).trim().replaceAll('@', '#')).filter(Boolean);
   } else {
     const key = String(options.preset || 'us-core').trim();
@@ -917,7 +466,10 @@ function resolveComposeSpec(snapshot, options = {}) {
     if (presetObj) {
       roots = [...presetObj.roots];
     } else if (key.includes('#') || key.includes('@') || key.includes(',')) {
-      roots = key.split(',').map((s) => s.trim().replaceAll('@', '#')).filter(Boolean);
+      roots = key
+        .split(',')
+        .map((s) => s.trim().replaceAll('@', '#'))
+        .filter(Boolean);
     } else if ((snapshot.pkgIds || []).includes(key)) {
       roots = [`${key}#latest`];
     } else {
@@ -935,8 +487,8 @@ function resolveComposeSpec(snapshot, options = {}) {
   const clock = options.clock
     ? options.clock
     : options.clockEpoch != null
-      ? { mode: 'fixed', epoch: Number(options.clockEpoch) }
-      : { mode: 'fixed', epoch: Math.floor(Date.now() / 1000) };
+    ? { mode: 'fixed', epoch: Number(options.clockEpoch) }
+    : { mode: 'fixed', epoch: Math.floor(Date.now() / 1000) };
   const allowCI = Boolean(options.allowCI);
 
   return {
@@ -975,28 +527,6 @@ async function resolveEngineWasm(enginePath, offline, expectedSha) {
   return { mod: compiledWasmCache.get(pin), sha256: pin, bytes: bytes.length, path: p };
 }
 
-function findLocalCasOrEditionFile(desc, { localCatalogDir, editionsDir }) {
-  if (localCatalogDir) {
-    const casPath = path.join(localCatalogDir, 'cas/sha256', desc.fileSha.slice(0, 2), desc.fileSha);
-    if (fs.existsSync(casPath)) return casPath;
-  }
-  const edDir = editionsDir ?? DEFAULT_LOCAL_EDITIONS;
-  if (edDir && fs.existsSync(edDir)) {
-    const candidates = [];
-    for (const fn of fs.readdirSync(edDir)) {
-      const cand = path.join(edDir, fn);
-      if (fs.statSync(cand).isFile() && fs.statSync(cand).size === desc.bytes) {
-        candidates.push(cand);
-      }
-    }
-    if (candidates.length === 1) return candidates[0];
-    for (const cand of candidates) {
-      if (streamFileSha256(cand).sha256 === desc.fileSha) return cand;
-    }
-  }
-  return null;
-}
-
 function createWasmSession(engine, handles, clockEpoch) {
   let exportsObj;
   const memView = (ptr, len) => Buffer.from(exportsObj.memory.buffer, ptr >>> 0, len >>> 0);
@@ -1012,20 +542,9 @@ function createWasmSession(engine, handles, clockEpoch) {
       read_at: (h, offset, ptr, len) => {
         const handle = handles.get(h >>> 0);
         if (!handle) return 1;
-        // Re-entering WASM for a proof may grow memory. Obtain the view afterwards.
         try {
-          if (handle.proof?.pages) handle.ensureProof(Math.floor(Number(offset) / handle.chunkBytes / GROUP));
-          const dst = memView(ptr,len);
+          const dst = memView(ptr, len);
           const rc = handle.readAtSync(offset, dst, len >>> 0);
-          if (handle.capture && rc === 0) {
-            const i = Number(offset)/handle.chunkBytes;
-            const key = 'block/'+handle.fileSha+'/'+handle.chunkBytes+'/'+i;
-            handle.capture.set(key,Buffer.from(dst));
-            if (handle.proof?.pages) {
-              const group = Math.floor(i / GROUP);
-              handle.capture.set('page/'+handle.fileSha+'/'+handle.chunkBytes+'/'+group,handle.proof.pages.get(group));
-            }
-          }
           return rc;
         } catch (err) {
           handle.stats.faults++;
@@ -1064,7 +583,7 @@ function createWasmSession(engine, handles, clockEpoch) {
         }
       }
       const rc = exportsObj[`wasm_${fnName}`](...flat);
-      const fault = [...handles.values()].find(h => h.fault);
+      const fault = [...handles.values()].find((h) => h.fault);
       if (fault) throw fault.fault;
       if (fnName === 'verify_block' && rc === 0) return;
       const raw = readLastResult();
@@ -1168,14 +687,18 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
   const { trustStore, trustBytes } = resolveTrustStore(options);
   const engine = await resolveEngineWasm(options.enginePath, offline, trustStore.pinnedEngineSha);
 
-  const { headBuf, snapshotBuf, snapshotSigBuf, gcsBase, localCatalogDir } =
-    await loadRegistryArtifacts({ ...options, offline, cacheDir, record });
+  const { headBuf, snapshotBuf, snapshotSigBuf, gcsBase, localCatalogDir } = await loadRegistryArtifacts({
+    ...options,
+    offline,
+    cacheDir,
+    record: options.metadata ?? record,
+  });
   if (capsule && engine.sha256 !== capsule.engineSha) throw Error('Capsule engine mismatch');
-  record?.set("releases/v1/trust.json",trustBytes);
-  const fetchOpts = { gcsBase, localCatalogDir, cacheDir, offline, record, capsule };
+  record?.set('releases/v1/trust.json', trustBytes);
+
   const gcsTrim = (gcsBase || DEFAULT_GCS_BASE).replace(/\/+$/, '');
 
-  const handles = new Map(); // handleId (u32) -> VerifiedRangeHandle | LocalExtentHandle
+  const handles = new Map(); // handleId (u32) -> SqzHandle
   let rangeClient = offline ? null : new SyncRangeClient();
   let nextHandleId = 1;
 
@@ -1184,8 +707,12 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
   const session = createWasmSession(engine, handles, verifyClockEpoch);
 
   const cleanup = () => {
-    try { session.exports.wasm_compose_abort(); } catch {}
-    try { session.exports.wasm_unmount(); } catch {}
+    try {
+      session.exports.wasm_compose_abort();
+    } catch {}
+    try {
+      session.exports.wasm_unmount();
+    } catch {}
     for (const h of handles.values()) h.close?.();
     handles.clear();
     if (rangeClient) {
@@ -1196,33 +723,20 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
 
   try {
     const schedule = scheduler(options.signal);
-    const budget = { left: options.budgetWarnBytes ?? 16 * 1024 * 1024 };
-    async function prepareHandle(desc, spans, lazy = false) {
+    async function prepareHandle(desc, _spans, lazy = false) {
       const id = nextHandleId++;
-      const proof = await schedule(() => bindProof(session, id, desc, fetchOpts));
-      const localFp = findLocalCasOrEditionFile(desc, { localCatalogDir, editionsDir: options.editionsDir });
-      let handle;
-      if (offline && !capsule) {
-        if (!localFp) throw new TrustError('MISSING_REQUIRED_SLOT', `Offline CAS missing for ${desc.identity.join('#')}`);
-        handle = new LocalExtentHandle({ slot: id, desc, fd: fs.openSync(localFp, 'r'), proofBytes: proof.bytes.length });
-      } else {
-        const url = `${gcsTrim}/cas/sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}${desc.bytes < 450 * 1024 * 1024 ? '?edge=1' : ''}`;
-        handle = new VerifiedRangeHandle({
-          slot: id, desc, b3Bytes: proof.bytes, url, cacheDir, rangeClient, localFallbackPath: localFp,
-        });
-        handle.proof = proof;
-        handle.signal = options.signal;
-      }
-      handle.chunkBytes = desc.merkle.chunkBytes;
-      handle.fileSha = desc.fileSha;
-      handle.capture = record;
-      handle.capsule = capsule;
-      handles.set(id, handle);
-      if (!offline && !lazy) {
-        if (mount && desc.bytes > 2 * 1024 * 1024 && session.exports.wasm_verify_block)
-          await schedule(() => tryHot(session, handle, gcsTrim, budget, options.signal));
-        await handle.prefetchSpansAsync(spans?.length ? spans : [[0, 1]], schedule);
-      }
+      const h = new SqzHandle(id, desc, {
+        ...options,
+        offline,
+        cacheDir,
+        localCatalogDir,
+        base: gcsTrim,
+        client: rangeClient,
+        record,
+      });
+      handles.set(id, h);
+      session.callM1('bind_sqz', [id, JSON.stringify(desc)]);
+      if (!lazy) await schedule(() => h.preload());
       return id;
     }
 
@@ -1234,29 +748,24 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
     if (options.expectedChannel) headOpts.expectedChannel = options.expectedChannel;
     if (options.minSequence != null) headOpts.minSequence = options.minSequence;
 
-    const head = session.callM1('verify_registry_head', [
-      headBuf,
-      trustBytes,
-      JSON.stringify(headOpts),
-    ]);
+    const head = session.callM1('verify_registry_head', [headBuf, trustBytes, JSON.stringify(headOpts)]);
     if (headOpts.checkEngineSha && head.engineSha !== engine.sha256) {
       throw new TrustError(
         'ENGINE_SHA_MISMATCH',
         `Loaded engine ${engine.sha256} != verified registry head engineSha ${head.engineSha}`
       );
     }
-    session.callM1('verify_registry_snapshot', [
-      snapshotBuf,
-      snapshotSigBuf,
-      head.snapshotSha,
-      trustBytes,
-    ]);
+    session.callM1('verify_registry_snapshot', [snapshotBuf, snapshotSigBuf, head.snapshotSha, trustBytes]);
     const snapshot = JSON.parse(snapshotBuf.toString('utf8'));
     const verifyRegistryMs = performance.now() - t0;
 
     // 2. Resolve ComposeRequest & drive stepwise WASM composer
     const tCompose = performance.now();
-    const spec = capsule ? {request:capsule.request} : resolveComposeSpec(snapshot, { ...options, clockEpoch: validationClockEpoch });
+    const spec = options.replay
+      ? { request: options.replay.request }
+      : capsule
+      ? { request: capsule.request }
+      : resolveComposeSpec(snapshot, { ...options, clockEpoch: validationClockEpoch });
     let step = session.callM1('compose_begin', [
       snapshotBuf,
       head.snapshotSha,
@@ -1269,35 +778,21 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
     while (step.step !== 'ready') {
       if (step.step === 'needDescriptors') {
         const descShas = step.items || [];
-        const fetched = await Promise.all(
-          descShas.map(async (descSha) => {
-            const rel = `descriptors/${descSha}.json`;
-            const [descBuf, descSigBuf] = await Promise.all([
-              fetchArtifactBytes(rel, fetchOpts),
-              fetchArtifactBytes(`${rel}.sig`, fetchOpts),
-            ]);
-            return { descSha, descBuf, descSigBuf };
-          })
-        );
-        for (const item of fetched) {
-          step = session.callM1('compose_provide_descriptor', [
-            item.descSha,
-            item.descBuf,
-            item.descSigBuf,
-            trustBytes,
-          ]);
-          verifiedDescsBySha.set(item.descSha, {
-            ...item,
-            desc: JSON.parse(item.descBuf.toString('utf8')),
-          });
+        for (const descSha of descShas) {
+          const desc = snapshot.artifacts?.[descSha];
+          if (!desc) throw Error('Artifact missing from signed registry: ' + descSha);
+          step = session.callM1('compose_provide_descriptor', [descSha, JSON.stringify(desc)]);
+          verifiedDescsBySha.set(descSha, { desc });
         }
       } else if (step.step === 'needGraphs') {
         const graphNeeds = step.items || [];
-        const ids = await drain(graphNeeds.map(need => {
-          const rec = verifiedDescsBySha.get(need.descSha);
-          if (!rec) throw new Error(`Missing verified descriptor ${need.descSha}`);
-          return prepareHandle(rec.desc, need.composeGraphSpans);
-        }));
+        const ids = await drain(
+          graphNeeds.map((need) => {
+            const rec = verifiedDescsBySha.get(need.descSha);
+            if (!rec) throw new Error(`Missing verified descriptor ${need.descSha}`);
+            return prepareHandle(rec.desc, need.composeGraphSpans);
+          })
+        );
         for (const [i, need] of graphNeeds.entries()) {
           step = session.callM1('compose_provide_graph_handle', [need.fileSha, ids[i]]);
         }
@@ -1307,7 +802,8 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
     }
 
     const finished = session.callM1('compose_finish');
-    if (capsule && (capsule.lockSha !== finished.lockSha || capsule.snapshotSha!==head.snapshotSha))
+    if (options.replay && finished.lockSha !== options.replay.lockSha) throw Error('Replay lock mismatch');
+    if (capsule && (capsule.lockSha !== finished.lockSha || capsule.snapshotSha !== head.snapshotSha))
       throw Error('Replay lock or snapshot mismatch');
     const composeMs = performance.now() - tCompose;
     const scopedOverrideRoutes = (finished.lock.routes || []).filter((r) => r[0] !== 0).length;
@@ -1328,9 +824,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
         lockSha: finished.lockSha,
         exportEnvelope: finished.exportEnvelope,
         scopedOverrideRoutes,
-        descriptors: Object.fromEntries(
-          [...verifiedDescsBySha.entries()].map(([k, v]) => [k, v.desc])
-        ),
+        descriptors: Object.fromEntries([...verifiedDescsBySha.entries()].map(([k, v]) => [k, v.desc])),
         ioStats: {
           http206Count: ioHandles.reduce((a, x) => a + x.http206Count, 0),
           httpBytes: ioHandles.reduce((a, x) => a + x.httpBytes, 0),
@@ -1347,15 +841,19 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
       return result;
     }
 
-    // 3. Bind verified `.b3tree` handles for any selected `tx-terminology/1` companion editions
+    // 3. Bind verified `SQZ` handles for any selected `tx-terminology/1` companion editions
     const tMount = performance.now();
-    const ambient = new Set(snapshot.ambientTx?.leaves.map(l => l.descSha));
+    const ambient = new Set(snapshot.ambientTx?.leaves.map((l) => l.descSha));
     const deferredSlots = (finished.lock.slots || []).filter((s) => {
       const rec = verifiedDescsBySha.get(s.descriptorSha);
       return rec && (rec.desc.format === 'tx-terminology/1' || ambient.has(s.descriptorSha));
     });
 
-    await drain(deferredSlots.map(s => prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc, undefined, ambient.has(s.descriptorSha))));
+    await drain(
+      deferredSlots.map((s) =>
+        prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc, undefined, ambient.has(s.descriptorSha))
+      )
+    );
 
     // 4. Activate locally composed lock atomically via one-time mountToken
     options.signal?.throwIfAborted();
@@ -1373,7 +871,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
       session,
       handles,
       engine,
-      caseState:record && {record,request:spec.request,clock:validationClockEpoch},
+      caseState: record && { record, request: spec.request, clock: validationClockEpoch },
       lock: finished.lock,
       lockJson: finished.lockJson,
       lockSha: finished.lockSha,
@@ -1387,7 +885,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
         mountMs: +mountMs.toFixed(2),
       },
       rangeClient,
-      openZip: null,
+      openZip: options.zip,
     });
   } catch (err) {
     cleanup();
@@ -1423,7 +921,7 @@ function buildPackHandle({
   const { exports: exportsObj, callLegacy } = session;
   function invoke(name, args) {
     if (caseState) caseState.operation = null;
-      return callLegacy(name, args);
+    return callLegacy(name, args);
   }
   function coverage() {
     const c = callLegacy('coverage');
@@ -1443,25 +941,41 @@ function buildPackHandle({
 
     exportCaseCapsule() {
       if (!caseState?.operation) throw Error('Open with captureCase:true and validate first');
-      const {operation,record,request} = caseState;
-      return {schema:'fhir-case/v1',engineSha:engine.sha256,snapshotSha,request,lockSha,
+      const { operation, record, request } = caseState;
+      return {
+        schema: 'fhir-case/v1',
+        engineSha: engine.sha256,
+        snapshotSha,
+        request,
+        lockSha,
         operation,
-        entries:Object.fromEntries([...record].map(([k,b])=>[k,Buffer.from(b).toString('base64')]))};
+        entries: Object.fromEntries([...record].map(([k, b]) => [k, Buffer.from(b).toString('base64')])),
+      };
     },
     validate(resource, valOpts = {}) {
       if (closed) throw new Error('Pack handle is closed');
       const resStr = typeof resource === 'string' ? resource : JSON.stringify(resource);
-      const profileStr = Array.isArray(valOpts.profile)
-        ? valOpts.profile.join('\n')
-        : (valOpts.profile || '');
+      const profileStr = Array.isArray(valOpts.profile) ? valOpts.profile.join('\n') : valOpts.profile || '';
       const ts = performance.now();
       const outcome = invoke('validate', [resStr, profileStr]);
-      if (caseState) caseState.operation={type:'validate',resource:resStr,profile:profileStr,clock:caseState.clock};
+      if (caseState)
+        caseState.operation = {
+          type: 'validate',
+          resource: resStr,
+          profile: profileStr,
+          clock: caseState.clock,
+        };
       const ms = +(performance.now() - ts).toFixed(2);
       const cov = coverage();
       const issues = outcome?.issue || [];
       const valid = !issues.some((i) => i.severity === 'error' || i.severity === 'fatal');
-      return { outcome, coverage: cov, ms, valid: valid && cov?.complete === true, complete: Boolean(cov?.complete) };
+      return {
+        outcome,
+        coverage: cov,
+        ms,
+        valid: valid && cov?.complete === true,
+        complete: Boolean(cov?.complete),
+      };
     },
 
     validateCode(req) {
@@ -1476,7 +990,7 @@ function buildPackHandle({
       if (req.displayLanguage) payload.displayLanguage = req.displayLanguage;
       const ts = performance.now();
       const result = invoke('validate_code_ex', [JSON.stringify(payload)]);
-      if (caseState) caseState.operation={type:'validateCode',input:payload,clock:caseState.clock};
+      if (caseState) caseState.operation = { type: 'validateCode', input: payload, clock: caseState.clock };
       const ms = +(performance.now() - ts).toFixed(2);
       const cov = coverage();
       return { ...result, ms, coverageDetail: cov };
@@ -1520,11 +1034,19 @@ function buildPackHandle({
     async close() {
       if (closed) return;
       closed = true;
-      try { exportsObj.wasm_unmount(); } catch {}
+      try {
+        exportsObj.wasm_unmount();
+      } catch {}
       for (const h of handles.values()) h.close?.();
       handles.clear();
-      if (openZip) { openZip.close(); openZip = null; }
-      if (rangeClient) { rangeClient.close(); rangeClient = null; }
+      if (openZip) {
+        openZip.close();
+        openZip = null;
+      }
+      if (rangeClient) {
+        rangeClient.close();
+        rangeClient = null;
+      }
     },
   };
 }
@@ -1532,843 +1054,160 @@ function buildPackHandle({
 // -----------------------------------------------------------------------------
 // Public SDK: `planPack`, `pullPack`, `verifyPack`, `openPack`
 // -----------------------------------------------------------------------------
-
+function selected(pack) {
+  return pack.lock.slots.map((s) => pack.descriptors[s.descriptorSha]);
+}
 export async function planPack(options = {}) {
-  if (options.lockSha) {
-    const { catalog, trustStore, gcsBase, localCatalogDir } = await loadCatalogAndTrust(options);
-    const entry = resolveLockEntryFromCatalog(catalog, options);
-    const lockBuf = await fetchArtifactBytes(entry.lockPath, {
-      gcsBase,
-      localCatalogDir,
-      cacheDir: options.cacheDir,
-      offline: options.offline,
-    });
-    const lockSig = await fetchArtifactBytes(`${entry.lockPath}.sig`, {
-      gcsBase,
-      localCatalogDir,
-      cacheDir: options.cacheDir,
-      offline: options.offline,
-    });
-    const { lock, lockSha, composerKeyId } = verifyLock(lockBuf, lockSig, trustStore, {
-      nowEpoch: options.nowEpoch,
-      checkEngineSha: options.checkEngineSha !== false,
-    });
-
-    const wantedEditions = options.editions
-      ? new Set(Array.isArray(options.editions) ? options.editions : String(options.editions).split(','))
-      : new Set(['sct-us', 'loinc', 'rxnorm']);
-
-    const slots = [];
-    let requiredBytes = 0;
-    let optionalSelectedBytes = 0;
-    let totalProofBytes = 0;
-
-    for (const s of lock.slots) {
-      const descRel = `descriptors/${s.descriptorSha}.json`;
-      const descBuf = await fetchArtifactBytes(descRel, {
-        gcsBase,
-        localCatalogDir,
-        cacheDir: options.cacheDir,
-        offline: options.offline,
-      });
-      const descSig = await fetchArtifactBytes(`${descRel}.sig`, {
-        gcsBase,
-        localCatalogDir,
-        cacheDir: options.cacheDir,
-        offline: options.offline,
-      });
-      const { desc } = verifyDescriptor(descBuf, descSig, s.descriptorSha, s.signerKeyId, trustStore);
-      const alias = desc.format === 'tx-terminology/1' ? editionAliasForIdentity(desc.identity) : null;
-      const enabled = s.required || (alias && wantedEditions.has(alias));
-      const leafCount = desc.merkle ? Math.ceil(desc.bytes / desc.merkle.chunkBytes) : 0;
-      const b3Bytes = leafCount * 32;
-      if (s.required) {
-        requiredBytes += desc.bytes;
-        totalProofBytes += b3Bytes;
-      } else if (enabled) {
-        optionalSelectedBytes += desc.bytes;
-        totalProofBytes += b3Bytes;
-      }
-      slots.push({
-        slot: s.slot,
-        format: desc.format,
-        identity: desc.identity,
-        alias,
-        descriptorSha: s.descriptorSha,
-        fileSha: desc.fileSha,
-        bytes: desc.bytes,
-        b3treeBytes: b3Bytes,
-        required: s.required,
-        enabled,
-        rights: desc.rights,
-        sourceKind: desc.sourceKind,
-      });
-    }
-
+  const p = await composePack(options);
+  const slots = p.lock.slots.map((s) => {
+    const d = p.descriptors[s.descriptorSha];
     return {
-      mode: 'catalog-lock',
-      preset: entry.name,
-      lockSha,
-      lockBytes: lockBuf.length,
-      engineSha: lock.engineSha,
-      composerKeyId,
-      release: lock.release,
-      channel: lock.channel,
-      sequence: lock.sequence,
-      roots: lock.roots,
-      routesCount: lock.routes.length,
-      scopedOverrideRoutes: lock.routes.filter((r) => r[0] !== 0).length,
-      supplementsCount: lock.supplements.length,
-      gapsCount: lock.gaps.length,
-      requiredBytes,
-      optionalSelectedBytes,
-      totalArchiveBytesEstimate:
-        requiredBytes + optionalSelectedBytes + totalProofBytes + lockBuf.length + slots.length * 1024,
-      totalProofBytes,
-      slots,
-    };
-  }
-
-  // Unified M1 client-composed plan via WASM registry + composer!
-  const composed = await composePack(options);
-  const { lock, lockJson, lockSha, descriptors, head, snapshotSha, request, timings, ioStats } = composed;
-  const slots = [];
-  let requiredBytes = 0;
-  let optionalSelectedBytes = 0;
-  let totalProofBytes = 0;
-
-  for (const s of lock.slots) {
-    const desc = descriptors[s.descriptorSha];
-    const alias = desc.format === 'tx-terminology/1' ? editionAliasForIdentity(desc.identity) : null;
-    const leafCount = desc.merkle ? Math.ceil(desc.bytes / desc.merkle.chunkBytes) : 0;
-    const b3Bytes = leafCount * 32;
-    if (s.required) {
-      requiredBytes += desc.bytes;
-      totalProofBytes += b3Bytes;
-    } else {
-      optionalSelectedBytes += desc.bytes;
-      totalProofBytes += b3Bytes;
-    }
-    slots.push({
-      slot: s.slot,
-      format: desc.format,
-      identity: desc.identity,
-      alias,
-      descriptorSha: s.descriptorSha,
-      fileSha: desc.fileSha,
-      bytes: desc.bytes,
-      b3treeBytes: b3Bytes,
-      required: s.required,
+      ...s,
+      sqzSha: d.sqz.sha256,
+      identity: d.identity,
+      rights: d.rights,
       enabled: true,
-      rights: desc.rights,
-      sourceKind: desc.sourceKind,
-    });
-  }
-
+      bytes: d.sqz.sqzBytes,
+      prefixBytes: d.sqz.prefixBytes,
+    };
+  });
+  const sum = (fn) => slots.reduce((a, s) => a + fn(s), 0);
   return {
-    mode: 'wasm-composed',
-    preset: composed.preset || composed.label,
-    roots: request.roots,
-    editions: request.editions,
-    snapshotSha,
-    lockSha,
-    lockBytes: Buffer.byteLength(lockJson, 'utf8'),
-    engineSha: lock.engineSha,
-    release: lock.release,
-    channel: lock.channel,
-    sequence: lock.sequence,
-    registryChannel: head.channel,
-    registrySequence: head.sequence,
-    routesCount: lock.routes.length,
-    scopedOverrideRoutes: composed.scopedOverrideRoutes,
-    supplementsCount: lock.supplements.length,
-    gapsCount: lock.gaps.length,
-    requiredBytes,
-    optionalSelectedBytes,
-    totalArchiveBytesEstimate:
-      requiredBytes + optionalSelectedBytes + totalProofBytes + Buffer.byteLength(lockJson, 'utf8') + slots.length * 1024,
-    totalProofBytes,
-    timings,
-    loadedProofBytes: ioStats.proofBytes,
-    http206Count: ioStats.http206Count,
-    httpBytes: ioStats.httpBytes,
+    preset: p.preset || p.request.roots.join('+'),
+    mode: options.offline ? 'offline' : 'range',
     slots,
+    engineSha: p.engineSha,
+    loadedProofBytes: p.ioStats.proofBytes,
+    snapshotSha: p.snapshotSha,
+    lockSha: p.lockSha,
+    lockBytes: Buffer.byteLength(p.lockJson),
+    routesCount: p.lock.routes.length,
+    scopedOverrideRoutes: p.scopedOverrideRoutes,
+    gapsCount: p.lock.gaps.length,
+    requiredBytes: sum((s) => (s.required ? s.bytes : 0)),
+    optionalSelectedBytes: sum((s) => (s.required ? 0 : s.bytes)),
+    totalProofBytes: sum((s) => s.prefixBytes),
   };
 }
-
-/**
- * Download verified CAS leaves (+ optional editions) and emit a deterministic STORE `.fhirpack` ZIP64.
- */
 export async function pullPack(options = {}) {
-  if (!options.legacy) throw new Error('LEGACY_ONLY: pull requires --legacy (old Ed25519 catalog). Use compose for hybrid registry packs.');
-  const outPath = options.out;
-  if (!outPath) throw new Error('pullPack requires { out: "<file.fhirpack>" }');
-  const offline = Boolean(options.offline);
-  const { catalog, trustStore, gcsBase, localCatalogDir } = await loadCatalogAndTrust({
+  const record = new Map();
+  const p = await composePack({
     ...options,
-    offline,
+    metadata: record,
+    editions: options.withEditions ?? options.editions,
   });
-  const entry = resolveLockEntryFromCatalog(catalog, {
-    preset: options.preset,
-    lockSha: options.lockSha,
-  });
-  const fetchOpts = { gcsBase, localCatalogDir, cacheDir: options.cacheDir, offline };
-
-  const lockBuf = await fetchArtifactBytes(entry.lockPath, fetchOpts);
-  const lockSig = await fetchArtifactBytes(`${entry.lockPath}.sig`, fetchOpts);
-  const { lock, lockSha } = verifyLock(lockBuf, lockSig, trustStore, {
-    nowEpoch: options.nowEpoch,
-    checkEngineSha: options.checkEngineSha !== false,
-  });
-
-  const wantedEditions = new Set(options.withEditions || []);
-  const stagingDir = path.join(options.cacheDir || '.fhirpack/cache', 'cas');
-  fs.mkdirSync(stagingDir, { recursive: true });
-
-  const zipItems = [
-    { name: 'pack.lock', bytes: lockBuf },
-    { name: 'pack.lock.sig', bytes: lockSig },
-  ];
-
-  let includedFiles = 0;
-  let skippedOptional = 0;
-  let downloadedBytes = 0;
-
-  for (const s of lock.slots) {
-    const descRel = `descriptors/${s.descriptorSha}.json`;
-    const descBuf = await fetchArtifactBytes(descRel, fetchOpts);
-    const descSig = await fetchArtifactBytes(`${descRel}.sig`, fetchOpts);
-    const rawDesc = JSON.parse(descBuf.toString('utf8'));
-    const b3Rel = `merkle/${rawDesc.fileSha}.b3tree`;
-    let b3Buf = null;
-    try {
-      b3Buf = await fetchArtifactBytes(b3Rel, fetchOpts);
-    } catch {}
-
-    const { desc } = verifyDescriptor(
-      descBuf,
-      descSig,
-      s.descriptorSha,
-      s.signerKeyId,
-      trustStore,
-      { b3treeBuf: b3Buf }
+  const dir = fs.mkdtempSync(path.join(path.dirname(options.out), '.sqz-'));
+  const items = [...record].map(([name, bytes]) => ({ name, bytes }));
+  items.push(
+    { name: 'pack.lock', bytes: Buffer.from(p.lockJson) },
+    { name: 'pack.export.json', bytes: Buffer.from(JSON.stringify(p.exportEnvelope)) }
+  );
+  try {
+    for (const desc of selected(p)) {
+      const name = objectKey(desc);
+      if (items.some((i) => i.name === name)) continue;
+      let filePath;
+      if (options.offline) filePath = path.join(options.localCatalogDir || DEFAULT_LOCAL_CATALOG, name);
+      else {
+        filePath = path.join(dir, desc.sqz.sha256);
+        const res = await fetch(
+          (options.gcsBase || DEFAULT_BASE).replace(/\/$/, '') + '/' + name + '?edge=1',
+          { signal: options.signal, redirect: 'error' }
+        );
+        if (res.status !== 200) throw Error('SQZ download HTTP ' + res.status);
+        const { pipeline } = await import('node:stream/promises');
+        await pipeline(res.body, fs.createWriteStream(filePath), { signal: options.signal });
+      }
+      const digest = streamFileSha256(filePath);
+      if (digest.sha256 !== desc.sqz.sha256 || digest.bytes !== desc.sqz.sqzBytes)
+        throw Error('SQZ download mismatch');
+      items.push({ name, filePath });
+    }
+    const tmp = path.join(dir, 'pack.zip');
+    const zipBytes = writeStoreZip(
+      tmp,
+      items.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     );
-    zipItems.push({ name: descRel, bytes: descBuf });
-    zipItems.push({ name: `${descRel}.sig`, bytes: descSig });
-    if (b3Buf) {
-      zipItems.push({ name: b3Rel, bytes: b3Buf });
-    }
+    fs.renameSync(tmp, options.out);
+    return { ok: true, zipBytes, lockSha: p.lockSha, out: options.out };
+  } finally {
+    fs.rmSync(dir, { force: true, recursive: true });
+  }
+}
 
-    const alias = desc.format === 'tx-terminology/1' ? editionAliasForIdentity(desc.identity) : null;
-    const includeObj = s.required || (alias && wantedEditions.has(alias));
-    if (!includeObj) {
-      skippedOptional++;
-      continue;
+export async function openPack(options = {}) {
+  if (!options.path) return composeAndOpenPack(options);
+  const zip = fs.statSync(options.path).isFile() ? openStoreZip(options.path) : null;
+  const read = (k) => (zip ? zip.readEntryBytes(k) : fs.readFileSync(path.join(options.path, k)));
+  try {
+    const envelope = JSON.parse(read('pack.export.json'));
+    const lock = read('pack.lock');
+    if (JSON.stringify(envelope.lock) !== lock.toString()) throw Error('Export and lock disagree');
+    const replay = { request: envelope.request, lockSha: sha256Hex(lock) };
+    const p = await composeAndOpenPack({
+      ...options,
+      zip,
+      replay,
+      offline: true,
+      source: 'offline',
+      cacheDir: '',
+      localCatalogDir: zip ? null : options.path,
+    });
+    if (p.snapshotSha !== envelope.registrySha || p.engineSha !== envelope.engineSha) {
+      await p.close();
+      throw Error('Export registry or engine mismatch');
     }
+    return p;
+  } catch (e) {
+    zip?.close();
+    throw e;
+  }
+}
 
-    const casRel = `sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}`;
-    const localStaged = path.join(stagingDir, desc.fileSha.slice(0, 2), desc.fileSha);
-
-    let verifiedPath = null;
-    if (fs.existsSync(localStaged) && fs.statSync(localStaged).size === desc.bytes) {
-      const { sha256 } = streamFileSha256(localStaged);
-      if (sha256 === desc.fileSha) verifiedPath = localStaged;
-    }
-    if (!verifiedPath) {
-      const found = findLocalCasOrEditionFile(desc, {
-        localCatalogDir,
-        editionsDir: options.editionsDir,
-      });
-      if (found) {
-        const { sha256 } = streamFileSha256(found);
-        if (sha256 === desc.fileSha) verifiedPath = found;
-      }
-    }
-    if (!verifiedPath) {
-      if (offline) {
-        throw new Error(`OFFLINE_CAS_MISSING: ${casRel} (${desc.identity.join('#')})`);
-      }
-      const url = `${gcsBase.replace(/\/+$/, '')}/cas/${casRel}`;
-      const res = await fetch(url);
-      if (!res.ok) {
-        throw new Error(`DOWNLOAD_FAILED: HTTP ${res.status} for ${url}`);
-      }
-      fs.mkdirSync(path.dirname(localStaged), { recursive: true });
-      const tmp = `${localStaged}.${process.pid}.tmp`;
-      const fd = fs.openSync(tmp, 'w');
-      const h = createHash('sha256');
-      let got = 0;
+export async function verifyPack(options = {}) {
+  const target = options.target || options.preset;
+  const args = { ...options, ...(target && fs.existsSync(target) ? { path: target } : { preset: target }) };
+  const p = await openPack(args);
+  try {
+    const stats = p.stats();
+    const fullFileVerified = Boolean(args.path || args.offline);
+    if (fullFileVerified) {
+      const dir = args.path || args.localCatalogDir || DEFAULT_LOCAL_CATALOG;
+      const zip = args.path && fs.statSync(dir).isFile() ? openStoreZip(dir) : null;
       try {
-        for await (const chunk of res.body) {
-          const buf = Buffer.from(chunk);
-          h.update(buf);
-          fs.writeSync(fd, buf);
-          got += buf.length;
+        const seen = new Set();
+        for (const { sqzSha, bytes } of stats.handles) {
+          if (seen.has(sqzSha)) continue;
+          seen.add(sqzSha);
+          const key = 'sqz/' + sqzSha + '.sqz';
+          const digest = zip ? streamZipEntrySha256(zip, key) : streamFileSha256(path.join(dir, key));
+          if (digest?.sha256 !== sqzSha || digest.bytes !== bytes)
+            throw Error('SQZ checksum mismatch: ' + key);
         }
       } finally {
-        fs.closeSync(fd);
+        zip?.close();
       }
-      const actualSha = h.digest('hex');
-      if (got !== desc.bytes || actualSha !== desc.fileSha) {
-        try { fs.unlinkSync(tmp); } catch {}
-        throw new Error(
-          `DOWNLOAD_INTEGRITY_FAILED: ${casRel} got ${got} bytes sha=${actualSha}, expected ${desc.bytes} sha=${desc.fileSha}`
-        );
-      }
-      fs.renameSync(tmp, localStaged);
-      verifiedPath = localStaged;
-      downloadedBytes += got;
     }
-
-    zipItems.push({ name: casRel, filePath: verifiedPath });
-    includedFiles++;
-  }
-
-  fs.mkdirSync(path.dirname(path.resolve(outPath)), { recursive: true });
-  const zipBytes = writeStoreZip(outPath, zipItems);
-  const { sha256: zipSha } = streamFileSha256(outPath);
-
-  return {
-    ok: true,
-    preset: entry.name,
-    lockSha,
-    outPath: path.resolve(outPath),
-    zipBytes,
-    zipSha256: zipSha,
-    entriesCount: zipItems.length,
-    includedCasFiles: includedFiles,
-    skippedOptionalSlots: skippedOptional,
-    downloadedBytes,
-  };
-}
-
-/**
- * Verify a `.fhirpack` ZIP, local composed dir (signed lock OR `pack.export.json`), or
- * remote Range preset/roots (M1 WASM registry + sampled block probes + optional tamper test).
- */
-export async function verifyPack(options = {}) {
-  const target = options.target;
-  const isZip = target && target.endsWith('.fhirpack') && fs.existsSync(target);
-  const isDir = target && fs.existsSync(target) && fs.statSync(target).isDirectory();
-
-  if (isZip && !options.legacy) throw new Error('LEGACY_ONLY: ZIP verification requires --legacy');
-  if (isZip) {
-    const zip = openStoreZip(target);
-    try {
-      const { trustStore } = resolveTrustStore(options);
-      const lockBuf = zip.readEntryBytes('pack.lock');
-      const lockSig = zip.readEntryBytes('pack.lock.sig');
-      const { lock, lockSha, composerKeyId } = verifyLock(lockBuf, lockSig, trustStore, {
-        nowEpoch: options.nowEpoch,
-        checkEngineSha: options.checkEngineSha !== false,
-      });
-
-      const slots = [];
-      const missingOptional = [];
-      for (const s of lock.slots) {
-        const dBuf = zip.readEntryBytes(`descriptors/${s.descriptorSha}.json`);
-        const dSig = zip.readEntryBytes(`descriptors/${s.descriptorSha}.json.sig`);
-        const rawDesc = JSON.parse(dBuf.toString('utf8'));
-        const b3Name = `merkle/${rawDesc.fileSha}.b3tree`;
-        const b3Buf = zip.has(b3Name) ? zip.readEntryBytes(b3Name) : null;
-        const { desc } = verifyDescriptor(dBuf, dSig, s.descriptorSha, s.signerKeyId, trustStore, {
-          b3treeBuf: b3Buf,
-        });
-        const casName = `sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}`;
-        const hashed = streamZipEntrySha256(zip, casName);
-        if (!hashed) {
-          if (s.required) {
-            throw new TrustError('MISSING_REQUIRED_SLOT', `Required slot ${s.slot} absent in ZIP`);
-          }
-          missingOptional.push(s.slot);
-        } else if (hashed.bytes !== desc.bytes || hashed.sha256 !== desc.fileSha) {
-          throw new TrustError('FILE_SHA_MISMATCH', `Slot ${s.slot} SHA/length mismatch in ZIP`);
-        }
-        slots.push({
-          slot: s.slot,
-          identity: desc.identity,
-          format: desc.format,
-          bytes: desc.bytes,
-          present: Boolean(hashed),
-          b3treeVerified: Boolean(b3Buf),
-          fullFileShaVerified: Boolean(hashed),
-        });
+    if (options.tamperTest) {
+      let blocked = false;
+      try {
+        const other = await openPack({ ...args, tamper: true });
+        await other.close();
+      } catch (e) {
+        if (!/VFS|disk I\/O|read fault|database/i.test(e.message)) throw e;
+        blocked = true;
       }
-      return {
-        ok: true,
-        mode: 'offline-zip',
-        target: path.resolve(target),
-        lockSha,
-        composerKeyId,
-        fullFileVerified: true,
-        slots,
-        missingOptionalSlots: missingOptional,
-      };
-    } finally {
-      zip.close();
-    }
-  }
-
-  if (isDir) {
-    const exportPath = path.join(target, 'pack.export.json');
-    const sigPath = path.join(target, 'pack.lock.sig');
-    if (fs.existsSync(exportPath) && !fs.existsSync(sigPath)) {
-      // M1 local-composed export directory: replay composition in WASM and verify byte-identical lockSha!
-      const env = JSON.parse(fs.readFileSync(exportPath, 'utf8'));
-      const lockBuf = fs.readFileSync(path.join(target, 'pack.lock'));
-      const diskLockSha = sha256Hex(lockBuf);
-      const envLockSha = env.lockSha || (env.lock ? sha256Hex(Buffer.from(JSON.stringify(env.lock), 'utf8')) : diskLockSha);
-      const replayed = await composePack({
-        ...options,
-        offline: options.offline ?? true,
-        roots: env.request.roots,
-        release: env.request.release,
-        editions: env.request.editions,
-        language: env.request.language,
-        clock: env.request.clock,
-        allowCI: env.request.allowCI,
-      });
-      if (replayed.lockSha !== envLockSha || replayed.lockSha !== diskLockSha) {
-        throw new TrustError(
-          'EXPORT_REPLAY_MISMATCH',
-          `Replayed lockSha ${replayed.lockSha} != disk ${diskLockSha} / envelope ${envLockSha}`
-        );
-      }
-      return {
-        ok: true,
-        mode: 'offline-export-replay',
-        target: path.resolve(target),
-        lockSha: replayed.lockSha,
-        snapshotSha: replayed.snapshotSha,
-        signaturesVerified: true,
-        fullFileVerified: false,
-        routesCount: replayed.lock.routes.length,
-        scopedOverrideRoutes: replayed.scopedOverrideRoutes,
-      };
-    }
-
-    if (!options.legacy) throw new Error('LEGACY_ONLY: signed lock verification requires --legacy');
-    const { trustStore } = resolveTrustStore(options);
-    const casDir = options.casDir || (fs.existsSync(path.join(target, 'cas')) ? path.join(target, 'cas') : path.join(DEFAULT_LOCAL_CATALOG, 'cas'));
-    const descDir = options.descriptorsDir || (fs.existsSync(path.join(target, 'descriptors'))
-      ? path.join(target, 'descriptors')
-      : fs.existsSync(path.join(casDir, 'descriptors'))
-        ? path.join(casDir, 'descriptors')
-        : path.join(casDir, '..', 'descriptors'));
-    const merkleDir = options.merkleDir || (fs.existsSync(path.join(casDir, 'merkle'))
-      ? path.join(casDir, 'merkle')
-      : path.join(casDir, '..', 'merkle'));
-    const lockBuf = fs.readFileSync(path.join(target, 'pack.lock'));
-    const lockSig = fs.readFileSync(sigPath);
-    const { lock, lockSha, composerKeyId } = verifyLock(lockBuf, lockSig, trustStore, {
-      nowEpoch: options.nowEpoch,
-      checkEngineSha: options.checkEngineSha !== false,
-    });
-    const slots = [];
-    const missingOptional = [];
-    for (const s of lock.slots) {
-      const dPath = path.join(descDir, `${s.descriptorSha}.json`);
-      const dBuf = fs.readFileSync(dPath);
-      const dSig = fs.readFileSync(`${dPath}.sig`);
-      const rawDesc = JSON.parse(dBuf.toString('utf8'));
-      const b3Path = path.join(merkleDir, `${rawDesc.fileSha}.b3tree`);
-      const b3Buf = fs.existsSync(b3Path) ? fs.readFileSync(b3Path) : null;
-      const { desc } = verifyDescriptor(dBuf, dSig, s.descriptorSha, s.signerKeyId, trustStore, {
-        b3treeBuf: b3Buf,
-      });
-      const casFile = path.join(casDir, 'sha256', desc.fileSha.slice(0, 2), desc.fileSha);
-      let filePath = fs.existsSync(casFile) ? casFile : null;
-      if (!filePath) {
-        filePath = findLocalCasOrEditionFile(desc, { localCatalogDir: null, editionsDir: options.editionsDir });
-      }
-      if (!filePath) {
-        if (s.required) throw new TrustError('MISSING_REQUIRED_SLOT', `Missing required slot ${s.slot}`);
-        missingOptional.push(s.slot);
-      } else {
-        const hashed = streamFileSha256(filePath);
-        if (hashed.bytes !== desc.bytes || hashed.sha256 !== desc.fileSha) {
-          throw new TrustError('FILE_SHA_MISMATCH', `Slot ${s.slot} SHA/length mismatch`);
-        }
-      }
-      slots.push({
-        slot: s.slot,
-        identity: desc.identity,
-        format: desc.format,
-        bytes: desc.bytes,
-        present: Boolean(filePath),
-        b3treeVerified: Boolean(b3Buf),
-        fullFileShaVerified: Boolean(filePath),
-      });
+      if (!blocked) throw Error('Corrupt SQZ prefix was accepted');
     }
     return {
       ok: true,
-      mode: 'offline-dir',
-      target: path.resolve(target),
-      lockSha,
-      composerKeyId,
-      fullFileVerified: true,
-      slots,
-      missingOptionalSlots: missingOptional,
+      lockSha: p.lockSha,
+      snapshotSha: p.snapshotSha,
+      fullFileVerified,
+      scope: fullFileVerified ? 'selected SQZ files' : 'verified mount and accessed ranges',
+      stats,
     };
+  } finally {
+    await p.close();
   }
-
-  if (options.offline) throw new Error('Offline verification requires a local pack or export directory');
-  // Remote Range sampled verification via M1 WASM registry + composer + live HTTP 206 block proofs
-  const gcsBase = options.gcsBase ?? DEFAULT_GCS_BASE;
-  const localCatalogDir =
-    options.localCatalogDir !== undefined
-      ? options.localCatalogDir
-      : (fs.existsSync(DEFAULT_LOCAL_CATALOG) ? DEFAULT_LOCAL_CATALOG : null);
-  const composed = await composePack({
-    ...options,
-    preset: target,
-    source: 'range',
-    offline: false,
-  });
-  const { lock, lockSha, snapshotSha, descriptors } = composed;
-  const probeIndices = [...new Set(options.probeBlocks ?? [0, 1])];
-  if (probeIndices.some(i => !Number.isSafeInteger(i) || i < 0)) throw new Error('Invalid probe index');
-  const engine = await resolveEngineWasm(options.enginePath, false, resolveTrustStore(options).trustStore.pinnedEngineSha);
-  const session = createWasmSession(engine, new Map(), options.nowEpoch);
-  const sampledObjects = [];
-  let tamperTestResult = null;
-  const fetchOpts = { gcsBase, localCatalogDir, cacheDir: options.cacheDir, offline: false };
-
-  for (const s of lock.slots) {
-    const desc = descriptors[s.descriptorSha];
-    const proof = await bindProof(session, s.slot, desc, fetchOpts);
-    const chunkBytes = desc.merkle.chunkBytes;
-    const leafCount = Math.ceil(desc.bytes / chunkBytes);
-    const casUrl = `${gcsBase.replace(/\/+$/, '')}/cas/sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}${desc.bytes < 450 * 1024 * 1024 ? '?edge=1' : ''}`;
-
-    const probe = new VerifiedRangeHandle({ slot: s.slot, desc, b3Bytes: proof.bytes, url: casUrl });
-    probe.proof = proof;
-    const shouldProbe =
-      options.probeAllSlots || lock.roots.includes(s.slot) || desc.format === 'tx-terminology/1';
-    const verifiedBlocks = [];
-    let sampledBytes = 0;
-
-    if (shouldProbe) {
-      for (const idx of probeIndices) {
-        if (idx >= leafCount) continue;
-        const start = idx * chunkBytes;
-        const end = Math.min(desc.bytes - 1, start + chunkBytes - 1);
-        await probe.ensureProof(Math.floor(idx / GROUP), true);
-        const chunk = await rangeBytes(casUrl, start, end, desc.bytes);
-        probe.verifyBlock(idx, chunk);
-        verifiedBlocks.push(idx);
-        sampledBytes += chunk.length;
-
-        if (options.tamperTest && !tamperTestResult) {
-          const mutated = Buffer.from(chunk);
-          mutated[0] ^= 0x01;
-          let rejected = false;
-          let errorMessage = '';
-          try {
-            probe.verifyBlock(idx, mutated);
-          } catch (e) {
-            rejected = true;
-            errorMessage = e.message;
-          }
-          if (!rejected) throw new Error('TAMPER_TEST_FAILED: mutated block was not rejected!');
-          tamperTestResult = {
-            testedSlot: s.slot,
-            testedBlock: idx,
-            mutatedByteOffset: 0,
-            rejectedBeforeSqlite: true,
-            error: errorMessage,
-          };
-        }
-      }
-    }
-
-    sampledObjects.push({
-      slot: s.slot,
-      identity: desc.identity,
-      format: desc.format,
-      fileSha: desc.fileSha,
-      totalBytes: desc.bytes,
-      proofMode: proof.pages ? 'paged' : 'flat',
-      proofBytes: probe.stats.proofBytes,
-      b3treeVerified: !proof.pages,
-      verifiedBlocks,
-      sampledBytes,
-      uncachedBytes: desc.bytes - sampledBytes,
-      fullFileVerified: sampledBytes === desc.bytes,
-    });
-  }
-
-  return {
-    ok: true,
-    mode: 'range-sampled',
-    preset: composed.preset || composed.label,
-    snapshotSha,
-    lockSha,
-    signaturesVerified: true,
-    fullFileVerified: false,
-    sampledObjects,
-    tamperTest: tamperTestResult,
-  };
-}
-
-/**
- * Open and mount a verified composable pack in the generic WASM engine.
- *
- * - Default unified path (preset or arbitrary `roots`, `--range` or `--offline`):
- *   drives M1 in-WASM signed registry verification + deterministic client-side composition!
- * - Offline `.fhirpack` ZIP or directory with signed `pack.lock.sig`:
- *   mounts via verified offline ZIP / CAS extent handles.
- * - Directory with `pack.export.json` (`fhir-pack-export/1`, no `.sig`):
- *   replays composition in WASM and checks exact `lockSha` match.
- *   mounts signed lock from `catalog.json`.
- */
-export async function openPack(options = {}) {
-  const target = options.path;
-
-
-  // 1. Offline local `.fhirpack` ZIP or local composed directory
-  if (target) {
-    const isZip = target.endsWith('.fhirpack') || (fs.existsSync(target) && fs.statSync(target).isFile());
-    if (!isZip && fs.existsSync(path.join(target, 'pack.export.json')) && !fs.existsSync(path.join(target, 'pack.lock.sig'))) {
-      // M1 export replay
-      const env = JSON.parse(fs.readFileSync(path.join(target, 'pack.export.json'), 'utf8'));
-      const pack = await composeAndOpenPack({
-        ...options,
-        source: options.source || 'offline',
-        roots: env.request.roots,
-        release: env.request.release,
-        editions: options.editions !== undefined ? options.editions : env.request.editions,
-        language: env.request.language,
-        clock: env.request.clock,
-        allowCI: env.request.allowCI,
-      });
-      const envLockSha = env.lockSha || (env.lock ? sha256Hex(Buffer.from(JSON.stringify(env.lock), 'utf8')) : null);
-      if (options.editions === undefined && envLockSha && pack.lockSha !== envLockSha) {
-        await pack.close();
-        throw new TrustError(
-          'EXPORT_REPLAY_MISMATCH',
-          `Replayed lockSha ${pack.lockSha} != export envelope ${envLockSha}`
-        );
-      }
-      return pack;
-    }
-    return openLegacySignedPack({ ...options, source: 'offline' });
-  }
-
-  if (options.lockSha) {
-    return openLegacySignedPack({ ...options, source: options.source || 'range' });
-  }
-
-  // 3. Default unified M1 client-composed path (preset or arbitrary roots, range or offline!)
-  return composeAndOpenPack(options);
-}
-
-async function openLegacySignedPack(options = {}) {
-  if (!options.legacy) throw new Error('LEGACY_ONLY: signed legacy locks require --legacy');
-  const t0 = performance.now();
-  const source = options.source || (options.path ? 'offline' : 'range');
-  const engine = await resolveEngineWasm(options.enginePath, source === 'offline', resolveTrustStore(options).trustStore.pinnedEngineSha);
-
-  let lockBuf;
-  let lockSig;
-  let lock;
-  let lockSha;
-  let trustStore;
-  let rangeClient = null;
-  let openZip = null;
-  const handles = new Map();
-  const slotMounts = [];
-
-  if (source === 'offline') {
-    const target = options.path;
-    if (!target) throw new Error('openPack({ source: "offline" }) requires `path` (.fhirpack ZIP or dir)');
-    const isZip = target.endsWith('.fhirpack') || (fs.existsSync(target) && fs.statSync(target).isFile());
-    trustStore = resolveTrustStore(options).trustStore;
-
-    const wantedEditions = options.editions ? new Set(options.editions) : null;
-
-    if (isZip) {
-      openZip = openStoreZip(target);
-      lockBuf = openZip.readEntryBytes('pack.lock');
-      lockSig = openZip.readEntryBytes('pack.lock.sig');
-      const vLock = verifyLock(lockBuf, lockSig, trustStore, {
-        nowEpoch: options.nowEpoch,
-        checkEngineSha: options.skipEnginePin ? false : options.checkEngineSha !== false,
-      });
-      lock = vLock.lock;
-      lockSha = vLock.lockSha;
-
-      for (const s of lock.slots) {
-        const dBuf = openZip.readEntryBytes(`descriptors/${s.descriptorSha}.json`);
-        const dSig = openZip.readEntryBytes(`descriptors/${s.descriptorSha}.json.sig`);
-        const rawDesc = JSON.parse(dBuf.toString('utf8'));
-        const b3Name = `merkle/${rawDesc.fileSha}.b3tree`;
-        const b3Buf = openZip.has(b3Name) ? openZip.readEntryBytes(b3Name) : null;
-        const { desc } = verifyDescriptor(dBuf, dSig, s.descriptorSha, s.signerKeyId, trustStore, {
-          b3treeBuf: b3Buf,
-        });
-        const alias = desc.format === 'tx-terminology/1' ? editionAliasForIdentity(desc.identity) : null;
-        if (!s.required && wantedEditions && !wantedEditions.has(alias)) continue;
-
-        const casName = `sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}`;
-        const hashed = streamZipEntrySha256(openZip, casName);
-        if (!hashed) {
-          if (s.required) throw new TrustError('MISSING_REQUIRED_SLOT', `Required slot ${s.slot} missing from ZIP`);
-          continue;
-        }
-        if (hashed.bytes !== desc.bytes || hashed.sha256 !== desc.fileSha) {
-          throw new TrustError('FILE_SHA_MISMATCH', `Slot ${s.slot} failed SHA-256 verification`);
-        }
-        const handleId = s.slot;
-        handles.set(handleId, new LocalExtentHandle({ slot: s.slot, desc, zip: openZip, zipEntryName: casName }));
-        slotMounts.push({ slot: s.slot, handleId, bytes: desc.bytes, descBuf: dBuf, desc });
-      }
-    } else {
-      const casDir = options.casDir || (fs.existsSync(path.join(target, 'cas')) ? path.join(target, 'cas') : path.join(DEFAULT_LOCAL_CATALOG, 'cas'));
-      const descDir = options.descriptorsDir || (fs.existsSync(path.join(target, 'descriptors'))
-        ? path.join(target, 'descriptors')
-        : fs.existsSync(path.join(casDir, 'descriptors'))
-          ? path.join(casDir, 'descriptors')
-          : path.join(casDir, '..', 'descriptors'));
-      const merkleDir = options.merkleDir || (fs.existsSync(path.join(casDir, 'merkle'))
-        ? path.join(casDir, 'merkle')
-        : path.join(casDir, '..', 'merkle'));
-      const edDir = options.editionsDir ?? DEFAULT_LOCAL_EDITIONS;
-
-      lockBuf = fs.readFileSync(path.join(target, 'pack.lock'));
-      lockSig = fs.readFileSync(path.join(target, 'pack.lock.sig'));
-      const vLock = verifyLock(lockBuf, lockSig, trustStore, {
-        nowEpoch: options.nowEpoch,
-        checkEngineSha: options.skipEnginePin ? false : options.checkEngineSha !== false,
-      });
-      lock = vLock.lock;
-      lockSha = vLock.lockSha;
-
-      for (const s of lock.slots) {
-        const dPath = path.join(descDir, `${s.descriptorSha}.json`);
-        const dBuf = fs.readFileSync(dPath);
-        const dSig = fs.readFileSync(`${dPath}.sig`);
-        const rawDesc = JSON.parse(dBuf.toString('utf8'));
-        const b3Path = path.join(merkleDir, `${rawDesc.fileSha}.b3tree`);
-        const b3Buf = fs.existsSync(b3Path) ? fs.readFileSync(b3Path) : null;
-        const { desc } = verifyDescriptor(dBuf, dSig, s.descriptorSha, s.signerKeyId, trustStore, {
-          b3treeBuf: b3Buf,
-        });
-        const alias = desc.format === 'tx-terminology/1' ? editionAliasForIdentity(desc.identity) : null;
-        if (!s.required && wantedEditions && !wantedEditions.has(alias)) continue;
-
-        let fp = path.join(casDir, 'sha256', desc.fileSha.slice(0, 2), desc.fileSha);
-        if (!fs.existsSync(fp)) {
-          fp = findLocalCasOrEditionFile(desc, { localCatalogDir: null, editionsDir: edDir });
-        }
-        if (!fp) {
-          if (s.required) throw new TrustError('MISSING_REQUIRED_SLOT', `Required slot ${s.slot} absent`);
-          continue;
-        }
-        const hashed = streamFileSha256(fp);
-        if (hashed.bytes !== desc.bytes || hashed.sha256 !== desc.fileSha) {
-          throw new TrustError('FILE_SHA_MISMATCH', `Slot ${s.slot} failed SHA-256`);
-        }
-        const handleId = s.slot;
-        const fd = fs.openSync(fp, 'r');
-        handles.set(handleId, new LocalExtentHandle({ slot: s.slot, desc, fd }));
-        slotMounts.push({ slot: s.slot, handleId, bytes: desc.bytes, descBuf: dBuf, desc });
-      }
-    }
-  } else if (source === 'range') {
-    const { catalog, trustStore: ts, gcsBase, localCatalogDir } = await loadCatalogAndTrust(options);
-    trustStore = ts;
-    const entry = resolveLockEntryFromCatalog(catalog, {
-      preset: options.preset,
-      lockSha: options.lockSha,
-    });
-    const cacheDir = options.cacheDir ?? '.fhirpack/cache';
-    lockBuf = await fetchArtifactBytes(entry.lockPath, { gcsBase, localCatalogDir, cacheDir });
-    lockSig = await fetchArtifactBytes(`${entry.lockPath}.sig`, { gcsBase, localCatalogDir, cacheDir });
-    const vLock = verifyLock(lockBuf, lockSig, trustStore, {
-      nowEpoch: options.nowEpoch,
-      checkEngineSha: options.skipEnginePin ? false : options.checkEngineSha !== false,
-    });
-    lock = vLock.lock;
-    lockSha = vLock.lockSha;
-
-    const wantedEditions = options.editions
-      ? new Set(options.editions)
-      : new Set(['sct-us', 'loinc', 'rxnorm']);
-
-    rangeClient = new SyncRangeClient();
-    const gcsTrim = gcsBase.replace(/\/+$/, '');
-
-    for (const s of lock.slots) {
-      const descRel = `descriptors/${s.descriptorSha}.json`;
-      const dBuf = await fetchArtifactBytes(descRel, { gcsBase, localCatalogDir, cacheDir });
-      const dSig = await fetchArtifactBytes(`${descRel}.sig`, { gcsBase, localCatalogDir, cacheDir });
-      const rawDesc = JSON.parse(dBuf.toString('utf8'));
-      const b3Rel = `merkle/${rawDesc.fileSha}.b3tree`;
-      const b3Buf = await fetchArtifactBytes(b3Rel, { gcsBase, localCatalogDir, cacheDir });
-      const { desc } = verifyDescriptor(dBuf, dSig, s.descriptorSha, s.signerKeyId, trustStore, {
-        b3treeBuf: b3Buf,
-      });
-
-      const alias = desc.format === 'tx-terminology/1' ? editionAliasForIdentity(desc.identity) : null;
-      if (!s.required && !wantedEditions.has(alias)) continue;
-
-      const handleId = s.slot;
-      const casUrl = `${gcsTrim}/cas/sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}${desc.bytes < 450 * 1024 * 1024 ? '?edge=1' : ''}`;
-      const localFp = findLocalCasOrEditionFile(desc, {
-        localCatalogDir,
-        editionsDir: options.editionsDir,
-      });
-      handles.set(
-        handleId,
-        new VerifiedRangeHandle({
-          slot: s.slot,
-          desc,
-          b3Bytes: b3Buf,
-          url: casUrl,
-          cacheDir,
-          rangeClient,
-          localFallbackPath: localFp,
-        })
-      );
-      slotMounts.push({ slot: s.slot, handleId, bytes: desc.bytes, descBuf: dBuf, desc });
-    }
-  } else {
-    throw new Error(`Unsupported source '${source}' (expected 'range' or 'offline')`);
-  }
-
-  const verifyMs = performance.now() - t0;
-  const session = createWasmSession(engine, handles, options.clockEpoch);
-
-  const tMount = performance.now();
-  try {
-    session.callLegacy('mount_begin', [lockBuf]);
-    for (const sm of slotMounts) {
-      session.callLegacy('mount_leaf', [sm.slot, sm.handleId, BigInt(sm.bytes), sm.descBuf]);
-    }
-    session.callLegacy('mount_commit');
-  } catch (err) {
-    try { session.exports.wasm_mount_abort(); } catch {}
-    if (rangeClient) rangeClient.close();
-    if (openZip) openZip.close();
-    for (const h of handles.values()) h.close?.();
-    throw err;
-  }
-  const mountMs = performance.now() - tMount;
-
-  return buildPackHandle({
-    session,
-    handles,
-    engine,
-    lock,
-    lockJson: lockBuf.toString('utf8'),
-    lockSha,
-    source,
-    timings: {
-      verifyMs: +verifyMs.toFixed(2),
-      mountMs: +mountMs.toFixed(2),
-    },
-    rangeClient,
-    openZip,
-  });
 }

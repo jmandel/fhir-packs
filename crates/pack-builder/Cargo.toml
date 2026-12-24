@@ -2,12 +2,10 @@
 name = "pack-builder"
 version = "0.1.0"
 edition = "2021"
-description = "Pure-Rust streaming FHIR IG composable leaf compiler, multi-IG composer, bundler, verifier & WASM stamper"
+description = "Pure-Rust streaming FHIR IG composable SQZ compiler, registry signer & WASM stamper"
 
 [dependencies]
-blake3 = { version = "1", default-features = false }
 clap = { version = "4", features = ["derive"] }
-ed25519-dalek = { version = "3", default-features = false, features = ["alloc", "fast", "zeroize"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 libc = "0.2"
 pack-compose = { path = "../pack-compose" }
@@ -19,11 +17,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 roaring = "0.12"
-brotli = "8"
 tar = "0.4"
 unicode-normalization = "0.1"
 ureq = "3"
-zip = { version = "2", default-features = false }
 
 [profile.release]
 opt-level = 3

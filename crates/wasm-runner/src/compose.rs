@@ -37,8 +37,7 @@ struct Selection {
     releases: Vec<String>,
     snapshot_sha: String,
     engine_sha: Option<String>,
-    trust_sha: String,
-    now: u64,
+    signer: String,
     archival: bool,
 }
 struct Descriptor {
@@ -54,8 +53,7 @@ struct ComposeState {
     editions: Vec<trust::RegistryEditionRow>,
     session: ComposerSession,
     descriptors: Verified,
-    trust_sha: String,
-    now: u64,
+    signer: String,
     engine: String,
     snapshot: String,
 }
@@ -174,7 +172,7 @@ pub extern "C" fn wasm_verify_registry_snapshot(
         }
         let releases = trust::verify::snapshot_release_scope(&store, bytes(s, sn))?;
         let trust_sha = sha256_hex(raw);
-        let (archival, engine_sha, now) = REGISTRY.with_borrow(|live| -> Result<_> {
+        let (archival, engine_sha, _now) = REGISTRY.with_borrow(|live| -> Result<_> {
             if let Some(r) = live {
                 if r.trust_sha != trust_sha {
                     return Err("snapshot/head trust mismatch".into());
@@ -197,8 +195,7 @@ pub extern "C" fn wasm_verify_registry_snapshot(
             releases,
             snapshot_sha: digest.into(),
             engine_sha,
-            trust_sha,
-            now,
+            signer: trust::hex_encode(&trust::parse_sig_key_id(bytes(s, sn))?),
             archival,
         }));
         Ok(
@@ -221,7 +218,7 @@ pub extern "C" fn wasm_compose_begin(
         let snapshot = text(d, dn)?;
         let engine = text(e, en)?;
         let raw = bytes(p, n);
-        let (trust_sha, now, archival) = SELECTION.with_borrow(|r| -> Result<_> {
+        let (signer, archival) = SELECTION.with_borrow(|r| -> Result<_> {
             let r = r.as_ref().ok_or("unverified registry")?;
             if snapshot != r.snapshot_sha
                 || Some(engine) != r.engine_sha.as_deref()
@@ -229,7 +226,7 @@ pub extern "C" fn wasm_compose_begin(
             {
                 return Err("unverified snapshot or wrong engine pin".into());
             }
-            Ok((r.trust_sha.clone(), r.now, r.archival))
+            Ok((r.signer.clone(), r.archival))
         })?;
         if COMPOSE.with_borrow(Option::is_some) || PENDING_MOUNT.with_borrow(Option::is_some) {
             return Err("composition in progress; abort it first".into());
@@ -253,8 +250,7 @@ pub extern "C" fn wasm_compose_begin(
             session,
             editions,
             descriptors: Verified::new(),
-            trust_sha,
-            now,
+            signer,
             engine: engine.into(),
             snapshot: snapshot.into(),
         }));
@@ -270,33 +266,18 @@ pub extern "C" fn wasm_compose_provide_descriptor(
     dn: usize,
     p: *const u8,
     n: usize,
-    s: *const u8,
-    sn: usize,
-    t: *const u8,
-    tn: usize,
 ) -> i32 {
     advance(|state| {
         let sha = text(d, dn)?;
         let raw = bytes(p, n);
-        if sha256_hex(bytes(t, tn)) != state.trust_sha {
-            return Err("trust store changed".into());
+        // provide_descriptor requires this exact digest in the signed snapshot's plan.
+        if sha256_hex(raw) != sha || state.descriptors.contains_key(sha) {
+            return Err("descriptor digest mismatch or duplicate".into());
         }
-        if state.descriptors.contains_key(sha) {
-            return Err("duplicate descriptor".into());
-        }
-        let (desc, _, signer) = trust::verify_descriptor_bytes(
-            raw,
-            bytes(s, sn),
-            Some(sha),
-            None,
-            &verified::store(bytes(t, tn))?,
-            trust::VerifyOptions {
-                now_epoch: Some(state.now),
-                check_engine_sha: true,
-            },
-        )?;
-        if desc.merkle.is_none() {
-            return Err("local composition requires a signed tree".into());
+        let desc = trust::parse_strict_descriptor(raw)?;
+        let signer = state.signer.clone();
+        if desc.sqz.is_none() {
+            return Err("SQZ metadata required".into());
         }
         let rec = Descriptor {
             raw: raw.to_vec(),

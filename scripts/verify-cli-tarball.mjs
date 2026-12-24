@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 const expected = [
   'bin/fhirpack.mjs',
   'package.json',
-  ...['blake3', 'examples', 'index', 'range_worker', 'trust', 'zip'].map((x) => 'src/' + x + '.mjs'),
+  ...['examples', 'index', 'range_worker', 'trust', 'zip'].map((x) => 'src/' + x + '.mjs'),
 ].sort();
 const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 for (const file of ['dry.json', 'pack.json']) {
@@ -79,10 +79,10 @@ function corrupt(file, args, re) {
   }
   console.log('PASS rejected corrupted', file.split('/').at(-1));
 }
-const blocks = '.fhirpack/cache/blocks/';
+const blocks = '.fhirpack/cache/sqz/';
 const page = fs
   .readdirSync(blocks, { recursive: true })
-  .find((x) => x.endsWith('-0.page') && p.slots.some((s) => x.includes(s.fileSha)));
+  .find((x) => x.includes('/0-') && p.slots.some((s) => x.includes(s.sqzSha)));
 assert.ok(page);
-corrupt(blocks + page, plan, /provide_b3page/);
+corrupt(blocks + page, plan, /disk I\/O|fault|VFS|database/i);
 corrupt(engine, plan, /digest mismatch/);

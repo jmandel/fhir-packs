@@ -1581,21 +1581,6 @@ fn compile(
                         filters.push_fhir(filter_index, f.clone());
                     }
                 }
-                // A projected provider can lack a predicate understood by the
-                // source edition. Carry that uncertainty on its own clause.
-                let mut unresolved = unresolved;
-                if validation && unresolved.is_none()
-                    && let Some(sys) = &system
-                    && let Some(provider) = view.point(sys, ver(&version))
-                {
-                    for (_, f) in ordinary(&filters) {
-                        if let Err(e) = provider.matches(sys, ver(&version), None, std::slice::from_ref(f)) {
-                            if e.code != "not-supported" { return Err(e); }
-                            unresolved = Some(e);
-                            break;
-                        }
-                    }
-                }
                 // A validation refuses a value set with a filter the code system does not
                 // understand before it looks at any code (validate.js `prepareConceptSet`:
                 // FILTER_NOT_UNDERSTOOD at the filter, for every include and exclude whose

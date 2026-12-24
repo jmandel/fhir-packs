@@ -1,27 +1,21 @@
-//! Deterministic `fhir-pkg-leaf/v1` package leaf compiler and `tx-terminology/1` edition descriptor signer.
+//! Deterministic `fhir-pkg-leaf/v1` package leaf compiler and `tx-terminology/1` edition SQZ writer.
 //!
 //! Strictly implements `COMPOSABLE-PACK-SPEC.md` §2 & §4:
 //! - Exact 21-table DDL (`manifest`, `entry`, `body`, `edge`, `route`, `listed` + frozen `tx-wt`
 //!   `PACKAGE_SCHEMA` importer 11 + `VALUE_SET_SCHEMA` v4 omitting duplicate `meta`).
 //! - `PRAGMA page_size=4096; PRAGMA encoding='UTF-8'; PRAGMA user_version=1; PRAGMA journal_mode=DELETE; VACUUM; PRAGMA integrity_check;`
-//! - Exact original JSON bytes in `body.raw_deflate` (no narrative stripping, no cross-package pins).
+//! - Exact original JSON bytes in `body.raw` (no narrative stripping, no cross-package pins).
 //! - Deterministic `tree-v1` source hashing and deterministic insertion order.
 //! - Streaming one-file-at-a-time processing for bounded RSS even on 883 MB VSAC packages.
 
 use crate::metrics;
-use flate2::write::{DeflateEncoder, GzEncoder};
-use flate2::Compression;
 use pack_compose::{
     decode_compose_graph_parts, encode_compose_graph_parts, GraphEdgeRow, GraphEntryRow,
     LeafGraphInput,
 };
-use pack_trust::merkle::{
-    build_tree_from_leaves, compute_b3top, encode_b3tree, hash_leaf, B3TOP_MIN_LEAVES,
-    DEFAULT_CHUNK_BYTES, LEAF_CHUNK_BYTES,
-};
 use pack_trust::{
-    hex_encode, sha256_bytes, sha256_hex, HybridSigningKey, LeafDescriptor, MerkleInfo,
-    FORMAT_PKG_LEAF, FORMAT_TX_EDITION, HYBRID_SEED_LEN, ROLE_DESCRIPTOR, SCHEMA_DESCRIPTOR,
+    hex_encode, sha256_bytes, sha256_hex, HybridSigningKey, LeafDescriptor, FORMAT_PKG_LEAF,
+    FORMAT_TX_EDITION, HYBRID_SEED_LEN, SCHEMA_DESCRIPTOR,
 };
 use regex::Regex;
 use rusqlite::{params, Connection, OpenFlags};
@@ -31,7 +25,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::{self, File};
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, OnceLock};
 use std::time::Instant;
@@ -49,8 +43,7 @@ const IMPOSE_PROFILE_EXT: &str =
     "http://hl7.org/fhir/StructureDefinition/structuredefinition-imposeProfile";
 const DEFAULT_TYPE_EXT: &str =
     "http://hl7.org/fhir/StructureDefinition/elementdefinition-defaulttype";
-const FHIR_TYPE_EXT: &str =
-    "http://hl7.org/fhir/StructureDefinition/structuredefinition-fhir-type";
+const FHIR_TYPE_EXT: &str = "http://hl7.org/fhir/StructureDefinition/structuredefinition-fhir-type";
 
 /// Exact §2 21-table `fhir-pkg-leaf/v1` DDL ordered HOT-BEFORE-COLD so `VACUUM` packs
 /// hot mount/dispatch/terminology-header tables contiguously at the very front of the file,
@@ -88,7 +81,7 @@ CREATE TABLE value_set(row INTEGER PRIMARY KEY, file TEXT NOT NULL,
   extra TEXT,imports TEXT,include_systems TEXT);
 
 -- Tier 3: Deflated original JSON bodies (clustered with ubiquitous FHIR core SDs at front rids)
-CREATE TABLE body(rid INTEGER PRIMARY KEY, raw_deflate BLOB NOT NULL);
+CREATE TABLE body(rid INTEGER PRIMARY KEY, raw BLOB NOT NULL);
 
 -- Tier 4: Cold terminology bodies, enumerations, and concept/word indices
 CREATE TABLE value_set_body(row INTEGER PRIMARY KEY, metadata TEXT NOT NULL, definition TEXT);
@@ -123,68 +116,6 @@ CREATE INDEX p_value_name ON p_value(cs_idx,name,value,derived,ord);
 CREATE INDEX p_word_stem ON p_word(cs_idx,lang,stem);
 ";
 
-/// Ubiquitous core FHIR StructureDefinitions clustered at the very front of `body` (rid = 1..).
-const HOT_CORE_SD_ORDER: &[&str] = &[
-    "StructureDefinition-Resource.json",
-    "StructureDefinition-DomainResource.json",
-    "StructureDefinition-Element.json",
-    "StructureDefinition-BackboneElement.json",
-    "StructureDefinition-DataType.json",
-    "StructureDefinition-PrimitiveType.json",
-    "StructureDefinition-Patient.json",
-    "StructureDefinition-Observation.json",
-    "StructureDefinition-Condition.json",
-    "StructureDefinition-MedicationRequest.json",
-    "StructureDefinition-Identifier.json",
-    "StructureDefinition-HumanName.json",
-    "StructureDefinition-Address.json",
-    "StructureDefinition-ContactPoint.json",
-    "StructureDefinition-CodeableConcept.json",
-    "StructureDefinition-Coding.json",
-    "StructureDefinition-Reference.json",
-    "StructureDefinition-Period.json",
-    "StructureDefinition-Quantity.json",
-    "StructureDefinition-SimpleQuantity.json",
-    "StructureDefinition-Meta.json",
-    "StructureDefinition-Narrative.json",
-    "StructureDefinition-Extension.json",
-    "StructureDefinition-string.json",
-    "StructureDefinition-code.json",
-    "StructureDefinition-uri.json",
-    "StructureDefinition-url.json",
-    "StructureDefinition-canonical.json",
-    "StructureDefinition-id.json",
-    "StructureDefinition-boolean.json",
-    "StructureDefinition-date.json",
-    "StructureDefinition-dateTime.json",
-    "StructureDefinition-instant.json",
-    "StructureDefinition-time.json",
-    "StructureDefinition-decimal.json",
-    "StructureDefinition-integer.json",
-    "StructureDefinition-positiveInt.json",
-    "StructureDefinition-unsignedInt.json",
-    "StructureDefinition-markdown.json",
-    "StructureDefinition-oid.json",
-    "StructureDefinition-uuid.json",
-    "StructureDefinition-base64Binary.json",
-    "StructureDefinition-xhtml.json",
-];
-
-fn hot_file_rank(rel_file: &str) -> (u8, usize, &str) {
-    if let Some(pos) = HOT_CORE_SD_ORDER.iter().position(|&f| f == rel_file) {
-        return (0, pos, rel_file);
-    }
-    if rel_file.starts_with("StructureDefinition-") {
-        (1, 0, rel_file)
-    } else if rel_file.starts_with("ValueSet-") {
-        (2, 0, rel_file)
-    } else if rel_file.starts_with("CodeSystem-") {
-        (3, 0, rel_file)
-    } else {
-        (4, 0, rel_file)
-    }
-}
-
 const REST_COLUMNS: [&str; 9] = [
     "id",
     "url",
@@ -199,7 +130,7 @@ const REST_COLUMNS: [&str; 9] = [
 
 /// Pinned deterministic builder digest for reproducible builds (v4: include canonical example Questionnaires).
 pub fn builder_sha_hex() -> String {
-    sha256_hex(b"pack-builder/fhir-pkg-leaf-v1/cs11/vs4/sqlite-page4096/hotcold-v5-full")
+    sha256_hex(b"pack-builder/fhir-pkg-leaf-v1/cs11/vs4/sqlite-page4096/sqz1-plain-v6")
 }
 
 /// Resolve a NIST Post-Quantum Hybrid `Ed25519 + ML-DSA-65` signing key (128-hex 64-byte seed)
@@ -231,7 +162,8 @@ pub fn parse_signing_key(seed_hex: &str) -> Result<HybridSigningKey, String> {
 }
 
 /// Generate a fresh ephemeral 64-byte hybrid `Ed25519 + ML-DSA-65` key pair from OS randomness (`/dev/urandom`).
-pub fn generate_ephemeral_hybrid_signing_key() -> Result<(HybridSigningKey, [u8; HYBRID_SEED_LEN]), String> {
+pub fn generate_ephemeral_hybrid_signing_key(
+) -> Result<(HybridSigningKey, [u8; HYBRID_SEED_LEN]), String> {
     use std::io::Read;
     let mut seed = [0u8; HYBRID_SEED_LEN];
     let mut f = fs::File::open("/dev/urandom")
@@ -248,19 +180,11 @@ pub struct LeafBuildReport {
     pub format: String,
     pub identity: [String; 2],
     pub descriptor_sha: String,
-    pub signer_key_id: String,
     pub source_sha: String,
     pub file_sha: String,
     pub cas_path: String,
-    pub descriptor_path: String,
-    pub merkle_root: Option<String>,
-    pub b3tree_path: Option<String>,
-    pub b3tree_bytes: u64,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub b3top_path: Option<String>,
-    pub b3top_bytes: u64,
     pub bytes: u64,
-    pub gzip_bytes: u64,
+    pub sqz: pack_trust::sqz::Info,
     pub entries: usize,
     pub routes: usize,
     pub edges: usize,
@@ -278,9 +202,15 @@ pub struct LeafBuildReport {
 /// Read `entry`, `edge`, and `manifest.package_json` from a leaf SQLite DB, encode into
 /// `compose_graph(part, plain_len, raw_deflate)` parts (<= 1 MiB decoded per part), insert them,
 /// and assert exact round-trip equality with the SQL tables before sealing the leaf!
-pub fn populate_and_verify_compose_graph(tx: &rusqlite::Transaction<'_>) -> Result<(usize, u64, u64), String> {
+pub fn populate_and_verify_compose_graph(
+    tx: &rusqlite::Transaction<'_>,
+) -> Result<(usize, u64, u64), String> {
     let pkg_json_str: String = tx
-        .query_row("SELECT package_json FROM manifest WHERE singleton=1", [], |r| r.get(0))
+        .query_row(
+            "SELECT package_json FROM manifest WHERE singleton=1",
+            [],
+            |r| r.get(0),
+        )
         .map_err(|e| format!("compose_graph read manifest.package_json: {e}"))?;
     let val: Value = serde_json::from_str(&pkg_json_str)
         .map_err(|e| format!("compose_graph parse package_json: {e}"))?;
@@ -302,8 +232,13 @@ pub fn populate_and_verify_compose_graph(tx: &rusqlite::Transaction<'_>) -> Resu
         let mut stmt = tx
             .prepare("SELECT rid, kind, url, version, supplements, content FROM entry ORDER BY rid")
             .map_err(|e| format!("compose_graph prepare entry: {e}"))?;
-        let mut rows = stmt.query([]).map_err(|e| format!("compose_graph query entry: {e}"))?;
-        while let Some(r) = rows.next().map_err(|e| format!("compose_graph next entry: {e}"))? {
+        let mut rows = stmt
+            .query([])
+            .map_err(|e| format!("compose_graph query entry: {e}"))?;
+        while let Some(r) = rows
+            .next()
+            .map_err(|e| format!("compose_graph next entry: {e}"))?
+        {
             entries.push(GraphEntryRow {
                 rid: r.get::<_, i64>(0).map_err(|e| format!("rid: {e}"))? as u32,
                 kind: r.get(1).map_err(|e| format!("kind: {e}"))?,
@@ -320,8 +255,13 @@ pub fn populate_and_verify_compose_graph(tx: &rusqlite::Transaction<'_>) -> Resu
         let mut stmt = tx
             .prepare("SELECT rid, seq, kind, target, path, flags FROM edge ORDER BY rid, seq")
             .map_err(|e| format!("compose_graph prepare edge: {e}"))?;
-        let mut rows = stmt.query([]).map_err(|e| format!("compose_graph query edge: {e}"))?;
-        while let Some(r) = rows.next().map_err(|e| format!("compose_graph next edge: {e}"))? {
+        let mut rows = stmt
+            .query([])
+            .map_err(|e| format!("compose_graph query edge: {e}"))?;
+        while let Some(r) = rows
+            .next()
+            .map_err(|e| format!("compose_graph next edge: {e}"))?
+        {
             edges.push(GraphEdgeRow {
                 rid: r.get::<_, i64>(0).map_err(|e| format!("edge rid: {e}"))? as u32,
                 seq: r.get::<_, i64>(1).map_err(|e| format!("edge seq: {e}"))? as u32,
@@ -363,130 +303,33 @@ pub fn populate_and_verify_compose_graph(tx: &rusqlite::Transaction<'_>) -> Resu
         let mut stmt = tx
             .prepare("SELECT part, raw_deflate FROM compose_graph ORDER BY part")
             .map_err(|e| format!("verify compose_graph select: {e}"))?;
-        let mut rows = stmt.query([]).map_err(|e| format!("verify compose_graph query: {e}"))?;
-        while let Some(r) = rows.next().map_err(|e| format!("verify compose_graph next: {e}"))? {
+        let mut rows = stmt
+            .query([])
+            .map_err(|e| format!("verify compose_graph query: {e}"))?;
+        while let Some(r) = rows
+            .next()
+            .map_err(|e| format!("verify compose_graph next: {e}"))?
+        {
             let p = r.get::<_, i64>(0).map_err(|e| format!("part: {e}"))? as u32;
             let blob: Vec<u8> = r.get(1).map_err(|e| format!("blob: {e}"))?;
             readback.push((p, blob));
         }
     }
-    let slices: Vec<(u32, &[u8])> = readback
-        .iter()
-        .map(|(p, b)| (*p, b.as_slice()))
-        .collect();
+    let slices: Vec<(u32, &[u8])> = readback.iter().map(|(p, b)| (*p, b.as_slice())).collect();
     let decoded = decode_compose_graph_parts(&slices)
         .map_err(|e| format!("verify compose_graph decode failed: {e}"))?;
     if decoded != sql_graph {
-        return Err("compose_graph self-verification FAILED: decoded graph != SQL entry/edge".into());
+        return Err(
+            "compose_graph self-verification FAILED: decoded graph != SQL entry/edge".into(),
+        );
     }
 
     Ok((parts.len(), total_plain, total_deflated))
 }
 
-/// Compute aligned byte spans covering `sqlite_schema`, `manifest`, and `compose_graph` pages
-/// using SQLite's `dbstat` virtual table, rounded to `chunk_bytes` (e.g. 32768) boundaries and merged.
-pub fn compute_compose_graph_spans(db_path: &Path, chunk_bytes: u32) -> Result<Vec<[u64; 2]>, String> {
-    let file_len = fs::metadata(db_path)
-        .map_err(|e| format!("stat {}: {e}", db_path.display()))?
-        .len();
-    if file_len == 0 {
-        return Ok(vec![]);
-    }
-    let db = Connection::open_with_flags(
-        db_path,
-        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-    )
-    .map_err(|e| format!("open {} for dbstat: {e}", db_path.display()))?;
-    let page_size: u64 = db
-        .query_row("PRAGMA page_size;", [], |r| r.get::<_, i64>(0))
-        .map_err(|e| format!("pragma page_size: {e}"))? as u64;
-    let chunk = (chunk_bytes.max(1)) as u64;
-
-    let mut stmt = db
-        .prepare("SELECT pageno FROM dbstat WHERE name IN ('sqlite_schema', 'manifest', 'compose_graph') ORDER BY pageno")
-        .map_err(|e| format!("prepare dbstat: {e}"))?;
-    let mut rows = stmt.query([]).map_err(|e| format!("query dbstat: {e}"))?;
-    let mut spans: Vec<[u64; 2]> = Vec::new();
-    while let Some(r) = rows.next().map_err(|e| format!("next dbstat: {e}"))? {
-        let pageno = r.get::<_, i64>(0).map_err(|e| format!("pageno: {e}"))? as u64;
-        if pageno == 0 {
-            continue;
-        }
-        let byte_start = (pageno - 1) * page_size;
-        let byte_end = (pageno * page_size).min(file_len);
-        let aligned_start = (byte_start / chunk) * chunk;
-        let aligned_end = byte_end.div_ceil(chunk).saturating_mul(chunk).min(file_len);
-        if let Some(last) = spans.last_mut() {
-            if aligned_start <= last[1] {
-                if aligned_end > last[1] {
-                    last[1] = aligned_end;
-                }
-                continue;
-            }
-        }
-        spans.push([aligned_start, aligned_end]);
-    }
-    Ok(spans)
-}
-
-/// Write an unsigned descriptor draft `<descSha>.unsigned.json` for isolated untrusted build jobs.
-pub fn write_unsigned_descriptor_to(
-    descriptors_dir: &Path,
-    desc: &LeafDescriptor,
-) -> Result<(String, PathBuf), String> {
-    let desc_bytes =
-        serde_json::to_vec(desc).map_err(|e| format!("serialize descriptor: {e}"))?;
-    let desc_sha = sha256_hex(&desc_bytes);
-    fs::create_dir_all(descriptors_dir)
-        .map_err(|e| format!("mkdir {}: {e}", descriptors_dir.display()))?;
-    let dest = descriptors_dir.join(format!("{desc_sha}.unsigned.json"));
-    let tmp = descriptors_dir.join(format!(".{desc_sha}.unsigned.json.tmp"));
-    fs::write(&tmp, &desc_bytes).map_err(|e| format!("write {}: {e}", tmp.display()))?;
-    fs::rename(&tmp, &dest).map_err(|e| format!("rename {}: {e}", dest.display()))?;
-    Ok((desc_sha, dest))
-}
-
 fn member_of_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| Regex::new(r#"memberOf\s*\(\s*['"]([^'"]+)['"]\s*\)"#).unwrap())
-}
-
-// Preserve TEXT affinity for small values. FPZ1 blobs carry the original byte
-// count followed by raw DEFLATE. The prefix and length count towards savings.
-fn cold(text: String) -> Result<rusqlite::types::Value, String> {
-    if (1024..=256*1024*1024).contains(&text.len()) {
-        let data = deflate_raw(text.as_bytes())?;
-        if data.len()+8 < text.len() {
-            let mut blob = b"FPZ1".to_vec();
-            blob.extend_from_slice(&(text.len() as u32).to_le_bytes());
-            blob.extend_from_slice(&data);
-            return Ok(blob.into());
-        }
-    }
-    Ok(text.into())
-}
-
-#[test]
-fn fpz1_threshold_and_roundtrip() {
-    use rusqlite::types::Value as Sql;
-    use std::io::Read;
-    assert_eq!(cold("x".repeat(1023)).unwrap(), Sql::Text("x".repeat(1023)));
-    let text = "ä".repeat(512);
-    let Sql::Blob(blob) = cold(text.clone()).unwrap() else { panic!("missing FPZ1") };
-    assert_eq!(&blob[..4], b"FPZ1");
-    assert_eq!(u32::from_le_bytes(blob[4..8].try_into().unwrap()), 1024);
-    assert!(blob.len() < text.len());
-    let mut decoded = String::new();
-    flate2::read::DeflateDecoder::new(&blob[8..]).read_to_string(&mut decoded).unwrap();
-    assert_eq!(decoded, text);
-}
-
-pub fn deflate_raw(data: &[u8]) -> Result<Vec<u8>, String> {
-    let mut enc = DeflateEncoder::new(Vec::with_capacity(data.len() / 4 + 64), Compression::new(6));
-    enc.write_all(data)
-        .map_err(|e| format!("deflate write failed: {e}"))?;
-    enc.finish()
-        .map_err(|e| format!("deflate finish failed: {e}"))
 }
 
 /// Streaming `tree-v1` directory hash (§2):
@@ -504,8 +347,8 @@ pub fn hash_directory_tree_v1(root: &Path) -> Result<[u8; 32], String> {
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; 64 * 1024];
     for (rel, full) in &rel_paths {
-        let meta = fs::symlink_metadata(full)
-            .map_err(|e| format!("stat {}: {e}", full.display()))?;
+        let meta =
+            fs::symlink_metadata(full).map_err(|e| format!("stat {}: {e}", full.display()))?;
         if meta.file_type().is_symlink() {
             return Err(format!("Symlink forbidden in tree-v1: {}", full.display()));
         }
@@ -584,235 +427,6 @@ fn collect_tree_files(
     }
     Ok(())
 }
-
-/// Stream SHA-256, optional BLAKE3 chunked Merkle tree (+ flat `.b3tree` leaf bytes),
-/// and optional gzipped size of a file on disk using the specified `chunk_bytes`.
-pub fn hash_file_streaming_chunked(
-    path: &Path,
-    compute_merkle: bool,
-    chunk_bytes: u32,
-    compute_gzip_size: bool,
-) -> Result<([u8; 32], u64, Option<MerkleInfo>, Option<Vec<u8>>, u64), String> {
-    let mut f = File::open(path).map_err(|e| format!("open {}: {e}", path.display()))?;
-    let mut sha = Sha256::new();
-    let mut buf = vec![0u8; 256 * 1024];
-    let mut total = 0u64;
-    struct CountingWriter(u64);
-    impl Write for CountingWriter {
-        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-            self.0 += buf.len() as u64;
-            Ok(buf.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let mut gz = if compute_gzip_size {
-        Some(GzEncoder::new(CountingWriter(0), Compression::default()))
-    } else {
-        None
-    };
-
-    loop {
-        let n = f
-            .read(&mut buf)
-            .map_err(|e| format!("read {}: {e}", path.display()))?;
-        if n == 0 {
-            break;
-        }
-        sha.update(&buf[..n]);
-        if let Some(ref mut enc) = gz {
-            enc.write_all(&buf[..n])
-                .map_err(|e| format!("gzip count failed: {e}"))?;
-        }
-        total += n as u64;
-    }
-    let sha_raw: [u8; 32] = sha.finalize().into();
-    let gzip_bytes = if let Some(enc) = gz {
-        enc.finish()
-            .map_err(|e| format!("gzip finish failed: {e}"))?
-            .0
-    } else {
-        0
-    };
-
-    let (merkle, b3tree_bytes) = if compute_merkle && total > 0 {
-        let chunk_size = chunk_bytes as usize;
-        let mut f2 = File::open(path).map_err(|e| format!("reopen {}: {e}", path.display()))?;
-        let mut cbuf = vec![0u8; chunk_size];
-        let mut leaves = Vec::new();
-        let mut idx = 0u64;
-        loop {
-            let mut filled = 0usize;
-            while filled < chunk_size {
-                let n = f2
-                    .read(&mut cbuf[filled..])
-                    .map_err(|e| format!("read merkle: {e}"))?;
-                if n == 0 {
-                    break;
-                }
-                filled += n;
-            }
-            if filled == 0 {
-                break;
-            }
-            let h = hash_leaf(&sha_raw, idx, &cbuf[..filled]).map_err(|e| e.to_string())?;
-            leaves.push(h);
-            idx += 1;
-        }
-        let b3 = encode_b3tree(&leaves);
-        let tree =
-            build_tree_from_leaves(leaves, total, chunk_bytes).map_err(|e| e.to_string())?;
-        (
-            Some(MerkleInfo {
-                algorithm: "blake3-tree-v1".into(),
-                chunk_bytes,
-                root: hex_encode(&tree.root()),
-            }),
-            Some(b3),
-        )
-    } else {
-        (None, None)
-    };
-
-    Ok((sha_raw, total, merkle, b3tree_bytes, gzip_bytes))
-}
-
-pub fn hash_file_streaming(
-    path: &Path,
-    compute_merkle: bool,
-    compute_gzip_size: bool,
-) -> Result<([u8; 32], u64, Option<MerkleInfo>, Option<Vec<u8>>, u64), String> {
-    hash_file_streaming_chunked(path, compute_merkle, DEFAULT_CHUNK_BYTES, compute_gzip_size)
-}
-
-/// Atomically publish geometry-versioned `<merkle_dir>/<file_sha>.<chunk_bytes>.b3tree`
-/// (plus legacy `<merkle_dir>/<file_sha>.b3tree`), and when `leaf_count > B3TOP_MIN_LEAVES` (512),
-/// also emit the depth-7 upper-level Merkle proof index `<merkle_dir>/<file_sha>.<chunk_bytes>.b3top`
-/// (plus legacy `<merkle_dir>/<file_sha>.b3top`) right beside it.
-pub fn publish_b3tree_and_top(
-    merkle_dir: &Path,
-    file_sha_hex: &str,
-    b3_bytes: &[u8],
-    file_bytes: u64,
-    chunk_bytes: u32,
-) -> Result<(PathBuf, Option<(PathBuf, u64)>), String> {
-    let b3tree_path = publish_b3tree_chunked(merkle_dir, file_sha_hex, chunk_bytes, b3_bytes)?;
-    let leaf_count = b3_bytes.len() / 32;
-    if leaf_count > B3TOP_MIN_LEAVES && b3_bytes.len() % 32 == 0 {
-        let mut leaves = Vec::with_capacity(leaf_count);
-        for chunk in b3_bytes.chunks_exact(32) {
-            let mut h = [0u8; 32];
-            h.copy_from_slice(chunk);
-            leaves.push(h);
-        }
-        let tree = build_tree_from_leaves(leaves, file_bytes, chunk_bytes)
-            .map_err(|e| format!("rebuild merkle tree for b3top: {e}"))?;
-        let b3top = compute_b3top(&tree);
-        let top_ver_dest = merkle_dir.join(format!("{file_sha_hex}.{chunk_bytes}.b3top"));
-        let top_ver_tmp = merkle_dir.join(format!(".{file_sha_hex}.{chunk_bytes}.b3top.tmp"));
-        fs::write(&top_ver_tmp, &b3top)
-            .map_err(|e| format!("write {}: {e}", top_ver_tmp.display()))?;
-        fs::rename(&top_ver_tmp, &top_ver_dest)
-            .map_err(|e| format!("rename {}: {e}", top_ver_dest.display()))?;
-
-        let top_dest = merkle_dir.join(format!("{file_sha_hex}.b3top"));
-        let top_tmp = merkle_dir.join(format!(".{file_sha_hex}.b3top.tmp"));
-        fs::write(&top_tmp, &b3top).map_err(|e| format!("write {}: {e}", top_tmp.display()))?;
-        fs::rename(&top_tmp, &top_dest)
-            .map_err(|e| format!("rename {}: {e}", top_dest.display()))?;
-        Ok((b3tree_path, Some((top_ver_dest, b3top.len() as u64))))
-    } else {
-        Ok((b3tree_path, None))
-    }
-}
-
-/// Atomically publish geometry-versioned `<merkle_dir>/<file_sha>.<chunk_bytes>.b3tree`
-/// and legacy `<merkle_dir>/<file_sha>.b3tree`.
-pub fn publish_b3tree_chunked(
-    merkle_dir: &Path,
-    file_sha_hex: &str,
-    chunk_bytes: u32,
-    b3_bytes: &[u8],
-) -> Result<PathBuf, String> {
-    fs::create_dir_all(merkle_dir)
-        .map_err(|e| format!("mkdir {}: {e}", merkle_dir.display()))?;
-    let ver_dest = merkle_dir.join(format!("{file_sha_hex}.{chunk_bytes}.b3tree"));
-    let ver_tmp = merkle_dir.join(format!(".{file_sha_hex}.{chunk_bytes}.b3tree.tmp"));
-    fs::write(&ver_tmp, b3_bytes).map_err(|e| format!("write {}: {e}", ver_tmp.display()))?;
-    fs::rename(&ver_tmp, &ver_dest).map_err(|e| format!("rename {}: {e}", ver_dest.display()))?;
-
-    let legacy_dest = merkle_dir.join(format!("{file_sha_hex}.b3tree"));
-    let legacy_tmp = merkle_dir.join(format!(".{file_sha_hex}.b3tree.tmp"));
-    fs::write(&legacy_tmp, b3_bytes).map_err(|e| format!("write {}: {e}", legacy_tmp.display()))?;
-    fs::rename(&legacy_tmp, &legacy_dest)
-        .map_err(|e| format!("rename {}: {e}", legacy_dest.display()))?;
-    Ok(ver_dest)
-}
-
-/// Atomically publish file `src_tmp` to `<cas>/sha256/<aa>/<sha_hex>` without overwriting.
-pub fn publish_cas_file(cas_dir: &Path, src_tmp: &Path, file_sha_hex: &str) -> Result<PathBuf, String> {
-    let dir = cas_dir.join("sha256").join(&file_sha_hex[..2]);
-    fs::create_dir_all(&dir).map_err(|e| format!("mkdir {}: {e}", dir.display()))?;
-    let dest = dir.join(file_sha_hex);
-    if dest.is_file() {
-        // Verify existing CAS file matches exact hash, never overwrite blindly.
-        let (existing_sha, _, _, _, _) = hash_file_streaming(&dest, false, false)?;
-        if hex_encode(&existing_sha) != file_sha_hex {
-            return Err(format!(
-                "CAS integrity violation: existing {} has wrong SHA-256",
-                dest.display()
-            ));
-        }
-        let _ = fs::remove_file(src_tmp);
-        return Ok(dest);
-    }
-    fs::rename(src_tmp, &dest).or_else(|_| {
-        fs::copy(src_tmp, &dest).map_err(|e| format!("copy to CAS {}: {e}", dest.display()))?;
-        let _ = fs::remove_file(src_tmp);
-        Ok::<(), String>(())
-    })?;
-    Ok(dest)
-}
-
-/// Write signed descriptor JSON + 3,405-byte hybrid detached `.sig` into `descriptors_dir`.
-pub fn write_signed_descriptor_to(
-    descriptors_dir: &Path,
-    desc: &LeafDescriptor,
-    signing_key: &HybridSigningKey,
-) -> Result<(String, String, PathBuf), String> {
-    let desc_bytes =
-        serde_json::to_vec(desc).map_err(|e| format!("serialize descriptor: {e}"))?;
-    let desc_sha = sha256_hex(&desc_bytes);
-    let sig = signing_key
-        .sign_detached(ROLE_DESCRIPTOR, &desc_bytes)
-        .map_err(|e| format!("sign descriptor: {e}"))?;
-    let signer_key_id = signing_key.key_id_hex();
-
-    fs::create_dir_all(descriptors_dir)
-        .map_err(|e| format!("mkdir {}: {e}", descriptors_dir.display()))?;
-    let desc_path = descriptors_dir.join(format!("{desc_sha}.json"));
-    let sig_path = descriptors_dir.join(format!("{desc_sha}.json.sig"));
-
-    let tmp_d = descriptors_dir.join(format!(".{desc_sha}.json.tmp"));
-    let tmp_s = descriptors_dir.join(format!(".{desc_sha}.json.sig.tmp"));
-    fs::write(&tmp_d, &desc_bytes).map_err(|e| format!("write {}: {e}", tmp_d.display()))?;
-    fs::write(&tmp_s, sig).map_err(|e| format!("write {}: {e}", tmp_s.display()))?;
-    fs::rename(&tmp_d, &desc_path).map_err(|e| format!("rename {}: {e}", desc_path.display()))?;
-    fs::rename(&tmp_s, &sig_path).map_err(|e| format!("rename {}: {e}", sig_path.display()))?;
-
-    Ok((desc_sha, signer_key_id, desc_path))
-}
-
-/// Write signed descriptor JSON + 3,405-byte hybrid detached `.sig` into `<cas>/descriptors/`.
-pub fn write_signed_descriptor(
-    cas_dir: &Path,
-    desc: &LeafDescriptor,
-    signing_key: &HybridSigningKey,
-) -> Result<(String, String, PathBuf), String> {
-    write_signed_descriptor_to(&cas_dir.join("descriptors"), desc, signing_key)
-}
-
 fn is_conformance_resource(rt: &str, has_url: bool) -> bool {
     if matches!(
         rt,
@@ -840,70 +454,13 @@ fn is_conformance_resource(rt: &str, has_url: bool) -> bool {
 }
 
 /// Compile one exact FHIR package directory into a deterministic `fhir-pkg-leaf/v1` `.sqlite`
-/// stored in CAS + signed `fhir-leaf-descriptor/1`.
+/// indexed in the private inventory and published as one SQZ object.
 #[allow(clippy::too_many_arguments)]
 pub fn build_package_leaf(
     pkg_dir_root: &Path,
     cas_dir: &Path,
-    signing_key: &HybridSigningKey,
     release_override: Option<&str>,
     rights: &str,
-    compute_merkle: bool,
-    compute_gzip_size: bool,
-) -> Result<LeafBuildReport, String> {
-    build_package_leaf_into(
-        pkg_dir_root,
-        cas_dir,
-        &cas_dir.join("descriptors"),
-        &cas_dir.join("merkle"),
-        signing_key,
-        release_override,
-        rights,
-        compute_merkle,
-        LEAF_CHUNK_BYTES,
-        compute_gzip_size,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn build_package_leaf_into(
-    pkg_dir_root: &Path,
-    cas_dir: &Path,
-    descriptors_dir: &Path,
-    merkle_dir: &Path,
-    signing_key: &HybridSigningKey,
-    release_override: Option<&str>,
-    rights: &str,
-    compute_merkle: bool,
-    chunk_bytes: u32,
-    compute_gzip_size: bool,
-) -> Result<LeafBuildReport, String> {
-    build_package_leaf_into_opt(
-        pkg_dir_root,
-        cas_dir,
-        descriptors_dir,
-        merkle_dir,
-        Some(signing_key),
-        release_override,
-        rights,
-        compute_merkle,
-        chunk_bytes,
-        compute_gzip_size,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn build_package_leaf_into_opt(
-    pkg_dir_root: &Path,
-    cas_dir: &Path,
-    descriptors_dir: &Path,
-    merkle_dir: &Path,
-    signing_key: Option<&HybridSigningKey>,
-    release_override: Option<&str>,
-    rights: &str,
-    compute_merkle: bool,
-    chunk_bytes: u32,
-    compute_gzip_size: bool,
 ) -> Result<LeafBuildReport, String> {
     let t_start = Instant::now();
     let cpu_start = metrics::cpu_snapshot();
@@ -922,8 +479,8 @@ pub fn build_package_leaf_into_opt(
     let source_sha_hex = hex_encode(&source_sha_raw);
 
     // 2. Parse package.json
-    let manifest_raw = fs::read(&manifest_path)
-        .map_err(|e| format!("read {}: {e}", manifest_path.display()))?;
+    let manifest_raw =
+        fs::read(&manifest_path).map_err(|e| format!("read {}: {e}", manifest_path.display()))?;
     let manifest_val: Value = serde_json::from_slice(&manifest_raw)
         .map_err(|e| format!("parse {}: {e}", manifest_path.display()))?;
     let pkg_id = manifest_val
@@ -936,7 +493,12 @@ pub fn build_package_leaf_into_opt(
         .get("version")
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| format!("package.json missing 'version' in {}", manifest_path.display()))?
+        .ok_or_else(|| {
+            format!(
+                "package.json missing 'version' in {}",
+                manifest_path.display()
+            )
+        })?
         .to_string();
     let vid = format!("{pkg_id}#{pkg_ver}");
     let fhir_version = manifest_val
@@ -949,8 +511,8 @@ pub fn build_package_leaf_into_opt(
     let release = release_override
         .map(str::to_owned)
         .unwrap_or_else(|| fhir_release_label(&fhir_version));
-    let package_json_compact = serde_json::to_string(&manifest_val)
-        .map_err(|e| format!("serialize package.json: {e}"))?;
+    let package_json_compact =
+        serde_json::to_string(&manifest_val).map_err(|e| format!("serialize package.json: {e}"))?;
 
     // 3. Collect all `.json` resource files in `package/` (other=0) and `package/other/` (other=1)
     //    Sort in deterministic hot-first order so ubiquitous core SDs occupy the lowest rids
@@ -961,7 +523,7 @@ pub fn build_package_leaf_into_opt(
     if other_dir.is_dir() {
         collect_package_json_files(&other_dir, "other/", 1, &mut files)?;
     }
-    files.sort_by(|a, b| hot_file_rank(&a.0).cmp(&hot_file_rank(&b.0)));
+    files.sort_by(|a, b| a.0.cmp(&b.0));
     // Referenced example Questionnaires are executable definitions. Never
     // let them shadow the main package or feed clinical examples into TX.
     let example = pkg_sub.join("example");
@@ -1027,7 +589,7 @@ pub fn build_package_leaf_into_opt(
                 )
                 .map_err(|e| format!("prepare entry: {e}"))?;
             let mut stmt_body = tx
-                .prepare("INSERT INTO body(rid,raw_deflate) VALUES(?1,?2)")
+                .prepare("INSERT INTO body(rid,raw) VALUES(?1,?2)")
                 .map_err(|e| format!("prepare body: {e}"))?;
             let mut stmt_route = tx
                 .prepare(
@@ -1103,7 +665,6 @@ pub fn build_package_leaf_into_opt(
                 };
 
                 let entry_sha = sha256_bytes(&raw_bytes);
-                let compressed = deflate_raw(&raw_bytes)?;
 
                 let mut cs_idx_opt: Option<i64> = None;
                 let mut vs_row_opt: Option<i64> = None;
@@ -1159,7 +720,7 @@ pub fn build_package_leaf_into_opt(
                     .map_err(|e| format!("insert entry {rel_file}: {e}"))?;
 
                 stmt_body
-                    .execute(params![rid, compressed])
+                    .execute(params![rid, raw_bytes])
                     .map_err(|e| format!("insert body {rel_file}: {e}"))?;
 
                 if let Some(ref u) = url {
@@ -1229,43 +790,29 @@ pub fn build_package_leaf_into_opt(
         }
     }
 
-    // 5. Hash finalized bytes, atomically publish into CAS (+ optional .b3tree), and emit signed/unsigned descriptor
-    let cg_spans = compute_compose_graph_spans(&tmp_path, chunk_bytes)?;
-    let (file_sha_raw, bytes, merkle, b3_opt, gzip_bytes) =
-        hash_file_streaming_chunked(&tmp_path, compute_merkle, chunk_bytes, compute_gzip_size)?;
-    let file_sha_hex = hex_encode(&file_sha_raw);
-    let cas_path = publish_cas_file(cas_dir, &tmp_path, &file_sha_hex)?;
-
-    let (b3tree_path, b3tree_bytes, b3top_path, b3top_bytes) = if let Some(ref b3) = b3_opt {
-        let (p, top_opt) =
-            publish_b3tree_and_top(merkle_dir, &file_sha_hex, b3, bytes, chunk_bytes)?;
-        let (tp, tb) = match top_opt {
-            Some((tp, tb)) => (Some(tp.display().to_string()), tb),
-            None => (None, 0),
-        };
-        (Some(p.display().to_string()), b3.len() as u64, tp, tb)
-    } else {
-        (None, 0, None, 0)
-    };
-    let merkle_root = merkle.as_ref().map(|m| m.root.clone());
-
-    let mut capabilities = vec![
+    let (file_sha_hex, info) = encode(cas_dir, &tmp_path)?;
+    let bytes = info.raw_bytes;
+    let cas_path = cas_dir.join(".build").join(&file_sha_hex);
+    fs::rename(&tmp_path, &cas_path).map_err(|e| e.to_string())?;
+    let cg_spans = vec![];
+    let capabilities = vec![
         FORMAT_PKG_LEAF.to_string(),
         format!("cs-importer/{CS_IMPORTER_REV}"),
         format!("vs-importer/{VS_IMPORTER_REV}"),
         "compose-graph/1".to_string(),
-        "cold-fpz1/1".to_string(),
     ];
-    if merkle.is_some() {
-        capabilities.push("blake3-tree-v1".to_string());
-    }
 
     let desc = LeafDescriptor {
         schema: SCHEMA_DESCRIPTOR.into(),
         format: FORMAT_PKG_LEAF.into(),
         identity: [pkg_id.clone(), pkg_ver.clone()],
         release,
-        source_kind: if manifest_val["type"] == "fhir.tx.ambient" { "ambient-tree-v1" } else { "tree-v1" }.into(),
+        source_kind: if manifest_val["type"] == "fhir.tx.ambient" {
+            "ambient-tree-v1"
+        } else {
+            "tree-v1"
+        }
+        .into(),
         source_sha: source_sha_hex.clone(),
         builder_sha: builder_sha_hex(),
         file_sha: file_sha_hex.clone(),
@@ -1273,15 +820,9 @@ pub fn build_package_leaf_into_opt(
         page_bytes: LEAF_PAGE_SIZE,
         capabilities,
         rights: rights.to_string(),
-        merkle,
+        sqz: Some(info.clone()),
     };
-
-    let (descriptor_sha, signer_key_id, descriptor_path) = if let Some(sk) = signing_key {
-        write_signed_descriptor_to(descriptors_dir, &desc, sk)?
-    } else {
-        let (dsha, dpath) = write_unsigned_descriptor_to(descriptors_dir, &desc)?;
-        (dsha, "unsigned".to_string(), dpath)
-    };
+    let descriptor_sha = record(cas_dir, &desc)?;
 
     let usage = metrics::summarize_usage(t_start.elapsed().as_secs_f64() * 1000.0, cpu_start);
 
@@ -1289,18 +830,11 @@ pub fn build_package_leaf_into_opt(
         format: FORMAT_PKG_LEAF.into(),
         identity: [pkg_id, pkg_ver],
         descriptor_sha,
-        signer_key_id,
         source_sha: source_sha_hex,
+        sqz: info,
         file_sha: file_sha_hex,
         cas_path: cas_path.display().to_string(),
-        descriptor_path: descriptor_path.display().to_string(),
-        merkle_root,
-        b3tree_path,
-        b3tree_bytes,
-        b3top_path,
-        b3top_bytes,
         bytes,
-        gzip_bytes,
         entries: entry_count,
         routes: route_count,
         edges: edge_count,
@@ -1315,22 +849,11 @@ pub fn build_package_leaf_into_opt(
         resources: usage,
     })
 }
-
-/// Inspect an unmodified `tx-terminology/1` companion `.db` read-only, hash it,
-/// emit `.b3tree` when `compute_merkle = true`, and emit a signed `fhir-leaf-descriptor/1`.
-#[allow(clippy::too_many_arguments)]
 pub fn build_edition_descriptor(
     edition_path: &Path,
     cas_dir: &Path,
-    descriptors_dir: &Path,
-    merkle_dir: &Path,
-    signing_key: Option<&HybridSigningKey>,
-    stage_tx: bool,
     release: &str,
     rights: &str,
-    compute_merkle: bool,
-    chunk_bytes: u32,
-    copy_to_cas: bool,
 ) -> Result<LeafBuildReport, String> {
     let t_start = Instant::now();
     let cpu_start = metrics::cpu_snapshot();
@@ -1342,7 +865,9 @@ pub fn build_edition_descriptor(
     .map_err(|e| format!("open edition {}: {e}", edition_path.display()))?;
 
     let fmt: String = db
-        .query_row("SELECT value FROM meta WHERE key='format'", [], |r| r.get(0))
+        .query_row("SELECT value FROM meta WHERE key='format'", [], |r| {
+            r.get(0)
+        })
         .map_err(|e| format!("read edition meta.format: {e}"))?;
     if fmt != FORMAT_TX_EDITION {
         return Err(format!(
@@ -1350,7 +875,9 @@ pub fn build_edition_descriptor(
         ));
     }
     let complete: String = db
-        .query_row("SELECT value FROM meta WHERE key='complete'", [], |r| r.get(0))
+        .query_row("SELECT value FROM meta WHERE key='complete'", [], |r| {
+            r.get(0)
+        })
         .map_err(|e| format!("read edition meta.complete: {e}"))?;
     if complete != "true" {
         return Err(format!(
@@ -1370,7 +897,9 @@ pub fn build_edition_descriptor(
         .map_err(|e| format!("read served code_system: {e}"))?;
 
     let requires_json: Option<String> = db
-        .query_row("SELECT value FROM meta WHERE key='requires'", [], |r| r.get(0))
+        .query_row("SELECT value FROM meta WHERE key='requires'", [], |r| {
+            r.get(0)
+        })
         .ok();
     let mut capabilities = vec![FORMAT_TX_EDITION.to_string()];
     if let Some(req_str) = requires_json {
@@ -1379,39 +908,8 @@ pub fn build_edition_descriptor(
         }
     }
     drop(db);
-
-    let (file_sha_raw, bytes, merkle, b3_opt, _) =
-        hash_file_streaming_chunked(edition_path, compute_merkle, chunk_bytes, false)?;
-    let file_sha_hex = hex_encode(&file_sha_raw);
-    if merkle.is_some() {
-        capabilities.push("blake3-tree-v1".to_string());
-    }
-    let (b3tree_path, b3tree_bytes, b3top_path, b3top_bytes) = if let Some(ref b3) = b3_opt {
-        let (p, top_opt) =
-            publish_b3tree_and_top(merkle_dir, &file_sha_hex, b3, bytes, chunk_bytes)?;
-        let (tp, tb) = match top_opt {
-            Some((tp, tb)) => (Some(tp.display().to_string()), tb),
-            None => (None, 0),
-        };
-        (Some(p.display().to_string()), b3.len() as u64, tp, tb)
-    } else {
-        (None, 0, None, 0)
-    };
-    let merkle_root = merkle.as_ref().map(|m| m.root.clone());
-
-    let cas_path_str = if copy_to_cas {
-        let dir = cas_dir.join("sha256").join(&file_sha_hex[..2]);
-        fs::create_dir_all(&dir).map_err(|e| format!("mkdir {}: {e}", dir.display()))?;
-        let dest = dir.join(&file_sha_hex);
-        if !dest.is_file() {
-            fs::copy(edition_path, &dest)
-                .map_err(|e| format!("copy edition to CAS {}: {e}", dest.display()))?;
-        }
-        dest.display().to_string()
-    } else {
-        edition_path.display().to_string()
-    };
-
+    let (file_sha_hex, info) = encode(cas_dir, edition_path)?;
+    let bytes = info.raw_bytes;
     let desc = LeafDescriptor {
         schema: SCHEMA_DESCRIPTOR.into(),
         format: FORMAT_TX_EDITION.into(),
@@ -1425,20 +923,9 @@ pub fn build_edition_descriptor(
         page_bytes,
         capabilities,
         rights: rights.to_string(),
-        merkle,
+        sqz: Some(info.clone()),
     };
-
-    let (descriptor_sha, signer_key_id, descriptor_path) = if let Some(sk) = signing_key {
-        write_signed_descriptor_to(descriptors_dir, &desc, sk)?
-    } else {
-        let (sha, mut path) = write_unsigned_descriptor_to(descriptors_dir, &desc)?;
-        if stage_tx {
-            let staged = descriptors_dir.join(format!("{sha}.json"));
-            fs::rename(&path, &staged).map_err(|e| format!("stage TX descriptor: {e}"))?;
-            path = staged;
-        }
-        (sha, "unsigned".to_string(), path)
-    };
+    let descriptor_sha = record(cas_dir, &desc)?;
 
     let usage = metrics::summarize_usage(t_start.elapsed().as_secs_f64() * 1000.0, cpu_start);
 
@@ -1446,18 +933,11 @@ pub fn build_edition_descriptor(
         format: FORMAT_TX_EDITION.into(),
         identity: [system_uri, system_ver],
         descriptor_sha,
-        signer_key_id,
         source_sha: file_sha_hex.clone(),
         file_sha: file_sha_hex,
-        cas_path: cas_path_str,
-        descriptor_path: descriptor_path.display().to_string(),
-        merkle_root,
-        b3tree_path,
-        b3tree_bytes,
-        b3top_path,
-        b3top_bytes,
+        cas_path: edition_path.display().to_string(),
+        sqz: info,
         bytes,
-        gzip_bytes: 0,
         entries: 0,
         routes: 0,
         edges: 0,
@@ -1623,7 +1103,10 @@ fn extract_sd_edges(sd: &Value, out: &mut Vec<EdgeRec>) {
                         });
                     }
                     if let Some(profiles) = t.get("profile").and_then(Value::as_array) {
-                        for p in profiles.iter().filter_map(Value::as_str).filter(|s| !s.is_empty())
+                        for p in profiles
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .filter(|s| !s.is_empty())
                         {
                             out.push(EdgeRec {
                                 kind: "type",
@@ -1740,7 +1223,9 @@ fn extract_sd_edges(sd: &Value, out: &mut Vec<EdgeRec>) {
                                             out.push(EdgeRec {
                                                 kind: "additional",
                                                 target: svs.to_string(),
-                                                path: format!("{eid}.binding.extension[additional]"),
+                                                path: format!(
+                                                    "{eid}.binding.extension[additional]"
+                                                ),
                                                 flags: 0,
                                             });
                                         }
@@ -1855,7 +1340,10 @@ fn extract_vs_edges(vs: &Value, out: &mut Vec<EdgeRec>) {
             if let Some(clauses) = comp.get(part).and_then(Value::as_array) {
                 for (i, clause) in clauses.iter().enumerate() {
                     if let Some(vss) = clause.get("valueSet").and_then(Value::as_array) {
-                        for child in vss.iter().filter_map(Value::as_str).filter(|s| !s.is_empty())
+                        for child in vss
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .filter(|s| !s.is_empty())
                         {
                             out.push(EdgeRec {
                                 kind,
@@ -2092,10 +1580,15 @@ fn insert_package_value_set(
         .into_iter()
         .flatten()
         .filter_map(|inc| {
-            let sys = inc.get("system").and_then(Value::as_str).filter(|s| !s.is_empty())?;
+            let sys = inc
+                .get("system")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())?;
             Some((
                 sys.to_owned(),
-                inc.get("version").and_then(Value::as_str).map(str::to_owned),
+                inc.get("version")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
             ))
         })
         .collect();
@@ -2126,7 +1619,7 @@ fn insert_package_value_set(
             obj.shift_remove("compose");
         }
     }
-    // Strip HTML narrative (`text`) from `value_set_body.metadata` ONLY — exact original JSON stays in `body.raw_deflate`!
+    // Strip HTML narrative (`text`) from `value_set_body.metadata` ONLY — exact original JSON stays in `body.raw`!
     if let Some(obj) = working.as_object_mut() {
         obj.shift_remove("text");
     }
@@ -2161,7 +1654,7 @@ fn insert_package_value_set(
 
     let defined = definition.is_some();
     stmt_vs_body
-        .execute(params![vs_row, cold(metadata.to_string())?, definition.map(cold).transpose()?])
+        .execute(params![vs_row, metadata.to_string(), definition])
         .map_err(|e| format!("insert value_set_body {file}: {e}"))?;
 
     stmt_vs
@@ -2197,7 +1690,11 @@ fn insert_expansion_listed(
     ord: &mut i64,
 ) -> Result<(), String> {
     for item in items {
-        if let Some(code) = item.get("code").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+        if let Some(code) = item
+            .get("code")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+        {
             let sys = item.get("system").and_then(Value::as_str).unwrap_or("");
             let ver = item.get("version").and_then(Value::as_str).unwrap_or("");
             let display = item.get("display").and_then(Value::as_str);
@@ -2360,19 +1857,23 @@ fn concept_is_inactive(node: &Value) -> bool {
     if let Some(inact) = node.get("inactive").and_then(Value::as_bool) {
         return inact;
     }
-    cs_list(node, "property").iter().any(|p| match cs_field(p, "code") {
-        "inactive" => p["valueBoolean"] == true || p["valueCode"] == "true",
-        "status" => matches!(
-            p["valueCode"]
-                .as_str()
-                .or_else(|| p["valueString"].as_str()),
-            Some("inactive" | "retired")
-        ),
-        _ => false,
-    }) || cs_list(node, "extension").iter().any(|ext| {
-        ext["url"] == "http://hl7.org/fhir/StructureDefinition/structuredefinition-standards-status"
-            && ext["valueCode"] == "withdrawn"
-    })
+    cs_list(node, "property")
+        .iter()
+        .any(|p| match cs_field(p, "code") {
+            "inactive" => p["valueBoolean"] == true || p["valueCode"] == "true",
+            "status" => matches!(
+                p["valueCode"]
+                    .as_str()
+                    .or_else(|| p["valueString"].as_str()),
+                Some("inactive" | "retired")
+            ),
+            _ => false,
+        })
+        || cs_list(node, "extension").iter().any(|ext| {
+            ext["url"]
+                == "http://hl7.org/fhir/StructureDefinition/structuredefinition-standards-status"
+                && ext["valueCode"] == "withdrawn"
+        })
 }
 
 struct FlatConcept<'a> {
@@ -2422,12 +1923,17 @@ fn insert_package_code_system(
 ) -> Result<usize, String> {
     tx.prepare_cached("INSERT INTO p_source VALUES(?1,?2)")
         .map_err(|e| format!("prepare p_source: {e}"))?
-        .execute(params![cs_idx, cold(source.to_string())?])
+        .execute(params![cs_idx, source.to_string()])
         .map_err(|e| format!("insert p_source: {e}"))?;
 
     let mut flat: Vec<FlatConcept<'_>> = Vec::new();
     let mut code_to_ord: HashMap<&str, usize> = HashMap::new();
-    flatten_cs_concepts(cs_list(source, "concept"), None, &mut flat, &mut code_to_ord);
+    flatten_cs_concepts(
+        cs_list(source, "concept"),
+        None,
+        &mut flat,
+        &mut code_to_ord,
+    );
 
     let default_lang = source["language"].as_str().unwrap_or("en");
     let prop_defs = cs_list(source, "property");
@@ -2696,7 +2202,7 @@ fn insert_package_code_system(
             slot,
             flat.len() as i64,
             // Strip BOTH `concept` AND HTML narrative `text` from `p_header.resource` ONLY
-            // (cuts THO v3-ActCode header from 725 KiB -> ~11 KiB while exact original JSON stays in `body.raw_deflate`!)
+            // (cuts THO v3-ActCode header from 725 KiB -> ~11 KiB while exact original JSON stays in `body.raw`!)
             without_keys(source, &["concept", "text"]).to_string(),
             serde_json::to_string(&languages_vec).map_err(|e| format!("languages: {e}"))?,
             serde_json::to_string(&declared_vec).map_err(|e| format!("declared: {e}"))?,
@@ -2735,9 +2241,7 @@ fn questionnaire_example_is_addressable_without_shadowing_the_package() {
         )
         .unwrap();
     }
-    let (key, _) = generate_ephemeral_hybrid_signing_key().unwrap();
-    let report =
-        build_package_leaf(&root, &root.join("cas"), &key, None, "test", false, false).unwrap();
+    let report = build_package_leaf(&root, &root.join("cas"), None, "test").unwrap();
     let db = rusqlite::Connection::open(report.cas_path).unwrap();
     let entries: String = db
         .query_row(
@@ -2748,4 +2252,49 @@ fn questionnaire_example_is_addressable_without_shadowing_the_package() {
         .unwrap();
     assert_eq!(entries, "main.json,example/form.json");
     fs::remove_dir_all(root).unwrap();
+}
+
+// SQLite inputs and the inventory stay private. Only sqz/ is published.
+fn encode(root: &Path, input: &Path) -> Result<(String, pack_trust::sqz::Info), String> {
+    let run = || -> std::io::Result<_> {
+        let dir = root.join("sqz");
+        fs::create_dir_all(&dir)?;
+        fs::create_dir_all(root.join(".build"))?;
+        let scratch = root
+            .join(".build")
+            .join(format!("frame-{}.tmp", std::process::id()));
+        let mut sha = Sha256::new();
+        std::io::copy(&mut File::open(input)?, &mut sha)?;
+        let output = File::options()
+            .create(true)
+            .truncate(true)
+            .read(true)
+            .write(true)
+            .open(&scratch)?;
+        let info = pack_trust::sqz::write(
+            std::io::BufReader::new(File::open(input)?),
+            output,
+            pack_trust::sqz::FRAME,
+        )?;
+        fs::rename(scratch, dir.join(format!("{}.sqz", info.sha256)))?;
+        Ok((hex_encode(&sha.finalize()), info))
+    };
+    run().map_err(|e| e.to_string())
+}
+pub fn inventory(root: &Path) -> rusqlite::Result<Connection> {
+    let db = Connection::open(root.join(".build/inventory.sqlite"))?;
+    db.execute_batch("CREATE TABLE IF NOT EXISTS artifact(format TEXT,id TEXT,version TEXT,metadata TEXT NOT NULL,PRIMARY KEY(format,id,version))")?;
+    Ok(db)
+}
+fn record(root: &Path, d: &LeafDescriptor) -> Result<String, String> {
+    let json = serde_json::to_string(d).map_err(|e| e.to_string())?;
+    inventory(root)
+        .and_then(|db| {
+            db.execute(
+                "INSERT OR REPLACE INTO artifact VALUES (?,?,?,?)",
+                params![d.format, d.identity[0], d.identity[1], json],
+            )
+        })
+        .map_err(|e| e.to_string())?;
+    Ok(sha256_hex(json.as_bytes()))
 }

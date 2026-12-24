@@ -404,7 +404,7 @@ impl Options {
             style: Style::of_file(args.last("-output")),
             memory: number("-memory", usual_memory())?,
             sources: args.parameters.clone(),
-            country: Some("US".into()),
+            country: Some(fhir_validator::validator::standalone::DEFAULT_COUNTRY.into()),
             ..Options::default()
         };
         if let Some(style) = args.last("-output-style").filter(|s| !s.is_empty()) {

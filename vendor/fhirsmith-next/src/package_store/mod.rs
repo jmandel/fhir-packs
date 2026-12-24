@@ -420,21 +420,3 @@ pub fn leaf_systems(
 ) -> Result<Vec<(i64, crate::Indexed)>, crate::TxError> {
     CodeSystems::open_leaf(path, ids)
 }
-
-/// Legacy TEXT or pack-builder FPZ1 (u32 LE byte count, raw DEFLATE-6).
-fn cold_text(row: &rusqlite::Row<'_>, i: usize) -> rusqlite::Result<String> {
-    use rusqlite::types::{Type, ValueRef};
-    let ValueRef::Blob(blob) = row.get_ref(i)? else { return row.get(i) };
-    let invalid = || rusqlite::Error::FromSqlConversionFailure(i, Type::Blob, "invalid FPZ1 column".into());
-    if blob.len() < 8 || &blob[..4] != b"FPZ1" { return Err(invalid()); }
-    let len = u32::from_le_bytes(blob[4..8].try_into().unwrap()) as usize;
-    if len > 256 * 1024 * 1024 || len <= blob.len() { return Err(invalid()); }
-    let mut decoder = flate2::Decompress::new(false);
-    let mut out = vec![0; len+1];
-    let status = decoder.decompress(&blob[8..], &mut out, flate2::FlushDecompress::Finish)
-        .map_err(|_| invalid())?;
-    if status != flate2::Status::StreamEnd || decoder.total_out() != len as u64
-        || decoder.total_in() != (blob.len()-8) as u64 { return Err(invalid()); }
-    out.truncate(len);
-    String::from_utf8(out).map_err(|_| invalid())
-}

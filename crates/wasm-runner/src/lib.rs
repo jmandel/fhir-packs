@@ -23,14 +23,12 @@ use fhir_validator::context::Context;
 use fhir_validator::element::Format;
 use fhir_validator::operation_outcome;
 use fhir_validator::terminology::Terminology;
-use fhir_validator::terminology::model::Coding;
 #[cfg(target_arch = "wasm32")]
 use fhir_validator::terminology::parameters::Parameters;
 #[cfg(target_arch = "wasm32")]
 use fhir_validator::terminology::{Server, Shared};
 use fhir_validator::validator::Validator;
-use fhir_validator::validator::advisor::{ReferencePolicy, Standard};
-use fhir_validator::validator::settings::Settings;
+use fhir_validator::validator::standalone;
 use std::alloc::{Layout, alloc, dealloc};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -48,11 +46,7 @@ impl fhir_validator::validator::advisor::Fetcher for PackFetcher {
         kind: &str,
     ) -> fhir_validator::validator::Result<bool> {
         Ok(self.0.contains(url)
-            || if kind == "canonical" {
-                context.fetch_any(url).is_some()
-            } else {
-                fhir_validator::validator::standalone::resolves_pack_uri(context, url, kind)
-            })
+            || standalone::resolves_pack_uri(context, url, kind))
     }
 
     fn fetch_raw(&self, _: &str) -> fhir_validator::validator::Result<Vec<u8>> {
@@ -112,19 +106,8 @@ impl Validation {
             Format::Json
         };
 
-        let mut settings = Settings {
-            allow_examples: true,
-            language: Some(self.language.clone()),
-            ..Settings::default()
-        };
-        settings.jurisdiction = Some(Coding::new(Some("urn:iso:std:iso:3166"), None, Some("US")));
-        settings.terminology.value_set_displays = !self.context.version.starts_with(['5', '6']);
-
-        let advisor = Rc::new(Standard {
-            references: ReferencePolicy::Ignore,
-            check_references_to: Vec::new(),
-        });
-
+        let settings = standalone::defaults(Some(self.language.clone()), true);
+        let advisor = Rc::new(standalone::advisor(false));
         let validator = Validator::new(
             self.context.clone(),
             self.terminology.borrow().again(),

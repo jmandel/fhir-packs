@@ -1,20 +1,6 @@
-//! 100% pure-Rust `pack-builder feed-sync` & `pack-builder sign-batch` for automated CI publishing.
-//!
-//! - Discovers FHIR packages from `packages.fhir.org` / `package-feed.xml` (or local XML file).
-//! - Supports `--allowlist`, `--shard k/N` (first 5 bits of SHA-256(pkg_id)), `--release`, `--max-builds`,
-//!   and `--unsigned` (for isolated untrusted build jobs holding ZERO signing keys!).
-//! - `sign-batch` runs in protected signing jobs (key from `--key-env`), verifies CAS file SHA-256 +
-//!   `.b3tree` root, and emits signed `descriptors/{descSha}.json{,.sig}`.
-
-use crate::leaf::{
-    build_package_leaf_into_opt, hash_file_streaming_chunked, write_signed_descriptor_to,
-};
-use crate::metrics;
+use crate::{metrics,leaf::build_package_leaf};
+use pack_trust::{sha256_bytes,RegistrySnapshot};
 use flate2::read::GzDecoder;
-use pack_trust::{
-    decode_and_verify_b3tree, hex_decode_exact, hex_encode, parse_strict_descriptor, sha256_bytes,
-    verify_b3top, HybridSigningKey, RegistrySnapshot, LEAF_CHUNK_BYTES,
-};
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -32,14 +18,10 @@ const MAX_EXTRACTED_BYTES: u64 = 2 * 1024 * 1024 * 1024; // 2 GiB expanded safet
 pub struct FeedSyncConfig {
     pub feed_url: String,
     pub cas_dir: PathBuf,
-    pub descriptors_dir: PathBuf,
-    pub merkle_dir: PathBuf,
     pub allowlist: Vec<String>,
     pub shard: Option<(usize, usize)>,
     pub release: Option<String>,
     pub max_builds: Option<usize>,
-    pub unsigned: bool,
-    pub signing_key: Option<HybridSigningKey>,
     pub rights: String,
     pub dry_run: bool,
     pub base_snapshot: Option<PathBuf>,
@@ -67,7 +49,6 @@ pub struct FeedSyncReport {
     pub skipped: usize,
     pub skipped_already_published: usize,
     pub failed: usize,
-    pub unsigned: bool,
     pub items: Vec<FeedItemStatus>,
     pub resources: metrics::ResourceUsage,
 }
@@ -377,9 +358,6 @@ pub fn run_feed_sync(cfg: &FeedSyncConfig) -> Result<FeedSyncReport, String> {
     let t_start = Instant::now();
     let cpu_start = metrics::cpu_snapshot();
 
-    if !cfg.unsigned && cfg.signing_key.is_none() && !cfg.dry_run {
-        return Err("feed-sync requires --unsigned or a signing key (--key-env / --key)".into());
-    }
 
     let body = fetch_text(&cfg.feed_url)?;
     let mut discovered_items = parse_package_feed(&body);
@@ -536,25 +514,18 @@ pub fn run_feed_sync(cfg: &FeedSyncConfig) -> Result<FeedSyncReport, String> {
                 }
             }
 
-            let rep = build_package_leaf_into_opt(
+            let rep = build_package_leaf(
                 &unpack_dir,
                 &cfg.cas_dir,
-                &cfg.descriptors_dir,
-                &cfg.merkle_dir,
-                if cfg.unsigned { None } else { cfg.signing_key.as_ref() },
                 cfg.release.as_deref(),
                 &cfg.rights,
-                true,
-                LEAF_CHUNK_BYTES,
-                false,
             )?;
 
-            crate::hot_bundle::emit(&rep, &cfg.cas_dir.join("hot"), LEAF_CHUNK_BYTES)?;
             Ok(FeedItemStatus {
                 pkg_id: item.pkg_id.clone(),
                 version: item.version.clone(),
                 link: item.link.clone(),
-                status: if cfg.unsigned { "built-unsigned" } else { "built-signed" }.into(),
+                status: "built".into(),
                 descriptor_sha: Some(rep.descriptor_sha),
                 file_sha: Some(rep.file_sha),
                 reason: None,
@@ -599,136 +570,7 @@ pub fn run_feed_sync(cfg: &FeedSyncConfig) -> Result<FeedSyncReport, String> {
         skipped,
         skipped_already_published,
         failed,
-        unsigned: cfg.unsigned,
         items: statuses,
-        resources: usage,
-    })
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SignBatchReport {
-    pub staging_dir: String,
-    pub descriptors_dir: String,
-    pub signed_count: usize,
-    pub verified_merkle_count: usize,
-    pub descriptor_shas: Vec<String>,
-    pub resources: metrics::ResourceUsage,
-}
-
-/// Protected CI signing job: verifies every `*.unsigned.json` descriptor draft in `staging_dir`
-/// against CAS file SHA-256, byte length, and `.b3tree` Merkle root, then signs and publishes
-/// `descriptors/{descSha}.json{,.sig}` using a key read from `--key-env`.
-pub fn run_sign_batch(
-    staging_dir: &Path,
-    cas_dir: &Path,
-    merkle_dir: &Path,
-    descriptors_dir: &Path,
-    signing_key: &HybridSigningKey,
-) -> Result<SignBatchReport, String> {
-    let t_start = Instant::now();
-    let cpu_start = metrics::cpu_snapshot();
-
-    if !staging_dir.is_dir() {
-        return Err(format!(
-            "Staging directory not found: {}",
-            staging_dir.display()
-        ));
-    }
-    let mut drafts: Vec<PathBuf> = fs::read_dir(staging_dir)
-        .map_err(|e| format!("read_dir {}: {e}", staging_dir.display()))?
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| {
-            p.file_name()
-                .and_then(|s| s.to_str())
-                .map_or(false, |n| n.ends_with(".unsigned.json"))
-        })
-        .collect();
-    drafts.sort();
-
-    let mut signed_shas = Vec::new();
-    let mut verified_merkle = 0usize;
-
-    for draft_path in drafts {
-        let bytes = fs::read(&draft_path)
-            .map_err(|e| format!("read {}: {e}", draft_path.display()))?;
-        let desc = parse_strict_descriptor(&bytes)
-            .map_err(|e| format!("parse strict {}: {e}", draft_path.display()))?;
-
-        let cas_path = cas_dir
-            .join("sha256")
-            .join(&desc.file_sha[..2])
-            .join(&desc.file_sha);
-        if !cas_path.is_file() {
-            return Err(format!(
-                "CAS file missing for draft {}: {}",
-                draft_path.display(),
-                cas_path.display()
-            ));
-        }
-        // A staging draft and its proof files must agree with the actual CAS bytes.
-        let chunk = desc.merkle.as_ref().map_or(LEAF_CHUNK_BYTES, |m| m.chunk_bytes);
-        let (actual_sha_raw, actual_len, actual_tree, _, _) =
-            hash_file_streaming_chunked(&cas_path, desc.merkle.is_some(), chunk, false)?;
-        if actual_tree.as_ref().map(|m| &m.root) != desc.merkle.as_ref().map(|m| &m.root) {
-            return Err(format!("CAS Merkle root mismatch for {}", desc.file_sha));
-        }
-        let actual_sha = hex_encode(&actual_sha_raw);
-        if actual_len != desc.bytes || actual_sha != desc.file_sha {
-            return Err(format!(
-                "CAS integrity mismatch for {}: actual ({actual_len} B, {actual_sha}) != descriptor ({} B, {})",
-                draft_path.display(),
-                desc.bytes,
-                desc.file_sha
-            ));
-        }
-
-        if let Some(ref m) = desc.merkle {
-            let b3_ver = merkle_dir.join(format!("{}.{}.b3tree", desc.file_sha, m.chunk_bytes));
-            let b3_path = if b3_ver.is_file() {
-                b3_ver
-            } else {
-                merkle_dir.join(format!("{}.b3tree", desc.file_sha))
-            };
-            let b3_bytes = fs::read(&b3_path)
-                .map_err(|e| format!("read {}: {e}", b3_path.display()))?;
-            let expected_root = hex_decode_exact::<32>(&m.root)
-                .map_err(|e| format!("invalid merkle root: {e}"))?;
-            decode_and_verify_b3tree(&b3_bytes, desc.bytes, m.chunk_bytes, &expected_root)
-                .map_err(|e| format!("b3tree verify failed for {}: {e}", desc.file_sha))?;
-            let b3top_ver = merkle_dir.join(format!("{}.{}.b3top", desc.file_sha, m.chunk_bytes));
-            let b3top_path = if b3top_ver.is_file() {
-                b3top_ver
-            } else {
-                merkle_dir.join(format!("{}.b3top", desc.file_sha))
-            };
-            if b3top_path.is_file() {
-                let b3top_bytes = fs::read(&b3top_path)
-                    .map_err(|e| format!("read {}: {e}", b3top_path.display()))?;
-                verify_b3top(
-                    &b3top_bytes,
-                    &actual_sha_raw,
-                    desc.bytes,
-                    m.chunk_bytes,
-                    &expected_root,
-                )
-                .map_err(|e| format!("b3top verify failed for {}: {e}", desc.file_sha))?;
-            }
-            verified_merkle += 1;
-        }
-
-        let (dsha, _kid, _out_path) = write_signed_descriptor_to(descriptors_dir, &desc, signing_key)?;
-        signed_shas.push(dsha);
-    }
-
-    let usage = metrics::summarize_usage(t_start.elapsed().as_secs_f64() * 1000.0, cpu_start);
-    Ok(SignBatchReport {
-        staging_dir: staging_dir.display().to_string(),
-        descriptors_dir: descriptors_dir.display().to_string(),
-        signed_count: signed_shas.len(),
-        verified_merkle_count: verified_merkle,
-        descriptor_shas: signed_shas,
         resources: usage,
     })
 }

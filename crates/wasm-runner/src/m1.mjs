@@ -39,8 +39,7 @@ const w = new WebAssembly.Instance(mod, {
     read_at(h, off, p, n) {
       const f = files[h - 1],
         o = Number(off);
-      assert.equal(o % f.d.merkle.chunkBytes, 0);
-      assert.equal(n, Math.min(f.d.merkle.chunkBytes, f.bytes.length - o));
+      assert(o>=0 && o+n<=f.bytes.length);
       f.bytes.copy(mem(p, n), 0, o, o + n);
       if (corrupt) mem(p, n)[0] ^= 1;
       return 0;
@@ -72,14 +71,7 @@ function bad(b) {
   c[c.length - 1] ^= 1;
   return c;
 }
-function bind(f) {
-  const { bytes, fileSha, merkle } = f.d;
-  call(
-    "set_b3tree",
-    [f.id, fileSha, BigInt(bytes), merkle.chunkBytes, merkle.root, Buffer.from(f.tree, "hex")],
-    0
-  );
-}
+function bind(f) {call("bind_sqz",[f.id,f.raw]);}
 const opts = JSON.stringify({
   minSequence: 7,
   expectedChannel: "spike",
@@ -144,10 +136,8 @@ function compose(args = begin) {
   assert.equal(step.items.length, files.length);
   call("compose_finish", [], 0);
   for (const f of files.toReversed()) {
-    const signature = Buffer.from(f.sig, "hex");
-    call("compose_provide_descriptor", [f.sha, f.raw, bad(signature), trust], 0);
-    call("compose_provide_descriptor", [f.sha, f.raw, signature, trust + " "], 0);
-    step = call("compose_provide_descriptor", [f.sha, f.raw, signature, trust]);
+    call("compose_provide_descriptor",[f.sha,f.raw+" "],0);
+    step=call("compose_provide_descriptor",[f.sha,f.raw]);
   }
   assert.equal(step.step, "needGraphs");
   assert.equal(step.items.length, 2);

@@ -5,7 +5,7 @@
 #   sync-r2.sh --catalog-dir <dir> [--web-dir <dir>] [--engine-dir <dir>] [--r2-remote cf-r2:fhir-packs]
 #
 # Guarantees:
-# 1. Immutable objects (cas/, descriptors/, merkle/, hot/, registry/, engine/) are uploaded FIRST
+# 1. Immutable objects (sqz/, registry/, engine/) are uploaded FIRST
 #    with 1-year immutable Cache-Control and verified present before head swap.
 # 2. Mutable head releases/v1/registry.json is uploaded LAST (self-contained signed envelope)
 #    with short TTL so readers see either the complete old or complete new generation.
@@ -65,20 +65,9 @@ if [[ -n "$ENGINE_DIR" && -d "$ENGINE_DIR" ]]; then
 fi
 
 if [[ -n "$CATALOG_DIR" ]]; then
-  upload_immutable_dir "$CATALOG_DIR/cas/sha256" "cas/sha256" "application/octet-stream"
+  [[ -d "$CATALOG_DIR/sqz" ]] || { echo 'SQZ catalog required' >&2; exit 1; }
+  upload_immutable_dir "$CATALOG_DIR/sqz" "sqz" "application/octet-stream"
   upload_immutable_dir "$CATALOG_DIR/canonicals" "canonicals" "application/json"
-  upload_immutable_dir "$CATALOG_DIR/merkle" "merkle" "application/octet-stream"
-  upload_immutable_dir "$CATALOG_DIR/hot" "hot" "application/octet-stream"
-  if [[ -d "$CATALOG_DIR/descriptors" ]]; then
-    rclone copy "$CATALOG_DIR/descriptors" "$R2_REMOTE/descriptors" \
-      "${RCLONE_FLAGS[@]}" --include "*.json" --ignore-existing \
-      --header-upload "Cache-Control: public, max-age=31536000, immutable" \
-      --header-upload "Content-Type: application/json"
-    rclone copy "$CATALOG_DIR/descriptors" "$R2_REMOTE/descriptors" \
-      "${RCLONE_FLAGS[@]}" --include "*.sig" --ignore-existing \
-      --header-upload "Cache-Control: public, max-age=31536000, immutable" \
-      --header-upload "Content-Type: application/octet-stream"
-  fi
   if [[ -d "$CATALOG_DIR/registry" ]]; then
     rclone copy "$CATALOG_DIR/registry" "$R2_REMOTE/registry" \
       "${RCLONE_FLAGS[@]}" --include "*.json" --ignore-existing \
