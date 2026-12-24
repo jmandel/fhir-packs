@@ -191,19 +191,17 @@ jobs:
           mkdir -p merged/cas/sha256 merged/descriptors merged/merkle merged/registry merged/releases/v1 prev
 
           # Pull current signed head + snapshot from packs.fhir.me
-          PREV_SEQ=0
-          ENGINE_SHA=""
-          TRUST_EPOCH=""
-          if curl -fsSL "$PACKS_BASE_URL/releases/v1/registry.json" -o prev/head.json; then
-            PAYLOAD="$(jq -r '.payloadB64' prev/head.json | base64 -d)"
-            SNAP_SHA="$(printf '%s' "$PAYLOAD" | jq -r '.snapshotSha // empty')"
-            PREV_SEQ="$(printf '%s' "$PAYLOAD" | jq -r '.sequence // 0')"
-            ENGINE_SHA="$(printf '%s' "$PAYLOAD" | jq -r '.engineSha // empty')"
-            TRUST_EPOCH="$(printf '%s' "$PAYLOAD" | jq -r '.trustEpoch // empty')"
-            if [[ -n "$SNAP_SHA" ]]; then
-              curl -fsSL "$PACKS_BASE_URL/registry/${SNAP_SHA}.json" -o prev/snapshot.json
-            fi
-          fi
+          # Publishing is incremental. Never treat an unavailable baseline as an empty registry.
+          curl -fsSL --retry 3 "$PACKS_BASE_URL/releases/v1/registry.json" -o prev/head.json
+          PAYLOAD="$(jq -er '.payloadB64' prev/head.json | base64 -d)"
+          SNAP_SHA="$(jq -er '.snapshotSha' <<< "$PAYLOAD")"
+          PREV_SEQ="$(jq -er '.sequence' <<< "$PAYLOAD")"
+          EXP_PREV="$(jq -er '.expiresAt' <<< "$PAYLOAD")"
+          ENGINE_SHA="$(jq -er '.engineSha' <<< "$PAYLOAD")"
+          TRUST_EPOCH="$(jq -er '.trustEpoch' <<< "$PAYLOAD")"
+          [[ "$SNAP_SHA" =~ ^[0-9a-f]{64}$ && "$PREV_SEQ" =~ ^[0-9]+$ && "$EXP_PREV" =~ ^[0-9]+$ ]]
+          curl -fsSL --retry 3 "$PACKS_BASE_URL/registry/$SNAP_SHA.json" -o prev/snapshot.json
+          echo "$SNAP_SHA  prev/snapshot.json" | sha256sum -c -
           NEXT_SEQ=$((PREV_SEQ + 1))
 
           # Merge all unsigned leaf shards
@@ -217,23 +215,50 @@ jobs:
             done
           fi
 
-          # If triggered by tx.fhir.me edition update, pull staged TX editions from R2 staging/tx/<runId>/
-          if [[ "${{ github.event_name }}" == "repository_dispatch" ]]; then
-            TX_RUN_ID="${{ github.event.client_payload.runId }}"
-            if [[ -n "$TX_RUN_ID" ]]; then
-              rclone copy "cf-r2:${R2_BUCKET}/staging/tx/${TX_RUN_ID}/descriptors" merged/staging --s3-no-check-bucket
-              rclone copy "cf-r2:${R2_BUCKET}/staging/tx/${TX_RUN_ID}/merkle" merged/merkle --s3-no-check-bucket
-              # Server-side R2 copy for large unmodified .db files into immutable cas/sha256/
-              rclone copy "cf-r2:${R2_BUCKET}/staging/tx/${TX_RUN_ID}/cas/sha256" "cf-r2:${R2_BUCKET}/cas/sha256" \
-                --ignore-existing \
-                --header-upload "Cache-Control: public, max-age=31536000, immutable" \
-                --header-upload "Content-Type: application/octet-stream" \
-                --s3-no-check-bucket
-            fi
-          fi
-
-          # Sign all verified unsigned descriptors (if any staged drafts exist)
           SIGNED_ANY=0
+          # Keep only one edition locally. sign-batch verifies both the CAS digest
+          # and the actual tree before promotion, including on retries from R2 CAS.
+          if [[ "$GITHUB_EVENT_NAME" == repository_dispatch ]]; then
+            TX_RUN_ID="$(jq -er '.client_payload.runId' "$GITHUB_EVENT_PATH")"
+            [[ "$TX_RUN_ID" =~ ^[a-zA-Z0-9_-]+$ ]]
+            remote="cf-r2:$R2_BUCKET"
+            src="$remote/staging/tx/$TX_RUN_ID"
+            if jq -e '.client_payload.direct == true' "$GITHUB_EVENT_PATH" >/dev/null; then
+              src="$remote"
+            fi
+            jq -er '.client_payload.editions[].descriptorSha' "$GITHUB_EVENT_PATH" > prev/tx-list
+            mkdir -p tx-draft
+            while read -r digest; do
+              [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+              draft="tx-draft/$digest.unsigned.json"
+              rclone copyto "$src/descriptors/$digest.json" "$draft" --s3-no-check-bucket
+              echo "$digest  $draft" | sha256sum -c -
+              sha="$(jq -er 'select(.format=="tx-terminology/1") | .fileSha' "$draft")"
+              chunk="$(jq -er '.merkle.chunkBytes' "$draft")"
+              [[ "$sha" =~ ^[0-9a-f]{64}$ && "$chunk" =~ ^(32768|131072)$ ]]
+              for ext in b3tree b3top; do
+                if [[ "$ext" == b3top && $(jq -er '.bytes' "$draft") -le $((512 * chunk)) ]]; then
+                  continue
+                fi
+                proof="$sha.$chunk.$ext"
+                rclone copyto "$src/merkle/$proof" "merged/merkle/$proof" --s3-no-check-bucket
+              done
+              rel="cas/sha256/${sha:0:2}/$sha"
+              mkdir -p "$(dirname "merged/$rel")"
+              if [[ ! -f "merged/$rel" ]]; then
+                rclone copyto "$src/$rel" "merged/$rel" --s3-no-check-bucket ||
+                  rclone copyto "$remote/$rel" "merged/$rel" --s3-no-check-bucket
+              fi
+              ./crates/pack-builder/target/release/pack-builder sign-batch \
+                --staging tx-draft --cas merged/cas --merkle-dir merged/merkle \
+                --descriptors-dir merged/descriptors --key-env PACK_LEAF_SIGN_KEY_HEX
+              rclone copyto "merged/$rel" "$remote/$rel" --ignore-existing --s3-no-check-bucket \
+                --header-upload "Cache-Control: public, max-age=31536000, immutable" \
+                --header-upload "Content-Type: application/octet-stream"
+              rm "merged/$rel" "$draft"
+              SIGNED_ANY=1
+            done < prev/tx-list
+          fi
           if compgen -G "merged/staging/*.unsigned.json" >/dev/null; then
             ./crates/pack-builder/target/release/pack-builder sign-batch \
               --staging merged/staging \
@@ -243,13 +268,16 @@ jobs:
               --key-env PACK_LEAF_SIGN_KEY_HEX
             SIGNED_ANY=1
           fi
+          NOW_EPOCH="$(date -u +%s)"
           if [[ "$SIGNED_ANY" -eq 0 ]] && ! compgen -G "merged/descriptors/*.json" >/dev/null; then
-            echo "[publish] No new or updated descriptors to promote — skipping registry head bump."
-            exit 0
+            if (( EXP_PREV - NOW_EPOCH >= 14 * 86400 )); then
+              echo "[publish] Unchanged and at least 14 days left on head."
+              exit 0
+            fi
+            echo "[publish] Renewing expiring head at sequence $NEXT_SEQ."
           fi
 
           # Build & sign updated fhir-registry/1 snapshot + releases/v1/registry.json
-          NOW_EPOCH="$(date -u +%s)"
           EXP_EPOCH="$((NOW_EPOCH + 30 * 86400))"
           REG_ARGS=(
             registry
@@ -261,12 +289,17 @@ jobs:
             --issued-at "$NOW_EPOCH"
             --expires-at "$EXP_EPOCH"
             --trust-epoch "${TRUST_EPOCH:-2026-12-24-pq1}"
-            --engine-sha "${ENGINE_SHA:-d23c5f0dbecdb5bc96828f8218720d16656c6156d3fd0488a089cf823076e19f}"
+            --engine-sha "${ENGINE_SHA:-a07fce0378efb7071da3d16157c42017c71844d02f8046c4111cc49f30a17a10}"
             --key-env PACK_REGISTRY_SIGN_KEY_HEX
           )
-          if [[ -f prev/snapshot.json ]]; then
-            REG_ARGS+=(--base-snapshot prev/snapshot.json)
-          fi
+          REG_ARGS+=(--base-snapshot prev/snapshot.json)
+          status="$(curl -sSL --retry 3 -w '%{http_code}' -o prev/canonicals.json \
+            "$PACKS_BASE_URL/canonicals/$SNAP_SHA.json")"
+          case "$status" in
+            200) REG_ARGS+=(--base-canonicals prev/canonicals.json) ;;
+            404) echo "::warning::Baseline predates canonical discovery. Backfill existing leaves for complete coverage." ;;
+            *) echo "Cannot load base canonicals (HTTP $status)" >&2; exit 1 ;;
+          esac
           ./crates/pack-builder/target/release/pack-builder "${REG_ARGS[@]}"
 
           # Immutable-first upload + atomic head swap

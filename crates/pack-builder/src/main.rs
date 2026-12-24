@@ -37,7 +37,8 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     /// Compile one exact FHIR package (`pkg#ver`) into a deterministic `fhir-pkg-leaf/v1` CAS object
-    /// + signed descriptor, OR sign an unmodified `tx-terminology/1` companion edition descriptor.
+    /// + signed descriptor, OR describe an unmodified tx-terminology/1 edition.
+    /// Keyless --edition stages <sha>.json without a signature for the TX sync host.
     Leaf {
         /// Exact FHIR package spec `id#version` (resolved strictly without fallback)
         #[arg(long, conflicts_with_all = ["pkg_dir", "edition"])]
@@ -67,11 +68,11 @@ enum Commands {
         #[arg(long)]
         packages_dir: Option<PathBuf>,
 
-        /// 64-hex Ed25519 signing key seed (defaults to deterministic test leaf-signer key)
+        /// 128-hex hybrid signing seed
         #[arg(long)]
         key: Option<String>,
 
-        /// Environment variable containing 64-hex Ed25519 signing key seed (preferred for CI)
+        /// Environment variable containing 128-hex hybrid signing seed (preferred for CI)
         #[arg(long)]
         key_env: Option<String>,
 
@@ -363,6 +364,10 @@ enum Commands {
         #[arg(long)]
         base_snapshot: Option<PathBuf>,
 
+        /// Canonical index paired with --base-snapshot (uses its package ordinals)
+        #[arg(long, requires = "base_snapshot")]
+        base_canonicals: Option<PathBuf>,
+
         /// Optional JSON array of curated `RegistryPreset` entries
         #[arg(long)]
         presets: Option<PathBuf>,
@@ -371,11 +376,11 @@ enum Commands {
         #[arg(long)]
         engine_sha: String,
 
-        /// 64-hex Ed25519 registry signing key seed (defaults to test composer key)
+        /// 128-hex hybrid registry signing seed
         #[arg(long)]
         key: Option<String>,
 
-        /// Environment variable containing 64-hex Ed25519 registry signing key seed (for CI)
+        /// Environment variable containing 128-hex hybrid registry signing seed (for CI)
         #[arg(long)]
         key_env: Option<String>,
 
@@ -446,11 +451,11 @@ enum Commands {
         #[arg(long, default_value_t = false)]
         unsigned: bool,
 
-        /// 64-hex signing key seed (when not `--unsigned`)
+        /// 128-hex hybrid signing seed (when not `--unsigned`)
         #[arg(long)]
         key: Option<String>,
 
-        /// Environment variable containing 64-hex signing key seed (preferred for CI)
+        /// Environment variable containing 128-hex hybrid signing seed (preferred for CI)
         #[arg(long)]
         key_env: Option<String>,
 
@@ -481,11 +486,11 @@ enum Commands {
         #[arg(long)]
         descriptors_dir: Option<PathBuf>,
 
-        /// 64-hex signing key seed
+        /// 128-hex hybrid signing seed
         #[arg(long)]
         key: Option<String>,
 
-        /// Environment variable containing 64-hex signing key seed (preferred for CI)
+        /// Environment variable containing 128-hex hybrid signing seed (preferred for CI)
         #[arg(long)]
         key_env: Option<String>,
     },
@@ -670,7 +675,9 @@ fn run() -> Result<(), String> {
             gzip_size,
             copy_to_cas,
         } => {
-            let sk_opt = if unsigned {
+            // The keyless tx-r2-sync host uploads <sha>.json to staging only.
+            let stage_tx = edition.is_some() && !unsigned && key.is_none() && key_env.is_none();
+            let sk_opt = if unsigned || stage_tx {
                 None
             } else {
                 Some(leaf::resolve_signing_key(
@@ -682,13 +689,13 @@ fn run() -> Result<(), String> {
             let ddir = descriptors_dir.unwrap_or_else(|| cas.join("descriptors"));
             let mdir = merkle_dir.unwrap_or_else(|| cas.join("merkle"));
             let report = if let Some(ed_path) = edition {
-                let sk = sk_opt.ok_or_else(|| "--edition currently requires a signing key".to_string())?;
                 leaf::build_edition_descriptor(
                     &ed_path,
                     &cas,
                     &ddir,
                     &mdir,
-                    &sk,
+                    sk_opt.as_ref(),
+                    stage_tx,
                     release.as_deref().unwrap_or("R4"),
                     &rights,
                     merkle,
@@ -995,6 +1002,7 @@ fn run() -> Result<(), String> {
             cas,
             descriptors_dir,
             base_snapshot,
+            base_canonicals,
             presets,
             engine_sha,
             key,
@@ -1016,6 +1024,7 @@ fn run() -> Result<(), String> {
                 descriptors_dir: descriptors_dir.unwrap_or_else(|| catalog.join("descriptors")),
                 catalog_root: catalog,
                 base_snapshot,
+                base_canonicals,
                 presets_file: presets,
                 signing_key: sk,
                 engine_sha,

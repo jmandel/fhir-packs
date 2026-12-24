@@ -5,7 +5,7 @@
 ## Start here
 
 - [Try](https://packs.fhir.me/#try) for local validation, direct terminology queries and read counters
-- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=pq10) exports examples, guides and probes
+- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=pq11) exports examples, guides and probes
 - [Official guide examples](https://packs.fhir.me/samples/index.json) lists resource types by exact package ID and version. Try searches by name, package ID or resource type. Learn links to the same guide browser.
 - [Learn](https://packs.fhir.me/#learn) for US Core 8.0.1, AU Core 2.0.0, CH Core 6.0.0, DE Basisprofil 1.5.4, IPS 2.0.0, SDC 3.0.0 and mCODE 4.0.0
 - [Build](https://packs.fhir.me/#build) for guide selections, dependencies, size estimates and offline downloads
@@ -13,6 +13,10 @@
 - [Recipes](https://packs.fhir.me/#run) and [verification](https://packs.fhir.me/#verify)
 
 Fetch /samples/{packageId}/{version}.json only for selected guides listed in /samples/index.json. Match pkg and version to the signed registry. These optional example files are separate from signed validation data and never change the validation rules. Samples contain title, resourceType, profile and resource. They have no broken variant or guarantee of a successful validation. Guides without examples start with a Patient. Shared replays and saved offline sessions do not need the samples service.
+
+When replacing a resource, Try reads JSON or XML locally. It retires inherited example profiles and suggests the first meta.profile unless the user explicitly set a profile. Type warnings are advisory. A resource does not change the active guide automatically.
+
+For guide discovery, fetch the optional /canonicals/{snapshotSha}.json only when needed. Check snapshotSha and match the canonical locally without its |version suffix. For urls[i], lists[map[i]] contains indices into registry.pkgIds. Never fetch or submit the pasted URL. The index suggests packages and does not prove that a particular version supports that profile. Missing indexes are nonfatal. A registry version with ready=false has an unavailable dependency. Build displays unresolvableReason. Treat an omitted ready field as available.
 
 Use synthetic examples online. Validation runs in the tab. Requests can reveal IP addresses, file identities and access patterns. Use a disconnected environment for sensitive data.
 
@@ -27,7 +31,7 @@ Base URL https://packs.fhir.me/
 - merkle/{fileSha}.{chunkBytes}.b3tree and merkle/{fileSha}.{chunkBytes}.b3top authenticate SQLite blocks from cas/sha256/{first two hex digits}/{fileSha} (geometry-versioned per chunk size; legacy merkle/{fileSha}.b3tree is also retained).
 - engine/{engineSha}/fhir-validator.wasm is the ABI 2 engine. Verify decoded SHA-256 before compiling.
 
-Production stable uses trust epoch 2026-12-24-pq1, starts at sequence 1 and accepts only ABI 2 engine SHA-256 d23c5f0dbecdb5bc96828f8218720d16656c6156d3fd0488a089cf823076e19f. Verify the stable head and use its snapshot digest for live discovery. Keep the production sequence watermark separate from development data.
+Production stable uses trust epoch 2026-12-24-pq1, starts at sequence 1 and accepts only ABI 2 engine SHA-256 a07fce0378efb7071da3d16157c42017c71844d02f8046c4111cc49f30a17a10. Verify the stable head and use its snapshot digest for live discovery. Keep the production sequence watermark separate from development data.
 
 Production signatures use Ed25519 and ML-DSA-65 together. Check both with the engine. Use the independently pinned hybrid key IDs and Ed25519 keys in web/worker.mjs for each role. The signed release must match the engine and trust epoch above.
 
@@ -35,7 +39,7 @@ Resolve pkgIds[version.idIdx] and packages[].latestIdx against the verified vers
 
 ## Dedicated browser worker
 
-Create new Worker('/worker.mjs?v=pq10', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error. A budgetConfirm requires explicit consent before retrying the same request with budgetConfirmed:true. The default limit is 16 MiB. Set budgetWarnBytes to the remaining allowance across related requests. The worker checks planned ranges, proof pages and unexpected reads before sending them. downloadedBytes counts completed transfers. plannedBytes is the next known amount, which can be less than the total still needed. A stopped read produces no validation or terminology answer.
+Create new Worker('/worker.mjs?v=pq11', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error. A budgetConfirm requires explicit consent before retrying the same request with budgetConfirmed:true. The default limit is 16 MiB. Set budgetWarnBytes to the remaining allowance across related requests. The worker checks planned ranges, proof pages and unexpected reads before sending them. downloadedBytes counts completed transfers. plannedBytes is the next known amount, which can be less than the total still needed. A stopped read produces no validation or terminology answer.
 
 Progress events share the request id. Startup stages include engineDownload, engineStart, catalogCheck, catalogDownload and catalogVerify. Cached files can skip download events. During composition and mounting, signature counts verified files against the complete file list. For prefetch and sqlOpen, detail identifies the package or edition and format identifies terminology files (tx-terminology/1). wireBytes is cumulative for the current request, including verification pages. Add only completed requests' downloadedBytes to show a running total. For downloadCompact the download stage tracks archive data instead. Use saveProgress for offline saves. Avoid displaying raw stage names or elapsed timers.
 
@@ -54,7 +58,7 @@ Use estimateOfflinePack for the actual download and additional browser storage, 
 
 Discover available R4 vocabularies from the verified registry.editions list. Group by system URI, prefer production editions with the lowest defaultRank, and pass the selected keys in editions.use. Each RegistryVersionRow carries a precomputed externalSystems list (omitted when empty) of reachable external terminology URIs so hosts can determine guide vocabularies synchronously from registry.json without composing first. Older archival snapshots without externalSystems fall back to composing with editions.mode set to "none". Other vocabularies stay selectable under More vocabularies.
 
-Share link defaults to configuration only. Include synthetic example is explicit opt-in. Never share PHI. Copy creates #share=<base64url(raw-DEFLATE(UTF-8 JSON))> with no padding. Accept no query-string equivalent. The JSON fields are v (1), engineSha, snapshotSha, composerRevision (1), release ("R4"), roots (ordered id#version strings), editions (array of objects containing system, version and descriptorSha), lang, clock ({"mode":"fixed","epoch":1750000000}), lockSha, profile (versioned canonical or null), syntax ("json" or "xml") and optional resource (the exact editor text). Omit resource for configuration only. Resolve latest first. Require exact published versions and verify every dependency against the signed snapshot.
+Share link defaults to configuration only. Resource sharing requires opt-in. For edited or pasted data, review the type and byte count and explicitly confirm synthetic data. Never share PHI. Copy creates #share=<base64url(raw-DEFLATE(UTF-8 JSON))> with no padding. Accept no query-string equivalent. The JSON fields are v (1), engineSha, snapshotSha, composerRevision (1), release ("R4"), roots (ordered id#version strings), editions (array of objects containing system, version and descriptorSha), lang, clock ({"mode":"fixed","epoch":1750000000}), lockSha, profile (versioned canonical or null), syntax ("json" or "xml") and optional resource (the exact editor text). Omit resource for configuration only. Resolve latest first. Require exact published versions and verify every dependency against the signed snapshot.
 
 Bound input to 87,382 encoded characters, 65,536 compressed bytes, 262,144 inflated bytes and 64 mounted slots. Reject duplicate keys, unknown fields, relative version tags, malformed text and invalid digests. The local preview loads no release files. Run verifies the approved engine and signed snapshot, recomposes, and requires the pinned lock digest before activation. Configuration only leaves the editor empty. The digest covers the rules, not the resource or sender.
 
@@ -70,20 +74,30 @@ Send init and mount with savedPackId for disconnected use. The worker verifies a
 
 ## Node.js SDK and CLI
 
-Use the M1-compatible @fhir-me/packs release kit.
+Use Node.js 22+ and the source checkout. Learn generates commands for a Build draft or a specific Try result. “Get commands for this check” preserves the profile, ordered roots, editions, language and clock. Edited inputs stay out of the commands. The browser snippet reads the Try editor and pins the engine, snapshot and lock. Local commands read resource.json or resource.xml for edited inputs and resolve the current catalog. Compare the lock before treating results as identical. Total time includes setup and any secondary checks. Network wait covers synchronous reads during validation.
+
+```sh
+git clone https://github.com/jmandel/fhir-packs.git
+cd fhir-packs
+node cli/bin/fhirpack.mjs --help
+```
+
+Use the engine setup in [Learn](https://packs.fhir.me/#run) or set FHIRPACK_ENGINE_WASM and FHIR_WASM_PATH to the same verified local engine. The following commands use a synthetic AU Core resource.
+
+```sh
+node cli/bin/fhirpack.mjs plan au-core --editions none --json
+node cli/bin/fhirpack.mjs validate au-core --range --editions none --example au-patient --lang en-US --clock 1750000000
+node cli/bin/fhirpack.mjs compose hl7.fhir.us.core@8.0.1 hl7.fhir.us.mcode@4.0.0 --range --lang en-US --out composed
+node cli/bin/fhirpack.mjs verify au-core --editions none --range --probe-blocks 0,1
+```
+
+Save as check.mjs in the checkout and run node check.mjs.
 
 ```js
-import {openPack} from '@fhir-me/packs'
+import {openPack} from './cli/src/index.mjs'
 const pack = await openPack({roots:['hl7.fhir.au.core#2.0.0'], editions:[], language:'en-US', clockEpoch:1750000000, source:'range'})
 try { console.log(await pack.validate({resourceType:'Patient'}, {profile:''})) }
 finally { await pack.close() }
-```
-
-```sh
-fhirpack plan au-core --editions none --json
-fhirpack validate au-core --range --editions none --input sample.json
-fhirpack compose hl7.fhir.us.core@8.0.1 hl7.fhir.us.mcode@4.0.0 --range --lang en-US --out composed
-fhirpack verify au-core --range --probe-blocks 0,1
 ```
 
 ## Hosting the M1 composer in any language

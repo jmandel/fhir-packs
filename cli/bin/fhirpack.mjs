@@ -76,8 +76,11 @@ Usage:
                     [--input file.json --profile URL | --example <id> | --system URI --code CODE]
                     [--lang de-CH] [--strict]
   fhirpack compose <root1> [<root2> ...] --out <dir> [--editions none|sct-us,loinc,rxnorm] [--offline|--range]
-  fhirpack pull <preset> [--offline] [--with-editions sct-us,loinc,rxnorm] [--full] --out <file.fhirpack>
+  fhirpack pull <preset> --legacy [--offline] [--with-editions sct-us,loinc,rxnorm] [--full] --out <file.fhirpack>
   fhirpack verify <preset|roots|zip|dir> [--range --probe-blocks 0,1] [--tamper-test]
+
+Options: --engine <path> (or FHIR_WASM_PATH), --clock <epoch-seconds>
+Legacy catalog / Ed25519 commands (pull and --compact) require --legacy.
 
 Examples (--example):
   ${Object.keys(EXAMPLES).join(', ')}
@@ -92,7 +95,12 @@ async function main() {
     process.exit(0);
   }
 
+  const clockEpoch = flags.clock === undefined ? undefined : Number(flags.clock);
+  if (clockEpoch !== undefined && (flags.clock === true || !Number.isSafeInteger(clockEpoch) || clockEpoch < 0))
+    throw new Error('--clock requires nonnegative integer epoch seconds');
   const common = {
+    legacy: flags.legacy === true,
+    clockEpoch,
     gcsBase: flags['gcs-base'] || process.env.FHIRPACK_GCS_BASE || DEFAULT_GCS_BASE,
     localCatalogDir:
       flags['catalog-dir'] || (fs.existsSync(DEFAULT_LOCAL_CATALOG) ? DEFAULT_LOCAL_CATALOG : null),
@@ -147,7 +155,7 @@ async function main() {
       ...common,
       preset,
       out,
-      offline: Boolean(flags['no-network']),
+      offline: Boolean(flags.offline || flags['no-network']),
       full: Boolean(flags.full),
       compact: flags.full ? false : true,
       withEditions: flags['with-editions'] ? splitList(flags['with-editions']) : [],
@@ -192,7 +200,6 @@ async function main() {
       release: flags.release || 'R4',
       editions: parseEditionsFlag(flags.editions, []),
       language: flags.lang || 'en',
-      clockEpoch: flags.clock ? Number(flags.clock) : 1750000000,
       offline,
       source: offline ? 'offline' : 'range',
     });
@@ -246,7 +253,7 @@ async function main() {
     let resource;
     let profile = flags.profile || '';
     if (flags.example) {
-      const ex = EXAMPLES[flags.example];
+      const ex = EXAMPLES[flags.example === 'au-core-patient' ? 'au-patient' : flags.example];
       if (!ex) throw new Error(`Unknown --example '${flags.example}'. Available: ${Object.keys(EXAMPLES).join(', ')}`);
       resource = ex.resource;
       if (!profile) profile = ex.profile;
@@ -271,8 +278,7 @@ async function main() {
       offline: Boolean(flags.offline),
       compact: Boolean(flags.compact),
       editions,
-      language: flags.lang ? undefined : 'en',
-      clockEpoch: flags.clock ? Number(flags.clock) : 1766534400,
+      language: flags.lang || 'en',
     });
 
     try {

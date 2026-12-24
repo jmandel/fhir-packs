@@ -896,7 +896,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   font-variant-numeric: tabular-nums;
   line-height: 1.55;
 }
-#status.busy + #outcome + #runSummary {
+#status.busy ~ #runSummary {
   visibility: hidden;
 }
 #status #progress,
@@ -2297,4 +2297,95 @@ footer {
 #companions .vocab-control label {
   padding: 0;
   border: none;
+}
+
+/* Keep paste decisions adjacent to the validation action. */
+#profileConflict .row,
+#guideSuggestion button {
+  margin-top: 8px;
+}
+#profileConflict button,
+#guideSuggestion button,
+#handoff button {
+  font-size: 13px;
+}
+#guideSuggestion span {
+  display: block;
+}
+#handoff {
+  gap: 6px;
+}
+#handoff button {
+  flex: 1 1 auto;
+}
+#handoff button:first-child {
+  color: var(--accent);
+}
+#confirmSynthetic {
+  display: flex;
+  align-items: flex-start;
+  margin: 10px 0;
+}
+.dependencyProblem {
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+.warmRun {
+  color: var(--muted);
+  padding-block: 2px;
+}
+#vocabToggle {
+  display: none;
+}
+@media (max-width: 640px) {
+  #vocabToggle {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    padding: 9px 13px;
+    background: var(--bg);
+    border-radius: 0;
+    border-inline: 0;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  #vocabAction {
+    color: var(--accent);
+  }
+  #vocabToggle[aria-expanded='false'] + #editions {
+    display: none;
+  }
+  #desk .head {
+    padding-block: 9px;
+    row-gap: 5px;
+  }
+  #desk .pane:first-child {
+    gap: 8px;
+    padding-block: 10px;
+  }
+  #desk .profileFields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+  #desk .profileFields select {
+    height: 37px;
+  }
+  #desk .editor pre,
+  #desk textarea {
+    min-height: 145px;
+    height: clamp(145px, 21vh, 200px);
+  }
+  #desk .tools button {
+    padding-inline: 8px;
+  }
+  #desk .tools {
+    margin: 0;
+  }
+  #profileConflict .row {
+    gap: 6px;
+  }
+  #profileConflict button {
+    padding: 6px 8px;
+  }
 }

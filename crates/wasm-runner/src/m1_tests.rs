@@ -166,6 +166,8 @@ fn signed_registry_and_composition() {
             external_systems: vec![],
             published_at: Some(1750000000),
             failure_reason: None,
+            ready: None,
+            unresolvable_reason: None,
         });
         files.push(json!({"raw":String::from_utf8(raw).unwrap(),"sig":hex_encode(&sig),"tree":hex_encode(&encode_b3tree(&tree.levels[0])),"path":path}));
         graphs.push((desc.file_sha.clone(), g));

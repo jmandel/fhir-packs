@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq10'
+import { examples, guides, probes } from './examples.mjs?v=pq11'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -187,6 +187,7 @@ function acceptRegistry(response) {
   }
   exampleHint()
   indexPackages()
+  if (edited) checkProfile()
   controls()
   if ($('guideBrowser').open) renderBrowser()
   if (['try', 'build', 'learn'].includes(view) && navigator.onLine) {
@@ -218,7 +219,9 @@ function shareState() {
   const blocked = roots.map(specOf).find((spec) => !published(spec))
   const ok = !!ready && roots.length && !blocked
   const message = ok
-    ? 'Share settings only, or include a synthetic example.'
+    ? edited
+      ? 'Links include settings only by default.'
+      : 'Share settings only, or include a synthetic example.'
     : ready
     ? 'Only published versions can be shared. ' + blocked + ' is unavailable or a CI build.'
     : 'Checking published releases…'
@@ -226,7 +229,7 @@ function shareState() {
   $('share').title = message
   set('shareNote', message)
 }
-const currentEngine = 'd23c5f0dbecdb5bc96828f8218720d16656c6156d3fd0488a089cf823076e19f'
+const currentEngine = 'a07fce0378efb7071da3d16157c42017c71844d02f8046c4111cc49f30a17a10'
 let routing = false,
   view = '',
   navigation = 0,
@@ -366,7 +369,10 @@ let longURL
 function shareChoice() {
   longURL = longReplay = null
   set('copyLink', 'Copy link')
-  $('copyLink').disabled = false
+  const confirm = edited && $('includeExample').checked
+  $('confirmSynthetic').hidden = !confirm
+  if (!confirm) $('syntheticOnly').checked = false
+  $('copyLink').disabled = confirm && !$('syntheticOnly').checked
   $('saveReplay').hidden = true
   set('shareWarning', '')
   set(
@@ -376,10 +382,21 @@ function shareChoice() {
       : 'Only your settings will be shared. The resource stays out of the link.'
   )
 }
-$('includeExample').onchange = shareChoice
+$('syntheticOnly').onchange = $('includeExample').onchange = shareChoice
 click('share', () => {
   $('includeExample').checked = false
   $('includeExample').disabled = !editorText()
+  const text = editorText()
+  set(
+    'includeLabel',
+    edited
+      ? 'Include full editor contents · ' +
+          (inspectText(text).type || 'Resource') +
+          ' · ' +
+          new TextEncoder().encode(text).length.toLocaleString() +
+          ' bytes'
+      : 'Include synthetic example'
+  )
   shareChoice()
   $('shareDialog').showModal()
 })
@@ -391,6 +408,7 @@ click('saveReplay', () => {
   if (longReplay) save('replay.json', longReplay)
 })
 click('copyLink', () => {
+  if (edited && $('includeExample').checked && !$('syntheticOnly').checked) return
   if (longURL) {
     copy(longURL)
     $('shareDialog').close()
@@ -626,7 +644,19 @@ async function checkReferences(ids, key) {
     if (key === referenceKey(build.roots)) renderVocabs(true)
   }
 }
+function expandVocabs(open) {
+  $('vocabToggle').setAttribute('aria-expanded', String(open))
+  set('vocabAction', open ? 'Close ▴' : 'Change ▾')
+}
+click('vocabToggle', () => expandVocabs($('vocabToggle').getAttribute('aria-expanded') !== 'true'))
 function renderVocabs(builder) {
+  if (!builder)
+    set(
+      'vocabCount',
+      mask.length
+        ? mask.length + (mask.length === 1 ? ' vocabulary' : ' vocabularies') + ' enabled'
+        : 'Vocabularies'
+    )
   const host = $(builder ? 'companions' : 'editions'),
     ids = builder ? build.roots : roots,
     enabled = builder ? build.mask : mask
@@ -852,6 +882,9 @@ function showDraft() {
   $('variant').hidden = !fixture.broken
   $('resource').value = drafts[syntax] ?? (fixture === custom ? '' : syntax ? xml(sample) : json(sample))
   edited = fixture === custom || drafts[syntax] != null || $('profile').value !== fixture.profile
+  previousText = $('resource').value
+  replacing = false
+  checkProfile()
   $('resource').scrollTop = 0
   $('profile').title = $('profile').value
   lines()
@@ -860,7 +893,11 @@ function showDraft() {
   exampleHint()
 }
 function exampleHint() {
-  const caption = fixture.official
+  const caption = edited
+    ? fixture === custom
+      ? 'Your resource'
+      : 'Edited example'
+    : fixture.official
     ? fixture.note
     : fixture === exampleScope?.starter && exampleScope.loading
     ? 'Looking for guide examples…'
@@ -872,9 +909,9 @@ function exampleHint() {
       .filter((e) => mask.includes(e.id))
       .map((e) => e.system)
   )
-  const missing = exampleEditions(fixture.valid).filter(
-    (id) => !enabled.has(editions().find((e) => e.id === id).system)
-  )
+  const missing = edited
+    ? []
+    : exampleEditions(fixture.valid).filter((id) => !enabled.has(editions().find((e) => e.id === id).system))
   $('hint').hidden = !!caption && !missing.length
   set(
     'hint',
@@ -892,6 +929,8 @@ function exampleHint() {
 function reset() {
   if (!sharePin) resetPin()
   drafts = {}
+  explicitProfile = false
+  dismissedConflict = ''
   $('profile').value = fixture.profile
   showDraft()
   clearResults()
@@ -919,7 +958,7 @@ let indexRequest,
   exampleScope
 const canLoadExamples = () =>
   ready && navigator.onLine && !offline && !sharePin && !replayRelease && !location.hash.startsWith('#share=')
-async function readSamples(path) {
+async function readOptionalJSON(path) {
   const response = await fetch(new URL(path, sampleBase), {
     credentials: 'omit',
     redirect: 'error',
@@ -931,11 +970,14 @@ async function readSamples(path) {
 }
 function loadIndex() {
   if (!canLoadExamples()) return
-  indexRequest ??= readSamples('index.json')
+  indexRequest ??= readOptionalJSON('index.json')
     .then((data) => {
       for (const [spec, types] of Object.entries(data?.guides || {})) {
-        if (Array.isArray(types) && types.length && types.every((t) => typeof t === 'string'))
+        if (Array.isArray(types) && types.length && types.every((t) => typeof t === 'string')) {
           sampleTypes.set(spec, [...new Set(types)])
+          for (const type of types)
+            if (/^[A-Z][A-Za-z0-9]*$/.test(type)) familiarTypes.set(type.toLowerCase(), type)
+        }
       }
     })
     .catch(() => {})
@@ -950,7 +992,8 @@ function popularOptions() {
   const options = []
   for (const [id, name] of popularGuides) {
     const pkg = packagesById.get(id)
-    const available = (r) => r && sampleTypes.has(specOf(r.index)) && published(specOf(r.index))
+    const available = (r) =>
+      r && r.row.ready !== false && sampleTypes.has(specOf(r.index)) && published(specOf(r.index))
     const row = available(pkg?.latest) ? pkg.latest : pkg?.releases.find(available)
     if (row) options.push([String(row.index), name + ' ' + row.version])
   }
@@ -960,6 +1003,7 @@ function openBrowser(withExamples) {
   if (busy || storageBusy || transfer) return toast('Finish the current operation first.')
   $('guideSearch').value = ''
   $('withSamples').checked = withExamples
+  $('readyOnly').checked = true
   $('guideBrowser').showModal()
   renderBrowser()
   loadIndex()
@@ -974,6 +1018,8 @@ function renderBrowser() {
   for (const p of packagesById.values()) {
     for (const r of p.releases) {
       if (!['stable', 'published'].includes(r.row.channel)) continue
+      const unavailable = r.row.ready === false
+      if (unavailable && $('readyOnly').checked) continue
       const key = String(r.index),
         types = sampleTypes.get(specOf(r.index)) || []
       if (only && !types.length) continue
@@ -982,13 +1028,21 @@ function renderBrowser() {
       if (query && !search.includes(query)) continue
       const matched = query && types.find((type) => type.toLowerCase().includes(query))
       const displayTypes = matched ? [matched, ...types.filter((t) => t !== matched)] : types
-      matches.push({ key, title, id: p.id, version: r.version, types: displayTypes, latest: p.latest === r })
+      matches.push({
+        key,
+        title,
+        unavailable,
+        id: p.id,
+        version: r.version,
+        types: displayTypes,
+        latest: p.latest === r,
+      })
     }
   }
   if (
     !only &&
     (!query || 'us core + mcode'.includes(query)) &&
-    guides[7].roots.every((i) => versions.has(specOf(i)))
+    guides[7].roots.every((i) => versions.has(specOf(i)) && versions.get(specOf(i)).ready !== false)
   ) {
     matches.push({
       key: packKey(guides[7].roots),
@@ -1037,14 +1091,18 @@ function appendMatches(start) {
     markup +=
       '<button class="browseGuide" data-result="' +
       (start + i) +
-      '"><span><strong>' +
+      (r.unavailable ? '" disabled><span><strong>' : '"><span><strong>') +
       esc(r.title) +
       '</strong> <small>' +
       esc(r.version) +
       '</small></span><span class="mono">' +
       esc(r.id) +
       '</span>' +
-      (badges ? '<span class="exampleBadge">' + esc(badges) + '</span>' : '') +
+      (r.unavailable
+        ? '<small>Missing dependency · See Build for details</small>'
+        : badges
+        ? '<span class="exampleBadge">' + esc(badges) + '</span>'
+        : '') +
       '</button>'
   }
   if (start + page.length < browserRows.length)
@@ -1061,7 +1119,7 @@ click('browseGuides', () => openBrowser(false))
 click('browseExamples', () => openBrowser(true))
 click('closeBrowser', () => $('guideBrowser').close())
 $('guideSearch').oninput = renderBrowser
-$('withSamples').onchange = renderBrowser
+$('readyOnly').onchange = $('withSamples').onchange = renderBrowser
 $('browseList').onclick = (event) => {
   const button = event.target.closest('button')
   if (!button) return
@@ -1184,7 +1242,7 @@ function officialSamples(i) {
   if (!sampleCache.has(spec)) {
     const [id, version] = spec.split('#')
     const path = encodeURIComponent(id) + '/' + encodeURIComponent(version) + '.json'
-    const task = readSamples(path)
+    const task = readOptionalJSON(path)
       .then((data) => {
         if (data?.pkg !== id || data.version !== version || !Array.isArray(data.samples)) return []
         return data.samples.flatMap((x, n) => {
@@ -1252,7 +1310,8 @@ function scopeExamples(preserve) {
   exampleScope = { groups, ids: [...roots], curated, official: [], starter, mask: [...mask] }
   renderFixtures(exampleScope)
   if (preserve && edited) {
-    if (fixture !== custom && $('profile').value === fixture.profile) $('profile').value = ''
+    if (!explicitProfile && fixture !== custom && $('profile').value === fixture.profile)
+      $('profile').value = ''
     drafts[syntax] = $('resource').value
     fixture = custom
     broken = 0
@@ -1280,6 +1339,7 @@ function choose(x) {
     renderVocabs(false)
   }
   fixture = x
+  rememberType(x.profile, x.valid?.resourceType)
   broken = syntax = 0
   $('fixture').value = x.id
   reset()
@@ -1304,13 +1364,203 @@ bind('syntax', (i) => {
     toast('Your JSON and XML edits stay separate.')
   }
 })
-$('resource').oninput = $('profile').oninput = () => {
+// Never dereference a canonical. Only the public snapshot digest goes on the wire.
+const canonicalIndexes = new Map()
+let explicitProfile = false,
+  previousText = '',
+  replacing = false,
+  dismissedConflict = '',
+  suggestionTicket = 0
+const profileTypes = new Map()
+function rememberType(profile, type) {
+  if (profile && type) profileTypes.set(profile.split('|')[0], type)
+}
+for (const item of examples) rememberType(item.profile, item.valid.resourceType)
+const familiarTypes = new Map(
+  [
+    'Patient',
+    'Observation',
+    'ExplanationOfBenefit',
+    'Coverage',
+    'Condition',
+    'MedicationRequest',
+    'Medication',
+    'Bundle',
+    'Encounter',
+    'Procedure',
+    'DiagnosticReport',
+    'AllergyIntolerance',
+    'Immunization',
+    'Organization',
+    'Practitioner',
+    'QuestionnaireResponse',
+    'Questionnaire',
+    'Claim',
+    'DocumentReference',
+    'CarePlan',
+    'ServiceRequest',
+    'Device',
+    'Specimen',
+    'Composition',
+    'RelatedPerson',
+    'Location',
+  ].map((type) => [type.toLowerCase(), type])
+)
+function inspectText(text) {
+  const result = { type: '', profile: '' }
+  try {
+    let type, profile
+    if (/^\s*</.test(text)) {
+      if (/<!DOCTYPE|<!ENTITY/i.test(text)) return result
+      const doc = new DOMParser().parseFromString(text, 'application/xml')
+      if (doc.querySelector('parsererror')) return result
+      const root = doc.documentElement
+      type = root.localName
+      const meta = [...root.children].find((el) => el.localName === 'meta')
+      profile = meta && [...meta.children].find((el) => el.localName === 'profile')?.getAttribute('value')
+    } else {
+      const data = JSON.parse(text)
+      type = data?.resourceType
+      if (Array.isArray(data?.meta?.profile)) profile = data.meta.profile[0]
+    }
+    if (typeof type === 'string' && /^[A-Z][A-Za-z0-9]*$/.test(type)) result.type = type
+    if (typeof profile === 'string' && !/\s/.test(profile)) result.profile = profile
+  } catch {
+    /* Partial drafts are expected while typing. */
+  }
+  return result
+}
+function targetType(profile) {
+  const url = profile.split('|')[0]
+  if (profileTypes.has(url)) return profileTypes.get(url)
+  // A canonical index identifies packages, not resource types. Only infer familiar names.
+  const slug = url.split('/').pop()
+  const matches = slug
+    .toLowerCase()
+    .split(/[-_.]/)
+    .map((word) => familiarTypes.get(word))
+    .filter(Boolean)
+  if (matches.length === 1) return matches[0]
+}
+function checkProfile(info = inspectText(editorText())) {
+  const profile = $('profile').value.trim()
+  $('profile').title = profile
+  const { type, profile: declared } = info
+  const target = targetType(profile)
+  const conflict = type && target && type.toLowerCase() !== target.toLowerCase()
+  const key = JSON.stringify([type, profile, declared])
+  $('profileConflict').hidden = !conflict || dismissedConflict === key
+  if (conflict) {
+    set(
+      'conflictText',
+      'The resource type is ' + type + '. The selected profile appears to be for ' + target + '.'
+    )
+    $('useDeclared').hidden = !declared || declared === profile
+    $('keepProfile').onclick = () => {
+      dismissedConflict = key
+      $('profileConflict').hidden = true
+    }
+  }
+  suggestGuide(declared)
+}
+async function suggestGuide(profile) {
+  const ticket = ++suggestionTicket
+  $('guideSuggestion').hidden = true
+  if (!profile || !ready || !edited || !canLoadExamples()) return
+  const sha = ready.snapshotSha
+  if (!canonicalIndexes.has(sha)) {
+    const task = readOptionalJSON(base + '/canonicals/' + sha + '.json')
+      .then((data) => {
+        if (
+          data?.snapshotSha !== sha ||
+          !Array.isArray(data.urls) ||
+          !Array.isArray(data.lists) ||
+          !Array.isArray(data.map)
+        )
+          return null
+        return new Map(data.urls.map((url, i) => [url, data.lists[data.map[i]]]))
+      })
+      .catch(() => null)
+    canonicalIndexes.set(sha, task)
+  }
+  const index = await canonicalIndexes.get(sha)
+  if (ticket !== suggestionTicket || ready?.snapshotSha !== sha || !canLoadExamples() || busy) return
+  const [url, version] = profile.split('|')
+  const owners = index?.get(url)
+  if (!Array.isArray(owners)) return
+  const ids = owners.filter(Number.isInteger).map((i) => catalog.pkgIds[i])
+  if (roots.some((i) => ids.includes(packageId(i)) && (!version || guides[i].version === version))) return
+  const candidates = ids
+    .flatMap((id) => {
+      const pkg = packagesById.get(id)
+      if (!pkg) return []
+      return pkg.releases
+        .filter((r) => r.row.ready !== false && published(specOf(r.index)))
+        .map((r) => ({
+          index: r.index,
+          rank: version === r.version ? 0 : showcase.has(String(r.index)) ? 1 : pkg.latest === r ? 2 : 3,
+        }))
+    })
+    .sort((a, b) => a.rank - b.rank)
+  if (!candidates.length) return
+  const i = candidates[0].index
+  set('suggestionText', 'A guide for this profile is ' + fileLabel(specOf(i)) + '.')
+  $('switchGuide').onclick = () => pickGuide(String(i))
+  $('guideSuggestion').hidden = false
+}
+function updateDraft(info) {
   resetPin()
   edited = true
   drafts[syntax] = $('resource').value
+  previousText = drafts[syntax]
   lines()
+  exampleHint()
+  checkProfile(info)
+  shareState()
   clearResults()
 }
+const editor = $('resource')
+function markReplacement() {
+  replacing = editor.selectionStart === 0 && editor.selectionEnd === editor.value.length
+}
+editor.onpaste = editor.onbeforeinput = markReplacement
+editor.oninput = (event) => {
+  const text = editor.value
+  const info = inspectText(text)
+  const whole =
+    replacing ||
+    !previousText ||
+    !text ||
+    event.data === text ||
+    (event.inputType === 'insertFromPaste' && !!inspectText(event.data || '').type) ||
+    (!event.inputType && info.type && inspectText(previousText).type !== info.type)
+  replacing = false
+  if (whole) {
+    fixture = custom
+    broken = 0
+    $('fixture').value = custom.id
+    $('variant').hidden = true
+    dismissedConflict = ''
+    if (!explicitProfile) $('profile').value = ''
+    if (text.trim()) {
+      syntax = Number(/^\s*</.test(text))
+      segment('syntax', syntax)
+    }
+  }
+  if (!explicitProfile && fixture === custom) $('profile').value = info.profile
+  updateDraft(info)
+}
+$('profile').oninput = () => {
+  explicitProfile = true
+  dismissedConflict = ''
+  updateDraft()
+}
+function selectProfile(value) {
+  $('profile').value = value
+  $('profile').oninput()
+}
+click('useDeclared', () => selectProfile(inspectText(editorText()).profile))
+click('useBase', () => selectProfile(''))
 $('lang').onchange = () => {
   resetPin()
   clearResults()
@@ -1343,9 +1593,7 @@ click('format', () => {
       r.value = new XMLSerializer().serializeToString(doc)
     }
     resetPin()
-    drafts[syntax] = r.value
-    lines()
-    clearResults()
+    updateDraft()
   } catch {
     status('Check ' + (syntax ? 'XML' : 'JSON') + ' syntax before formatting.', 'error')
   }
@@ -1473,7 +1721,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq10', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq11', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -1592,6 +1840,7 @@ async function run(job) {
   if (busy) return
   if (transfer || storageBusy) return toast('Finish or cancel the current storage operation first.')
   const ticket = navigation
+  const started = performance.now()
   spent = 0
   approvedRun = false
   busy = true
@@ -1604,7 +1853,7 @@ async function run(job) {
   )
   locked.forEach((x) => (x.disabled = true))
   try {
-    await job(performance.now())
+    await job(started)
   } catch (e) {
     if (ticket !== navigation) return
     const cancelled = e.message === 'Cancelled'
@@ -1717,7 +1966,7 @@ function clearInspector() {
   set('blocked', '')
 }
 // Per-request counters include downloads made before a confirmed retry.
-function reportRun(d, control, code, elapsed, openedPack) {
+function reportRun(d, control, code, elapsed, openedPack, setup, verdict) {
   const final = control?.telemetry || d.telemetry
   const run = d.telemetry.run
   const engineInfo = final.engine || {}
@@ -1731,14 +1980,21 @@ function reportRun(d, control, code, elapsed, openedPack) {
   const network = run.networkMs ?? d.networkMs ?? 0
   const local = run.computeMs ?? d.computeMs ?? Math.max(0, duration - network)
   const cached = sum(calls, 'fromCacheBytes')
-  status(code ? '✓ Code check complete' : '✓ Validation complete')
+  status(code ? 'Code check · ' + verdict : verdict, verdict.startsWith('!') ? 'error' : '')
   $('runSummary').hidden = false
   html(
     'runSummary',
-    pair('Downloaded', transferred(downloaded)) +
-      pair('From cache', quantity(cached)) +
+    pair('Total time', durationLabel(elapsed)) +
+      pair('Setup', durationLabel(setup)) +
       pair(code ? 'Local code check' : 'Local validation', durationLabel(local)) +
       (network > 0 ? pair('Network wait', durationLabel(network)) : '') +
+      (control
+        ? pair('Separate code check', durationLabel(control.telemetry.run.validationMs ?? control.durationMs))
+        : '') +
+      (downloaded
+        ? pair('Downloaded', transferred(downloaded))
+        : '<div class="warmRun">No download needed</div>') +
+      (cached ? pair('From cache', quantity(cached)) : '') +
       '<a href="#inspector" id="showInspector">Technical &amp; integrity details ▸</a>'
   )
   click('showInspector', (event) => {
@@ -1891,6 +2147,7 @@ click('tamper', tamper)
 
 function clearResults() {
   $('runSummary').hidden = true
+  $('handoff').hidden = true
   previous = baseline = probeRun = null
   $('probeActions').hidden = true
   $('save').disabled = $('replay').disabled = true
@@ -1941,20 +2198,15 @@ function outcome(d) {
   const complete = d.coverage?.complete
   const notes = issues.length - errors - warnings
   const summary =
-    `${errors ? '!' : '✓'} ${errors} error${errors === 1 ? '' : 's'} · ${warnings} warning${
-      warnings === 1 ? '' : 's'
-    }` + (notes ? ` · ${notes} note${notes === 1 ? '' : 's'}` : '')
+    `${errors ? '!' : complete === false ? '△' : '✓ Valid ·'} ${errors} error${
+      errors === 1 ? '' : 's'
+    } · ${warnings} warning${warnings === 1 ? '' : 's'}` +
+    (notes ? ` · ${notes} note${notes === 1 ? '' : 's'}` : '')
   const locations = []
   html(
     'outcome',
-    `<strong>${summary}</strong><p>Profile language · ${esc(
-      d.effectiveLanguage || mounted.lock.policy?.language
-    )}<br>Code checks · ${
-      complete === true
-        ? '✓ Complete'
-        : complete === false
-        ? '△ Some codes couldn’t be checked'
-        : 'Unreported'
+    `<p>Profile language · ${esc(d.effectiveLanguage || mounted.lock.policy?.language)}<br>Code checks · ${
+      complete === true ? 'Complete' : complete === false ? '△ Some codes couldn’t be checked' : 'Unreported'
     }</p>` +
       issues
         .map((i) => {
@@ -2038,6 +2290,7 @@ function execute(replay = false, probe = null) {
   run(async (start) => {
     const priorMount = mounted
     await mount(replay)
+    const setup = performance.now() - start
     if (!code && /^\s*</.test(args.resource) && /<!DOCTYPE|<!ENTITY/i.test(args.resource))
       throw Error('External XML declarations are unsupported.')
     const d = await send(code ? 'validateCode' : 'validate', args)
@@ -2067,6 +2320,20 @@ function execute(replay = false, probe = null) {
     } else {
       current.summary = outcome(d)
       previous = current
+      current.check = {
+        roots: [...roots],
+        mask: current.mask,
+        profile: args.profile,
+        lang: args.displayLanguage,
+        clock: args.clock,
+        sample: edited ? null : args.resource,
+        title: edited ? 'Your resource' : fixture.title,
+        xml: /^\s*</.test(args.resource),
+        engineSha: ready.engineSha,
+        snapshotSha: ready.snapshotSha,
+        lockSha: mounted.lockSha,
+      }
+      $('handoff').hidden = false
       probeRun = null
       set('answer', '')
       $('probeActions').hidden = true
@@ -2113,9 +2380,8 @@ function execute(replay = false, probe = null) {
           }
         : d
     )
-    const elapsed = performance.now() - start
     if (duo()) await resolveScopes(false)
-    reportRun(d, control, code, elapsed, priorMount !== mounted)
+    reportRun(d, control, code, performance.now() - start, priorMount !== mounted, setup, current.summary)
     if (replay) go('diff')
     else if (code) go('answer')
     else if (!code && matchMedia('(max-width:820px)').matches) go('status')
@@ -2123,7 +2389,10 @@ function execute(replay = false, probe = null) {
 }
 click('validate', () => execute())
 click('replay', () => execute(true))
-click('probeEdit', () => go('editions'))
+click('probeEdit', () => {
+  expandVocabs(true)
+  go('editions')
+})
 click('probeReplay', () => execute(true))
 click('restore', () => {
   autoMask = false
@@ -2255,6 +2524,9 @@ function indexPackages() {
   }
 }
 const packageId = (i) => specOf(i).split('#')[0]
+function dependencyProblem(row) {
+  return row?.ready === false ? row.unresolvableReason || 'An upstream dependency is unavailable.' : ''
+}
 function renderPackages() {
   if (!catalog) return
   const query = $('search').value.trim().toLowerCase()
@@ -2268,12 +2540,13 @@ function renderPackages() {
       const added = selected.has(id)
       const match = query && releases.find((r) => r.version === query)
       const choice = match || latest || releases[0]
+      const problem = dependencyProblem(choice?.row)
       const state = added ? '✓ Added' : choice ? '+ Add' : 'Unavailable'
       return `<button class="guideResult" data-add="${choice?.index ?? ''}" ${
         added || busy || !choice ? 'disabled' : ''
       } ${added ? 'data-added' : ''} ${!match && latest ? 'data-latest' : ''}>
-    <span><strong>${esc(title)}</strong>${
-        title === id ? '' : '<small>' + esc(id) + '</small>'
+    <span><strong>${esc(title)}</strong>${title === id ? '' : '<small>' + esc(id) + '</small>'}${
+        problem ? '<small class="dependencyProblem">' + esc(problem) + '</small>' : ''
       }</span><span>${state}</span></button>`
     })
     .join('')
@@ -2290,6 +2563,7 @@ function orderedRoots() {
         const id = packageId(i),
           p = packagesById.get(id)
         const title = p?.title || guides[i].title
+        const problem = dependencyProblem(versions.get(specOf(i)))
         const options = (p?.releases || [])
           .map(
             (r) =>
@@ -2313,7 +2587,9 @@ function orderedRoots() {
           })
           .join('')
         return `<div role="listitem" class="rootRow">
-      <div><strong>${count > 1 ? n + 1 + '. ' : ''}${esc(title)}</strong><small>${esc(id)}</small></div>
+      <div><strong>${count > 1 ? n + 1 + '. ' : ''}${esc(title)}</strong><small>${esc(id)}</small>${
+          problem ? '<small class="dependencyProblem">' + esc(problem) + '</small>' : ''
+        }</div>
       <div class="rootActions"><select aria-label="Version of ${esc(id)}" data-version="${n}" ${
           busy || !options ? 'disabled' : ''
         }>${latest}${options || '<option>Unavailable</option>'}</select>${moves}</div>
@@ -2402,6 +2678,14 @@ function pair(label, value) {
 }
 function plan() {
   stopPlanProgress()
+  const fromCheck = view === 'learn' && !!recipeCheck
+  $('recipeOrigin').hidden = fromCheck
+  $('buildRecipes').hidden = !fromCheck
+  if (fromCheck) {
+    for (const b of all('[data-copy="recipe"],[data-copy="verification"]')) b.disabled = false
+    recipes()
+    return
+  }
   const args = selection()
   const key = JSON.stringify([ready?.snapshotSha, args])
   if (key !== previewKey) {
@@ -2434,6 +2718,8 @@ function plan() {
   if (!available) {
     for (const id of ['verification', 'recipe', 'recipeInfo']) set(id, '')
     if (!build.roots.length) return set('plan', 'Select at least one guide.')
+    const blocked = build.roots.map((i) => dependencyProblem(versions.get(specOf(i)))).find(Boolean)
+    if (blocked) return set('plan', 'Missing dependency · ' + blocked)
     if (planError) {
       set('plan', planError + ' ')
       const b = document.createElement('button')
@@ -2631,20 +2917,69 @@ async function network(entry) {
   }
 }
 
+// Keep Learn's last check independent from the Build draft.
+let recipeCheck
+click('fromCheck', async () => {
+  const check = previous?.check
+  if (!check) return
+  const different =
+    json(build.roots) !== json(check.roots) ||
+    json([...build.mask].sort()) !== json([...check.mask].sort()) ||
+    build.roots.some((i) => tags.has(i))
+  if (
+    different &&
+    build.roots.length &&
+    !(await ask(
+      'Build',
+      'Replace the current draft?',
+      pair('Current draft', guideLabel(build.roots)) +
+        pair('From this check', guideLabel(check.roots)) +
+        pair('Vocabularies', check.mask.map(editionName).join(', ') || 'None') +
+        '<p>This replaces the selected guides and vocabularies. Saved packs stay unchanged.</p>',
+      'Replace draft'
+    ))
+  )
+    return
+  if (check !== previous?.check) return
+  tags.clear()
+  choices[1].clear()
+  build.roots = [...check.roots]
+  build.mask = [...check.mask]
+  $('search').value = ''
+  location.hash = 'build'
+})
+click('getCommands', () => {
+  if (!previous?.check) return
+  recipeCheck = previous.check
+  tab = 0
+  segment('tabs', tab)
+  location.hash = 'run'
+})
+click('buildRecipes', () => {
+  recipeCheck = null
+  plan()
+})
+const shellQuote = (value) => "'" + String(value).replaceAll("'", "'\\''") + "'"
 function recipes() {
-  const { roots, mask } = build
-  const entry = preview
+  const check = view === 'learn' ? recipeCheck : null
+  const entry = check || preview
   if (!entry) return
-  const key = entry.roots.join(',')
-  const x = selectedExample(),
-    lang = $('lang').value
-  const sample = x === fixture && broken ? x.broken : x.valid
-  const options = selection()
+  const { roots, mask } = check || build
+  const x = check || selectedExample()
+  const lang = check?.lang ?? $('lang').value
+  const clock = check?.clock ?? 1750000000
+  const engineSha = check?.engineSha ?? ready.engineSha
+  const options = { ...selection({ roots, mask }, clock), language: lang }
+  const key = options.roots.join(',')
+  const sample = check ? check.sample : JSON.stringify(x === fixture && broken ? x.broken : x.valid)
+  const localFile = check?.xml ? 'resource.xml' : 'resource.json'
+  const profile = JSON.stringify(x.profile)
   const browser = `// Console on https://packs.fhir.me/
 {
-  const w = new Worker('/worker.mjs?v=pq10', {type:'module'})
-  const sample = ${JSON.stringify(sample)}
-  let request, id = 1
+  const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
+  if (!resource) throw Error('Load your resource in Try first.')
+  const w = new Worker('/worker.mjs?v=pq11', {type:'module'})
+  let request, id = 0
   const send = args => w.postMessage(request = {...args, id:++id})
   w.onmessage = ({data:d}) => {
     if (d.type === 'budgetConfirm') {
@@ -2654,52 +2989,79 @@ function recipes() {
     if (d.type === 'ready') send({type:'mount',lockSha:'${entry.lockSha}',snapshotSha:'${entry.snapshotSha}',
       ...${JSON.stringify(options)}})
     if (d.type === 'mounted') send({type:'validate',
-      resource:JSON.stringify(sample), profile:'${x.profile}',
-      displayLanguage:'${lang}', clock:1750000000})
+      resource, profile:${profile}, displayLanguage:${JSON.stringify(lang)}, clock:${clock}})
     if (['validated','error'].includes(d.type)) {
       console.log(d)
       w.terminate()
     }
   }
-  w.postMessage({type:'init', id:1})
+  send({type:'init', engineSha:'${engineSha}', snapshotSha:'${entry.snapshotSha}'})
 }`
-  const node = `npm install --save-exact @fhir-me/packs@0.1.0
+  const setup = `# Node.js 22+ · run from the fhir-packs checkout
+# git clone https://github.com/jmandel/fhir-packs.git
+# cd fhir-packs
+(
+set -e
+export FHIR_WASM_PATH="./${engineSha}.wasm"
+export FHIRPACK_ENGINE_WASM="$FHIR_WASM_PATH"
+# Download and verify the pinned engine if it isn't present
+node --input-type=module <<'ENGINE'
+import {existsSync,readFileSync,writeFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+const file=process.env.FHIRPACK_ENGINE_WASM
+const bytes=existsSync(file) ? readFileSync(file) :
+  Buffer.from(await (await fetch('https://packs.fhir.me/engine/${engineSha}/fhir-validator.wasm')).arrayBuffer())
+if (createHash('sha256').update(bytes).digest('hex') !== '${engineSha}') throw Error('Wrong engine')
+if (!existsSync(file)) writeFileSync(file, bytes)
+ENGINE`
+  const node = `${setup}
 node <<'JS'
 ;(async () => {
-const {openPack} = await import('@fhir-me/packs')
-const p = await openPack({
-  ...${json({ roots: entry.roots, editions: mask, language: lang, source: 'range' })},
-  clockEpoch:1750000000, cacheDir:'.fhirpack/cache'
-})
+const {openPack} = await import('./cli/src/index.mjs')
+const {readFileSync} = await import('node:fs')
+const resource = ${sample === null ? "readFileSync('" + localFile + "','utf8')" : JSON.stringify(sample)}
+const p = await openPack(${json({
+    roots: options.roots,
+    editions: mask,
+    language: lang,
+    source: 'range',
+    clockEpoch: clock,
+    cacheDir: '.fhirpack/cache',
+  })})
 try {
-  console.log(await p.validate(${JSON.stringify(sample)}, {
-    profile:'${x.profile}', displayLanguage:'${lang}'
-  }))
+  console.log('Resolved lock',p.lockSha)
+  if (p.lockSha !== '${entry.lockSha}') console.warn('This lock differs from the browser check.')
+  console.log(await p.validate(resource, {profile:${profile},displayLanguage:${JSON.stringify(lang)}}))
   console.log(await p.stats())
 } finally { await p.close() }
 })().catch(error => { console.error(error); process.exitCode = 3 })
-JS`
-  const eds = mask.join(',') || 'none'
-  const validation = `--input sample.json --profile '${x.profile}' --lang ${lang} --clock 1750000000`
-  cliText = `# Node 22+ with the fhirpack kit on PATH
-P='${key}'
-# Lock ${entry.lockSha}
-cat > sample.json <<'FHIR'
-${JSON.stringify(sample)}
-FHIR
-fhirpack plan "$P" --editions ${eds} --json
-fhirpack validate "$P" --range --editions ${eds} ${validation}
+JS
+)`
+  const eds = shellQuote(mask.join(',') || 'none')
+  const validation = `--input ${sample === null ? localFile : 'sample.json'} --profile ${shellQuote(
+    x.profile
+  )} --lang ${shellQuote(lang)} --clock ${clock}`
+  const cli = 'node cli/bin/fhirpack.mjs'
+  cliText = check?.xml
+    ? '# The CLI reads JSON. Use this Node.js command for XML.\n' + node
+    : `${setup}
+P=${shellQuote(key)}
+# Compare the resolved lock with ${entry.lockSha}
+${
+  sample === null
+    ? '# Save your input as ' + localFile + ' first'
+    : "printf '%s\\n' " + shellQuote(sample) + ' > sample.json'
+}
+${cli} plan "$P" --editions ${eds} --json
+${cli} validate "$P" --range --editions ${eds} ${validation}
 # Compose locally in this guide order
-# fhirpack compose ${roots
-    .map((i) => guides[i].spec.replace('#', '@'))
-    .join(' ')} --editions ${eds} --lang ${lang} --range --out composed
+# ${cli} compose ${options.roots.map(shellQuote).join(' ')} --editions ${eds} --lang ${shellQuote(
+        lang
+      )} --clock ${clock} --range --out composed
 # After downloading the .fhirpack file from Build
 # unzip ./${entry.lockSha}.fhirpack -d selected
-# fhirpack validate ./selected --catalog-dir ./selected --offline ${validation}`
-  const expect =
-    sample === x.broken
-      ? 'Expected ' + (x.id === 'medication-listed' ? 'warning' : 'error') + ' at ' + x.path
-      : 'This example uses synthetic data'
+# ${cli} validate ./selected --catalog-dir ./selected --offline ${validation}
+)`
   set(
     'recipeInfo',
     guideLabel(roots) +
@@ -2709,23 +3071,33 @@ fhirpack validate "$P" --range --editions ${eds} ${validation}
       lang +
       (mask.length ? ' · ' + mask.map(editionName).join(', ') : '') +
       '. ' +
-      expect +
-      '. ' +
-      [
-        'Run this in the browser console on packs.fhir.me.',
-        'Install Node.js 22+ and the release kit before running this example.',
-        'Install Node.js 22+ and put fhirpack on your PATH.',
-      ][tab]
+      (tab === 0
+        ? 'Run in the browser console on packs.fhir.me. '
+        : 'Clone github.com/jmandel/fhir-packs and run from its root with Node.js 22+. These commands resolve the current catalog. Compare the lock before relying on a match. ') +
+      (sample === null
+        ? tab === 0
+          ? 'Reads the current Try editor. '
+          : 'Save the same input locally as ' + localFile + '. '
+        : '') +
+      (check
+        ? x.profile
+          ? 'The profile is included in the commands.'
+          : 'No explicit profile was selected.'
+        : x === fixture && broken
+        ? 'Expected ' + (x.id === 'medication-listed' ? 'warning' : 'error') + ' at ' + x.path + '.'
+        : 'This example uses synthetic data.')
   )
   set('recipe', [browser, node, cliText][tab])
   set(
     'verification',
-    `# Check a .fhirpack downloaded from Build
+    `${setup}
+# Check a .fhirpack downloaded from Build
 unzip ./${entry.lockSha}.fhirpack -d selected
-fhirpack verify ./selected --offline --catalog-dir ./selected
+${cli} verify ./selected --offline --catalog-dir ./selected
 # Check the first two parts of each file online, then simulate a change
-fhirpack verify '${key}' --range --probe-blocks 0,1
-fhirpack verify '${key}' --range --probe-blocks 0,1 --tamper-test`
+${cli} verify ${shellQuote(key)} --editions ${eds} --range --probe-blocks 0,1
+${cli} verify ${shellQuote(key)} --editions ${eds} --range --probe-blocks 0,1 --tamper-test
+)`
   )
 }
 bind('tabs', (i) => {
@@ -3700,6 +4072,8 @@ async function route() {
     routing = false
   }
   displayView(next)
+  if (next !== 'learn') recipeCheck = null
+  if (recipeCheck && next === 'learn') plan()
   if (replay) {
     $('workspace').hidden = true
     $('preview').hidden = false
@@ -3738,7 +4112,11 @@ async function route() {
       if (next === 'try') loadGuideExamples()
     }
     if (next === 'try') renderVocabs(false)
-    if (next === 'build') renderPackages()
+    if (next === 'build') {
+      renderPackages()
+      orderedRoots()
+      renderVocabs(true)
+    }
     if (next === 'build' || next === 'learn') plan()
   } catch (e) {
     if (ticket !== navigation) return

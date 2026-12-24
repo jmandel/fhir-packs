@@ -253,7 +253,8 @@ export function verifyChunkAgainstB3Tree(
   fileBytes,
   chunkBytes,
   chunkIndex,
-  chunkData
+  chunkData,
+  firstLeaf = 0
 ) {
   const start = chunkIndex * chunkBytes;
   if (start < 0 || start >= fileBytes) {
@@ -266,7 +267,7 @@ export function verifyChunkAgainstB3Tree(
     );
   }
   const actual = hashLeaf(fileShaRaw32, chunkIndex, chunkData);
-  const offset = chunkIndex * 32;
+  const offset = (chunkIndex - firstLeaf) * 32;
   for (let i = 0; i < 32; i++) {
     if (actual[i] !== b3Bytes[offset + i]) {
       throw new Error(

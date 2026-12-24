@@ -1,10 +1,11 @@
 // `@fhir-me/packs`: Zero-dependency Node.js SDK for composable, cryptographically verified
 // FHIR offline validation packs (M1 in-WASM deterministic composer + signed registry +
-// live HTTP 206 Range VFS + persistent 128 KiB disk cache + offline STORE ZIP & CAS VFS).
+// live HTTP 206 Range VFS + persistent block cache + offline STORE ZIP & CAS VFS).
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash, randomFillSync } from 'node:crypto';
+import { homedir } from 'node:os';
+import { createHash, randomFillSync, randomUUID } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import {
@@ -47,8 +48,7 @@ export const DEFAULT_LOCAL_CATALOG = path.join(SPIKE_ROOT, 'catalog-v2');
 export const DEFAULT_LOCAL_EDITIONS = path.join(SPIKE_ROOT, 'editions');
 export const DEFAULT_ENGINE_SHA = DEFAULT_PINNED_ENGINE_SHA;
 export const DEFAULT_ENGINE_WASM = path.join(
-  SPIKE_ROOT,
-  'wasm-sqlite-runner/target/wasm32-unknown-unknown/release/fhir-validator.wasm'
+  homedir(), '.cache', 'fhir-packs', 'engine', DEFAULT_ENGINE_SHA, 'fhir-validator.wasm'
 );
 
 const RANGE_WORKER_URL = new URL('./range_worker.mjs', import.meta.url);
@@ -124,8 +124,63 @@ class SyncRangeClient {
 }
 
 // -----------------------------------------------------------------------------
-// Verified 128 KiB Block Handle (Range VFS + Persistent Disk Cache + .b3tree)
+// Verified block handle (Range VFS + Persistent Disk Cache + .b3tree)
 // -----------------------------------------------------------------------------
+
+const GROUP = 128;
+async function rangeBytes(url, start, end, total) {
+  const res = await fetch(url, {
+    headers: { Range: `bytes=${start}-${end}`, 'Accept-Encoding': 'identity' },
+    redirect: 'error',
+  });
+  if (res.status !== 206 || res.headers.get('content-range') !== `bytes ${start}-${end}/${total}` ||
+      (res.headers.get('content-encoding') || 'identity') !== 'identity') {
+    await res.body?.cancel();
+    throw new Error(`Invalid Range response for ${url} bytes=${start}-${end}`);
+  }
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (bytes.length !== end - start + 1) throw new Error('Truncated Range response');
+  return bytes;
+}
+
+// Geometry-specific trees are headerless. A missing optional top may fall back
+// to a flat tree. A bad top or page must fail verification in the engine.
+async function flatTree(desc, opts) {
+  const stem = `merkle/${desc.fileSha}`;
+  try {
+    return await fetchArtifactBytes(`${stem}.${desc.merkle.chunkBytes}.b3tree`, opts);
+  } catch (err) {
+    if (!err.message.startsWith('ARTIFACT_NOT_FOUND:')) throw err;
+    return fetchArtifactBytes(stem + '.b3tree', opts);
+  }
+}
+
+async function bindProof(session, id, desc, opts) {
+  const chunk = desc.merkle.chunkBytes;
+  const count = Math.ceil(desc.bytes / chunk);
+  const args = [id, desc.fileSha, BigInt(desc.bytes), chunk, desc.merkle.root];
+  if (!opts.offline && opts.gcsBase && count > 512 &&
+      session.exports.wasm_set_b3top && session.exports.wasm_provide_b3page) {
+    const stem = `merkle/${desc.fileSha}.${chunk}`;
+    const top = await fetchArtifactBytes(stem + '.b3top', opts).catch(err => {
+      if (!err.message.startsWith('ARTIFACT_NOT_FOUND:')) throw err;
+    });
+    if (top) {
+      session.callM1('set_b3top', [...args, top]);
+      const url = opts.gcsBase.replace(/\/+$/, '') + '/' + stem + '.b3tree';
+      const pages = new Map();
+      const total = count * 32;
+      const install = (group, data) => {
+        session.callM1('provide_b3page', [id, group, data]);
+        pages.set(group, data);
+      };
+      return { bytes: top, pages, url, total, install };
+    }
+  }
+  const bytes = await flatTree(desc, opts);
+  session.callLegacy('set_b3tree', [...args, bytes]);
+  return { bytes };
+}
 
 class VerifiedRangeHandle {
   constructor({ slot, desc, b3Bytes, url, cacheDir, rangeClient, localFallbackPath = null, maxMemBlocks = 96 }) {
@@ -140,7 +195,7 @@ class VerifiedRangeHandle {
     this.localFallbackPath = localFallbackPath;
     this.localFallbackFd = null;
     this.cacheDir = cacheDir;
-    this.blockDir = cacheDir ? path.join(cacheDir, 'blocks', this.fileSha) : null;
+    this.blockDir = cacheDir ? path.join(cacheDir, 'blocks', this.fileSha, String(this.chunkBytes)) : null;
     this.rangeClient = rangeClient;
     this.maxMemBlocks = maxMemBlocks;
     this.memCache = new Map(); // chunkIdx -> Buffer (LRU via Map insertion order)
@@ -162,13 +217,37 @@ class VerifiedRangeHandle {
     };
   }
 
+  ensureProof(group, asyncRead = false) {
+    const proof = this.proof;
+    if (!proof?.pages || proof.pages.has(group)) return;
+    const start = group * GROUP * 32;
+    const end = Math.min(start + GROUP * 32, proof.total) - 1;
+    const file = this.blockDir && path.join(this.blockDir, proof.total + '-' + this.desc.merkle.root + '-' + group + '.page');
+    if (file && fs.existsSync(file)) {
+      proof.install(group, fs.readFileSync(file));
+      return;
+    }
+    const accept = data => {
+      proof.install(group, data);
+      if (file) cacheBytes(file, data);
+      this.stats.proofBytes += data.length;
+      this.stats.proof206Count = (this.stats.proof206Count || 0) + 1;
+    };
+    if (asyncRead) return rangeBytes(proof.url, start, end, proof.total).then(accept);
+    accept(this.rangeClient.fetchRangeSync(proof.url, BigInt(start), BigInt(end), BigInt(proof.total)));
+  }
+
+  verifyBlock(idx, data) {
+    const group = Math.floor(idx / GROUP);
+    const pages = this.proof?.pages;
+    verifyChunkAgainstB3Tree(pages ? pages.get(group) : this.b3Bytes,
+      this.fileShaRaw, this.fileBytes, this.chunkBytes, idx, data, pages ? group * GROUP : 0);
+  }
+
   writeBlockToDisk(chunkIdx, buf) {
     if (!this.blockDir) return;
     const blockPath = path.join(this.blockDir, `${chunkIdx}.blk`);
-    fs.mkdirSync(this.blockDir, { recursive: true });
-    const tmp = `${blockPath}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-    fs.writeFileSync(tmp, buf);
-    fs.renameSync(tmp, blockPath);
+    cacheBytes(blockPath, buf);
   }
 
   tryLoadDiskBlock(chunkIdx) {
@@ -177,14 +256,7 @@ class VerifiedRangeHandle {
     if (!fs.existsSync(blockPath)) return null;
     const diskBuf = fs.readFileSync(blockPath);
     try {
-      verifyChunkAgainstB3Tree(
-        this.b3Bytes,
-        this.fileShaRaw,
-        this.fileBytes,
-        this.chunkBytes,
-        chunkIdx,
-        diskBuf
-      );
+      this.verifyBlock(chunkIdx, diskBuf);
       this.stats.diskHits++;
       this.putMem(chunkIdx, diskBuf);
       return diskBuf;
@@ -204,21 +276,14 @@ class VerifiedRangeHandle {
     const buf = Buffer.allocUnsafe(expectedLen);
     const n = fs.readSync(this.localFallbackFd, buf, 0, expectedLen, BigInt(start));
     if (n !== expectedLen) return null;
-    verifyChunkAgainstB3Tree(
-      this.b3Bytes,
-      this.fileShaRaw,
-      this.fileBytes,
-      this.chunkBytes,
-      chunkIdx,
-      buf
-    );
+    this.verifyBlock(chunkIdx, buf);
     this.putMem(chunkIdx, buf);
     return buf;
   }
 
   /**
    * Coalesced async Range prefetch for `composeGraphSpans: [[startByte, endByte], ...]`.
-   * Verifies every 128 KiB chunk against `.b3tree` before placing it in memory/disk cache.
+   * Verifies every chunk against `.b3tree` before placing it in memory/disk cache.
    */
   async prefetchSpansAsync(spans) {
     if (!Array.isArray(spans) || spans.length === 0) return;
@@ -233,6 +298,8 @@ class VerifiedRangeHandle {
       for (let idx = first; idx <= last; idx++) neededSet.add(idx);
     }
 
+    const groups = new Set([...neededSet].map(idx => Math.floor(idx / GROUP)));
+    await Promise.all([...groups].map(g => this.ensureProof(g, true)));
     const uncached = [];
     for (const idx of [...neededSet].sort((a, b) => a - b)) {
       if (this.memCache.has(idx)) continue;
@@ -260,48 +327,15 @@ class VerifiedRangeHandle {
         const lastIdx = run[run.length - 1];
         const startByte = firstIdx * this.chunkBytes;
         const endByte = Math.min(this.fileBytes - 1, (lastIdx + 1) * this.chunkBytes - 1);
-        const expectedTotal = endByte - startByte + 1;
-
-        let buf = null;
-        try {
-          const res = await fetch(this.url, {
-            headers: {
-              Range: `bytes=${startByte}-${endByte}`,
-              'Accept-Encoding': 'identity',
-            },
-          });
-          if (res.status === 206) {
-            const raw = Buffer.from(await res.arrayBuffer());
-            if (raw.length === expectedTotal) {
-              buf = raw;
-              this.stats.http206Count++;
-              this.stats.httpBytes += raw.length;
-            }
-          }
-        } catch {
-          // Fall through to local fallback if available
-        }
-
-        if (!buf) {
-          for (const idx of run) {
-            this.readLocalFallbackChunkSync(idx);
-          }
-          return;
-        }
-
+        const buf = await rangeBytes(this.url, startByte, endByte, this.fileBytes);
+        this.stats.http206Count++;
+        this.stats.httpBytes += buf.length;
         let offset = 0;
         for (const idx of run) {
           const chunkLen = Math.min(this.chunkBytes, this.fileBytes - idx * this.chunkBytes);
           const slice = Buffer.from(buf.subarray(offset, offset + chunkLen));
           offset += chunkLen;
-          verifyChunkAgainstB3Tree(
-            this.b3Bytes,
-            this.fileShaRaw,
-            this.fileBytes,
-            this.chunkBytes,
-            idx,
-            slice
-          );
+          this.verifyBlock(idx, slice);
           this.writeBlockToDisk(idx, slice);
           this.putMem(idx, slice);
           this.stats.prefetchBlocks++;
@@ -345,14 +379,7 @@ class VerifiedRangeHandle {
     }
 
     // Authenticate BEFORE caching or exposing a single byte to SQLite!
-    verifyChunkAgainstB3Tree(
-      this.b3Bytes,
-      this.fileShaRaw,
-      this.fileBytes,
-      this.chunkBytes,
-      chunkIdx,
-      buf
-    );
+    this.verifyBlock(chunkIdx, buf);
 
     this.writeBlockToDisk(chunkIdx, buf);
     this.putMem(chunkIdx, buf);
@@ -476,6 +503,17 @@ class LocalExtentHandle {
 // Artifact Fetch & Resolution Helpers
 // -----------------------------------------------------------------------------
 
+function cacheBytes(file, bytes) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = file + '.' + randomUUID() + '.tmp';
+  try {
+    fs.writeFileSync(tmp, bytes, { flag: 'wx' });
+    fs.renameSync(tmp, file);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
 async function fetchArtifactBytes(relPath, { gcsBase, localCatalogDir, cacheDir, offline = false }) {
   const isVolatile = relPath.startsWith('releases/');
 
@@ -492,16 +530,13 @@ async function fetchArtifactBytes(relPath, { gcsBase, localCatalogDir, cacheDir,
       const res = await fetch(url);
       if (res.ok) {
         const buf = Buffer.from(await res.arrayBuffer());
-        if (cachePath) {
-          fs.mkdirSync(path.dirname(cachePath), { recursive: true });
-          const tmp = `${cachePath}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-          fs.writeFileSync(tmp, buf);
-          fs.renameSync(tmp, cachePath);
-        }
+        if (cachePath) cacheBytes(cachePath, buf);
         return buf;
       }
-    } catch {
-      // Fall through to localCatalogDir if configured
+      await res.body?.cancel();
+      if (res.status !== 404) throw new Error(`HTTP ${res.status}: ${url}`);
+    } catch (err) {
+      if (!localCatalogDir) throw err;
     }
   }
 
@@ -539,6 +574,7 @@ export function resolveTrustStore(options = {}) {
 }
 
 export async function loadCatalogAndTrust(opts = {}) {
+  if (!opts.legacy) throw new Error('LEGACY_ONLY: catalog.json and Ed25519 pull require explicit --legacy. Use compose for hybrid registry packs.');
   const gcsBase = opts.gcsBase ?? DEFAULT_GCS_BASE;
   const localCatalogDir =
     opts.localCatalogDir !== undefined
@@ -687,9 +723,7 @@ function normalizeEditionSelection(editionsOpt, presetObj = null) {
   if (list.length === 1 && list[0] === 'default') {
     return { mode: 'default', use: [] };
   }
-  // Map legacy alias 'sct-test' -> registry key 'sct-sct' if used
-  const normalized = list.map((k) => (k === 'sct-test' ? 'sct-sct' : k));
-  return { mode: 'explicit', use: normalized };
+  return { mode: 'explicit', use: list };
 }
 
 function resolveComposeSpec(snapshot, options = {}) {
@@ -740,7 +774,7 @@ function resolveComposeSpec(snapshot, options = {}) {
     ? options.clock
     : options.clockEpoch != null
       ? { mode: 'fixed', epoch: Number(options.clockEpoch) }
-      : { mode: 'fixed', epoch: 1750000000 };
+      : { mode: 'fixed', epoch: Math.floor(Date.now() / 1000) };
   const allowCI = Boolean(options.allowCI);
 
   return {
@@ -757,20 +791,26 @@ function resolveComposeSpec(snapshot, options = {}) {
   };
 }
 
-function resolveEngineWasm(enginePath) {
-  const p = enginePath || process.env.FHIRPACK_ENGINE_WASM || DEFAULT_ENGINE_WASM;
-  if (!fs.existsSync(p)) {
-    throw new Error(`ENGINE_NOT_FOUND: WASM engine not found at ${p}`);
+async function resolveEngineWasm(enginePath, offline, expectedSha) {
+  const explicit = enginePath || process.env.FHIR_WASM_PATH || process.env.FHIRPACK_ENGINE_WASM;
+  const p = explicit || DEFAULT_ENGINE_WASM;
+  const pin = explicit ? expectedSha : DEFAULT_PINNED_ENGINE_SHA;
+  if (!pin || (!explicit && expectedSha && pin !== expectedSha))
+    throw new Error('ENGINE_PIN_REQUIRED: supply --engine with the matching pinned trust store');
+  let bytes;
+  const download = !explicit && !fs.existsSync(p);
+  if (download) {
+    if (offline) throw new Error('OFFLINE_ENGINE_MISSING: supply --engine <path> or run once online');
+    const res = await fetch(`${DEFAULT_BASE}/engine/${pin}/fhir-validator.wasm`, { redirect: 'error' });
+    if (!res.ok) throw new Error(`Engine HTTP ${res.status}. Supply --engine <path>`);
+    bytes = Buffer.from(await res.arrayBuffer());
+  } else {
+    bytes = fs.readFileSync(p);
   }
-  let entry = compiledWasmCache.get(p);
-  if (!entry) {
-    const bytes = fs.readFileSync(p);
-    const sha256 = sha256Hex(bytes);
-    const mod = new WebAssembly.Module(bytes);
-    entry = { mod, sha256, bytes: bytes.length, path: p };
-    compiledWasmCache.set(p, entry);
-  }
-  return entry;
+  if (sha256Hex(bytes) !== pin) throw new TrustError('ENGINE_SHA_MISMATCH', `Engine digest mismatch at ${p}`);
+  if (!compiledWasmCache.has(pin)) compiledWasmCache.set(pin, new WebAssembly.Module(bytes));
+  if (download) cacheBytes(p, bytes);
+  return { mod: compiledWasmCache.get(pin), sha256: pin, bytes: bytes.length, path: p };
 }
 
 function findLocalCasOrEditionFile(desc, { localCatalogDir, editionsDir }) {
@@ -810,7 +850,15 @@ function createWasmSession(engine, handles, clockEpoch) {
       read_at: (h, offset, ptr, len) => {
         const handle = handles.get(h >>> 0);
         if (!handle) return 1;
-        return handle.readAtSync(offset, memView(ptr, len), len >>> 0);
+        // Re-entering WASM for a proof may grow memory. Obtain the view afterwards.
+        try {
+          if (handle.proof?.pages) handle.ensureProof(Math.floor(Number(offset) / handle.chunkBytes / GROUP));
+          return handle.readAtSync(offset, memView(ptr, len), len >>> 0);
+        } catch (err) {
+          handle.stats.faults++;
+          handle.fault = err;
+          return 1;
+        }
       },
     },
   });
@@ -843,6 +891,8 @@ function createWasmSession(engine, handles, clockEpoch) {
         }
       }
       const rc = exportsObj[`wasm_${fnName}`](...flat);
+      const fault = [...handles.values()].find(h => h.fault);
+      if (fault) throw fault.fault;
       const raw = readLastResult();
       if (rc !== expectedRc) {
         throw new Error(`WASM ${fnName} failed (rc=${rc}, expected ${expectedRc}): ${raw}`);
@@ -907,8 +957,8 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
   const source = options.source || (options.offline ? 'offline' : 'range');
   const offline = source === 'offline' || options.offline === true;
   const cacheDir = options.cacheDir ?? '.fhirpack/cache';
-  const engine = resolveEngineWasm(options.enginePath);
   const { trustStore, trustBytes } = resolveTrustStore(options);
+  const engine = await resolveEngineWasm(options.enginePath, offline, trustStore.pinnedEngineSha);
 
   const { headBuf, snapshotBuf, snapshotSigBuf, gcsBase, localCatalogDir } =
     await loadRegistryArtifacts({ ...options, offline, cacheDir });
@@ -919,8 +969,8 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
   let rangeClient = offline ? null : new SyncRangeClient();
   let nextHandleId = 1;
 
-  const verifyClockEpoch = options.nowEpoch ?? 1800000000;
-  const validationClockEpoch = options.clockEpoch ?? 1766534400;
+  const verifyClockEpoch = options.nowEpoch ?? Math.floor(Date.now() / 1000);
+  const validationClockEpoch = options.clock?.epoch ?? options.clockEpoch ?? Math.floor(Date.now() / 1000);
   const session = createWasmSession(engine, handles, verifyClockEpoch);
 
   const cleanup = () => {
@@ -935,6 +985,26 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
   };
 
   try {
+    async function prepareHandle(desc, spans) {
+      const id = nextHandleId++;
+      const proof = await bindProof(session, id, desc, fetchOpts);
+      const localFp = findLocalCasOrEditionFile(desc, { localCatalogDir, editionsDir: options.editionsDir });
+      let handle;
+      if (offline) {
+        if (!localFp) throw new TrustError('MISSING_REQUIRED_SLOT', `Offline CAS missing for ${desc.identity.join('#')}`);
+        handle = new LocalExtentHandle({ slot: id, desc, fd: fs.openSync(localFp, 'r'), proofBytes: proof.bytes.length });
+      } else {
+        const url = `${gcsTrim}/cas/sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}`;
+        handle = new VerifiedRangeHandle({
+          slot: id, desc, b3Bytes: proof.bytes, url, cacheDir, rangeClient, localFallbackPath: localFp,
+        });
+        handle.proof = proof;
+      }
+      handles.set(id, handle);
+      if (!offline && spans?.length) await handle.prefetchSpansAsync(spans);
+      return id;
+    }
+
     // 1. Verify signed registry head & snapshot INSIDE WASM
     const headOpts = {
       nowEpoch: verifyClockEpoch,
@@ -965,7 +1035,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
 
     // 2. Resolve ComposeRequest & drive stepwise WASM composer
     const tCompose = performance.now();
-    const spec = resolveComposeSpec(snapshot, options);
+    const spec = resolveComposeSpec(snapshot, { ...options, clockEpoch: validationClockEpoch });
     let step = session.callM1('compose_begin', [
       snapshotBuf,
       head.snapshotSha,
@@ -974,7 +1044,6 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
     ]);
 
     const verifiedDescsBySha = new Map(); // descSha -> { descSha, descBuf, descSigBuf, desc }
-    const boundGraphHandles = new Map(); // fileSha -> handleId
 
     while (step.step !== 'ready') {
       if (step.step === 'needDescriptors') {
@@ -1003,67 +1072,13 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
         }
       } else if (step.step === 'needGraphs') {
         const graphNeeds = step.items || [];
-        // Fetch all .b3tree proofs in parallel & prefetch composeGraphSpans in parallel!
-        const prepared = await Promise.all(
-          graphNeeds.map(async (need) => {
-            const rec = verifiedDescsBySha.get(need.descSha);
-            if (!rec) throw new Error(`Missing verified descriptor ${need.descSha} for graph ${need.fileSha}`);
-            const desc = rec.desc;
-            const chunk = desc.merkle?.chunkBytes;
-            let b3Buf;
-            if (chunk) {
-              try {
-                b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.${chunk}.b3tree`, fetchOpts);
-              } catch {
-                b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.b3tree`, fetchOpts);
-              }
-            } else {
-              b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.b3tree`, fetchOpts);
-            }
-            const handleId = nextHandleId++;
-            const localFp = findLocalCasOrEditionFile(desc, {
-              localCatalogDir,
-              editionsDir: options.editionsDir,
-            });
-
-            let handleObj;
-            if (offline) {
-              if (!localFp) {
-                throw new TrustError('MISSING_REQUIRED_SLOT', `Offline CAS file missing for ${desc.identity.join('#')} (${desc.fileSha})`);
-              }
-              const fd = fs.openSync(localFp, 'r');
-              handleObj = new LocalExtentHandle({ slot: handleId, desc, fd, proofBytes: b3Buf.length });
-            } else {
-              const casUrl = `${gcsTrim}/cas/sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}`;
-              handleObj = new VerifiedRangeHandle({
-                slot: handleId,
-                desc,
-                b3Bytes: b3Buf,
-                url: casUrl,
-                cacheDir,
-                rangeClient,
-                localFallbackPath: localFp,
-              });
-              if (need.composeGraphSpans?.length) {
-                await handleObj.prefetchSpansAsync(need.composeGraphSpans);
-              }
-            }
-            return { need, desc, b3Buf, handleId, handleObj };
-          })
-        );
-
-        for (const item of prepared) {
-          handles.set(item.handleId, item.handleObj);
-          session.callLegacy('set_b3tree', [
-            item.handleId,
-            item.desc.fileSha,
-            BigInt(item.desc.bytes),
-            item.desc.merkle.chunkBytes,
-            item.desc.merkle.root,
-            item.b3Buf,
-          ]);
-          step = session.callM1('compose_provide_graph_handle', [item.need.fileSha, item.handleId]);
-          boundGraphHandles.set(item.need.fileSha, item.handleId);
+        const ids = await Promise.all(graphNeeds.map(need => {
+          const rec = verifiedDescsBySha.get(need.descSha);
+          if (!rec) throw new Error(`Missing verified descriptor ${need.descSha}`);
+          return prepareHandle(rec.desc, need.composeGraphSpans);
+        }));
+        for (const [i, need] of graphNeeds.entries()) {
+          step = session.callM1('compose_provide_graph_handle', [need.fileSha, ids[i]]);
         }
       } else {
         throw new Error(`Unexpected WASM compose step: ${JSON.stringify(step)}`);
@@ -1116,63 +1131,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
       return rec && rec.desc.format === 'tx-terminology/1';
     });
 
-    const preparedEditions = await Promise.all(
-      editionSlots.map(async (s) => {
-        const rec = verifiedDescsBySha.get(s.descriptorSha);
-        const desc = rec.desc;
-        const chunk = desc.merkle?.chunkBytes;
-        let b3Buf;
-        if (chunk) {
-          try {
-            b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.${chunk}.b3tree`, fetchOpts);
-          } catch {
-            b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.b3tree`, fetchOpts);
-          }
-        } else {
-          b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.b3tree`, fetchOpts);
-        }
-        const handleId = nextHandleId++;
-        const localFp = findLocalCasOrEditionFile(desc, {
-          localCatalogDir,
-          editionsDir: options.editionsDir,
-        });
-        let handleObj;
-        if (offline) {
-          if (!localFp) {
-            throw new TrustError(
-              'MISSING_EDITION_FILE',
-              `Offline edition file missing for ${desc.identity.join('#')} (${desc.fileSha})`
-            );
-          }
-          const fd = fs.openSync(localFp, 'r');
-          handleObj = new LocalExtentHandle({ slot: s.slot, desc, fd, proofBytes: b3Buf.length });
-        } else {
-          const casUrl = `${gcsTrim}/cas/sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}`;
-          handleObj = new VerifiedRangeHandle({
-            slot: s.slot,
-            desc,
-            b3Bytes: b3Buf,
-            url: casUrl,
-            cacheDir,
-            rangeClient,
-            localFallbackPath: localFp,
-          });
-        }
-        return { slot: s.slot, desc, b3Buf, handleId, handleObj };
-      })
-    );
-
-    for (const ed of preparedEditions) {
-      handles.set(ed.handleId, ed.handleObj);
-      session.callLegacy('set_b3tree', [
-        ed.handleId,
-        ed.desc.fileSha,
-        BigInt(ed.desc.bytes),
-        ed.desc.merkle.chunkBytes,
-        ed.desc.merkle.root,
-        ed.b3Buf,
-      ]);
-    }
+    await Promise.all(editionSlots.map(s => prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc)));
 
     // 4. Activate locally composed lock atomically via one-time mountToken
     session.callM1('init_local_composed', [
@@ -1491,6 +1450,7 @@ export async function planPack(options = {}) {
       requiredBytes + optionalSelectedBytes + totalProofBytes + Buffer.byteLength(lockJson, 'utf8') + slots.length * 1024,
     totalProofBytes,
     timings,
+    loadedProofBytes: ioStats.proofBytes,
     http206Count: ioStats.http206Count,
     httpBytes: ioStats.httpBytes,
     slots,
@@ -1501,6 +1461,7 @@ export async function planPack(options = {}) {
  * Download verified CAS leaves (+ optional editions) and emit a deterministic STORE `.fhirpack` ZIP64.
  */
 export async function pullPack(options = {}) {
+  if (!options.legacy) throw new Error('LEGACY_ONLY: pull requires --legacy (old Ed25519 catalog). Use compose for hybrid registry packs.');
   const outPath = options.out;
   if (!outPath) throw new Error('pullPack requires { out: "<file.fhirpack>" }');
   const compact = options.full ? false : (options.compact ?? true);
@@ -1654,6 +1615,7 @@ export async function verifyPack(options = {}) {
   const isZip = target && target.endsWith('.fhirpack') && fs.existsSync(target);
   const isDir = target && fs.existsSync(target) && fs.statSync(target).isDirectory();
 
+  if (isZip && !options.legacy) throw new Error('LEGACY_ONLY: ZIP verification requires --legacy');
   if (isZip) {
     const zip = openStoreZip(target);
     try {
@@ -1749,6 +1711,7 @@ export async function verifyPack(options = {}) {
       };
     }
 
+    if (!options.legacy) throw new Error('LEGACY_ONLY: signed lock verification requires --legacy');
     const { trustStore } = resolveTrustStore(options);
     const casDir = options.casDir || (fs.existsSync(path.join(target, 'cas')) ? path.join(target, 'cas') : path.join(DEFAULT_LOCAL_CATALOG, 'cas'));
     const descDir = options.descriptorsDir || (fs.existsSync(path.join(target, 'descriptors'))
@@ -1813,6 +1776,7 @@ export async function verifyPack(options = {}) {
     };
   }
 
+  if (options.offline) throw new Error('Offline verification requires a local pack or export directory');
   // Remote Range sampled verification via M1 WASM registry + composer + live HTTP 206 block proofs
   const gcsBase = options.gcsBase ?? DEFAULT_GCS_BASE;
   const localCatalogDir =
@@ -1826,21 +1790,23 @@ export async function verifyPack(options = {}) {
     offline: false,
   });
   const { lock, lockSha, snapshotSha, descriptors } = composed;
-  const probeIndices = options.probeBlocks ?? [0, 1];
+  const probeIndices = [...new Set(options.probeBlocks ?? [0, 1])];
+  if (probeIndices.some(i => !Number.isSafeInteger(i) || i < 0)) throw new Error('Invalid probe index');
+  const engine = await resolveEngineWasm(options.enginePath, false, resolveTrustStore(options).trustStore.pinnedEngineSha);
+  const session = createWasmSession(engine, new Map(), options.nowEpoch);
   const sampledObjects = [];
   let tamperTestResult = null;
   const fetchOpts = { gcsBase, localCatalogDir, cacheDir: options.cacheDir, offline: false };
 
   for (const s of lock.slots) {
     const desc = descriptors[s.descriptorSha];
-    const b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.b3tree`, fetchOpts);
-    verifyB3Tree(b3Buf, desc.bytes, desc.merkle.chunkBytes, desc.merkle.root);
-
+    const proof = await bindProof(session, s.slot, desc, fetchOpts);
     const chunkBytes = desc.merkle.chunkBytes;
     const leafCount = Math.ceil(desc.bytes / chunkBytes);
-    const fileShaRaw = hexToBytes(desc.fileSha);
     const casUrl = `${gcsBase.replace(/\/+$/, '')}/cas/sha256/${desc.fileSha.slice(0, 2)}/${desc.fileSha}`;
 
+    const probe = new VerifiedRangeHandle({ slot: s.slot, desc, b3Bytes: proof.bytes, url: casUrl });
+    probe.proof = proof;
     const shouldProbe =
       options.probeAllSlots || lock.roots.includes(s.slot) || desc.format === 'tx-terminology/1';
     const verifiedBlocks = [];
@@ -1851,22 +1817,9 @@ export async function verifyPack(options = {}) {
         if (idx >= leafCount) continue;
         const start = idx * chunkBytes;
         const end = Math.min(desc.bytes - 1, start + chunkBytes - 1);
-        let res = await fetch(casUrl, {
-          headers: { Range: `bytes=${start}-${end}`, 'Accept-Encoding': 'identity' },
-        });
-        if (res.status === 200) {
-          // Cancel unexpected full-body 200 (e.g., transient CDN >512 MiB edge fill) and retry once; never accept 200!
-          try { await res.body?.cancel(); } catch {}
-          res = await fetch(casUrl, {
-            headers: { Range: `bytes=${start}-${end}`, 'Accept-Encoding': 'identity' },
-          });
-        }
-        if (res.status !== 206) {
-          try { await res.body?.cancel(); } catch {}
-          throw new Error(`HTTP_${res.status}: expected 206 for ${casUrl} bytes=${start}-${end}`);
-        }
-        const chunk = Buffer.from(await res.arrayBuffer());
-        verifyChunkAgainstB3Tree(b3Buf, fileShaRaw, desc.bytes, chunkBytes, idx, chunk);
+        await probe.ensureProof(Math.floor(idx / GROUP), true);
+        const chunk = await rangeBytes(casUrl, start, end, desc.bytes);
+        probe.verifyBlock(idx, chunk);
         verifiedBlocks.push(idx);
         sampledBytes += chunk.length;
 
@@ -1876,7 +1829,7 @@ export async function verifyPack(options = {}) {
           let rejected = false;
           let errorMessage = '';
           try {
-            verifyChunkAgainstB3Tree(b3Buf, fileShaRaw, desc.bytes, chunkBytes, idx, mutated);
+            probe.verifyBlock(idx, mutated);
           } catch (e) {
             rejected = true;
             errorMessage = e.message;
@@ -1899,7 +1852,9 @@ export async function verifyPack(options = {}) {
       format: desc.format,
       fileSha: desc.fileSha,
       totalBytes: desc.bytes,
-      b3treeVerified: true,
+      proofMode: proof.pages ? 'paged' : 'flat',
+      proofBytes: probe.stats.proofBytes,
+      b3treeVerified: !proof.pages,
       verifiedBlocks,
       sampledBytes,
       uncachedBytes: desc.bytes - sampledBytes,
@@ -1974,9 +1929,10 @@ export async function openPack(options = {}) {
 }
 
 async function openLegacySignedPack(options = {}) {
+  if (!options.legacy) throw new Error('LEGACY_ONLY: signed legacy locks require --legacy');
   const t0 = performance.now();
   const source = options.source || (options.path ? 'offline' : 'range');
-  const engine = resolveEngineWasm(options.enginePath);
+  const engine = await resolveEngineWasm(options.enginePath, source === 'offline', resolveTrustStore(options).trustStore.pinnedEngineSha);
 
   let lockBuf;
   let lockSig;

@@ -1291,7 +1291,8 @@ pub fn build_edition_descriptor(
     cas_dir: &Path,
     descriptors_dir: &Path,
     merkle_dir: &Path,
-    signing_key: &HybridSigningKey,
+    signing_key: Option<&HybridSigningKey>,
+    stage_tx: bool,
     release: &str,
     rights: &str,
     compute_merkle: bool,
@@ -1394,8 +1395,17 @@ pub fn build_edition_descriptor(
         merkle,
     };
 
-    let (descriptor_sha, signer_key_id, descriptor_path) =
-        write_signed_descriptor_to(descriptors_dir, &desc, signing_key)?;
+    let (descriptor_sha, signer_key_id, descriptor_path) = if let Some(sk) = signing_key {
+        write_signed_descriptor_to(descriptors_dir, &desc, sk)?
+    } else {
+        let (sha, mut path) = write_unsigned_descriptor_to(descriptors_dir, &desc)?;
+        if stage_tx {
+            let staged = descriptors_dir.join(format!("{sha}.json"));
+            fs::rename(&path, &staged).map_err(|e| format!("stage TX descriptor: {e}"))?;
+            path = staged;
+        }
+        (sha, "unsigned".to_string(), path)
+    };
 
     let usage = metrics::summarize_usage(t_start.elapsed().as_secs_f64() * 1000.0, cpu_start);
 

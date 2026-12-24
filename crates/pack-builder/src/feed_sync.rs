@@ -7,7 +7,7 @@
 //!   `.b3tree` root, and emits signed `descriptors/{descSha}.json{,.sig}`.
 
 use crate::leaf::{
-    build_package_leaf_into_opt, hash_file_streaming, write_signed_descriptor_to,
+    build_package_leaf_into_opt, hash_file_streaming_chunked, write_signed_descriptor_to,
 };
 use crate::metrics;
 use flate2::read::GzDecoder;
@@ -666,7 +666,13 @@ pub fn run_sign_batch(
                 cas_path.display()
             ));
         }
-        let (actual_sha_raw, actual_len, _, _, _) = hash_file_streaming(&cas_path, false, false)?;
+        // A staging draft and its proof files must agree with the actual CAS bytes.
+        let chunk = desc.merkle.as_ref().map_or(LEAF_CHUNK_BYTES, |m| m.chunk_bytes);
+        let (actual_sha_raw, actual_len, actual_tree, _, _) =
+            hash_file_streaming_chunked(&cas_path, desc.merkle.is_some(), chunk, false)?;
+        if actual_tree.as_ref().map(|m| &m.root) != desc.merkle.as_ref().map(|m| &m.root) {
+            return Err(format!("CAS Merkle root mismatch for {}", desc.file_sha));
+        }
         let actual_sha = hex_encode(&actual_sha_raw);
         if actual_len != desc.bytes || actual_sha != desc.file_sha {
             return Err(format!(

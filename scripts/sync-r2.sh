@@ -66,6 +66,7 @@ fi
 
 if [[ -n "$CATALOG_DIR" ]]; then
   upload_immutable_dir "$CATALOG_DIR/cas/sha256" "cas/sha256" "application/octet-stream"
+  upload_immutable_dir "$CATALOG_DIR/canonicals" "canonicals" "application/json"
   upload_immutable_dir "$CATALOG_DIR/merkle" "merkle" "application/octet-stream"
   if [[ -d "$CATALOG_DIR/descriptors" ]]; then
     rclone copy "$CATALOG_DIR/descriptors" "$R2_REMOTE/descriptors" \

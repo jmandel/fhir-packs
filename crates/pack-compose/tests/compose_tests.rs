@@ -181,6 +181,8 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
                 external_systems: vec![],
                 published_at: Some(1_700_000_000),
                 failure_reason: None,
+                ready: None,
+                unresolvable_reason: None,
             },
             RegistryVersionRow {
                 id_idx: 2,
@@ -197,6 +199,8 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
                 external_systems: vec![],
                 published_at: Some(1_700_000_000),
                 failure_reason: None,
+                ready: None,
+                unresolvable_reason: None,
             },
             RegistryVersionRow {
                 id_idx: 2,
@@ -213,6 +217,8 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
                 external_systems: vec![],
                 published_at: Some(1_700_000_000),
                 failure_reason: None,
+                ready: None,
+                unresolvable_reason: None,
             },
             RegistryVersionRow {
                 id_idx: 2,
@@ -229,6 +235,8 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
                 external_systems: vec![],
                 published_at: Some(1_700_000_000),
                 failure_reason: None,
+                ready: None,
+                unresolvable_reason: None,
             },
             RegistryVersionRow {
                 id_idx: 0,
@@ -245,6 +253,8 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
                 external_systems: vec![],
                 published_at: Some(1_700_000_000),
                 failure_reason: None,
+                ready: None,
+                unresolvable_reason: None,
             },
             RegistryVersionRow {
                 id_idx: 1,
@@ -261,6 +271,8 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
                 external_systems: vec![],
                 published_at: Some(1_700_000_000),
                 failure_reason: None,
+                ready: None,
+                unresolvable_reason: None,
             },
             RegistryVersionRow {
                 id_idx: 1,
@@ -277,6 +289,8 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
                 external_systems: vec![],
                 published_at: Some(1_700_000_000),
                 failure_reason: None,
+                ready: None,
+                unresolvable_reason: None,
             },
         ],
         editions: vec![RegistryEditionRow {
@@ -425,6 +439,26 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
     let eng_sha = "2".repeat(64);
     let signer_kid = "3".repeat(64);
 
+    // Stable published ranges, including caret's first-nonzero rule.
+    let mut ranges = snap.clone();
+    for ver in ["0.0.1", "0.0.2", "0.1.0", "0.1.2", "0.2.0", "2.1.0", "2.2.0-beta", "3.0.0"] {
+        let mut row = ranges.versions[1].clone();
+        row.version = ver.into();
+        ranges.versions.push(row);
+    }
+    for (spec, expected) in [
+        ("^2.0.0", "2.1.0"), ("~2.0.0", "2.0.1"),
+        ("^0.0.1", "0.0.1"), ("^0.1.0", "0.1.2"), ("~0.0.1", "0.0.2"),
+    ] {
+        let (_, _, row) = pack_compose::resolve_dep_version_in_snapshot(
+            &ranges, "example.shared", spec, "R4", false,
+        ).unwrap();
+        assert_eq!(row.version, expected);
+    }
+    assert!(pack_compose::resolve_tag_in_snapshot(
+        &ranges, "example.shared", "~2.0.2", "R4", false,
+    ).is_err());
+
     // 1. Reject `#current` when allowCI = false
     let ci_req = ComposeRequest {
         roots: vec!["example.root.b#current".into()],
@@ -442,9 +476,9 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
         "CI_NOT_ALLOWED"
     );
 
-    // 2. Reject unknown SemVer range `^1.0.0`
+    // 2. Reject unknown SemVer range `>=1.0.0`
     let bad_range_req = ComposeRequest {
-        roots: vec!["example.shared#^1.0.0".into()],
+        roots: vec!["example.shared#>=1.0.0".into()],
         release: "R4".into(),
         editions: EditionSelection::default(),
         language: "en".into(),

@@ -60,6 +60,7 @@ fn find_pkg_id_idx(snap: &RegistrySnapshot, pkg_id: &str) -> Option<u32> {
 /// - `pkg#latest` -> stable `latestIdx`
 /// - `pkg#current` -> `currentIdx` ONLY when `allow_ci == true`
 /// - `pkg#X.Y.x` -> highest stable matching SemVer patch `(X, Y, Z)`
+/// - Caret and tilde with stable triple bounds (including zero-major caret rules).
 ///
 /// Rejects unknown ranges, ambiguous coordinates, missing packages/versions, non-ok status,
 /// and incompatible release families.
@@ -139,17 +140,28 @@ pub fn resolve_tag_in_snapshot<'a>(
         return Ok((ci as usize, v));
     }
 
-    if let Some((maj, min)) = parse_patch_wildcard(spec) {
+    let wildcard = parse_patch_wildcard(spec);
+    let bound = spec.strip_prefix(['^', '~']).and_then(parse_semver_triple);
+    if wildcard.is_some() || bound.is_some() {
         let mut best: Option<((u64, u64, u64), usize, &RegistryVersionRow)> = None;
         let mut saw_wrong_release = false;
         for (idx, v) in snap.versions.iter().enumerate() {
-            if v.id_idx != id_idx || v.channel != "stable" || v.status != "ok" {
+            if v.id_idx != id_idx || !matches!(v.channel.as_str(), "stable" | "published") || v.status != "ok" {
                 continue;
             }
             let Some((vmaj, vmin, vpat)) = parse_semver_triple(&v.version) else {
                 continue;
             };
-            if vmaj != maj || vmin != min {
+            if let Some((a, b, c)) = bound {
+                // Compare components directly so u64::MAX never needs incrementing.
+                if (vmaj, vmin, vpat) < (a, b, c)
+                    || vmaj != a
+                    || ((spec.starts_with('~') || a == 0) && vmin != b)
+                    || (spec.starts_with('^') && a == 0 && b == 0 && vpat != c)
+                {
+                    continue;
+                }
+            } else if wildcard != Some((vmaj, vmin)) {
                 continue;
             }
             if v.release != release {

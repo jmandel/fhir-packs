@@ -666,6 +666,8 @@ fn registry_head_and_snapshot_verification_and_negatives() {
                 external_systems: vec![],
                 published_at: Some(1_700_000_000),
                 failure_reason: None,
+                ready: None,
+                unresolvable_reason: None,
             },
             RegistryVersionRow {
                 id_idx: 1,
@@ -682,6 +684,8 @@ fn registry_head_and_snapshot_verification_and_negatives() {
                 external_systems: vec![],
                 published_at: Some(1_750_000_000),
                 failure_reason: None,
+                ready: None,
+                unresolvable_reason: None,
             },
         ],
         editions: vec![RegistryEditionRow {
@@ -1062,6 +1066,8 @@ fn hybrid_ed25519_mldsa65_roundtrip_and_adversarial_tests() {
             external_systems: vec![],
             published_at: Some(1_750_000_000),
             failure_reason: None,
+            ready: None,
+            unresolvable_reason: None,
         }],
         editions: vec![],
         presets: vec![],

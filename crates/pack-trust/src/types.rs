@@ -425,6 +425,11 @@ pub struct RegistryVersionRow {
     pub external_systems: Vec<String>,
     pub published_at: Option<u64>,
     pub failure_reason: Option<String>,
+    /// Exact published-root dependency preflight, independent of terminology coverage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ready: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unresolvable_reason: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

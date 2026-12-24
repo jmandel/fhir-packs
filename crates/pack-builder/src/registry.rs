@@ -30,6 +30,7 @@ pub struct RegistryBuildConfig {
     pub cas_dir: PathBuf,
     pub descriptors_dir: PathBuf,
     pub base_snapshot: Option<PathBuf>,
+    pub base_canonicals: Option<PathBuf>,
     pub presets_file: Option<PathBuf>,
     pub signing_key: HybridSigningKey,
     pub engine_sha: String,
@@ -56,6 +57,8 @@ pub struct RegistryBuildReport {
     pub sequence: u64,
     pub packages_count: usize,
     pub versions_count: usize,
+    pub ready_versions: usize,
+    pub unresolvable_versions: usize,
     pub editions_count: usize,
     pub presets_count: usize,
     pub resources: metrics::ResourceUsage,
@@ -300,11 +303,18 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
     let mut base_versions: Vec<(String, RegistryVersionRow)> = Vec::new();
     let mut base_pkg_meta: BTreeMap<String, (String, String)> = BTreeMap::new();
     let mut base_editions: Vec<RegistryEditionRow> = Vec::new();
+    let mut providers = Providers::new();
     if let Some(ref base_path) = cfg.base_snapshot {
         let raw = fs::read(base_path)
             .map_err(|e| format!("read base snapshot {}: {e}", base_path.display()))?;
         let base: RegistrySnapshot = serde_json::from_slice(&raw)
             .map_err(|e| format!("parse base snapshot {}: {e}", base_path.display()))?;
+        if let Some(path) = &cfg.base_canonicals {
+            let bytes = fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+            let index: Canonicals = serde_json::from_slice(&bytes)
+                .map_err(|e| format!("parse {}: {e}", path.display()))?;
+            index.merge(&sha256_hex(&raw), &base.pkg_ids, &mut providers)?;
+        }
         for p in &base.packages {
             if let Some(pid) = base.pkg_ids.get(p.id_idx as usize) {
                 base_pkg_meta.insert(pid.clone(), (p.title.clone(), p.canonical.clone()));
@@ -351,6 +361,8 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
                 continue;
             }
             let pkg_id = d.identity[0].clone();
+            collect_urls(&loaded.cas_path, &pkg_id, &mut providers)
+                .map_err(|e| format!("index canonicals for {pkg_id}: {e}"))?;
             let pkg_ver = d.identity[1].clone();
             let chunk_bytes = d
                 .merkle
@@ -409,6 +421,8 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
                 external_systems: Vec::new(),
                 published_at: Some(cfg.issued_at),
                 failure_reason: None,
+                ready: None,
+                unresolvable_reason: None,
             };
             version_map.insert((pkg_id, pkg_ver, d.release.clone()), vrow);
         } else if d.format == FORMAT_TX_EDITION {
@@ -533,9 +547,16 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
 
     populate_version_external_systems(&mut snapshot, &by_sha, &cfg.engine_sha);
 
+    let (ready_versions, unresolvable_versions) = preflight(&mut snapshot, &cfg.engine_sha);
     let snap_bytes =
         serde_json::to_vec(&snapshot).map_err(|e| format!("serialize RegistrySnapshot: {e}"))?;
     let snapshot_sha = sha256_hex(&snap_bytes);
+    let index = Canonicals::build(snapshot_sha.clone(), providers, &pkg_id_to_idx)?;
+    let dir = cfg.catalog_root.join("canonicals");
+    fs::create_dir_all(&dir).map_err(|e| format!("mkdir {}: {e}", dir.display()))?;
+    fs::write(dir.join(format!("{snapshot_sha}.json")), serde_json::to_vec(&index)
+        .map_err(|e| format!("serialize canonicals: {e}"))?)
+        .map_err(|e| format!("write canonicals: {e}"))?;
     let snap_sig = cfg
         .signing_key
         .sign_detached(ROLE_REGISTRY_SNAPSHOT, &snap_bytes)
@@ -591,6 +612,8 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
         sequence: cfg.sequence,
         packages_count: snapshot.packages.len(),
         versions_count: snapshot.versions.len(),
+        ready_versions,
+        unresolvable_versions,
         editions_count: snapshot.editions.len(),
         presets_count: snapshot.presets.len(),
         resources: usage,
@@ -1223,4 +1246,109 @@ pub fn run_m1_equivalence_gate(
         cases: results,
         overall_warm_p95_ms: overall_p95,
     })
+}
+
+
+// Provider identity must survive insertions into the sorted package dictionary.
+type Providers = BTreeMap<String, BTreeSet<String>>;
+
+#[derive(serde::Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Canonicals {
+    snapshot_sha: String,
+    urls: Vec<String>,
+    lists: Vec<Vec<u32>>,
+    map: Vec<u32>,
+}
+
+impl Canonicals {
+    fn merge(self, sha: &str, ids: &[String], out: &mut Providers) -> Result<(), String> {
+        if self.snapshot_sha != sha || self.urls.len() != self.map.len() {
+            return Err("base canonical index does not match base snapshot or map length".into());
+        }
+        for (url, list) in self.urls.into_iter().zip(self.map) {
+            let providers = out.entry(url).or_default();
+            for &id in self.lists.get(list as usize).ok_or("invalid provider list")? {
+                providers.insert(ids.get(id as usize).ok_or("invalid provider id")?.clone());
+            }
+        }
+        Ok(())
+    }
+
+    fn build(snapshot_sha: String, entries: Providers, ids: &BTreeMap<String, u32>) -> Result<Self, String> {
+        let mut out = Self { snapshot_sha, urls: vec![], lists: vec![], map: vec![] };
+        let mut intern = BTreeMap::new();
+        for (url, providers) in entries {
+            let list = providers.iter().map(|p| ids.get(p).copied().ok_or("unknown provider"))
+                .collect::<Result<Vec<_>, _>>()?;
+            let idx = *intern.entry(list.clone()).or_insert_with(|| {
+                out.lists.push(list);
+                (out.lists.len() - 1) as u32
+            });
+            out.urls.push(url);
+            out.map.push(idx);
+        }
+        Ok(out)
+    }
+}
+
+fn collect_urls(path: &Path, id: &str, out: &mut Providers) -> rusqlite::Result<()> {
+    let db = rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let mut stmt = db.prepare("SELECT url FROM entry WHERE kind IN ('StructureDefinition','ValueSet') AND url <> ''")?;
+    for url in stmt.query_map([], |r| r.get::<_, String>(0))? {
+        out.entry(url?).or_default().insert(id.to_owned());
+    }
+    Ok(())
+}
+
+fn preflight(snapshot: &mut RegistrySnapshot, engine_sha: &str) -> (usize, usize) {
+    let mut ready = 0;
+    let mut failed = 0;
+    let frozen = snapshot.clone();
+    for v in &mut snapshot.versions {
+        v.ready = None;
+        v.unresolvable_reason = None;
+        if v.release != "R4" || v.status != "ok" {
+            continue;
+        }
+        let request = ComposeRequest {
+            roots: vec![format!("{}#{}", frozen.pkg_ids[v.id_idx as usize], v.version)],
+            release: v.release.clone(),
+            editions: EditionSelection { mode: "none".into(), r#use: vec![] },
+            language: "en".into(),
+            clock: ClockPolicy::Fixed { epoch: frozen.generated_at },
+            allow_ci: false,
+        };
+        // The snapshot digest isn't available until these annotations are serialized.
+        match ComposerSession::begin(frozen.clone(), "0".repeat(64), engine_sha.into(), request) {
+            Ok(_) => {
+                v.ready = Some(true);
+                ready += 1;
+            }
+            Err(err) => {
+                v.ready = Some(false);
+                v.unresolvable_reason = Some(err.to_string());
+                failed += 1;
+            }
+        }
+    }
+    (ready, failed)
+}
+
+#[test]
+fn canonical_merge_remaps_ordinals_and_interns_lists() {
+    let base = Canonicals {
+        snapshot_sha: "old".into(),
+        urls: vec!["v".into(), "u".into()],
+        lists: vec![vec![0]],
+        map: vec![0, 0],
+    };
+    let mut entries = Providers::new();
+    base.merge("old", &["b".into()], &mut entries).unwrap();
+    let ids = BTreeMap::from([("a".into(), 0), ("b".into(), 1)]);
+    let index = Canonicals::build("next".into(), entries, &ids).unwrap();
+    assert_eq!(index.urls, ["u", "v"]);
+    assert_eq!(index.lists, [vec![1]]);
+    assert_eq!(index.map, [0, 0]);
+    assert!(index.merge("wrong", &[], &mut Providers::new()).is_err());
 }
