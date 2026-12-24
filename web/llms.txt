@@ -1,184 +1,118 @@
 # packs.fhir.me
 
-> A static FHIR R4 playground and pack selector. The browser, Node SDK and CLI use a pinned ABI 2 WebAssembly validator over signed SQLite data.
+Validate FHIR resources and check clinical codes on the device that holds the data. The browser and command-line tool run the same WebAssembly validator against signed, compressed SQLite files. They bring the validation rules and terminology used by validator.fhir.me and tx.fhir.me to the local machine. No npm installation or account is required.
 
-## Start here
+Validation never uploads the resource. Online checks request parts of static files. The host can see the IP address, file names and byte ranges, which can reveal what was checked. Use synthetic examples online. For sensitive records, prepare the pack first and validate disconnected. Keep resources out of URLs, logs and shared links.
 
-- [Try](https://packs.fhir.me/#try) for local validation, direct terminology queries and read counters
-- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=pq19) exports examples, guides and probes
-- [Official guide examples](https://packs.fhir.me/samples/index.json) lists resource types by exact package ID and version. Try searches by name, package ID or resource type. Learn links to the same guide browser.
-- [Learn](https://packs.fhir.me/#learn) for US Core 8.0.1, AU Core 2.0.0, CH Core 6.0.0, DE Basisprofil 1.5.4, IPS 2.0.0, SDC 3.0.0 and mCODE 4.0.0
-- [Build](https://packs.fhir.me/#build) for guide selections, dependencies, size estimates and offline downloads
-- [Manage](https://packs.fhir.me/#manage) for saved packs and temporary data
-- [Recipes](https://packs.fhir.me/#run) and [verification](https://packs.fhir.me/#verify)
+## Run a first check
 
-Fetch /samples/{packageId}/{version}.json only for selected guides listed in /samples/index.json. Match pkg and version to the signed registry. These optional example files are separate from signed validation data and never change the validation rules. Samples contain title, resourceType, profile and resource. They have no broken variant or guarantee of a successful validation. Guides without examples start with a Patient. Shared replays and saved offline sessions do not need the samples service.
+Use Node.js 22 or newer. Install once, then run a bundled AU Core Patient example.
 
-When replacing a resource, Try reads JSON or XML locally. It retires inherited example profiles and suggests the first meta.profile unless the user explicitly set a profile. Type warnings are advisory. A resource does not change the active guide automatically.
+    curl -fsSL https://packs.fhir.me/install.sh | sh
+    export PATH="$HOME/.local/bin:$PATH"
+    fhirpack validate au-core --range --editions none --example au-patient
 
-For guide discovery, fetch the optional /canonicals/{snapshotSha}.json only when needed. Check snapshotSha and match the canonical locally without its |version suffix. For urls[i], lists[map[i]] contains indices into registry.pkgIds. Never fetch or submit the pasted URL. The index suggests packages and does not prove that a particular version supports that profile. Missing indexes are nonfatal. A registry version with ready=false has an unavailable dependency. Build displays unresolvableReason. Treat an omitted ready field as available.
+Or download one standalone script. Substitute "node fhirpack.mjs" for "fhirpack" in the commands below.
 
-Use synthetic examples online. Validation runs in the tab. Requests can reveal IP addresses, file identities and access patterns. Use a disconnected environment for sensitive data.
+    curl -fsSL https://packs.fhir.me/fhirpack.mjs -o fhirpack.mjs
+    node fhirpack.mjs validate au-core --range --editions none --example au-patient
 
-## Signed registry and immutable objects
+Check a local JSON resource or a single code. Use an exact package ID and version for repeatable results. Pass a profile URL when the resource should follow a specific profile.
 
-Base URL https://packs.fhir.me/
+    fhirpack plan 'hl7.fhir.us.core#8.0.1' --editions loinc --json
+    fhirpack validate 'hl7.fhir.us.core#8.0.1' --range --editions none --input patient.json --profile http://hl7.org/fhir/us/core/StructureDefinition/us-core-patient
+    fhirpack validate au-core --range --editions loinc --system http://loinc.org --code 718-7
+    fhirpack verify au-core --range --editions none --probe-blocks 0,1
 
-- releases/v1/registry.json is the signed fhir-registry-head/1 envelope for stable.
-- releases/v1/trust.json supplies the trust store. Check it against independently pinned engine, composer and leaf signer keys. Do not derive trust anchors from the registry.
-- registry/{snapshotSha}.json and registry/{snapshotSha}.json.sig are the exact fhir-registry/1 bytes and binary signature.
-- The signed snapshot embeds each artifact under artifacts[descSha]. Its sqz object gives sha256, sqzBytes, frameBytes and prefixBytes. Use sqzBytes for compressed size estimates.
-- Read sqz/{sha256}.sqz?edge=1 with HTTP Range. Require exact 206 responses and Content-Range. The engine verifies each compressed slice before decoding it in memory.
-- engine/{engineSha}/fhir-validator.wasm is the ABI 2 engine. Verify its SHA-256 against the release pin in config.js before compiling.
-- [How the static file formats work (1-page PDF)](https://packs.fhir.me/fhir-packs-file-formats.pdf)
+--range reads data on demand. --editions none uses only the data included with the guides. To add clinical vocabularies, pass comma-separated registry edition keys such as sct-us,loinc,rxnorm. The default FHIR release is R4. Pass --release R4B or --release R5 for the corresponding packages.
 
-Production signatures use Ed25519 and ML-DSA-65 together. Check both with the engine. Use the independently pinned hybrid key IDs and Ed25519 keys in web/worker.mjs for each role. The signed release must match the engine and trust epoch above.
+## Take a pack offline
 
-Resolve pkgIds[version.idIdx] and packages[].latestIdx against the verified versions array. Read presets and edition keys from the snapshot. Root order determines precedence.
+At https://packs.fhir.me/#build choose guides in order, add any needed vocabularies and review the download size. Browser storage is private to this site and browser profile. In a supported desktop browser, use Manage → Connect local folder (showDirectoryPicker) to share the same files with the CLI. Approve the folder and save the pack there. A successful folder save also attempts to copy fhirpack.mjs. Check that the script is present before disconnecting.
 
-## Dedicated browser worker
+For a folder named my-pack containing AU Core with no additional editions, run this from its parent directory.
 
-Create new Worker('/worker.mjs?v=pq19', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error.
+    cd './my-pack' && node fhirpack.mjs validate au-core --offline --editions none --example au-patient
 
-Progress messages report a stage and byte counts. Show final local and network times from computeMs and networkMs. The latter measures synchronous range waits during validation.
+The script detects releases/v1/registry.json and sqz/ beside it. Use --cache DIR or --catalog-dir DIR to point to another trusted folder. To prepare and check a folder from the command line instead, run
 
-1. Send {type:'init',id:1}. The ready reply contains registry, snapshotSha, engineSha, engineWireBytes, engineDecodedBytes and savedPacks. Pass engineSha and snapshotSha together to pin a replay. Local development serves the same static tree via baseUrl.
-2. Send {type:'compose',id:2,roots:['hl7.fhir.us.core#8.0.1','hl7.fhir.us.mcode#4.0.0'],release:'R4',editions:{mode:'explicit',use:['sct-us']},language:'en-US',clock:{mode:'fixed',epoch:1750000000},allowCI:false}. Alternatively provide preset:'au-core'. Use editions:{mode:'none',use:[]} for guide data only. Composition leaves any active validator in place.
-3. Send the same selection with type:'mount', optionally including snapshotSha and lockSha. Composition runs in WASM. The mounted reply includes the exact lockJson, lockSha, snapshotSha, exportEnvelope and generation. Export pack.lock using the original UTF-8 lockJson bytes. The lock is generated locally from verified inputs. No prebuilt lock service is used.
-4. Send {type:'validate',id:4,resource:JSON.stringify({resourceType:'Patient'}),profile:'',clock:1750000000}. Inspect outcome, coverage and telemetry.run. For a single code send validateCode with system, code and optional vs, version, display and displayLanguage. Uncovered means Unchecked (U). Show the missing source or witness, never infer that the code is valid or invalid.
+    fhirpack pull au-core --cache ./my-pack
+    fhirpack validate au-core --offline --cache ./my-pack --editions none --example au-patient
 
-## Debugging in Try
+Pull downloads the files for later use. Adding --offline to pull requires the source files to be present already. Validate with --offline never falls back to the network. Match the saved roots, order, editions, language and clock to reproduce the same lock. A missing required file is a setup error. Check the saved pack in https://packs.fhir.me/#manage before going offline. Disconnecting a folder leaves its files on disk. Clearing temporary reads leaves saved packs intact.
 
-Jump to a finding from its path or use Previous and Next. JSON and XML locations are calculated locally on the editor text. Indexed Bundle entries and repeated codings retain their positions. An approximate match highlights the closest mapped parent or the reported line. This handles structural paths, not arbitrary FHIRPath evaluation.
+## Interpret the answer
 
-Editing marks the previous resource check stale. Revalidate to compare issue counts by rule identifier or code, source, normalized path and severity. Duplicate findings count separately. Clear discards the in-memory baseline and results without clearing the current editor. No editor text is written to browser storage by these features.
+Each terminology check has three possible results.
 
-Online checks enable available production vocabularies detected in the input, respecting manual opt-outs until the resource is replaced. Saved packs use their fixed editions. Use externalSystems on each selected version to suggest additional vocabularies.
+- Valid means the available source confirms the code or membership.
+- Invalid means the available source proves that the code or membership fails.
+- Unchecked means an essential source is missing. Report the missing vocabulary or rule. Never count this as a pass or a failure.
 
-## Permalinks
+With the same versions and settings, checks supported by saved sources give the same answers online and offline. Omitting a vocabulary can turn a definitive answer into Unchecked, never into the opposite answer. Adding the missing source can resolve that uncertainty. Inspect both OperationOutcome.issue and coverage. A resource with no reported errors can still have unchecked codes.
 
-Discover available R4 vocabularies from the verified registry.editions list. Group by system URI, prefer production editions with the lowest defaultRank, and pass the selected keys in editions.use. Each RegistryVersionRow carries a precomputed externalSystems list (omitted when empty) of reachable external terminology URIs so hosts can determine guide vocabularies synchronously from registry.json without composing first. Older archival snapshots without externalSystems fall back to composing with editions.mode set to "none". Other vocabularies stay selectable under More vocabularies.
+## Discover guides and examples
 
-Share link defaults to configuration only. Resource sharing requires opt-in. For edited or pasted data, review the type and byte count and explicitly confirm synthetic data. Never share PHI. Copy creates #share=<base64url(raw-DEFLATE(UTF-8 JSON))> with no padding. Accept no query-string equivalent. The JSON fields are v (1), engineSha, snapshotSha, composerRevision (1), release ("R4"), roots (ordered id#version strings), editions (array of objects containing system, version and descriptorSha), lang, clock ({"mode":"fixed","epoch":1750000000}), lockSha, profile (versioned canonical or null), syntax ("json" or "xml") and optional resource (the exact editor text). Omit resource for configuration only. Resolve latest first. Require exact published versions and verify every dependency against the signed snapshot.
+Open the Guide index from https://packs.fhir.me/#try, /#build or /#learn. Search by title, package ID, canonical URL, version or example resource type. Filter by FHIR release, region, readiness and example availability. Region is inferred from the package name. Counts in the filters refer to versions. Expand a guide for all published versions, reasons for unavailable dependencies, compressed bytes and direct actions. The listed file size excludes dependencies. Review the complete estimate before saving.
 
-Bound input to 87,382 encoded characters, 65,536 compressed bytes, 262,144 inflated bytes and 64 mounted slots. Reject duplicate keys, unknown fields, relative version tags, malformed text and invalid digests. The local preview loads no release files. Run verifies the approved engine and signed snapshot, recomposes, and requires the pinned lock digest before activation. Configuration only leaves the editor empty. The digest covers the rules, not the resource or sender.
+The December 2026 release has 1,207 packages and 1,738 versions across R4, R4B and R5. Of those, 1,502 can be composed. There are 19 terminology editions and four supporting tx.fhir.me packages (fhir.dicom, ihe.formatcode.fhir, fhir.tx.support and fhir.tx.state). See ambientTx.leaves and ambientTx.defaultCodeSystemVersions for the shared terminology and default versions. The published collection is about 7.86 GiB. A single check needs only part of it. Read current counts and file sizes from the signed snapshot.
 
-The current engine can verify a signed historical snapshot by digest. Display the verified generation date as archival when it differs from the current release or the head is absent. Never retry a failed signature as archival. Re-run with current engine is an explicit migration and computes a new result. Never silently replace a requested engine or snapshot.
+The samples collection has 821 JSON files including the index. The index lists 820 guide-version files with 3,846 resource entries. Fetch samples/index.json, then samples/<packageId>/<version>.json for a chosen key in guides. Check pkg and version before using samples[].resource, resourceType, title and profile. Examples are optional content, separate from signed rules. A published example can have validation errors.
 
-Fragments stay out of HTTP requests. They can appear in browser history, clipboard and sync. Anyone with the link can read its contents.
+## Read the static files
 
-## Offline storage and shared folders
+All paths below are relative to https://packs.fhir.me/. No validation endpoint is needed.
 
-Manage defaults to browser storage (OPFS). Chromium desktop can connect a local folder after a user gesture. The directory handle is stored in IndexedDB. Restore permission before use and reconnect from a button if necessary. Disconnecting leaves the directory intact.
+- releases/v1/registry.json is the signed stable release pointer (fhir-registry-head/1). Verify its channel, sequence, trust epoch and engine before using snapshotSha.
+- releases/v1/trust.json contains verification keys. Compare them with independent release pins. Never trust a replacement key just because it arrived with the files.
+- registry/<snapshotSha>.json contains the fhir-registry/1 snapshot. Verify the exact bytes against the digest and registry/<snapshotSha>.json.sig. Production verification uses Ed25519 and ML-DSA-65 together.
+- engine/<engineSha>/fhir-validator.wasm is the ABI 2 validator. Verify its SHA-256 against the approved release pin before compiling.
+- canonicals/<snapshotSha>.json is an optional profile lookup. Check snapshotSha. For urls[i], lists[map[i]] gives indices into pkgIds. Strip the profile version suffix for this local lookup. A suggestion does not establish that a particular version contains the profile.
+- sqz/<sha256>.sqz holds one compressed database. Find the file through artifacts[descSha].sqz. Use sha256 for the path, sqzBytes for storage and rawBytes for the uncompressed size. The prefix maps SQLite reads to independent raw-DEFLATE frames of up to 32 KiB uncompressed. The engine checks BLAKE3 proofs against the signed root before using compressed data. Reject failed checks.
+- Use sqz/<sha256>.sqz for online range reads. Append ?edge=1 only for files below 450 MiB. Larger files use the plain path. Require HTTP 206 and the exact requested Content-Range. Store complete offline files without the query string.
+- samples/ supplies optional editor examples. fhirpack.mjs and install.sh provide the CLI. See https://packs.fhir.me/fhir-packs-file-formats.pdf for a one-page diagram.
 
-The browser and CLI share the same relative paths. Store whole compressed files at sqz/{sha256}.sqz with no query string. Keep the signed registry, trust store, engine and optional canonicals/{snapshotSha}.json at the paths above. The commit record packs/{lockSha}.lock.json includes the request, lock, pin and file paths. Browser-only case replays always stay in OPFS.
+Join versions[].idIdx and packages[].idIdx to pkgIds. A package's latestIdx points into versions. Check status and ready before selecting a version. If ready is false, inspect unresolvableReason. Use versions[].externalSystems to suggest terminology and editions[].key to select a specific edition. Treat an omitted systems list in the current snapshot as empty. Presets provide named starting points. The local composer resolves dependencies and guide precedence from the ordered roots.
 
-1. Send estimateOfflinePack with the selection and label. Present downloadBytes, storageBytes and items, including alreadySaved files.
-2. After confirmation send saveOfflinePack with the same selection, lockSha, approvedBytes equal to downloadBytes and a fresh packId for cancellation. Track saveProgress. Use cancelSave while saving. Use the resulting pack.packId for all subsequent calls.
-3. Use listStorage to find savedPacks. For strict offline operation send init with savedPackId and then mount with savedPackId. offlineSelfTest accepts packId and reports passed, networkCalls and elapsedMs. Require zero calls.
-4. previewDeletePack reports reclaimedBytes and sharedKeptBytes. Confirm before deleteSavedPack. In a connected folder, removing a pack keeps shared binaries for other tools. clearTempCache clears temporary reads only.
-5. To download a portable .fhirpack instead, confirm estimateArchive before downloadArchive. The archive contains pack.lock, pack.export.json, registry files and compressed data. Install the validator engine separately.
+## Integrate the browser worker
 
-Only save a case after explicit consent. saveCaseCapsule stores the exact resource and settings with the data needed to repeat the check. listCapsules, exportCaseCapsule, offlineSelfTest and deleteCapsule use the local browser store. Never share a case containing patient data.
+On packs.fhir.me create a module Worker for /worker.mjs?v=pq20. Send a distinct id with every message. Match replies by id, process progress and saveProgress separately, and stop on error.
 
-Run the same validation from a folder you trust. Substitute the exact roots, editions, display language and clock from the saved pack.
+1. Send {"type":"init","id":1}. Read registry, engineSha, snapshotSha and savedPacks from ready.
+2. Send {"type":"compose","id":2,"roots":["hl7.fhir.us.core#8.0.1"],"release":"R4","editions":{"mode":"none","use":[]},"language":"en-US","clock":{"mode":"fixed","epoch":1750000000},"allowCI":false}. Use mode "explicit" and a list of edition keys to add vocabularies.
+3. Send the same selection with type "mount" and a new id. Preserve the returned lockJson bytes as pack.lock. Compare lockSha and snapshotSha with the intended values before validating. The engine computes this lock locally.
+4. Send {"type":"validate","id":4,"resource":"{\"resourceType\":\"Patient\"}","profile":"","clock":1750000000}. Read outcome, coverage and telemetry.run. For validateCode send system, code and optional vs, version, display and displayLanguage. Uncovered maps to Unchecked. networkMs measures waits on synchronous reads during validation. computeMs is the remaining elapsed time.
+5. For offline use, call estimateOfflinePack, show the additional bytes and obtain confirmation. Send saveOfflinePack with the selection, lockSha, approvedBytes and a fresh packId. Support cancelSave. For a saved pack use init and mount with savedPackId. offlineSelfTest should report zero network calls. Preview reclaimed space with previewDeletePack before deleteSavedPack.
 
-    npx @fhir-me/packs validate 'hl7.fhir.r4.core#4.0.1' --cache "$folder" --offline --editions none --lang en-US --clock 1750000000 --input resource.json
+## Measure downloads and timing
 
-## Node.js SDK and CLI
+Reuse a mounted worker for repeated checks with the same settings. The worker holds up to 48 MiB of compressed data in memory across pack changes. When opening a pack it can fetch an entire file up to 512 KiB in one range. It waits to read supporting terminology until needed. For larger files, sustained sequential reads can fetch up to 16 KiB extra. These bytes stay available until eviction, cache clearing or worker shutdown.
 
-Use Node.js 22+ and the source checkout. Learn generates commands for a Build draft or a specific Try result. “Get commands for this check” preserves the profile, ordered roots, editions, language and clock. Edited inputs stay out of the commands. The browser snippet reads the Try editor and pins the engine, snapshot and lock. Local commands read resource.json or resource.xml for edited inputs and resolve the current catalog. Compare the lock before treating results as identical. Total time includes setup and any secondary checks. Network wait covers synchronous reads during validation.
+Use telemetry.run.downloadedBytes for each operation. Add mount only if the pack was opened during the run, plus any separate code check and validation. The final validation reply's telemetry.handles gives cumulative file reads since mount. On the mounted reply, mountNetworkMs measures pack data waits during composition and opening, counting parallel requests once. This is part of setup time. Add only the separate checks' networkMs values to it for the total pack data wait.
 
-```sh
-git clone https://github.com/jmandel/fhir-packs.git
-cd fhir-packs
-node cli/bin/fhirpack.mjs --help
-```
+## Integrate in Node.js or another host
 
-Use the engine setup in [Learn](https://packs.fhir.me/#run) or set FHIRPACK_ENGINE_WASM and FHIR_WASM_PATH to the same verified local engine. The following commands use a synthetic AU Core resource.
+The standalone CLI needs no checkout. For the JavaScript library, use Node.js 22+ and the source at https://github.com/jmandel/fhir-packs. Run this in a module at the repository root. The Node.js tab at https://packs.fhir.me/#run includes the engine download and digest check.
 
-```sh
-node cli/bin/fhirpack.mjs plan au-core --editions none --json
-node cli/bin/fhirpack.mjs validate au-core --range --editions none --example au-patient --lang en-US --clock 1750000000
-node cli/bin/fhirpack.mjs compose hl7.fhir.us.core@8.0.1 hl7.fhir.us.mcode@4.0.0 --range --lang en-US --out composed
-node cli/bin/fhirpack.mjs verify au-core --editions none --range --probe-blocks 0,1
-```
+    import { openPack } from './cli/src/index.mjs'
+    const pack = await openPack({
+      roots: ['hl7.fhir.au.core#2.0.0'], source: 'range', editions: [],
+      release: 'R4', language: 'en-US', clockEpoch: 1750000000
+    })
+    try {
+      console.log(await pack.validate({resourceType: 'Patient'}, {profile: ''}))
+    } finally {
+      await pack.close()
+    }
 
-Save as check.mjs in the checkout and run node check.mjs.
+For a custom WebAssembly host, use worker.mjs as the reference. Supply env.read_at, now_ms, sleep_us, tz_offset and random_fill. For read_at, associate each nonzero handle with a compressed file. Copy the exact requested bytes at the given offset into module memory. Return zero on success and an error on short reads. Never substitute unverified bytes.
 
-```js
-import {openPack} from './cli/src/index.mjs'
-const pack = await openPack({roots:['hl7.fhir.au.core#2.0.0'], editions:[], language:'en-US', clockEpoch:1750000000, source:'range'})
-try { console.log(await pack.validate({resourceType:'Patient'}, {profile:''})) }
-finally { await pack.close() }
-```
+Call wasm_verify_registry_head and wasm_verify_registry_snapshot, then wasm_compose_begin. Answer descriptor requests with wasm_compose_provide_descriptor from the signed artifacts map. For graph requests, call wasm_bind_sqz and wasm_compose_provide_graph_handle. At ready, call wasm_compose_finish. Bind the remaining terminology and supporting files, verify the lock and pass the mount token, lock JSON and language to wasm_init_local_composed. Set the clock before validation. Registry verification, composition, binding and local initialization return 1 for success. Validation returns 0 for success. Copy each result from wasm_last_result_ptr and wasm_last_result_len before another call replaces it.
 
-## Hosting the ABI 2 composer
+## Reproduce a check
 
-1. Verify the signed head with wasm_verify_registry_head (stable channel), then the exact snapshot and detached signature with wasm_verify_registry_snapshot.
-2. Call wasm_compose_begin(snapshotBytes, snapshotSha, engineSha, requestJson). Preserve ambientTx and defaultCodeSystemVersions. For needDescriptors call wasm_compose_provide_descriptor(descSha, JSON.stringify(snapshot.artifacts[descSha])).
-3. For needGraphs allocate one nonzero handle per file. Call wasm_bind_sqz(handle, descriptorJson), then wasm_compose_provide_graph_handle(fileSha, handle). Call wasm_compose_finish at ready.
-4. Bind remaining selected terminology and ambient files. Check lockSha on replay. Call wasm_init_local_composed(mountToken, lockJson, language) and set the clock. Release handles when unmounting.
+A #share= fragment contains unpadded base64url of raw-DEFLATE compressed UTF-8 JSON. Fields are v, engineSha, snapshotSha, composerRevision, release, roots, editions, lang, clock, lockSha, profile, syntax and optional resource. Use v=1, composerRevision=1, exact published id#version roots and edition objects with system, version and descriptorSha. Resolve relative tags before sharing. Exclude unpublished builds. Verify the engine, signed snapshot and recomputed lock before replay.
 
-### Required Host Imports (5 functions in module `"env"`)
+Configuration alone is the default. Include only synthetic resources with explicit consent. Fragments stay out of HTTP requests, but anyone with the link, clipboard or browser history can read them. The lock identifies the rules, not the resource or the sender.
 
-| Import | WASM Signature | Semantics |
-|---|---|---|
-| env.read_at | (handle: i32, offset: i64, dst: i32, len: i32) -> i32 | Copy exactly len bytes at the compressed offset. Return 0 on success and 1 on failure. |
-| `env.now_ms` | `() -> i64` | Current Unix epoch time in milliseconds (wall clock for SQLite). |
-| `env.sleep_us` | `(us: i32) -> ()` | Sleep `us` microseconds (may be a no-op for read-only single-threaded hosts). |
-| `env.random_fill` | `(dst: i32, len: i32) -> i32` | Fill `memory[dst..dst+len]` with cryptographically random bytes. Return `0` on success. |
-| `env.tz_offset` | `(unix_seconds: i64) -> i32` | Local timezone offset in seconds east of UTC (`0` for UTC). |
-
-### Memory & Output Calling Convention
-
-1. Copy input bytes/UTF-8 strings into WASM via `ptr = wasm_alloc(len)`, write into `memory[ptr..ptr+len]`, invoke the export, then `wasm_dealloc(ptr, len)`. (Always re-read the `memory` buffer slice after any call that might grow memory.)
-2. Registry verification, composition, bind_sqz and init_local_composed return 1 on success. Validation, stats and coverage return 0 on success.
-3. Immediately read the result/error UTF-8 JSON from `memory[wasm_last_result_ptr() .. +wasm_last_result_len()]` **before** calling another export (including `wasm_coverage` or `wasm_stats`, which overwrite `last_result`).
-
-### Concrete Host Sketches
-
-**Python (`pip install wasmtime`):**
-```python
-import os, time, json, wasmtime
-
-store = wasmtime.Store()
-linker = wasmtime.Linker(store.engine)
-handles = {}  # int -> open binary file (or a Range cache wrapper)
-
-def read_at(caller, h, offset, dst, length):
-    buf = handles[h].pread(length, offset)  # or os.pread(fd, length, offset)
-    if len(buf) != length: return 1
-    mem = caller["memory"]
-    mem.write(store, buf, dst)
-    return 0
-
-linker.define_func("env", "read_at", wasmtime.FuncType([wasmtime.ValType.i32(), wasmtime.ValType.i64(), wasmtime.ValType.i32(), wasmtime.ValType.i32()], [wasmtime.ValType.i32()]), read_at, access_caller=True)
-linker.define_func("env", "now_ms", wasmtime.FuncType([], [wasmtime.ValType.i64()]), lambda: int(time.time() * 1000))
-linker.define_func("env", "sleep_us", wasmtime.FuncType([wasmtime.ValType.i32()], []), lambda us: None)
-linker.define_func("env", "tz_offset", wasmtime.FuncType([wasmtime.ValType.i64()], [wasmtime.ValType.i32()]), lambda s: 0)
-linker.define_func("env", "random_fill", wasmtime.FuncType([wasmtime.ValType.i32(), wasmtime.ValType.i32()], [wasmtime.ValType.i32()]), lambda c, dst, n: (c["memory"].write(store, os.urandom(n), dst), 0)[1], access_caller=True)
-
-mod = wasmtime.Module.from_file(store.engine, "fhir-validator.wasm")
-inst = linker.instantiate(store, mod)
-```
-
-**Go (`github.com/tetratelabs/wazero`):**
-```go
-r := wazero.NewRuntime(ctx)
-_, _ = r.NewHostModuleBuilder("env").
-    NewFunctionBuilder().WithFunc(func(ctx context.Context, m api.Module, h uint32, off int64, dst, n uint32) uint32 {
-        buf, ok := m.Memory().Read(dst, n)
-        if !ok { return 1 }
-        if _, err := handles[h].ReadAt(buf, off); err != nil { return 1 }
-        return 0
-    }).Export("read_at").
-    NewFunctionBuilder().WithFunc(func() int64 { return time.Now().UnixMilli() }).Export("now_ms").
-    NewFunctionBuilder().WithFunc(func(uint32) {}).Export("sleep_us").
-    NewFunctionBuilder().WithFunc(func(int64) int32 { return 0 }).Export("tz_offset").
-    NewFunctionBuilder().WithFunc(func(ctx context.Context, m api.Module, dst, n uint32) uint32 {
-        buf, ok := m.Memory().Read(dst, n); if !ok { return 1 }
-        _, err := rand.Read(buf); if err != nil { return 1 }; return 0
-    }).Export("random_fill").
-    Instantiate(ctx)
-```
+Saving a case is separate from saving a pack. A case stores the exact input and settings in the browser. Obtain consent first, use Manage to remove it and never share a case containing patient data.

@@ -1,10 +1,10 @@
-import { openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq19";
+import { openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq20";
 import {
   base as DEFAULT_BASE,
   engineSha as releaseEngine,
   snapshotSha as SNAPSHOT,
-} from "./config.js?v=pq19";
-import { sha256 } from "./sha256.mjs?v=pq19";
+} from "./config.js?v=pq20";
+import { sha256 } from "./sha256.mjs?v=pq20";
 const PINNED_COMPOSERS = new Map([
   [
     "7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8",
@@ -77,16 +77,47 @@ const jsonBytes = (value) => enc.encode(JSON.stringify(value));
 const sum = (rows) => rows.reduce((a, b) => a + b.totalBytes, 0);
 const cache = new Map();
 let cacheBytes = 0;
-const cacheLimit = 16 * 1024 * 1024;
-function remember(key, b) {
-  if (cache.has(key) || b.length > cacheLimit) return;
-  while (cacheBytes + b.length > cacheLimit) {
-    const first = cache.keys().next().value;
-    cacheBytes -= cache.get(first).length;
-    cache.delete(first);
+const cacheLimit = 48 * 1024 * 1024;
+const smallFileLimit = 512 * 1024;
+const sqzUrl = (path, size) => env.base + "/" + path + (size < 450 * 1024 * 1024 ? "?edge=1" : "");
+// The byte budget is global. Each path also has a sorted index so a remount can
+// reuse any part of a previous range, even when a read spans two cached chunks.
+const ranges = new Map();
+function clearRanges() {
+  cache.clear();
+  ranges.clear();
+  cacheBytes = 0;
+}
+function lowerBound(list, off) {
+  let lo = 0, hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (list[mid].end <= off) lo = mid + 1;
+    else hi = mid;
   }
-  cache.set(key, b);
-  cacheBytes += b.length;
+  return lo;
+}
+function remember(path, off, bytes, full = false) {
+  const key = path + (full ? "/full" : "/" + off + "-" + bytes.length);
+  if (cache.has(key) || bytes.length > cacheLimit) return;
+  while (cacheBytes + bytes.length > cacheLimit) {
+    const first = cache.values().next().value;
+    cacheBytes -= first.bytes.length;
+    cache.delete(first.key);
+    if (!first.full) {
+      const list = ranges.get(first.path);
+      list.splice(list.indexOf(first), 1);
+      if (!list.length) ranges.delete(first.path);
+    }
+  }
+  const entry = { key, path, off, end: off + bytes.length, bytes, full };
+  cache.set(key, entry);
+  if (!full) {
+    const list = ranges.get(path) || [];
+    list.splice(lowerBound(list, off), 0, entry);
+    ranges.set(path, list);
+  }
+  cacheBytes += bytes.length;
 }
 function networkFetch(...args) {
   requireOk(!run.offline, "Offline network access blocked");
@@ -155,7 +186,7 @@ const TRUST = "releases/v1/trust.json";
 function useStagedPins() {
   if (
     DEFAULT_BASE.startsWith(location.origin + "/") &&
-    ENGINE === "8bdabdd82f71906f9d3cf84f78fd98c86082ed7837e99275ab9f4bbe4a566609"
+    ENGINE === "9cacb6977c739f1d42949611b931241df3eb5f8fdfaa1fe534ee29f76237c376"
   ) {
     PINNED_COMPOSERS.set(
       "725689659ce70364390368d76056b94512b04f075890c493ebfe158c71d60411",
@@ -204,7 +235,7 @@ function verifyHead(w, head, trust, minSequence = 1) {
   requireOk(
     payload.engineSha === ENGINE &&
       payload.minimumHostRevision <= 1 &&
-      payload.trustEpoch === "2026-12-24-pq1" &&
+      payload.trustEpoch === "sqz-1" &&
       payload.abi === 2 &&
       digest.test(payload.snapshotSha),
     "Unsupported registry release"
@@ -287,7 +318,7 @@ async function init(m) {
     DEFAULT_BASE.startsWith(location.origin + "/") && m.baseUrl?.startsWith(location.origin + "/")
       ? m.baseUrl
       : DEFAULT_BASE;
-  metadata = await caches.open("fhir-packs-meta-pq19").catch(() => null);
+  metadata = await caches.open("fhir-packs-meta-pq20").catch(() => null);
   const engine = { wireBytes: 0, encoding: "identity", cached: true };
   const wasm = saved
     ? await savedBytes(saved, enginePath)
@@ -425,16 +456,57 @@ function extent(h, off, n, status, range, body) {
   return new Uint8Array(body);
 }
 const rangeHeader = (off, n) => "bytes=" + off + "-" + (off + n - 1);
+function fetchRange(h, off, n) {
+  const x = new XMLHttpRequest();
+  x.open("GET", h.url, false);
+  x.responseType = "arraybuffer";
+  x.setRequestHeader("Range", rangeHeader(off, n));
+  run.networkCalls++;
+  const t = now();
+  try {
+    x.send();
+  } finally {
+    run.networkMs += now() - t;
+  }
+  return extent(h, off, n, x.status, x.getResponseHeader("Content-Range"), x.response);
+}
+// A frame already contains 32 KiB of logical data. Only extend a sustained
+// sequential scan, never a random read, and never download a cached suffix.
+function readRemote(h, off, dst) {
+  const end = off + dst.length;
+  // Cached directory lookups can occur between adjacent frame reads.
+  const frame = off >= h.frames;
+  if (frame && end !== h.next) {
+    h.streak = off === h.next ? h.streak + 1 : 1;
+    h.next = end;
+  }
+  const extra = frame && h.streak >= 4 ? 16384 : 0;
+  for (let pos = off; pos < end;) {
+    const list = ranges.get(h.path);
+    const next = list?.[lowerBound(list, pos)];
+    if (next && next.off <= pos) {
+      const stop = Math.min(end, next.end);
+      dst.set(next.bytes.subarray(pos - next.off, stop - next.off), pos - off);
+      h.memHits++;
+      run.fromCacheBytes += stop - pos;
+      pos = stop;
+    } else {
+      const stop = Math.min(end + extra, next?.off ?? h.signedBytes, h.signedBytes);
+      const bytes = fetchRange(h, pos, stop - pos);
+      dst.set(bytes.subarray(0, end - pos), pos - off);
+      remember(h.path, pos, bytes);
+      pos = stop;
+    }
+  }
+}
 function readAt(world, h, off, dst) {
   const n = dst.length;
   requireOk(h && Number.isSafeInteger(off) && off >= 0 && off + n <= h.signedBytes, "Invalid file range");
   const key = h.path + "/" + off + "-" + n;
   let data = world.caseData?.get(key);
-  const frame = off >= h.frames;
   if (!data && !world.saved && !h.local) {
-    data = cache.get(key);
-    if (!data && h.window && off >= h.window.at && off + n <= h.window.end)
-      data = h.window.b.subarray(off - h.window.at, off - h.window.at + n);
+    const full = cache.get(h.path + "/full");
+    if (full) data = full.bytes.subarray(off, off + n);
   }
   if (data) {
     requireOk(data.length === n, "Invalid cached range");
@@ -455,27 +527,10 @@ function readAt(world, h, off, dst) {
     run.fromCacheBytes += n;
   } else {
     requireOk(!world.saved && !run.offline, "Missing saved data for " + h.label);
-    const x = new XMLHttpRequest();
-    x.open("GET", h.url, false);
-    x.responseType = "arraybuffer";
-    const length = n + (frame && off === h.next ? Math.min(98304, h.signedBytes - off - n) : 0);
-    x.setRequestHeader("Range", rangeHeader(off, length));
-    run.networkCalls++;
-    const t = now();
-    try {
-      x.send();
-    } finally {
-      run.networkMs += now() - t;
-    }
-    const b = extent(h, off, length, x.status, x.getResponseHeader("Content-Range"), x.response);
-    if (length > n) h.window = { at: off, end: off + length, b };
-    dst.set(b.subarray(0, n));
-    remember(key, dst.slice());
+    readRemote(h, off, dst);
   }
-  // The SQZ header stores the first compressed frame offset at byte 40.
-  // Only coalesce adjacent frames. Directory and fingerprint reads stay exact.
+  // The SQZ header stores the first frame offset at byte 40.
   if (!off) h.frames = Number(new DataView(dst.buffer, dst.byteOffset, n).getBigUint64(40, true));
-  if (frame) h.next = off + n;
   if (world.capture && !world.capture.has(key)) world.capture.set(key, dst.slice());
   if (world.corrupt && !off && !world.changed) {
     world.changed = true;
@@ -508,15 +563,27 @@ async function bind(world, id, lazy) {
     return;
   }
   requireOk(!world.saved, "Missing offline file: " + h.label);
-  const key = h.path + "/0-" + n;
-  if (lazy || cache.has(key)) return;
-  const r = await networkFetch(h.url, {
-    headers: { Range: rangeHeader(0, n) },
-    signal: run.signal,
-    redirect: "error",
-  });
-  requireOk(r.status === 206, "Range request failed for " + h.label);
-  remember(key, extent(h, 0, n, r.status, r.headers.get("Content-Range"), await r.arrayBuffer()));
+  if (lazy) return;
+  const full = h.signedBytes <= smallFileLimit;
+  const length = full ? h.signedBytes : n;
+  const key = h.path + (full ? "/full" : "/0-" + n);
+  if (cache.has(key)) return;
+
+  // Count overlapping preloads once, through receipt of the last response body.
+  // Synchronous WASM reads run only after the bind pool has drained.
+  if (world.pendingReads++ === 0) world.readStart = now();
+  try {
+    const r = await networkFetch(h.url, {
+      headers: { Range: rangeHeader(0, length) },
+      signal: run.signal,
+      redirect: "error",
+    });
+    requireOk(r.status === 206, "Range request failed for " + h.label);
+    const data = extent(h, 0, length, r.status, r.headers.get("Content-Range"), await r.arrayBuffer());
+    remember(h.path, 0, data, full);
+  } finally {
+    if (--world.pendingReads === 0) run.networkMs += now() - world.readStart;
+  }
 }
 async function prepare(m, mount = false) {
   const world = instance(),
@@ -524,6 +591,7 @@ async function prepare(m, mount = false) {
   try {
     const saved = m.savedPackId ? await record(m.savedPackId) : m.saved;
     world.saved = saved;
+    world.pendingReads = 0;
     world.caseData = saved?.caseData;
     if (m.capture) world.capture = new Map();
     world.corrupt = m.corrupt;
@@ -553,7 +621,7 @@ async function prepare(m, mount = false) {
             fileSha: d.fileSha,
             signedBytes: d.sqz.sqzBytes,
             path,
-            url: env.base + "/" + path + "?edge=1",
+            url: sqzUrl(path, d.sqz.sqzBytes),
             seen: new Map(),
             diskHits: 0,
             memHits: 0,
@@ -602,6 +670,7 @@ async function prepare(m, mount = false) {
       world.call("init_local_composed", mountToken, lockJson, request.language);
       world.w.wasm_set_clock(BigInt(request.clock.epoch));
       world.stages.open = now() - t - world.stages.compose;
+      world.mountNetworkMs = run.networkMs;
     }
     return world;
   } catch (e) {
@@ -628,6 +697,7 @@ function composition(w) {
     editions: w.editions,
     slots,
     composeMs: w.stages.compose,
+    mountNetworkMs: w.mountNetworkMs,
     engineWireBytes: env.engine.wireBytes,
     engineDecodedBytes: env.engine.decodedBytes,
     downloadedBytes: run.downloadedBytes,
@@ -1030,7 +1100,7 @@ async function transfer(m) {
       if (!source) {
         if (f.alreadySaved) source = (await store.fileSnapshot(f.key)).stream();
         else {
-          const res = await networkFetch(env.base + "/" + f.key + "?edge=1", { signal, redirect: "error" });
+          const res = await networkFetch(sqzUrl(f.key, f.totalBytes), { signal, redirect: "error" });
           requireOk(res.status === 200, "Could not download " + f.label);
           source = res.body;
         }
@@ -1200,10 +1270,8 @@ async function handle(m) {
   if (m.type === "cancelSave") return { type: "saveCanceled", packId: m.packId };
   if (m.type === "listStorage") return { type: "storageState", ...(await storageState()) };
   if (m.type === "clearTempCache") {
-    cache.clear();
-    cacheBytes = 0;
+    clearRanges();
     active?.w.wasm_clear_blocks();
-    for (const h of active?.all || []) h.window = null;
     return { type: "tempCacheCleared", ...(await storageState()) };
   }
   if (m.type === "listCapsules" || m.type === "deleteCapsule" || m.type === "exportCaseCapsule")
@@ -1310,8 +1378,7 @@ self.onmessage = ({ data: m }) => {
       if (active?.fault) {
         dispose(active);
         active = null;
-        cache.clear();
-        cacheBytes = 0;
+        clearRanges();
       }
       postMessage(
         controller.signal.aborted

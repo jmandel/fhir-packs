@@ -254,6 +254,36 @@ impl Writer {
     }
 }
 
+impl Package {
+    /// Prepare an outline before package-local pins are applied. Use the same
+    /// codec as the native package cache so all Outline fields are preserved.
+    pub fn prepare_outline(&self, file: &str) -> Result<Vec<u8>, String> {
+        let sd = crate::definitions::StructureDefinition::read(self.definition(file)?, None);
+        let mut writer = Writer::default();
+        writer.outline(Some(&sd.outline()));
+        Ok(writer.0)
+    }
+
+    /// Install only trusted, exact-source matches. A selected slice can have
+    /// different pins from the complete package used to prepare the outline.
+    pub fn install_outline(&mut self, file: &str, bytes: &[u8]) -> Option<()> {
+        let mut reader = Reader(bytes);
+        let mut outline = reader.outline()??;
+        if !reader.0.is_empty() { return None; }
+        if self.is_pinned && crate::version::is_core_package(&self.info.id) {
+            let pins = self.pins.get_or_init(|| super::pin::Pins::new(&self.entries));
+            if let Some(base) = &mut Arc::make_mut(&mut outline).base {
+                if let Some(version) = pins.version("StructureDefinition", base) {
+                    base.push('|');
+                    base.push_str(version);
+                }
+            }
+        }
+        self.outlines.insert(file.to_owned(), Some(outline));
+        Some(())
+    }
+}
+
 /// The kinds of structure, by their number in the file.
 const KINDS: [SdKind; 4] = [SdKind::Primitive, SdKind::Complex, SdKind::Resource, SdKind::Logical];
 

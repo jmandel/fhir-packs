@@ -1,5 +1,6 @@
 //! Signed routes register the directory. Read a terminology row only on its
 //! first resolution. No SQL lock survives decompression or a second query.
+mod outlines;
 use crate::db::SharedDb;
 use fhir_validator::package::{Entry, LazyBacking, Package, PackageInfo};
 use fhirsmith_next::{Indexed, package_store::ValueSets};
@@ -16,6 +17,7 @@ use std::{
 };
 
 struct Store {
+    manifest: [u8; 32],
     #[cfg(target_arch = "wasm32")]
     info: PackageInfo,
     db: Arc<SharedDb>,
@@ -51,12 +53,12 @@ impl Store {
         Some(blob)
     }
     fn hydrate(self: &Arc<Self>, rid: u32, key: &Entry) -> Option<Arc<Indexed>> {
-        let (c, v, len): (Option<i64>, Option<i64>, usize) = self
+        let (c, v, len, sha): (Option<i64>, Option<i64>, usize, [u8; 32]) = self
             .db
             .lock()
-            .prepare_cached("SELECT cs_idx,vs_row,plain_len FROM entry WHERE rid=?")
+            .prepare_cached("SELECT cs_idx,vs_row,plain_len,source_sha FROM entry WHERE rid=?")
             .ok()?
-            .query_row([rid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .query_row([rid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
             .ok()?;
         let idx = match (c, v) {
             (Some(id), None) => {
@@ -64,10 +66,15 @@ impl Store {
                     .metrics
                     .sql_cs_lookups
                     .fetch_add(1, Ordering::Relaxed);
-                fhirsmith_next::package_store::leaf_systems(&self.path, &HashSet::from([id]))
-                    .ok()?
-                    .pop()?
-                    .1
+                let system =
+                    fhirsmith_next::package_store::leaf_systems(&self.path, &HashSet::from([id]))
+                        .ok()?
+                        .pop()?
+                        .1;
+                if outlines::modifier_free(&sha) {
+                    system.install_modifier_free_scan();
+                }
+                system
             }
             (None, Some(id)) => {
                 self.db
@@ -157,6 +164,7 @@ impl Leaf {
     ) -> Result<(Arc<Package>, HashMap<u32, usize>), String> {
         let mut files = HashMap::new();
         let mut sizes = HashMap::new();
+        let mut prepared = vec![];
         let mut ord = HashMap::new();
         let mut main = vec![];
         let mut other = vec![];
@@ -169,7 +177,7 @@ impl Leaf {
                 .collect(),
         );
         let db = self.store.db.lock();
-        let mut stmt=db.prepare("SELECT rid,file,kind,id,url,version,supplements,content,derivation,identifiers,other,plain_len FROM entry WHERE rid IN (SELECT value FROM rarray(?)) ORDER BY rid").map_err(|e|e.to_string())?;
+        let mut stmt=db.prepare("SELECT rid,file,kind,id,url,version,supplements,content,derivation,identifiers,other,plain_len,source_sha FROM entry WHERE rid IN (SELECT value FROM rarray(?)) ORDER BY rid").map_err(|e|e.to_string())?;
         let rows = stmt
             .query_map([ids], |r| {
                 Ok((
@@ -177,11 +185,12 @@ impl Leaf {
                     entry(r)?,
                     r.get::<_, bool>(10)?,
                     r.get::<_, usize>(11)?,
+                    r.get::<_, [u8; 32]>(12)?,
                 ))
             })
             .map_err(|e| e.to_string())?;
         for row in rows {
-            let (rid, e, aux, len) = row.map_err(|e| e.to_string())?;
+            let (rid, e, aux, len, sha) = row.map_err(|e| e.to_string())?;
             let key = self
                 .entries
                 .get(&rid)
@@ -192,6 +201,12 @@ impl Leaf {
                 || key.version.is_some() && key.version != e.version
             {
                 return Err("route/entry mismatch".into());
+            }
+            if e.resource_type == "StructureDefinition"
+                && e.derivation.as_deref() != Some("constraint")
+                && let Some(bytes) = outlines::lookup(&outlines::key(&self.store.manifest, &sha))
+            {
+                prepared.push((e.file.clone(), bytes));
             }
             files.insert(e.file.clone(), rid);
             sizes.insert(e.file.clone(), len);
@@ -218,16 +233,11 @@ impl Leaf {
             files,
             large,
         });
-        Ok((
-            Arc::new(Package::from_lazy(
-                self.info.clone(),
-                main,
-                other,
-                sizes,
-                backing,
-            )),
-            ord,
-        ))
+        let mut pkg = Package::from_lazy(self.info.clone(), main, other, sizes, backing);
+        for (file, bytes) in prepared {
+            pkg.install_outline(&file, bytes);
+        }
+        Ok((Arc::new(pkg), ord))
     }
 }
 fn entry(r: &rusqlite::Row) -> rusqlite::Result<Entry> {
@@ -268,6 +278,7 @@ pub fn load(
     }
     drop(conn);
     let store = Arc::new(Store {
+        manifest: Sha256::digest(pkg.as_bytes()).into(),
         #[cfg(target_arch = "wasm32")]
         info: info.clone(),
         db,

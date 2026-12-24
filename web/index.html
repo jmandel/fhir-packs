@@ -28,8 +28,8 @@
         height: auto;
       }
     </style>
-    <link rel="stylesheet" href="./packs.css?v=pq19" />
-    <script type="module" src="./app.mjs?v=pq19"></script>
+    <link rel="stylesheet" href="./packs.css?v=pq20" />
+    <script type="module" src="./app.mjs?v=pq20"></script>
   </head>
   <body>
     <header>
@@ -51,7 +51,7 @@
       <section id="overview" data-view="overview">
         <div class="intro">
           <div>
-            <div class="kicker"><i></i> FHIR R4 &nbsp; / &nbsp; Online or offline</div>
+            <div class="kicker"><i></i> FHIR R4, R4B &amp; R5 &nbsp; / &nbsp; Online or offline</div>
             <h1>Validate FHIR on your device.</h1>
             <p>Check FHIR resources and clinical codes without running a validation server.</p>
           </div>
@@ -354,7 +354,7 @@
                   <div id="conflictText" role="status"></div>
                   <div class="row">
                     <button id="useDeclared">Use profile from resource</button
-                    ><button id="useBase">Check base R4</button><button id="keepProfile">Keep current</button>
+                    ><button id="useBase">Check base FHIR</button><button id="keepProfile">Keep current</button>
                   </div>
                 </div>
                 <div id="guideSuggestion" class="note" hidden>
@@ -499,6 +499,7 @@
           published with each guide.
         </p>
         <div class="catalogStatus" data-catalog hidden></div>
+        <button id="browseIndex" aria-haspopup="dialog">Guide index</button>
         <button id="browseExamples" aria-haspopup="dialog" aria-controls="guideBrowser">
           Browse guides with examples →
         </button>
@@ -517,7 +518,7 @@
               <small id="priorityNote" hidden
                 >When guides define the same profile, the first guide takes priority.</small
               >
-              <label for="search">Add a guide</label>
+              <div class="row"><label for="search">Add a guide</label><button id="buildIndex" aria-haspopup="dialog">Guide index</button></div>
               <input
                 type="search"
                 id="search"
@@ -664,22 +665,25 @@
     </main>
     <dialog id="guideBrowser" aria-labelledby="browserTitle">
       <div class="row">
-        <h2 id="browserTitle">Choose a guide</h2>
+        <h2 id="browserTitle">Guide index</h2>
         <button id="closeBrowser" aria-label="Close guide browser">×</button>
       </div>
       <input
         type="search"
         id="guideSearch"
-        aria-label="Search by guide name, package ID or resource type"
-        placeholder="Name, package ID or resource type"
+        aria-label="Search title, package ID, canonical URL, version or resource type"
+        placeholder="Title, ID, URL or version"
         autocomplete="off"
         autofocus
       />
-      <div class="browseFilters">
-        <label><input type="checkbox" id="withSamples" /> With IG examples</label>
-        <label><input type="checkbox" id="readyOnly" checked /> Ready only</label>
-        <small id="matchCount" role="status"></small>
+      <div class="guideFacets">
+        <div id="releaseTags" role="group" aria-label="FHIR release"></div>
+        <div class="regionPicker"><div id="realmTags" role="group" aria-label="Realm or region"></div>
+          <select id="allRegions" aria-label="Choose a region"></select>
+        </div>
+        <div id="availabilityTags" role="group" aria-label="Availability and examples"></div>
       </div>
+      <small id="matchCount" role="status"></small>
       <div id="browseList" aria-label="Matching guides" role="group"></div>
     </dialog>
     <dialog id="shareDialog" aria-labelledby="shareTitle">

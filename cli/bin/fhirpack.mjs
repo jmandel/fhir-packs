@@ -106,8 +106,15 @@ async function main() {
   const clockEpoch = flags.clock === undefined ? undefined : Number(flags.clock);
   if (clockEpoch !== undefined && (flags.clock === true || !Number.isSafeInteger(clockEpoch) || clockEpoch < 0))
     throw new Error('--clock requires nonnegative integer epoch seconds');
-  const sharedDir = flags.cache || flags['catalog-dir'];
-  if (sharedDir && typeof sharedDir !== 'string') throw Error('Specify a folder for --cache or --catalog-dir');
+  let sharedDir = flags.cache ?? flags['catalog-dir'];
+  if (sharedDir === undefined) {
+    const beside = (name) => fs.statSync(path.join(import.meta.dirname, name), { throwIfNoEntry: false });
+    if (beside('releases/v1/registry.json')?.isFile() && beside('sqz')?.isDirectory()) {
+      sharedDir = import.meta.dirname;
+      if (!flags.range && cmd !== 'pull') flags.offline = true;
+    }
+  }
+  if (sharedDir !== undefined && (!sharedDir || typeof sharedDir !== 'string')) throw Error('Specify a folder for --cache or --catalog-dir');
   const common = {
     sharedDir,
     release: flags.release,

@@ -621,7 +621,7 @@ impl View {
             })
     }
     pub fn resolve(&self, kind: &str, url: &str, version: Option<&str>) -> Option<Value> {
-        self.resolve_parts(kind, url, version, true)
+        self.resolve_parts(kind, url, version, Indexed::resource_with_concepts)
             .ok()
             .flatten()
             .map(std::borrow::Cow::into_owned)
@@ -634,7 +634,7 @@ impl View {
         version: Option<&str>,
     ) -> Result<Option<Value>, TxError> {
         Ok(self
-            .resolve_parts(kind, url, version, true)?
+            .resolve_parts(kind, url, version, Indexed::resource_with_concepts)?
             .map(std::borrow::Cow::into_owned))
     }
 
@@ -646,14 +646,33 @@ impl View {
         url: &str,
         version: Option<&str>,
     ) -> Option<std::borrow::Cow<'_, Value>> {
-        self.resolve_parts(kind, url, version, false).ok().flatten()
+        self.resolve_parts(kind, url, version, |r| {
+            if r.stored.is_some() || r.is_packed() {
+                std::borrow::Cow::Borrowed(&r.resource)
+            } else {
+                r.resource_with_concepts()
+            }
+        }).ok().flatten()
+    }
+
+    /// Expose the server's declaration without materializing a database-backed
+    /// concept tree. In-memory definitions retain their original concepts.
+    pub fn code_system_for_validation(&self, url: &str, version: Option<&str>) -> Option<Value> {
+        self.resolve_parts("CodeSystem", url, version, |r| {
+            if r.stored.is_none() || r.resource["content"] == "supplement" {
+                return r.resource_with_concepts();
+            }
+            let mut header = r.resource.clone();
+            header["content"] = Value::from("not-present");
+            std::borrow::Cow::Owned(header)
+        }).ok().flatten().map(std::borrow::Cow::into_owned)
     }
     fn resolve_parts(
         &self,
         kind: &str,
         url: &str,
         version: Option<&str>,
-        concepts: bool,
+        project: fn(&Indexed) -> std::borrow::Cow<'_, Value>,
     ) -> Result<Option<std::borrow::Cow<'_, Value>>, TxError> {
         let (url, mut version) = split_url(url, version);
         if kind == "CodeSystem" {
@@ -664,21 +683,13 @@ impl View {
             }
         }
         if let Some(r) = self.find_local_resource_arc(kind, url, version, false) {
-            if !concepts && (r.stored.is_some() || r.is_packed()) {
-                return Ok(Some(std::borrow::Cow::Borrowed(&r.resource)));
-            }
-            return Ok(Some(r.resource_with_concepts()));
+            return Ok(Some(project(r)));
         }
         if self.catalog.ocl.is_some()
             && matches!(kind, "CodeSystem" | "ValueSet")
             && let Some(r) = self.resolve_ocl_resource(kind, url, version)?
         {
-            if !concepts && (r.stored.is_some() || r.is_packed()) {
-                return Ok(Some(std::borrow::Cow::Owned(r.resource.clone())));
-            }
-            return Ok(Some(std::borrow::Cow::Owned(
-                r.resource_with_concepts().into_owned(),
-            )));
+            return Ok(Some(std::borrow::Cow::Owned(project(&r).into_owned())));
         }
         if kind == "ValueSet" {
             for index in self.catalog.stored_valuesets.get(url).into_iter().flatten() {

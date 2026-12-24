@@ -637,6 +637,15 @@ pub(crate) struct Ident {
 }
 
 impl Indexed {
+    /// Prime the same negative result as unknown_modifier() for an immutable
+    /// stored system. The caller must have verified the source digest against
+    /// a prepared scan of the entire system, including all nested concepts.
+    pub fn install_modifier_free_scan(&self) {
+        if self.stored.is_some() {
+            let _ = self.unknown_modifier.set(None);
+        }
+    }
+
     /// `Ident` of the resource.
     pub(crate) fn ident(&self) -> &Ident {
         self.ident.get_or_init(|| {

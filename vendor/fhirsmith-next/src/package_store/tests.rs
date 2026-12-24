@@ -513,3 +513,27 @@ fn try_definition_and_reader_pool_propagate_errors_and_pool_readers() {
     drop(r1);
     drop(r2);
 }
+
+#[test]
+fn validation_projects_only_stored_systems_and_preserves_full_resolution() {
+    let dir = tempfile::tempdir().unwrap();
+    let system = "urn:test:declaration";
+    let resource = json!({
+        "resourceType":"CodeSystem", "url":system, "version":"1",
+        "content":"complete", "caseSensitive":true, "status":"active",
+        "concept":[{"code":"A","display":"Alpha"}]
+    });
+    let store = PackageStore::open(dir.path(), &resource).unwrap();
+    let stored = Indexed::from_package_store(store).unwrap();
+    let base = crate::catalog::Catalog::load(vec![], vec![]).unwrap();
+    let catalog = Arc::new(base.bind_resources(vec![Arc::new(stored)]));
+    let view = catalog.view(vec![], &Value::Null);
+    let header = view.code_system_for_validation(system, Some("1")).unwrap();
+    assert_eq!(header["content"], "not-present");
+    assert_eq!(header["caseSensitive"], true);
+    assert!(header.get("concept").is_none());
+    assert_eq!(view.resolve("CodeSystem", system, Some("1")).unwrap(), resource);
+    let memory = Arc::new(base.bind_resources(vec![base.index(&resource)]));
+    let view = memory.view(vec![], &Value::Null);
+    assert_eq!(view.code_system_for_validation(system, Some("1")).unwrap(), resource);
+}

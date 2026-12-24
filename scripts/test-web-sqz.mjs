@@ -5,30 +5,28 @@ import { stat, readFile, mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/
 import { fileURLToPath } from 'node:url'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
-import { join, dirname } from 'node:path'
+import { join, dirname, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { execFileSync, spawnSync } from 'node:child_process'
 const { chromium } = createRequire(import.meta.url)('playwright')
-const wave = process.env.WAVE_DIR || '/tmp/wave2-reg'
-const sha = JSON.parse(await readFile(wave + '/test-trust.json')).pinnedEngineSha
+// GUIDE_CATALOG points to the full signed Wave 4 static mirror.
+const mirror = resolve(
+  process.env.GUIDE_CATALOG || fileURLToPath(new URL('../cli/.sqz-stage', import.meta.url))
+)
+const sha = JSON.parse(await readFile(mirror + '/releases/v1/trust.json')).pinnedEngineSha
 const web = fileURLToPath(new URL('../web', import.meta.url))
 const requests = [],
   errors = []
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost'),
     path = url.pathname
-  if (path.startsWith('/samples/')) return res.writeHead(200).end('{}')
   const key = path.slice('/catalog-v2/'.length)
   let file = web + (path === '/' ? '/index.html' : path)
   if (path.startsWith('/catalog-v2/')) {
     requests.push({ key, range: req.headers.range, query: url.search })
-    file =
-      key === 'releases/v1/trust.json'
-        ? wave + '/test-trust.json'
-        : key === 'engine/' + sha + '/fhir-validator.wasm'
-        ? wave + '/candidate.wasm'
-        : wave + '/fresh/' + key
+    file = mirror + '/' + key
   }
+  if (path.startsWith('/samples/')) file = mirror + path
   try {
     const { size } = await stat(file)
     const headers = {
@@ -76,6 +74,19 @@ try {
     })
     await page.addInitScript(() => {
       window.shifts = []
+      // Observe real worker replies without changing the app's message path.
+      window.checks = []
+      window.Worker = class extends Worker {
+        constructor(...args) {
+          super(...args)
+          this.addEventListener('message', ({ data }) => {
+            if (['mounted', 'codeValidated', 'validated'].includes(data.type)) {
+              const { type, generation, telemetry, mountNetworkMs } = data
+              checks.push({ type, generation, telemetry, mountNetworkMs })
+            }
+          })
+        }
+      }
       new PerformanceObserver((list) => {
         for (const e of list.getEntries())
           if (!e.hadRecentInput)
@@ -98,6 +109,23 @@ try {
       console.log('Checking', width, height, colorScheme)
       assert.match(await page.locator('#engine').textContent(), new RegExp(sha))
       await page.waitForTimeout(150)
+      if (process.env.INDEX_ONLY) {
+        await checkIndex(page, width)
+        assert.deepEqual(await page.evaluate(() => shifts), [])
+        await page.close()
+        continue
+      }
+      await checkTransfers(page, width)
+      if (process.env.PERF_ONLY) {
+        await page.close()
+        continue
+      }
+      await page.reload()
+      await page.waitForFunction(() => document.querySelector('#engine').textContent.includes('✓'))
+      await page.click('#browseGuides')
+      await page.fill('#guideSearch', 'hl7.fhir.r4.core#4.0.1')
+      await page.locator('.browseGuide summary').first().click()
+      await page.click('[data-version="4.0.1"] [data-guide-action=try]')
       await page.screenshot({ path: '/tmp/sqz-' + width + '.png' })
       await page.click('#validate')
       await page.waitForFunction(
@@ -125,11 +153,25 @@ try {
       await checkView()
       const online = requests.slice(initial).filter((x) => x.key.startsWith('sqz/'))
       assert(online.some((x) => x.range))
-      assert(online.every((x) => x.query === '?edge=1'))
+      for (const [key, query] of new Map(online.map((x) => [x.key, x.query]))) {
+        const { size } = await stat(join(mirror, key))
+        assert.equal(query, size < 450 * 1024 * 1024 ? '?edge=1' : '')
+      }
       await page.click('nav a[href="#build"]')
-      await page.waitForSelector('#savePack:enabled')
+      const selectCore = async () => {
+        await page.click('#rootOrder [data-action="2"]')
+        await page.fill('#search', 'hl7.fhir.r4.core#4.0.1')
+        await page.locator('#guideResults .guideResult').first().click()
+        await page.waitForSelector('#savePack:enabled')
+      }
+      await selectCore()
       await page.screenshot({ path: '/tmp/build-' + width + '.png' })
-      await page.locator('#companions input[value="sct-test"]').check({ force: true })
+      await page.locator('#companions details').evaluateAll((ds) => ds.forEach((d) => (d.open = true)))
+      const sct = page.locator('#companions select[aria-label*="SNOMED"]')
+      await sct.selectOption('sct-test')
+      const testEdition = page.locator('#companions input[value="sct-test"]')
+      if (!(await testEdition.isChecked())) await testEdition.check({ force: true })
+      assert(await page.locator('#companions input[value="sct-test"]').isChecked())
       await page.click('#savePack')
       await page.waitForSelector('#confirm:enabled')
       await page.screenshot({ path: '/tmp/save-' + width + '.png' })
@@ -183,6 +225,7 @@ try {
       await page.waitForSelector('#usage [data-command]')
       await page.waitForFunction(() => !document.querySelector('#packs [data-test-offline]'))
       await page.click('nav a[href="#build"]')
+      await selectCore()
       if (width === 1280) {
         await page.click('#savePack')
         await page.click('#confirm')
@@ -192,20 +235,25 @@ try {
         assert.match(await page.locator('#finishText').innerText(), /cancelled/)
         assert.deepEqual(
           await page.evaluate(async () =>
-            (await (await import('./cache-store.mjs?v=pq19')).restoreSavedFolder()).store.list()
+            (await (await import('./cache-store.mjs?v=pq20')).restoreSavedFolder()).store.list()
           ),
           []
         )
       }
       await page.click('#savePack')
       await page.waitForSelector('#review [data-command]')
+      assert.match(
+        await page.locator('#review [data-location] code').last().textContent(),
+        /node fhirpack\.mjs validate .* --offline/
+      )
       await page.click('#confirm')
       await page.waitForFunction(() => !document.getElementById('finish').hidden, {}, { timeout: 60000 })
       assert.match(await page.locator('#finishText').innerText(), /Ready offline/)
       const paths = await page.evaluate(async () =>
-        (await (await import('./cache-store.mjs?v=pq19')).restoreSavedFolder()).store.list()
+        (await (await import('./cache-store.mjs?v=pq20')).restoreSavedFolder()).store.list()
       )
       assert(paths.some((f) => /^sqz\/[a-f0-9]{64}\.sqz$/.test(f.path)))
+      assert(paths.some((f) => f.path === 'fhirpack.mjs' && f.size > 0))
       console.log('folder files', paths.length)
       for (const key of [
         'releases/v1/trust.json',
@@ -225,7 +273,7 @@ try {
             const dst = join(dir, path)
             await mkdir(dirname(dst), { recursive: true })
             if (path.endsWith('.sqz') || path.endsWith('.wasm')) {
-              const src = path.endsWith('.sqz') ? wave + '/fresh/' + path : wave + '/candidate.wasm'
+              const src = mirror + '/' + path
               assert.equal((await stat(src)).size, size)
               await symlink(src, dst)
             } else {
@@ -233,7 +281,7 @@ try {
                 async (path) =>
                   (
                     await (
-                      await (await import('./cache-store.mjs?v=pq19')).restoreSavedFolder()
+                      await (await import('./cache-store.mjs?v=pq20')).restoreSavedFolder()
                     ).store.readBytes(path)
                   ).toBase64(),
                 path
@@ -242,7 +290,7 @@ try {
             }
           }
           await writeFile(join(dir, 'resource.json'), '{"resourceType":"Patient","id":"test"}')
-          const cli = fileURLToPath(new URL('../cli/bin/fhirpack.mjs', import.meta.url))
+          const cli = join(dir, 'fhirpack.mjs')
           const lock = JSON.parse(
             await readFile(join(dir, paths.find((f) => f.path.endsWith('.lock.json')).path))
           )
@@ -251,9 +299,7 @@ try {
             [
               cli,
               'validate',
-              'hl7.fhir.r4.core#4.0.1',
-              '--cache',
-              dir,
+              lock.request.roots.join(','),
               '--offline',
               '--editions',
               'none',
@@ -315,4 +361,188 @@ try {
 } finally {
   await browser.close()
   server.close()
+}
+
+async function checkIndex(page, width) {
+  const search = page.locator('#guideSearch')
+  const tag = (id, key) => page.locator('#' + id + ' [data-value="' + key + '"]')
+  const first = page.locator('.browseGuide').first()
+  const geometry = async () => {
+    assert.deepEqual(
+      await page.evaluate(() =>
+        [document.documentElement, ...document.querySelectorAll('#guideBrowser,#browseList,.guideVersion')]
+          .filter((n) => n.scrollWidth > n.clientWidth)
+          .map((n) => n.className)
+      ),
+      []
+    )
+  }
+  await page.click('#browseGuides')
+  await page.waitForFunction(() =>
+    document.querySelector('[data-value=samples]')?.textContent.includes('671')
+  )
+  await page.screenshot({ path: '/tmp/guides-' + width + '.png' })
+  const top = await page.locator('#browseList').evaluate((el) => el.getBoundingClientRect().top)
+  const times = await search.evaluate((input) =>
+    Array.from({ length: 20 }, (_, i) => {
+      input.value = ['http://hl7.org/', 'hl7.fhir.us.core', '8.0.1', ''][i % 4]
+      const start = performance.now()
+      input.dispatchEvent(new Event('input'))
+      return performance.now() - start
+    }).sort((a, b) => a - b)
+  )
+  console.log('Search median (ms)', times[10])
+  assert(times[10] < 15)
+  assert.equal(await page.locator('.browseGuide').count(), 40)
+  assert.match(await tag('availabilityTags', 'ready').innerText(), /1,502/)
+  await tag('availabilityTags', 'all').click()
+  assert.match(await page.innerText('#matchCount'), /1,207 guides · 1,738/)
+  await page.click('#moreGuides')
+  assert.equal(await page.locator('.browseGuide').count(), 80)
+  await search.fill('KBV')
+  const unavailable = page.locator('summary').filter({ hasText: 'Unavailable' }).first()
+  await unavailable.click()
+  assert.match(
+    await page.locator('.browseGuide[open] .dependencyProblem').first().innerText(),
+    /Requires|unavailable/
+  )
+  await search.fill('')
+  await tag('availabilityTags', 'ready').click()
+  for (const release of ['R4', 'R4B', 'R5']) {
+    await tag('releaseTags', release).click()
+    assert.equal(await first.locator('.guideFacts b').first().innerText(), release)
+  }
+  await tag('releaseTags', '').click()
+  for (const realm of ['EU', 'Universal', 'AU', 'US']) {
+    await tag('realmTags', realm).click()
+    assert.equal(await first.locator('.guideFacts b').last().innerText(), realm)
+  }
+  await tag('realmTags', '').click()
+  await tag('availabilityTags', 'samples').click()
+  assert.match(await page.innerText('#matchCount'), /671 matching/)
+  await tag('availabilityTags', 'samples').click()
+  await search.fill('AU Core Implementation Guide')
+  assert.match(await first.innerText(), /hl7.fhir.au.core/)
+  await search.fill('http://hl7.org/fhir/us/core')
+  assert.equal(await first.locator('.mono').innerText(), 'hl7.fhir.us.core')
+  await search.fill('hl7.fhir.us.core#8.0.1')
+  await first.locator('summary').click()
+  await first.locator('.guideVersion').first().waitFor()
+  assert.equal(await page.locator('#browseList').evaluate((el) => el.getBoundingClientRect().top), top)
+  assert.equal(await first.locator('.guideVersion').count(), 15)
+  assert.equal(await first.locator('.guideVersion .mono').first().innerText(), '10.0.0-ballot')
+  await geometry()
+  await page.screenshot({ path: '/tmp/index-' + width + '.png' })
+  await first.locator('[data-version="8.0.1"] [data-guide-action=try]').click()
+  await page.waitForFunction(() => document.querySelector('#fixture').value.startsWith('ig-'))
+  assert.match(await page.inputValue('#profile'), /us.core|us\/core/)
+  await page.click('#browseGuides')
+  await search.fill('hl7.fhir.us.core#9.0.0')
+  await first.locator('summary').click()
+  await first.locator('[data-version="9.0.0"] [data-guide-action=build]').click()
+  await page.waitForSelector('#rootOrder select')
+  assert.equal(await page.innerText('#rootOrder option:checked'), '9.0.0')
+  await page.waitForSelector('#savePack:enabled')
+  await page.click('#buildIndex')
+  await search.fill('hl7.fhir.au.core#2.0.0')
+  await first.locator('summary').click()
+  await first.locator('[data-version="2.0.0"] [data-guide-action=save]').click()
+  await page.waitForSelector('#confirm:enabled')
+  assert.match(await page.innerText('#review'), /hl7.fhir.au.core/)
+  await page.click('#dismiss')
+  await page.waitForTimeout(600)
+  await geometry()
+  console.log('Guide index passed', width)
+}
+
+async function checkTransfers(page, width) {
+  async function check(button) {
+    const start = requests.length
+    const count = await page.evaluate(() => checks.length)
+    await page.click(button)
+    await page.waitForFunction(
+      (n) =>
+        document.querySelector('#status.error') ||
+        (checks.length > n &&
+          checks.at(-1).type === 'validated' &&
+          !document.querySelector('#runSummary').hidden &&
+          document.querySelector('#cancel').disabled),
+      count,
+      { timeout: 30000 }
+    )
+    assert.equal(await page.locator('#status.error').count(), 0, await page.innerText('#status'))
+    const result = await page.evaluate(
+      (n) => ({
+        replies: checks.slice(n),
+        summary: Object.fromEntries(
+          [...document.querySelectorAll('#runSummary .pair')].map((row) => [
+            row.firstElementChild.textContent,
+            row.lastElementChild.textContent,
+          ])
+        ),
+        rows: [...document.querySelectorAll('#reads tbody tr')].map((row) => [
+          row.cells[1].textContent,
+          Number(row.cells[5].textContent),
+          Number(row.cells[9].textContent),
+        ]),
+        comparison: document.querySelector('#diff p:last-of-type')?.textContent,
+        lock: document.querySelector('#desk').dataset.lockSha,
+      }),
+      count
+    )
+    result.ranges = requests.slice(start).filter((x) => x.range)
+    result.bytes = result.replies.reduce((sum, d) => sum + d.telemetry.run.downloadedBytes, 0)
+    console.log(width, button, result.summary, result.bytes, 'bytes', result.ranges.length, 'ranges')
+    return result
+  }
+  const cold = await check('#validate')
+  const [mount, control, validation] = cold.replies
+  assert.deepEqual(
+    cold.replies.map((d) => d.type),
+    ['mounted', 'codeValidated', 'validated']
+  )
+  assert(mount.mountNetworkMs > 0 && mount.mountNetworkMs <= mount.telemetry.run.totalMs)
+  assert.deepEqual(
+    cold.rows,
+    validation.telemetry.handles.map((h) => [h.label, h.xReadCalls, h.wireBytes])
+  )
+  assert.notDeepEqual(control.telemetry.handles, validation.telemetry.handles)
+  const smart = validation.telemetry.handles.find((h) => h.label.startsWith('hl7.fhir.uv.smart-app-launch#'))
+  assert.equal(smart.http206Count, 1)
+  assert.equal(smart.wireBytes, smart.signedBytes)
+  const warm = await check('#replay')
+  assert.equal(warm.bytes, 0)
+  assert.equal(warm.ranges.length, 0)
+  assert.equal(warm.summary.Setup, '0 ms')
+  assert.equal(await page.locator('#runSummary .warmRun').innerText(), 'No download needed')
+  assert.match(warm.comparison, /0 B downloaded/)
+  assert.equal(warm.replies.length, 2)
+  assert(warm.replies.every((d) => d.generation === mount.generation && d.telemetry.run.networkMs === 0))
+  assert.match(warm.summary['Total time'], /^(?:Under 1|[0-9]|[1-4][0-9]) ms$/)
+  if (await page.isVisible('#vocabToggle[aria-expanded=false]')) await page.click('#vocabToggle')
+  const edition = page.locator('#editions input[value^="sct-us"]')
+  await edition.uncheck()
+  const changed = await check('#replay')
+  assert.notEqual(changed.lock, cold.lock)
+  assert.equal(changed.ranges.length, 0)
+  assert.equal(changed.bytes, 0)
+  await edition.check()
+  const restored = await check('#replay')
+  assert.equal(restored.lock, cold.lock)
+  assert.equal(restored.ranges.length, 0)
+  assert.equal(restored.bytes, 0)
+  assert.equal(restored.replies[0].mountNetworkMs, 0)
+  assert(restored.replies.some((d) => d.telemetry.run.fromCacheBytes > 0))
+  await page.waitForTimeout(120)
+  assert.deepEqual(await page.evaluate(() => shifts), [])
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+  await page.screenshot({ path: '/tmp/wave5-warm-' + width + '.png' })
+  if (width === 1280) {
+    // UK SNOMED exceeds the edge cache limit. Check the actual Range requests.
+    await page.locator('#editions select[aria-label*="SNOMED"]').selectOption('sct-uk-20261021')
+    const uk = await check('#replay')
+    const large = uk.replies.at(-1).telemetry.handles.find((h) => h.signedBytes >= 450 * 1024 * 1024)
+    const reads = uk.ranges.filter((r) => r.key.includes(large.fileSha))
+    assert(reads.length > 0 && reads.every((r) => !r.query))
+  }
 }

@@ -5,6 +5,7 @@ use flate2::{write::DeflateEncoder, Compression};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::{cell::RefCell, collections::VecDeque};
 const PAGE: usize = 4096;
 const MAGIC: &[u8; 8] = b"FHIRSQZ1";
 const MAX_SPINE: usize = 128 * (PAGE + 4);
@@ -158,8 +159,10 @@ pub struct Index {
     size: u64,
     offsets: Vec<u64>,
     hashes: Vec<u8>,
-    spine: Vec<u8>,
+    spine: Box<[u8]>,
     groups: usize,
+    // One cache per authenticated prefix. Never share proofs across handles.
+    proofs: RefCell<VecDeque<(usize, Vec<u8>)>>,
     prefix: u64,
 }
 impl Index {
@@ -230,16 +233,11 @@ impl Index {
             frame,
             offsets,
             groups,
-            spine,
+            proofs: Default::default(),
+            spine: spine.into_boxed_slice(),
             hashes: b[hs..ss].to_vec(),
             prefix: b.len() as u64,
         })
-    }
-    /// The prefix is authenticated as a unit. Evicted pages are still
-    /// accessible through their independently verified ordinary frames.
-    pub fn trim_spine(&mut self, pages: usize) {
-        self.spine.truncate(pages * (PAGE + 4));
-        self.spine.shrink_to_fit();
     }
     pub fn page(&self, off: u64) -> Option<&[u8]> {
         let id = off / PAGE as u64 + 1;
@@ -268,24 +266,41 @@ impl Index {
         if i >= self.offsets.len() - 1 {
             return Err(invalid());
         }
-        let hash = &self.hashes;
-        let block;
-        let target = if self.groups > 0 {
+        let target: [u8; 32] = if self.groups > 0 {
             let group = i / 128;
-            block = fetch(self.prefix + (group * PAGE) as u64, PAGE)?;
-            if block.len() != PAGE
-                || blake3::hash(&block).as_bytes() != &hash[group * 32..group * 32 + 32]
-            {
-                return Err(invalid());
+            let cached = {
+                let mut proofs = self.proofs.borrow_mut();
+                proofs
+                    .iter()
+                    .rposition(|(k, _)| *k == group)
+                    .and_then(|j| proofs.remove(j))
+            };
+            let block = if let Some((_, block)) = cached {
+                block
+            } else {
+                let block = fetch(self.prefix + (group * PAGE) as u64, PAGE)?;
+                if block.len() != PAGE
+                    || blake3::hash(&block).as_bytes() != &self.hashes[group * 32..group * 32 + 32]
+                {
+                    return Err(invalid());
+                }
+                block
+            };
+            let start = i % 128 * 32;
+            let digest = block[start..start + 32].try_into().unwrap();
+            let mut proofs = self.proofs.borrow_mut();
+            if proofs.len() == 64 {
+                proofs.pop_front();
             }
-            &block[i % 128 * 32..i % 128 * 32 + 32]
+            proofs.push_back((group, block));
+            digest
         } else {
-            &hash[i * 32..i * 32 + 32]
+            self.hashes[i * 32..i * 32 + 32].try_into().unwrap()
         };
         let pos = self.offsets[i];
         let n = (self.offsets[i + 1] - pos) as usize;
         let data = fetch(pos, n)?;
-        if data.len() != n || blake3::hash(&data).as_bytes() != target {
+        if data.len() != n || blake3::hash(&data).as_bytes() != &target {
             return Err(invalid());
         }
         let raw = (self.size - i as u64 * self.frame as u64).min(self.frame as u64) as usize;
@@ -349,6 +364,7 @@ mod tests {
         let (info, b) = pack(&vec![0; 4096 * 16384 + 1]);
         let n = info.prefix_bytes as usize;
         let idx = Index::parse(&info, &b[..n]).unwrap();
+        let mut proofs = 0;
         for i in [0, 127, 128, 4096] {
             let mut reads = 0;
             assert!(idx
@@ -359,11 +375,17 @@ mod tests {
                 .is_err());
             assert_eq!(reads, 1);
             assert_eq!(
-                idx.decode(i, |o, n| Ok(b[o as usize..][..n].to_vec()))
-                    .unwrap()
-                    .len(),
+                idx.decode(i, |o, n| {
+                    if o < idx.prefix + (idx.groups * PAGE) as u64 {
+                        proofs += 1;
+                    }
+                    Ok(b[o as usize..][..n].to_vec())
+                })
+                .unwrap()
+                .len(),
                 if i == 4096 { 1 } else { 16384 }
             );
         }
+        assert_eq!(proofs, 3); // 0 and 127 share the same proof.
     }
 }

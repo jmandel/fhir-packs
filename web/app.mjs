@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq19'
+import { examples, guides, probes } from './examples.mjs?v=pq20'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -91,14 +91,14 @@ click('theme', () => {
 })
 scheme.onchange = theme
 theme()
-import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq19'
+import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq20'
 import {
   openOpfsStore,
   connectLocalFolder,
   restoreSavedFolder,
   disconnectLocalFolder,
   supportsLocalFolder,
-} from './cache-store.mjs?v=pq19'
+} from './cache-store.mjs?v=pq20'
 const digest = /^[0-9a-f]{64}$/
 // The builder is a draft. Saving it never changes the active validation session.
 const build = { roots: [0], mask: [] }
@@ -146,10 +146,11 @@ const guideIndices = new Map(guides.map((g, i) => [g.spec, i]))
 const bySpec = (spec) => guideIndices.get(spec) ?? -1
 const specOf = (i) => guides[i].spec
 const activeClock = () => pinnedClock ?? (edited ? (pinnedClock = Math.floor(Date.now() / 1000)) : 1750000000)
+const releaseOf = (ids) => (ids.length && versions.get(specOf(ids[0]))?.release) || 'R4'
 function selection(config = build, clock = 1750000000) {
   return {
     roots: config.roots.map(specOf),
-    release: 'R4',
+    release: releaseOf(config.roots),
     editions: { mode: config.mask.length ? 'explicit' : 'none', use: [...config.mask] },
     language: $('lang').value,
     clock: { mode: 'fixed', epoch: clock },
@@ -167,7 +168,7 @@ function acceptRegistry(response) {
   }
   versions.clear()
   for (const v of r.versions) {
-    if (v.status !== 'ok' || v.release !== 'R4') continue
+    if (v.status !== 'ok') continue
     const id = r.pkgIds[v.idIdx],
       spec = id + '#' + v.version
     versions.set(spec, v)
@@ -304,7 +305,7 @@ function parseReplay(source) {
   if (Object.hasOwn(v, 'resource')) fields.push('resource')
   exactFields(v, fields)
   ensure(
-    v.v === 1 && v.release === 'R4' && v.composerRevision === 1,
+    v.v === 1 && ['R4', 'R4B', 'R5'].includes(v.release) && v.composerRevision === 1,
     'Unsupported replay version or FHIR release.'
   )
   ensure([v.engineSha, v.snapshotSha, v.lockSha].every((x) => isText(x) && digest.test(x)))
@@ -442,7 +443,7 @@ click('copyLink', () => {
       engineSha: ready.engineSha,
       snapshotSha,
       composerRevision: 1,
-      release: 'R4',
+      release: releaseOf(roots),
       roots: mounted.roots,
       editions: pinnedEditions,
       lang: $('lang').value,
@@ -548,9 +549,10 @@ function editions() {
       (!e.channel || ['published', 'stable'].includes(e.channel))
   )
 }
-function vocabularyGroups() {
+function vocabularyGroups(ids) {
   const groups = new Map()
   for (const e of editions()) {
+    if (ids && e.release !== releaseOf(ids)) continue
     if (!groups.has(e.system)) groups.set(e.system, [])
     groups.get(e.system).push(e)
   }
@@ -593,11 +595,7 @@ function fileLabel(label) {
   const guide = guides[bySpec(label)]
   if (!guide) return label
   const id = label.split('#')[0]
-  return (
-    (infrastructure.get(id) || popularGuides.get(id) || packageNames.get(id) || guide.title) +
-    ' ' +
-    guide.version
-  )
+  return (infrastructure.get(id) || packageNames.get(id) || guide.title) + ' ' + guide.version
 }
 // Older snapshots need a lock without optional editions to distinguish guide references from user choices.
 const references = new Map(),
@@ -671,7 +669,7 @@ function startResource() {
 }
 function enableDetectedVocabs() {
   if (!catalog || offline || sharePin || replayRelease) return
-  const groups = vocabularyGroups()
+  const groups = vocabularyGroups(roots)
   for (const system of resourceSystems(groups)) {
     const list = groups.get(system)
     if (resourceOptOuts.has(system) || list.some((e) => mask.includes(e.id))) continue
@@ -691,7 +689,7 @@ function renderVocabs(builder) {
   const host = $(builder ? 'companions' : 'editions'),
     ids = builder ? build.roots : roots,
     enabled = builder ? build.mask : mask
-  const groups = vocabularyGroups()
+  const groups = vocabularyGroups(ids)
   const key = referenceKey(ids)
   const used = catalog?.hasExternalSystems ? registrySystems(ids, groups) : references.get(key)
   const sourceReady = offline
@@ -767,7 +765,7 @@ function renderVocabs(builder) {
         : '') +
       '</div>'
     if (inResource.has(system)) present.push(row)
-    else if (used?.has(system)) main.push(row)
+    else if (!missing && used?.has(system)) main.push(row)
     else {
       more.push(row)
       if (on) extra++
@@ -791,13 +789,7 @@ function renderVocabs(builder) {
     : 'Also referenced by this guide'
   // Reserve the height of an edition picker even when the row is empty.
   const section = (heading, rows) =>
-    '<div class="vocab-used"' +
-    (builder ? '' : ' style="min-height:32px"') +
-    '><strong>' +
-    heading +
-    '</strong>' +
-    rows +
-    '</div>'
+    '<div class="vocab-used"><strong>' + heading + '</strong>' + rows + '</div>'
   host.innerHTML =
     (builder
       ? ''
@@ -814,6 +806,8 @@ function renderVocabs(builder) {
         '</summary><div class="vocab-list">' +
         more.join('') +
         '</div></details>'
+      : !catalog && !builder
+      ? '<details style="visibility:hidden"><summary>More vocabularies</summary></details>'
       : '') +
     (builder
       ? ''
@@ -1008,13 +1002,6 @@ const composed = new Map()
 const packKey = (ids) => ids.join('+')
 const showcase = new Map(guides.map((g) => [packKey(g.roots), g]))
 // Example files are optional editor content. Only the signed catalog selects packages.
-const popularGuides = new Map([
-  ['hl7.fhir.us.davinci-pdex', 'Da Vinci PDex'],
-  ['hl7.fhir.us.carin-bb', 'CARIN Blue Button'],
-  ['hl7.fhir.us.qicore', 'QI-Core'],
-  ['hl7.fhir.uv.genomics-reporting', 'Genomics Reporting'],
-  ['hl7.fhir.eu.laboratory', 'HL7 Europe Laboratory Report'],
-])
 const sampleBase = new URL('/samples/', base)
 const sampleTypes = new Map(),
   sampleCache = new Map()
@@ -1055,158 +1042,289 @@ function loadIndex() {
     .catch(() => {})
     .then(() => {
       indexLoaded = true
+      indexSamples()
       packOptions()
       if ($('guideBrowser').open) renderBrowser()
     })
   return indexRequest
 }
-function popularOptions() {
-  const options = []
-  for (const [id, name] of popularGuides) {
-    const pkg = packagesById.get(id)
-    const available = (r) =>
-      r && r.row.ready !== false && sampleTypes.has(specOf(r.index)) && published(specOf(r.index))
-    const row = available(pkg?.latest) ? pkg.latest : pkg?.releases.find(available)
-    if (row) options.push([String(row.index), name + ' ' + row.version])
-  }
-  return options
-}
-function openBrowser(withExamples) {
-  if (busy || storageBusy || transfer) return toast('Finish the current operation first.')
-  $('guideSearch').value = ''
-  $('withSamples').checked = withExamples
-  $('readyOnly').checked = true
-  $('guideBrowser').showModal()
-  renderBrowser()
-  loadIndex()
-}
-function renderBrowser() {
-  const query = $('guideSearch').value.trim().toLowerCase()
-  const only = $('withSamples').checked
-  const matches = []
-  const featured = new Map(
-    [...showcase.keys(), ...popularOptions().map(([key]) => key)].map((key, i) => [key, i])
+
+const versionOrder = new Intl.Collator('en', { numeric: true })
+function newer(a, b) {
+  const [x, preX] = a.version.split('+')[0].split(/-(.*)/)
+  const [y, preY] = b.version.split('+')[0].split(/-(.*)/)
+  return (
+    versionOrder.compare(y, x) ||
+    Number(!!preX) - Number(!!preY) ||
+    versionOrder.compare(preY || '', preX || '')
   )
+}
+function region(id) {
+  const code = id
+    .toLowerCase()
+    .replace(/^hl7\.fhir\./, '')
+    .match(/^([a-z]{2})\./)?.[1]
+  return code === 'uv' ? 'Universal' : code?.toUpperCase() || 'Other'
+}
+function indexSamples() {
   for (const p of packagesById.values()) {
+    p.samples = 0
     for (const r of p.releases) {
-      if (!['stable', 'published'].includes(r.row.channel)) continue
-      const unavailable = r.row.ready === false
-      if (unavailable && $('readyOnly').checked) continue
-      const key = String(r.index),
-        types = sampleTypes.get(specOf(r.index)) || []
-      if (only && !types.length) continue
-      const title = popularGuides.get(p.id) || p.title
-      const search = [title, p.title, p.id, r.version, specOf(r.index), ...types].join(' ').toLowerCase()
-      if (query && !search.includes(query)) continue
-      const matched = query && types.find((type) => type.toLowerCase().includes(query))
-      const displayTypes = matched ? [matched, ...types.filter((t) => t !== matched)] : types
-      matches.push({
-        key,
-        title,
-        unavailable,
-        id: p.id,
-        version: r.version,
-        types: displayTypes,
-        latest: p.latest === r,
-      })
+      const types = sampleTypes.get(specOf(r.index)) || []
+      r.samples = types.length
+      p.samples += r.samples
+      r.search = [p.fields, specOf(r.index), ...types].join(' ').toLowerCase()
     }
   }
-  if (
-    !only &&
-    (!query || 'us core + mcode'.includes(query)) &&
-    guides[7].roots.every((i) => versions.has(specOf(i)) && versions.get(specOf(i)).ready !== false)
-  ) {
-    matches.push({
-      key: packKey(guides[7].roots),
-      title: guides[7].title,
-      id: 'US Core 8.0.1 + mCODE 4.0.0',
-      version: '',
-      types: [],
-    })
+}
+let releaseFilter = '',
+  realmFilter = '',
+  readyOnly = true,
+  withSamples = false
+function openBrowser(examplesOnly = false, query = '') {
+  if (busy || storageBusy || transfer) return toast('Finish the current operation first.')
+  $('guideSearch').value = query
+  releaseFilter = realmFilter = ''
+  withSamples = examplesOnly
+  readyOnly = true
+  renderBrowser()
+  $('guideBrowser').showModal()
+  $('realmTags').scrollLeft = 0
+  loadIndex()
+}
+const countLabel = (n, label) => n.toLocaleString('en-US') + ' ' + label + (n === 1 ? '' : 's')
+function chips(id, items, active) {
+  const group = $(id)
+  // Keep the focused control and horizontal scroll position while counts change.
+  if (group.children.length !== items.length)
+    group.replaceChildren(...items.map(() => document.createElement('button')))
+  items.forEach(([value, label, count], i) => {
+    const button = group.children[i]
+    button.dataset.value = value
+    button.setAttribute('aria-pressed', String(active(value)))
+    if (
+      button.lastElementChild &&
+      button.dataset.count === String(count) &&
+      button.firstChild.nodeValue === label + ' '
+    )
+      return
+    button.dataset.count = String(count)
+    button.textContent = label + ' '
+    const number = document.createElement('span')
+    number.textContent = '(' + count.toLocaleString('en-US') + ')'
+    button.append(number)
+  })
+}
+let resultsScrolled = false
+$('browseList').onscroll = ({ target }) => {
+  resultsScrolled = target.scrollTop > 0
+}
+function renderBrowser() {
+  if (resultsScrolled) $('browseList').scrollTop = 0
+  const query = $('guideSearch').value.trim().toLowerCase()
+  const terms = query.split(/\s+/)
+  const releases = new Map(),
+    realms = new Map()
+  let total = 0,
+    readyCount = 0,
+    sampleCount = 0,
+    releaseTotal = 0,
+    realmTotal = 0,
+    matches = 0
+  browserRows = []
+  for (const p of packagesById.values()) {
+    let first
+    for (const r of p.releases) {
+      const release = r.row.release
+      releases.set(release, releases.get(release) || 0)
+      realms.set(p.realm, realms.get(p.realm) || 0)
+      if (!terms.every((t) => r.search.includes(t))) continue
+      const regionOK = !realmFilter || realmFilter === p.realm
+      const releaseOK = !releaseFilter || releaseFilter === release
+      const available = r.row.ready !== false
+      if (regionOK && releaseOK) {
+        if (available || !readyOnly) sampleCount += Number(!!r.samples)
+        if (!withSamples || r.samples) {
+          total++
+          readyCount += Number(available)
+        }
+      }
+      if ((withSamples && !r.samples) || (readyOnly && !available)) continue
+      if (regionOK) {
+        releases.set(release, releases.get(release) + 1)
+        releaseTotal++
+      }
+      if (releaseOK) {
+        realms.set(p.realm, realms.get(p.realm) + 1)
+        realmTotal++
+      }
+      if (!regionOK || !releaseOK) continue
+      matches++
+      if (!first || r === p.latest || (first.row.ready === false && available)) first = r
+    }
+    if (first)
+      browserRows.push({
+        p,
+        first,
+        rank: query ? (p.id.toLowerCase() === query ? 0 : p.fields.includes(query) ? 1 : 2) : p.rank,
+      })
   }
-  const rank = (r) => featured.get(r.key) ?? (r.types.length ? 100 : 101)
-  browserRows = matches.sort(
-    (a, b) =>
-      rank(a) - rank(b) ||
-      a.title.localeCompare(b.title) ||
-      Number(b.latest) - Number(a.latest) ||
-      b.version.localeCompare(a.version, undefined, { numeric: true })
+  browserRows.sort((a, b) => a.rank - b.rank)
+  const tags = (map, n) => [['', 'All', n], ...Array.from(map, ([key, count]) => [key, key, count])]
+  chips('releaseTags', tags(new Map([...releases].sort()), releaseTotal), (v) => v === releaseFilter)
+  const regions = tags(new Map(realmOrder.map((k) => [k, realms.get(k)])), realmTotal)
+  chips('realmTags', regions, (v) => v === realmFilter)
+  const chooser = $('allRegions')
+  chooser.replaceChildren(
+    ...regions.map(
+      ([key, label, count]) =>
+        new Option(
+          key ? label + ' (' + count.toLocaleString('en-US') + ')' : 'All regions',
+          key,
+          false,
+          key === realmFilter
+        )
+    )
   )
+  chips(
+    'availabilityTags',
+    [
+      ['ready', 'Ready', readyCount],
+      ['all', 'All versions', total],
+      ['samples', 'Has examples', sampleCount],
+    ],
+    (v) => (v === 'samples' ? withSamples : readyOnly === (v === 'ready'))
+  )
+  set('matchCount', countLabel(browserRows.length, 'guide') + ' · ' + countLabel(matches, 'matching version'))
   const list = $('browseList')
   list.replaceChildren()
-  list.scrollTop = 0
-  const count = browserRows.length
-  set(
-    'matchCount',
-    ready ? count.toLocaleString() + (count === 1 ? ' result' : ' results') : 'Loading guides…'
-  )
-  if (!browserRows.length) {
-    const message =
-      only && !indexLoaded && canLoadExamples()
+  if (browserRows.length) appendMatches(0)
+  else
+    set(
+      'browseList',
+      !ready
+        ? 'Loading guides…'
+        : withSamples && !indexLoaded
         ? 'Loading examples…'
-        : only && !sampleTypes.size
-        ? 'No example list available. Turn off the filter to browse all guides.'
-        : 'No matching guides. Try another search.'
-    set('browseList', ready ? message : 'Loading guides…')
-  } else appendMatches(0)
+        : withSamples && !sampleTypes.size
+        ? 'Example list unavailable. Turn off Has examples.'
+        : 'No matches. Try a different search or filter.'
+    )
+}
+function compressed(r, exact = false) {
+  const n = catalog.artifacts[r.row.descSha]?.sqz?.sqzBytes
+  return n == null
+    ? 'Size unavailable'
+    : (exact ? n.toLocaleString('en-US') + ' bytes' : quantity(n)) + ' .sqz'
 }
 function appendMatches(start) {
-  const list = $('browseList')
   const page = browserRows.slice(start, start + 40)
-  let markup = ''
-  for (const [i, r] of page.entries()) {
-    const curated = showcase.has(r.key)
-    const hint = r.types.length
-      ? 'Examples · ' + r.types.slice(0, 3).join(', ') + (r.types.length > 3 ? '…' : '')
-      : ''
-    const badges = [curated ? 'Valid / Broken' : '', hint].filter(Boolean).join('  ·  ')
-    markup +=
-      '<button class="browseGuide" data-result="' +
-      (start + i) +
-      (r.unavailable ? '" disabled><span><strong>' : '"><span><strong>') +
-      esc(r.title) +
-      '</strong> <small>' +
-      esc(r.version) +
-      '</small></span><span class="mono">' +
-      esc(r.id) +
-      '</span>' +
-      (r.unavailable
-        ? '<small>Missing dependency · See Build for details</small>'
-        : badges
-        ? '<span class="exampleBadge">' + esc(badges) + '</span>'
-        : '') +
-      '</button>'
-  }
-  if (start + page.length < browserRows.length)
-    markup += '<button id="moreGuides" data-next="' + (start + page.length) + '">Show more guides ↓</button>'
-  list.insertAdjacentHTML('beforeend', markup)
+  $('browseList').insertAdjacentHTML(
+    'beforeend',
+    page
+      .map(
+        ({ p, first: r }, i) => `
+    <details class="browseGuide" data-result="${start + i}">
+      <summary><span class="guideIdentity"><strong>${esc(p.title)}</strong><span class="mono">${esc(
+          p.id
+        )}</span></span>
+      <span class="pivot">${countLabel(p.releases.length, 'version')}</span>
+      <span class="guideFacts"><b>${esc(r.row.release)}</b><b>${esc(p.realm)}</b>
+      <span>${r === p.latest ? 'Latest ready' : r.row.ready === false ? 'Unavailable' : 'Match'} ${esc(
+          r.version
+        )}</span>
+      <span>${compressed(r)}</span>${
+          p.samples ? ' <span class="exampleBadge">' + countLabel(p.samples, 'example') + '</span>' : ''
+        }</span></summary>
+    </details>`
+      )
+      .join('') +
+      (start + page.length < browserRows.length
+        ? `<button id="moreGuides" data-start="${start + page.length}">Show more guides</button>`
+        : '')
+  )
 }
+$('browseList').addEventListener(
+  'toggle',
+  ({ target }) => {
+    if (!target.open || !target.isConnected) return
+    const { p } = browserRows[target.dataset.result]
+    const rows = p.releases.map((r) => {
+      const problem = dependencyProblem(r.row),
+        id = r.index
+      return `<div class="guideVersion" data-version="${esc(r.version)}">
+      <div><strong class="mono">${esc(r.version)}</strong> · ${esc(r.row.release)} · ${
+        problem ? '<span class="dependencyProblem">Unavailable · ' + esc(problem) + '</span>' : '<b>Ready</b>'
+      }
+      <small>${compressed(r, true)} · ${r.row.deps.length} ${
+        r.row.deps.length === 1 ? 'dependency' : 'dependencies'
+      }${r.samples ? ' · ' + countLabel(r.samples, 'example') : ''}</small></div>
+      ${
+        problem
+          ? ''
+          : `<div class="versionActions" data-index="${id}"><button data-guide-action="try">Try</button><button data-guide-action="build">${
+              build.roots.includes(id) && !tags.has(id) ? 'In Build ✓' : 'Add to Build'
+            }</button><button data-guide-action="save">Save offline</button></div>`
+      }</div>`
+    })
+    target.querySelector('.versions')?.remove()
+    target.insertAdjacentHTML('beforeend', '<div class="versions">' + rows.join('') + '</div>')
+  },
+  true
+)
 function pickGuide(key) {
   const config = showcase.get(key) || composed.get(key) || guides[Number(key)]
   if (!config) return
   openPack(config)
   showTry()
 }
-click('browseGuides', () => openBrowser(false))
+
+for (const id of ['browseGuides', 'browseIndex', 'buildIndex']) click(id, () => openBrowser())
 click('browseExamples', () => openBrowser(true))
 click('closeBrowser', () => $('guideBrowser').close())
 $('guideSearch').oninput = renderBrowser
-$('readyOnly').onchange = $('withSamples').onchange = renderBrowser
-$('browseList').onclick = (event) => {
-  const button = event.target.closest('button')
+$('allRegions').onchange = ({ target }) => {
+  realmFilter = target.value
+  renderBrowser()
+  $('realmTags').querySelector('[aria-pressed=true]').scrollIntoView({ inline: 'nearest', block: 'nearest' })
+}
+for (const id of ['releaseTags', 'realmTags', 'availabilityTags'])
+  $(id).onclick = ({ target }) => {
+    const button = target.closest('button')
+    if (!button) return
+    const value = button.dataset.value
+    if (id === 'releaseTags') releaseFilter = value
+    else if (id === 'realmTags') realmFilter = value
+    else if (value === 'samples') withSamples = !withSamples
+    else readyOnly = value === 'ready'
+    renderBrowser()
+  }
+$('browseList').onclick = ({ target }) => {
+  const button = target.closest('button')
   if (!button) return
-  if (button.dataset.next) {
-    const start = Number(button.dataset.next)
+  if (button.id === 'moreGuides') {
+    const start = Number(button.dataset.start)
     button.remove()
     appendMatches(start)
-    $('browseList')
-      .querySelector('[data-result="' + start + '"]')
-      .focus()
+    $('browseList').children[start].querySelector('summary').focus()
     return
   }
-  const row = browserRows[button.dataset.result]
+  const i = Number(button.parentElement.dataset.index)
+  const config = { roots: [i], mask: [] }
+  if (!button.dataset.guideAction) return
+  if (offline && button.dataset.guideAction !== 'build') {
+    set('matchCount', 'Go online to open or save a different guide.')
+    return
+  }
+  if (button.dataset.guideAction === 'build') {
+    if (!addGuide(i, false)) return
+    location.hash = '#build'
+  }
   $('guideBrowser').close()
-  pickGuide(row.key)
+  if (button.dataset.guideAction === 'try') {
+    openPack(config, true)
+    showTry()
+  } else if (button.dataset.guideAction === 'save') reviewSave(config)
 }
 
 function packOptions() {
@@ -1227,7 +1345,6 @@ function packOptions() {
     )
   }
   const label = (g) => guideLabel(g.roots)
-  const popular = popularOptions()
   const markup =
     group(
       'Featured guides · Valid / Broken',
@@ -1239,10 +1356,9 @@ function packOptions() {
         )
         .map(([id, g]) => [id, label(g)])
     ) +
-    group('Popular guides with IG examples', popular) +
     group(
       'Other selections',
-      [...composed].filter(([key]) => !popular.some(([id]) => id === key)).map(([id, g]) => [id, label(g)])
+      [...composed].map(([id, g]) => [id, label(g)])
     ) +
     group(
       'Saved offline',
@@ -1268,7 +1384,7 @@ $('active').onchange = (event) => {
   }
   pickGuide(key)
 }
-function openPack(config) {
+function openPack(config, preferSample = false) {
   if (offline) return toast('Go online before opening an online guide.')
   if (busy || storageBusy || transfer) return toast('Finish or cancel the current operation first.')
   resetPin()
@@ -1286,7 +1402,7 @@ function openPack(config) {
     })
   const language = $('lang').value
   changeRoots(config.roots)
-  scopeExamples(true)
+  scopeExamples(!preferSample, preferSample)
   if (config === build) $('lang').value = language
   plan()
   if (!ready) init().catch((e) => toast(e.message))
@@ -1344,7 +1460,7 @@ function officialSamples(i) {
               valid: x.resource,
               profile: typeof x.profile === 'string' ? x.profile : '',
               official: true,
-              note: 'Official example · ' + (popularGuides.get(id) || guides[i].title),
+              note: 'Official example · ' + guides[i].title,
             },
           ]
         })
@@ -1371,13 +1487,19 @@ async function loadGuideExamples() {
   if (!canLoadExamples()) return exampleHint()
   scope.loaded = true
   scope.official = groups.flat()
-  const replace = fixture === scope.starter && !edited && !busy && !previous && !probeRun
+  const replace =
+    (fixture === scope.starter ||
+      (scope.preferSample && !broken && !syntax && fixture === scope.curated[0])) &&
+    !edited &&
+    !busy &&
+    !previous &&
+    !probeRun
   if (!replace && fixture === scope.starter) scope.keepStarter = true
   renderFixtures(scope)
   if (replace && scope.official.length) choose(scope.official[0])
   else exampleHint()
 }
-function scopeExamples(preserve) {
+function scopeExamples(preserve, preferSample = false) {
   const groups = duo() ? [7, ...roots] : roots
   const curated = groups.flatMap((i) => examples.filter((x) => x.guide === i))
   const starter = {
@@ -1387,7 +1509,7 @@ function scopeExamples(preserve) {
     valid: { resourceType: 'Patient' },
     note: 'Starter Patient · Edit this resource or paste your own.',
   }
-  exampleScope = { groups, ids: [...roots], curated, official: [], starter, mask: [...mask] }
+  exampleScope = { preferSample, groups, ids: [...roots], curated, official: [], starter, mask: [...mask] }
   renderFixtures(exampleScope)
   if (preserve && edited) {
     startResource()
@@ -1415,6 +1537,7 @@ function choose(x) {
 $('fixture').onchange = (e) => {
   const { curated, official, starter } = exampleScope
   choose([...curated, ...official, starter].find((x) => x.id === e.target.value) || custom)
+  exampleScope.preferSample = false
   if (fixture === custom) $('resource').focus()
 }
 bind('variant', (i) => {
@@ -1808,7 +1931,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq19', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq20', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -1896,10 +2019,21 @@ async function send(type, args = {}) {
         if (!comparisonStep) return showProgress(message)
         showProgress({ ...message, stage: comparisonStep + ' · ' + message.stage }, $('upgradeStatus'))
       }
-  update?.()
-  const d = await request(type, payload, update)
-  spent += d.downloadedBytes || 0
-  return d
+  // Avoid a layout pass and a flash of progress text on memory-only checks.
+  let latest
+  const defer = update && !progressHost && (type === 'validate' || type === 'validateCode')
+  const timer = defer ? setTimeout(() => update(latest), 80) : null
+  if (!defer) update?.()
+  try {
+    const d = await request(type, payload, (event) => {
+      latest = event
+      if (!defer || progressHost) update?.(event)
+    })
+    spent += d.downloadedBytes || 0
+    return d
+  } finally {
+    clearTimeout(timer)
+  }
 }
 async function run(job, host = $('status')) {
   if (busy) return
@@ -2041,18 +2175,22 @@ function clearInspector() {
   set('blocked', '')
 }
 // Per-request counters include downloads made before a confirmed retry.
-function reportRun(d, control, code, elapsed, openedPack, setup, verdict) {
-  const final = control?.telemetry || d.telemetry
+function reportRun(current, code, elapsed, openedPack, setup) {
+  const { d, summary: verdict } = current
+  const { control } = d
   const run = d.telemetry.run
-  const engineInfo = final.engine || {}
+  const engineInfo = d.telemetry.engine || {}
   const wire = engineFresh && !engineInfo.cached ? engineInfo.wireBytes ?? ready.engineWireBytes : 0
   const decoded = engineInfo.decodedBytes ?? ready.engineDecodedBytes ?? ready.engineBytes
   const calls = [openedPack ? mounted.telemetry.run : null, run, control?.telemetry.run].filter(Boolean)
-  const downloaded = sum(calls, 'downloadedBytes')
+  const downloaded = current.downloadedBytes
   const totals = [sum(calls, 'guideBytes'), sum(calls, 'terminologyBytes')]
   const duration = run.validationMs ?? d.durationMs
-  const network = run.networkMs ?? d.networkMs ?? 0
-  const local = run.computeMs ?? d.computeMs ?? Math.max(0, duration - network)
+  const mountWait = openedPack ? mounted.mountNetworkMs ?? 0 : 0
+  const checkWait = run.networkMs ?? d.networkMs ?? 0
+  const controlWait = control?.telemetry.run.networkMs ?? 0
+  const network = mountWait + checkWait + controlWait
+  const local = run.computeMs ?? d.computeMs ?? Math.max(0, duration - checkWait)
   const cached = sum(calls, 'fromCacheBytes')
   status(code ? 'Code check · ' + verdict : verdict, verdict.startsWith('!') ? 'error' : '')
   $('runSummary').hidden = false
@@ -2061,7 +2199,7 @@ function reportRun(d, control, code, elapsed, openedPack, setup, verdict) {
     pair('Total time', durationLabel(elapsed)) +
       pair('Setup', durationLabel(setup)) +
       pair(code ? 'Local code check' : 'Local validation', durationLabel(local)) +
-      (network > 0 ? pair('Network wait', durationLabel(network)) : '') +
+      (network > 0 ? pair('Network wait across steps', durationLabel(network)) : '') +
       (control
         ? pair('Separate code check', durationLabel(control.telemetry.run.validationMs ?? control.durationMs))
         : '') +
@@ -2081,6 +2219,10 @@ function reportRun(d, control, code, elapsed, openedPack, setup, verdict) {
     pair(code ? 'Total code check time' : 'Total validation time', durationLabel(duration)) +
       pair('Total time including setup', durationLabel(elapsed)) +
       pair('Composition', durationLabel(openedPack ? mounted.composeMs : 0)) +
+      pair('Setup waiting for pack data', durationLabel(mountWait)) +
+      pair('Other setup time', durationLabel(Math.max(0, setup - mountWait))) +
+      pair('Validation network wait', durationLabel(checkWait)) +
+      (control ? pair('Code check network wait', durationLabel(controlWait)) : '') +
       table(
         ['Component', 'Downloaded', 'Uncompressed'],
         [
@@ -2089,7 +2231,7 @@ function reportRun(d, control, code, elapsed, openedPack, setup, verdict) {
           ['Terminology', quantity(totals[1]), '—'],
         ]
       ) +
-      '<p>Local time excludes waits for data and verification files during the check. The full run includes setup and any separate code check.</p>'
+      '<p>Network wait includes pack downloads during setup, validation and any separate code check. Parallel downloads count once. Other setup includes local work and any validator startup.</p>'
   )
   engineFresh = false
 }
@@ -2103,7 +2245,7 @@ function inspect(d) {
     `<progress value="${Number(n)}" max="${Number(total) || 1}" aria-label="Share of total"></progress>`
   html(
     'reads',
-    `<div class="metrics"><b>${size(t.uniqueVerifiedBytes)}</b> verified of ${size(
+    `<div class="metrics">Since this pack opened · <b>${size(t.uniqueVerifiedBytes)}</b> verified of ${size(
       t.totalSignedBytes
     )} · ${size(t.wireBytes)} downloaded · ${t.http206Count} range requests · ${
       t.cacheHits
@@ -2496,7 +2638,7 @@ function evidence(d) {
 function compare(old, current) {
   const describe = (r) =>
     `<p><b>${esc(r.mask.map(editionName).join(', ') || 'Guides only')}</b> · ${esc(r.summary)} · ${size(
-      r.d.telemetry.totals.wireBytes
+      r.downloadedBytes
     )} downloaded<br>${esc(evidence(r.d))}</p>`
   const same = json(baseline.mask) === json(current.mask)
   const fingerprint = (r) => json([r.d.outcome, r.d.result, r.d.control?.result, r.d.coverage?.gaps])
@@ -2569,7 +2711,7 @@ function prepareUpgrade() {
       roots[0]
     )
     upgradeGuides()
-    const systems = [...vocabularyGroups()].filter(([, list]) => list.length > 1)
+    const systems = [...vocabularyGroups(roots)].filter(([, list]) => list.length > 1)
     const primary = systems.find(([, list]) => list.some((e) => mask.includes(e.id)))
     optionsFor(
       'upgradeSystem',
@@ -2762,8 +2904,8 @@ function execute(replay = false, probe = null) {
   async function check(start) {
     const priorMount = mounted
     const capsule = offline?.capsuleId ? offline : null
-    if (!capsule) await mount(replay, undefined, true)
-    const setup = performance.now() - start
+    if (!capsule) await mount(false, undefined, true)
+    const setup = priorMount === mounted ? 0 : performance.now() - start
     if (!code && /^\s*</.test(args.resource) && /<!DOCTYPE|<!ENTITY/i.test(args.resource))
       throw Error('External XML declarations are unsupported.')
     // Save the resource check as the worker’s last operation, even for guided examples.
@@ -2870,6 +3012,8 @@ function execute(replay = false, probe = null) {
       if (matchMedia('(max-width:820px)').matches) go('status')
       return
     }
+    // The inspector accumulates reads for the mount. Compare only this run's transfers.
+    current.downloadedBytes = spent
     if (replay) compare(prior, current)
     else {
       baseline = current
@@ -2881,10 +3025,9 @@ function execute(replay = false, probe = null) {
     inspect(
       control
         ? {
-            ...control,
+            ...d,
             telemetry: {
-              ...control.telemetry,
-              run: d.telemetry.run,
+              ...d.telemetry,
               codeCheck: control.telemetry.run,
               stagesMs: { ...d.telemetry.stagesMs, codeCheck: control.durationMs },
             },
@@ -2892,7 +3035,7 @@ function execute(replay = false, probe = null) {
         : d
     )
     if (duo()) await resolveScopes(false)
-    reportRun(d, control, code, performance.now() - start, priorMount !== mounted, setup, current.summary)
+    reportRun(current, code, performance.now() - start, priorMount !== mounted, setup)
     if (replay) go('diff')
     else if (code) go('answer')
     else if (!code && matchMedia('(max-width:820px)').matches) go('status')
@@ -2994,9 +3137,11 @@ guides.forEach((g, i) => {
 // Latest stays visible in the picker. Composition always receives exact versions.
 const tags = new Set()
 const packagesById = new Map()
+let realmOrder = []
 function indexPackages() {
   packagesById.clear()
-  const featured = guides.slice(0, 7).map((g) => g.spec.split('#')[0])
+  const featured = (catalog.presets || []).flatMap((p) => p.roots.map((spec) => spec.split('#')[0]))
+  const countsByRealm = new Map()
   const byId = new Map()
   for (const [spec, row] of versions) {
     if (!byId.has(row.idIdx)) byId.set(row.idIdx, [])
@@ -3005,16 +3150,33 @@ function indexPackages() {
   for (const p of catalog.packages) {
     const id = catalog.pkgIds[p.idIdx],
       rank = featured.indexOf(id)
-    const title = id === 'hl7.fhir.r4.core' ? 'FHIR R4 Core' : rank >= 0 ? guides[rank].title : p.title || id
-    const releases = byId.get(p.idIdx) || []
-    const latest = releases.find((r) => r.row === catalog.versions[p.latestIdx])
-    const search = [id, title, p.title, p.canonical, ...releases.map((r) => r.version)]
-      .join(' ')
-      .toLowerCase()
+
+    const title = p.title || id
+    const releases = (byId.get(p.idIdx) || []).sort(newer)
+    const latest =
+      releases.find((r) => r.row === catalog.versions[p.latestIdx] && r.row.ready !== false) ||
+      releases.find((r) => r.row.ready !== false)
+    const fields = [id, title, p.canonical].join(' ').toLowerCase()
+    const search = [fields, ...releases.map((r) => id + '#' + r.version)].join(' ').toLowerCase()
+    const realm = region(id)
+    countsByRealm.set(realm, (countsByRealm.get(realm) || 0) + releases.length)
     for (const release of releases) guides[release.index].title = title
-    packagesById.set(id, { id, title, rank: rank < 0 ? Infinity : rank, releases, latest, search })
+    packagesById.set(id, {
+      id,
+      title,
+      realm,
+      fields,
+      rank: rank < 0 ? Infinity : rank,
+      releases,
+      latest,
+      search,
+    })
   }
-  set('browseGuides', 'Browse all ' + packagesById.size.toLocaleString() + ' guides')
+  realmOrder = [...countsByRealm.keys()].sort(
+    (a, b) => Number(a === 'Other') - Number(b === 'Other') || countsByRealm.get(b) - countsByRealm.get(a)
+  )
+  indexSamples()
+  set('browseGuides', 'Guide index · ' + packagesById.size.toLocaleString())
   const date = new Date(ready.generatedAt * 1000)
   const updated = Number.isFinite(date.valueOf())
     ? ' · Updated ' +
@@ -3036,7 +3198,12 @@ function indexPackages() {
 const packageId = (i) => specOf(i).split('#')[0]
 function dependencyProblem(row) {
   if (row?.ready !== false) return ''
-  const missing = row.unresolvableReason?.match(/Package '([^']+)'/)
+
+  const reason = row.unresolvableReason || row.failureReason || ''
+  if (reason.startsWith('[CI_NOT_ALLOWED]')) return 'Requires an unpublished build.'
+  if (reason.startsWith('[RELEASE_MISMATCH]')) return 'Requires a different FHIR release.'
+  if (reason.startsWith('[SLOT_LIMIT_EXCEEDED]')) return 'Too many dependencies for this validator.'
+  const missing = reason.match(/(?:Package|Version) '([^']+)'/)
   return missing
     ? 'Requires ' + missing[1] + ', which is missing from this catalog.'
     : 'A required package is unavailable.'
@@ -3050,9 +3217,13 @@ function renderPackages() {
     .sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title))
   const result = $('guideResults')
   const markup = rows
+    .slice(0, 40)
     .map(({ id, title, releases, latest }) => {
       const added = selected.has(id)
-      const match = query && releases.find((r) => r.version === query)
+      const match =
+        query &&
+        ![id, title].join(' ').toLowerCase().includes(query) &&
+        releases.find((r) => specOf(r.index).toLowerCase().includes(query))
       const choice = match || latest || releases[0]
       const problem = dependencyProblem(choice?.row)
       const state = added ? '✓ Added' : choice && !problem ? '+ Add' : 'Unavailable'
@@ -3065,6 +3236,8 @@ function renderPackages() {
     })
     .join('')
   result.innerHTML = markup || '<small>No guides match your search.</small>'
+  if (rows.length > 40)
+    result.insertAdjacentHTML('beforeend', '<button data-more>See all matches in the guide index →</button>')
 }
 function orderedRoots() {
   if (!catalog) return
@@ -3122,13 +3295,40 @@ function editRoots(next) {
   controls()
 }
 $('guideResults').onclick = (e) => {
+  if (e.target.closest('[data-more]')) return openBrowser(false, $('search').value)
   const button = e.target.closest('button[data-add]')
   if (!button || button.disabled) return
   const i = +button.dataset.add
   if (build.roots.some((other) => packageId(other) === packageId(i))) return
-  if (button.hasAttribute('data-latest')) tags.add(i)
-  editRoots([...build.roots, i])
-  $('rootOrder').lastElementChild?.querySelector('select')?.focus({ preventScroll: true })
+
+  if (addGuide(i, button.hasAttribute('data-latest')))
+    $('rootOrder').lastElementChild?.querySelector('select')?.focus({ preventScroll: true })
+}
+function addGuide(i, relative) {
+  let next = [...build.roots]
+  if (!next.length && releaseOf([i]) !== 'R4') build.mask = []
+  if (next.length && releaseOf(next) !== releaseOf([i])) {
+    if (
+      !confirm(
+        'This guide uses ' +
+          releaseOf([i]) +
+          '. Replace your ' +
+          releaseOf(next) +
+          ' selection and start a new build?'
+      )
+    )
+      return false
+    next = []
+    build.mask = []
+    tags.clear()
+  }
+  const at = next.findIndex((other) => packageId(other) === packageId(i))
+  if (at >= 0) tags.delete(next[at])
+  next[at < 0 ? next.length : at] = i
+  if (relative) tags.add(i)
+  else tags.delete(i)
+  editRoots(next)
+  return true
 }
 $('rootOrder').onclick = (e) => {
   const { at, action } = e.target.dataset
@@ -3464,7 +3664,11 @@ click('buildRecipes', () => {
   plan()
 })
 const shellQuote = (value) => "'" + String(value).replaceAll("'", "'\\''") + "'"
-const cli = 'npx -y -p https://packs.fhir.me/cli/fhir-packs.tgz fhirpack'
+const cli = 'fhirpack'
+const installCLI = `# Install once with Node.js 22+
+curl -fsSL https://packs.fhir.me/install.sh | sh
+# Or use node fhirpack.mjs in place of fhirpack:
+# curl -fsSL https://packs.fhir.me/fhirpack.mjs -o fhirpack.mjs`
 function recipes() {
   const check = view === 'learn' ? recipeCheck : null
   const entry = check || preview
@@ -3483,7 +3687,7 @@ function recipes() {
 {
   const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
   if (!resource) throw Error('Load your resource in Try first.')
-  const w = new Worker('/worker.mjs?v=pq19', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq20', {type:'module'})
   let id = 0
   const send = args => w.postMessage({...args, id:++id})
   w.onmessage = ({data:d}) => {
@@ -3524,6 +3728,7 @@ const {readFileSync} = await import('node:fs')
 const resource = ${sample === null ? "readFileSync('" + localFile + "','utf8')" : JSON.stringify(sample)}
 const p = await openPack(${json({
     roots: options.roots,
+    release: options.release,
     editions: mask,
     language: lang,
     source: 'range',
@@ -3539,13 +3744,14 @@ try {
 })().catch(error => { console.error(error); process.exitCode = 3 })
 JS
 )`
-  const eds = shellQuote(mask.join(',') || 'none')
+  const eds =
+    shellQuote(mask.join(',') || 'none') + (options.release === 'R4' ? '' : ' --release ' + options.release)
   const validation = `--input ${sample === null ? localFile : 'sample.json'} --profile ${shellQuote(
     x.profile
   )} --lang ${shellQuote(lang)} --clock ${clock}`
   cliText = check?.xml
     ? '# The CLI reads JSON. Use this Node.js command for XML.\n' + node
-    : `${setup}
+    : `${installCLI}
 P=${shellQuote(key)}
 # Compare the resolved lock with ${entry.lockSha}
 ${
@@ -3561,8 +3767,7 @@ ${cli} validate "$P" --range --editions ${eds} ${validation}
       )} --clock ${clock} --range --out composed
 # After downloading the .fhirpack file from Build
 # unzip ./${entry.lockSha}.fhirpack -d selected
-# ${cli} validate ./selected --catalog-dir ./selected --offline ${validation}
-)`
+# ${cli} validate ./selected --catalog-dir ./selected --offline ${validation}`
   set(
     'recipeInfo',
     guideLabel(roots) +
@@ -3575,7 +3780,7 @@ ${cli} validate "$P" --range --editions ${eds} ${validation}
       (tab === 0
         ? 'Run in the browser console on packs.fhir.me. '
         : tab === 2 && !check?.xml
-        ? 'Run with Node.js 22+. The first run downloads the CLI from packs.fhir.me. '
+        ? 'Install once with Node.js 22+, or run the standalone script. '
         : 'Clone github.com/jmandel/fhir-packs and run from its root with Node.js 22+. These commands resolve the current catalog. Compare the lock before relying on a match. ') +
       (sample === null
         ? tab === 0
@@ -3593,14 +3798,13 @@ ${cli} validate "$P" --range --editions ${eds} ${validation}
   set('recipe', [browser, node, cliText][tab])
   set(
     'verification',
-    `${setup}
+    `${installCLI}
 # Check a .fhirpack downloaded from Build
 unzip ./${entry.lockSha}.fhirpack -d selected
 ${cli} verify ./selected --offline --catalog-dir ./selected
 # Check the first two parts of each file online, then simulate a change
 ${cli} verify ${shellQuote(key)} --editions ${eds} --range --probe-blocks 0,1
-${cli} verify ${shellQuote(key)} --editions ${eds} --range --probe-blocks 0,1 --tamper-test
-)`
+${cli} verify ${shellQuote(key)} --editions ${eds} --range --probe-blocks 0,1 --tamper-test`
   )
 }
 bind('tabs', (i) => {
@@ -4279,10 +4483,14 @@ async function locationInfo() {
   const use = saved?.editions || reviewLocation?.selection.editions.use || build.mask
   const settings = saved?.request || reviewLocation?.selection
   const command =
-    (folder ? 'cd ' + shellQuote('./' + folder.label) + ' && ' : '') +
-    cli + ' validate --catalog-dir . --offline ' +
+    (folder ? 'cd ' + shellQuote('./' + folder.label) + ' && node fhirpack.mjs' : cli) +
+    ' validate ' +
     shellQuote(roots) +
-    ' --editions ' +
+    ' --offline ' +
+    (settings?.release && settings.release !== 'R4'
+      ? '--release ' + shellQuote(settings.release) + ' '
+      : '') +
+    '--editions ' +
     shellQuote(use.join(',') || 'none') +
     (settings
       ? ' --lang ' + shellQuote(settings.language) + ' --clock ' + Number(settings.clock.epoch)
@@ -4309,7 +4517,7 @@ async function locationInfo() {
           '</div>'
         : '') +
       (folder
-        ? '<p>Run this from the parent directory with <code>resource.json</code> in the connected folder. The first run needs internet access to download the CLI. Disconnecting leaves files on disk.</p><code>' +
+        ? '<p>Run this from the parent directory with <code>resource.json</code> in the connected folder. Saving also copies <code>fhirpack.mjs</code> for offline use with Node.js 22+.</p><code>' +
           esc(command) +
           '</code><button data-command>Copy CLI command</button>'
         : '')
@@ -4588,7 +4796,25 @@ async function prepareOfflinePage() {
     }
   })
 }
+
+async function saveFolderCLI(store) {
+  if (store?.kind !== 'folder') return
+  const path = 'fhirpack.mjs'
+  const response = await fetch('./' + path, { redirect: 'error', signal: AbortSignal.timeout(10000) })
+  if (!response.ok) throw Error('CLI unavailable')
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  const isCLI = (data) =>
+    new TextDecoder().decode(data.subarray(0, 128)).startsWith('#!/usr/bin/env node\n// fhirpack ')
+  if (!bytes.length || response.headers.get('content-type')?.includes('text/html'))
+    throw Error('CLI unavailable')
+  if (await store.has(path)) {
+    const existing = await store.fileSnapshot(path)
+    if (!isCLI(new Uint8Array(await existing.slice(0, 128).arrayBuffer()))) throw Error('Unrelated file')
+  }
+  await store.writeStream(path, bytes)
+}
 async function startTransfer(args, label, file) {
+  const destination = folderState.store
   const packId = args.packId || crypto.randomUUID()
   const task = (transfer = { packId, label, file })
   const cancelled = new Promise((resolve) => (task.cancel = resolve))
@@ -4627,10 +4853,17 @@ async function startTransfer(args, label, file) {
       updateStorage(d)
       set('transferStage', 'Saving the page offline')
       $('abortSave').disabled = $('cancelPill').disabled = true
-      const pageSaved = await prepareOfflinePage().catch(() => false)
+      const [pageSaved, cliSaved] = await Promise.all([
+        prepareOfflinePage().catch(() => false),
+        saveFolderCLI(destination).then(
+          () => true,
+          () => false
+        ),
+      ])
       success(
         '✓ Ready offline · ' +
           d.pack.label +
+          (cliSaved ? '' : ' · Could not copy fhirpack.mjs. Download it separately before using the CLI.') +
           (pageSaved ? '' : ' · Keep this tab open. Offline reload unavailable.'),
         d.pack
       )
@@ -4821,7 +5054,10 @@ async function launchReplay(v, migrate) {
       ready.engineSha === sharePin.engineSha && ready.snapshotSha === v.snapshotSha,
       'The validator or guide list differs from the shared setup.'
     )
-    ensure(v.roots.every(published), 'The requested guide versions are unavailable.')
+    ensure(
+      v.roots.every((spec) => published(spec) && versions.get(spec).release === v.release),
+      'The requested guide versions are unavailable.'
+    )
     mask = matchEditions(v)
     changeRoots(v.roots.map(bySpec))
     scopeExamples(false)

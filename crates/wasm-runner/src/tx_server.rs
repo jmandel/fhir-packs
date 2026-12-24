@@ -250,12 +250,15 @@ impl Server for TxServer {
             return Ok(None);
         }
         let view = self.catalog.view(vec![], &Value::Null);
-        let stub = if kind == "ValueSet" {
-            view.listed_value_set(u, v).and_then(|r| r.listed_header())
-        } else {
-            None
+        let found = match kind {
+            "CodeSystem" => view.code_system_for_validation(u, v),
+            "ValueSet" => view
+                .listed_value_set(u, v)
+                .and_then(|r| r.listed_header())
+                .or_else(|| view.resolve(kind, u, v)),
+            _ => view.resolve(kind, u, v),
         };
-        stub.or_else(|| view.resolve(kind, u, v))
+        found
             .map(|r| Ok((self.address().into(), Some(Arc::new(node(&r)?)))))
             .transpose()
     }

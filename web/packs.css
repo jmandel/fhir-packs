@@ -1052,7 +1052,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   cursor: pointer;
 }
 .guideLabel,
-.browseFilters,
 #guideBrowser > .row {
   display: flex;
   align-items: center;
@@ -1074,8 +1073,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   margin-bottom: 12px;
 }
 #guideBrowser {
-  width: min(640px, calc(100vw - 24px));
-  max-height: 90dvh;
+  width: min(790px, calc(100vw - 20px));
+  height: min(850px, 94dvh);
+  max-height: 94dvh;
   padding: 18px;
 }
 #guideBrowser[open] {
@@ -1096,46 +1096,146 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   line-height: 1;
   padding: 6px 10px;
 }
-.browseFilters {
-  font-size: 14px;
-  flex-wrap: wrap;
+
+.guideFacets {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
 }
-.browseFilters label {
-  cursor: pointer;
+.guideFacets > div,
+#realmTags {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 3px 2px;
+}
+#guideBrowser .regionPicker {
+  align-items: center;
+  padding-block: 0;
+}
+#realmTags {
+  flex: 1;
+}
+#allRegions {
+  width: 142px;
+  font-size: 13px;
+  padding: 5px;
+}
+.guideFacets button,
+.versionActions button {
+  font-size: 13px;
+  padding: 6px 10px;
+  white-space: nowrap;
+  min-height: 32px;
+}
+.guideFacets button {
+  flex: none;
+  border-radius: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.guideFacets button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: currentColor;
+  background: var(--tint);
+}
+#matchCount {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 #browseList {
-  height: min(56dvh, 540px);
+  flex: 1;
+  min-height: 105px;
   overflow: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   border-block: 1px solid var(--line);
   font-size: 14px;
 }
 .browseGuide {
-  width: 100%;
-  display: grid;
-  text-align: left;
-  justify-content: stretch;
-  gap: 2px;
-  border: 0;
-  border-bottom: 1px solid var(--grid);
-  border-radius: 0;
-  padding: 11px 10px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.browseGuide:focus-visible {
+#browseList .browseGuide > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px 10px;
+  margin: 0;
+  padding: 13px 10px;
+  font-weight: 400;
+}
+.browseGuide > summary::-webkit-details-marker {
+  display: none;
+}
+.browseGuide > summary:focus-visible {
   outline-offset: -3px;
 }
-.browseGuide:hover {
+.browseGuide > summary:hover,
+.browseGuide[open] > summary {
   background: var(--tint);
+  color: var(--fg);
 }
-.browseGuide small {
-  font: 12px var(--mono);
-  white-space: nowrap;
+.guideIdentity {
+  display: grid;
+  gap: 3px;
 }
-.browseGuide .mono {
+.guideIdentity strong {
+  font-size: 16px;
+}
+.guideIdentity .mono,
+.guideVersion small {
   font-size: 12px;
   color: var(--muted);
-  font-weight: 400;
+}
+.pivot {
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pivot:after {
+  content: ' ▾';
+}
+[open].browseGuide .pivot:after {
+  content: ' ▴';
+}
+.guideFacts,
+.guideVersion,
+.versionActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.guideFacts {
+  grid-column: 1/-1;
+  font-size: 13px;
+  color: var(--muted);
+  gap: 5px 10px;
+}
+.guideFacts b {
+  border: 1px solid var(--line);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface);
+  font-size: 12px;
+}
+.guideVersion {
+  justify-content: space-between;
+  padding: 12px 10px;
+  background: var(--bg);
+  border-top: 1px solid var(--grid);
+}
+.guideVersion b {
+  color: var(--good);
+}
+.guideVersion small {
+  display: block;
+  margin-top: 4px;
+}
+.versionActions button:first-child {
+  color: var(--accent);
 }
 .exampleBadge {
   font-size: 13px;
@@ -1162,8 +1262,42 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   #guideBrowser {
     padding: 13px;
   }
-  .browseGuide {
-    padding-inline: 4px;
+  #browseList .browseGuide > summary {
+    grid-template-columns: 1fr;
+    padding: 12px 3px;
+  }
+  .pivot {
+    grid-row: 3;
+  }
+  .guideVersion {
+    padding: 12px 5px;
+    gap: 10px;
+  }
+  .versionActions button,
+  .guideFacets button {
+    padding: 7px;
+    font-size: 12px;
+  }
+  #guideBrowser[open] {
+    gap: 7px;
+  }
+  #guideBrowser #availabilityTags,
+  #guideBrowser #releaseTags {
+    display: grid;
+    grid-auto-flow: column;
+  }
+  #guideBrowser :is(#availabilityTags, #releaseTags) button {
+    padding: 5px 3px;
+    display: block;
+    border-radius: 9px;
+  }
+  #guideBrowser :is(#availabilityTags, #releaseTags) button span {
+    display: block;
+    font-weight: 400;
+  }
+  #allRegions {
+    width: 115px;
+    font-size: 12px;
   }
 }
 /* Keep the native select for touch and keyboard. */
@@ -2450,6 +2584,7 @@ footer {
   align-self: flex-start;
 }
 #editions .vocab-used {
+  min-height: 32px;
   flex-basis: 100%;
   font-size: 13px;
 }
@@ -2457,6 +2592,7 @@ footer {
   font-size: 13px;
 }
 #editions .vocab-used + .vocab-used {
+  min-height: 41px;
   border-top: 1px solid var(--grid);
   padding-top: 8px;
 }
@@ -2666,7 +2802,28 @@ footer {
   flex-direction: column;
   gap: 11px;
 }
+/* Keep the comparison and its controls stationary when changing vocabulary
+   coverage adds findings. Longer issue lists scroll inside the existing pane. */
+#desk .checkBody:has(#diff:not(:empty)) #outcome:not(:empty) {
+  height: 16rem;
+}
+#desk .checkBody:has(#diff:not(:empty)) #runSummary {
+  min-height: 15em;
+}
+#desk #diff:not(:empty) {
+  min-height: 15rem;
+}
 @media (max-width: 640px) {
+  #desk .checkBody:has(#diff:not(:empty)) #outcome:not(:empty) {
+    height: 20rem;
+  }
+  #desk #diff:not(:empty) {
+    min-height: 22rem;
+  }
+  #desk .checkBody:has(#diff:not(:empty)) + .row {
+    min-height: 5.5rem;
+    align-content: start;
+  }
   #desk .pane:first-child > .row:first-child {
     min-height: 62px;
     flex-wrap: nowrap;
@@ -2691,7 +2848,7 @@ footer {
 }
 @media (max-width: 820px) {
   #desk .checkBody {
-    min-height: 570px;
+    min-height: 40rem;
   }
 }
 #cost {

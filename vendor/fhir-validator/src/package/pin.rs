@@ -30,7 +30,7 @@ impl Pins {
         Pins { versions }
     }
 
-    fn version(&self, kind: &'static str, url: &str) -> Option<&String> {
+    pub(super) fn version(&self, kind: &'static str, url: &str) -> Option<&String> {
         // The terminology in core packages is replaced by that of HL7's terminology package.
         if url.contains('|') || (kind != "StructureDefinition" && url.contains("terminology.hl7.org")) {
             return None;

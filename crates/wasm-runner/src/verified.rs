@@ -8,7 +8,7 @@ use std::{
 
 use pack_trust::sqz::{Index, Info};
 use std::{io, rc::Rc};
-const CAP: usize = 4 << 20;
+const CAP: usize = 16 << 20;
 struct File {
     info: Info,
     sha: String,
@@ -185,8 +185,7 @@ pub fn read(h: u32, mut off: u64, mut out: &mut [u8]) -> Result<(u64, u64), ()> 
     }
     if f.index.get().is_none() {
         let prefix = fetch(h, 0, f.info.prefix_bytes as usize).map_err(|_| ())?;
-        let mut index = Index::parse(&f.info, &prefix).map_err(|_| ())?;
-        index.trim_spine(8);
+        let index = Index::parse(&f.info, &prefix).map_err(|_| ())?;
         f.index.set(index).map_err(|_| ())?;
     }
     let idx = f.index.get().ok_or(())?;
@@ -205,7 +204,7 @@ pub fn read(h: u32, mut off: u64, mut out: &mut [u8]) -> Result<(u64, u64), ()> 
         let start = index * chunk as u64;
         let hit_entry = HOT.with_borrow_mut(|q| {
             q.iter()
-                .position(|e| e.handle == h && e.index == index)
+                .rposition(|e| e.handle == h && e.index == index)
                 .map(|i| q.remove(i).unwrap())
         });
         let entry = if let Some(e) = hit_entry {
