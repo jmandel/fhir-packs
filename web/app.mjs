@@ -3464,6 +3464,7 @@ click('buildRecipes', () => {
   plan()
 })
 const shellQuote = (value) => "'" + String(value).replaceAll("'", "'\\''") + "'"
+const cli = 'npx -y -p https://packs.fhir.me/cli/fhir-packs.tgz fhirpack'
 function recipes() {
   const check = view === 'learn' ? recipeCheck : null
   const entry = check || preview
@@ -3497,9 +3498,7 @@ function recipes() {
   }
   send({type:'init', engineSha:'${engineSha}', snapshotSha:'${entry.snapshotSha}'})
 }`
-  const setup = `# Node.js 22+ · run from the fhir-packs checkout
-# git clone https://github.com/jmandel/fhir-packs.git
-# cd fhir-packs
+  const setup = `# Node.js 22+
 (
 set -e
 export FHIR_WASM_PATH="./${engineSha}.wasm"
@@ -3514,7 +3513,10 @@ const bytes=existsSync(file) ? readFileSync(file) :
 if (createHash('sha256').update(bytes).digest('hex') !== '${engineSha}') throw Error('Wrong engine')
 if (!existsSync(file)) writeFileSync(file, bytes)
 ENGINE`
-  const node = `${setup}
+  const node = `# Run from the fhir-packs checkout
+# git clone https://github.com/jmandel/fhir-packs.git
+# cd fhir-packs
+${setup}
 node <<'JS'
 ;(async () => {
 const {openPack} = await import('./cli/src/index.mjs')
@@ -3541,7 +3543,6 @@ JS
   const validation = `--input ${sample === null ? localFile : 'sample.json'} --profile ${shellQuote(
     x.profile
   )} --lang ${shellQuote(lang)} --clock ${clock}`
-  const cli = 'node cli/bin/fhirpack.mjs'
   cliText = check?.xml
     ? '# The CLI reads JSON. Use this Node.js command for XML.\n' + node
     : `${setup}
@@ -3573,6 +3574,8 @@ ${cli} validate "$P" --range --editions ${eds} ${validation}
       '. ' +
       (tab === 0
         ? 'Run in the browser console on packs.fhir.me. '
+        : tab === 2 && !check?.xml
+        ? 'Run with Node.js 22+. The first run downloads the CLI from packs.fhir.me. '
         : 'Clone github.com/jmandel/fhir-packs and run from its root with Node.js 22+. These commands resolve the current catalog. Compare the lock before relying on a match. ') +
       (sample === null
         ? tab === 0
@@ -4277,7 +4280,7 @@ async function locationInfo() {
   const settings = saved?.request || reviewLocation?.selection
   const command =
     (folder ? 'cd ' + shellQuote('./' + folder.label) + ' && ' : '') +
-    'npx @fhir-me/packs validate --catalog-dir . --offline ' +
+    cli + ' validate --catalog-dir . --offline ' +
     shellQuote(roots) +
     ' --editions ' +
     shellQuote(use.join(',') || 'none') +
@@ -4306,7 +4309,7 @@ async function locationInfo() {
           '</div>'
         : '') +
       (folder
-        ? '<p>Disconnecting leaves files on disk. Run this from the parent directory with <code>resource.json</code> in the connected folder.</p><code>' +
+        ? '<p>Run this from the parent directory with <code>resource.json</code> in the connected folder. The first run needs internet access to download the CLI. Disconnecting leaves files on disk.</p><code>' +
           esc(command) +
           '</code><button data-command>Copy CLI command</button>'
         : '')

@@ -1001,45 +1001,74 @@ fn build_ambient(
         ));
     }
     for (meta, files) in sources {
-        let tmp = cfg
-            .catalog_root
-            .join(format!(".ambient-{}", std::process::id()));
-        fs::create_dir(&tmp)?;
-        let build = || -> Result<_, Box<dyn std::error::Error>> {
-            let dir = tmp.join("package");
-            fs::create_dir(&dir)?;
-            fs::write(
-                dir.join("package.json"),
-                serde_json::to_vec(&serde_json::json!({
-                    "name": meta["name"],"version":meta["version"],"type":"fhir.tx.ambient",
-                    "dependencies":{},"fhirVersions":["4.0.1"]
-                }))?,
-            )?;
-            for file in files {
-                if !file.extension().is_some_and(|e| e == "json") {
-                    continue;
+        let pkg_name = meta["name"].as_str().ok_or("missing ambient name")?;
+        let pkg_ver = meta["version"].as_str().ok_or("missing ambient version")?;
+        let existing = if cfg.catalog_root.join(".build/inventory.sqlite").exists() {
+            let db = crate::leaf::inventory(&cfg.catalog_root)?;
+            let row: Option<String> = db
+                .query_row(
+                    "SELECT metadata FROM artifact WHERE format=?1 AND id=?2 AND version=?3",
+                    rusqlite::params![FORMAT_PKG_LEAF, pkg_name, pkg_ver],
+                    |r| r.get(0),
+                )
+                .ok();
+            row.and_then(|json| {
+                let desc = pack_trust::parse_strict_descriptor(json.as_bytes()).ok()?;
+                if desc.source_kind == "ambient-tree-v1" {
+                    return None;
                 }
-                let bytes = fs::read(&file)?;
-                let res: Value = serde_json::from_slice(&bytes)?;
-                if matches!(
-                    res["resourceType"].as_str(),
-                    Some("CodeSystem" | "ValueSet")
-                ) {
-                    fs::write(dir.join(file.file_name().unwrap()), bytes)?;
-                }
-            }
-            Ok(crate::leaf::build_package_leaf(&tmp,&cfg.catalog_root,Some("R4"),"byo-restricted")?)
+                let cas_path = cfg.catalog_root.join(".build").join(&desc.file_sha);
+                cas_path
+                    .exists()
+                    .then(|| (sha256_hex(json.as_bytes()), desc.identity, cas_path))
+            })
+        } else {
+            None
         };
-        let report = build();
-        fs::remove_dir_all(&tmp)?;
-        let report = report?;
+        let (descriptor_sha, identity, cas_path) = if let Some(hit) = existing {
+            hit
+        } else {
+            let tmp = cfg
+                .catalog_root
+                .join(format!(".ambient-{}", std::process::id()));
+            fs::create_dir(&tmp)?;
+            let build = || -> Result<_, Box<dyn std::error::Error>> {
+                let dir = tmp.join("package");
+                fs::create_dir(&dir)?;
+                fs::write(
+                    dir.join("package.json"),
+                    serde_json::to_vec(&serde_json::json!({
+                        "name": meta["name"],"version":meta["version"],"type":"fhir.tx.ambient",
+                        "dependencies":{},"fhirVersions":["4.0.1"]
+                    }))?,
+                )?;
+                for file in files {
+                    if !file.extension().is_some_and(|e| e == "json") {
+                        continue;
+                    }
+                    let bytes = fs::read(&file)?;
+                    let res: Value = serde_json::from_slice(&bytes)?;
+                    if matches!(
+                        res["resourceType"].as_str(),
+                        Some("CodeSystem" | "ValueSet")
+                    ) {
+                        fs::write(dir.join(file.file_name().unwrap()), bytes)?;
+                    }
+                }
+                Ok(crate::leaf::build_package_leaf(&tmp,&cfg.catalog_root,Some("R4"),"byo-restricted")?)
+            };
+            let report = build();
+            fs::remove_dir_all(&tmp)?;
+            let report = report?;
+            (report.descriptor_sha, report.identity, PathBuf::from(report.cas_path))
+        };
         let db = rusqlite::Connection::open_with_flags(
-            report.cas_path,
+            cas_path,
             rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
         )?;
         let entries = db
             .prepare(
-                "SELECT rid,kind,url,version,content FROM entry WHERE url IS NOT NULL ORDER BY rid",
+                "SELECT rid,kind,url,version,content FROM entry WHERE kind IN ('CodeSystem','ValueSet') AND url IS NOT NULL ORDER BY rid",
             )?
             .query_map([], |r| {
                 Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
@@ -1049,8 +1078,8 @@ fn build_ambient(
             return Err("empty ambient package".into());
         }
         result.leaves.push(AmbientLeaf {
-            desc_sha: report.descriptor_sha,
-            identity: report.identity,
+            desc_sha: descriptor_sha,
+            identity,
             entries,
         });
     }

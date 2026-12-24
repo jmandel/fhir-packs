@@ -2283,7 +2283,8 @@ fn encode(root: &Path, input: &Path) -> Result<(String, pack_trust::sqz::Info), 
 }
 pub fn inventory(root: &Path) -> rusqlite::Result<Connection> {
     let db = Connection::open(root.join(".build/inventory.sqlite"))?;
-    db.execute_batch("CREATE TABLE IF NOT EXISTS artifact(format TEXT,id TEXT,version TEXT,metadata TEXT NOT NULL,PRIMARY KEY(format,id,version))")?;
+    db.busy_timeout(std::time::Duration::from_secs(30))?;
+    db.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS artifact(format TEXT,id TEXT,version TEXT,metadata TEXT NOT NULL,PRIMARY KEY(format,id,version))")?;
     Ok(db)
 }
 fn record(root: &Path, d: &LeafDescriptor) -> Result<String, String> {

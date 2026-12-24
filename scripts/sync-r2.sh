@@ -89,8 +89,12 @@ if [[ -n "$CATALOG_DIR" ]]; then
 fi
 
 if [[ -n "$WEB_DIR" && -d "$WEB_DIR" ]]; then
-  rclone copy "$WEB_DIR" "$R2_REMOTE/web" "${RCLONE_FLAGS[@]}" \
+  rclone copy "$WEB_DIR" "$R2_REMOTE" "${RCLONE_FLAGS[@]}" \
     --include '*.{html,css,mjs,js,txt,pdf,svg,png,ico,woff2}' --header-upload "Cache-Control: no-cache"
+fi
+if [[ -n "$CATALOG_DIR" && -f "$CATALOG_DIR/cli/fhir-packs.tgz" ]]; then
+  rclone copyto "$CATALOG_DIR/cli/fhir-packs.tgz" "$R2_REMOTE/cli/fhir-packs.tgz" "${RCLONE_FLAGS[@]}" \
+    --header-upload "Content-Type: application/gzip" --header-upload "Cache-Control: public, max-age=300"
 fi
 if [[ -n "$CATALOG_DIR" ]]; then
   if [[ -d "$CATALOG_DIR/samples" ]]; then
