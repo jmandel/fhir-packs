@@ -1,8 +1,10 @@
 //! Hierarchical trust verifier for descriptors, locks, and composed packs (§4).
 
 use crate::crypto::{
-    hex_decode_exact, hex_encode, is_lowercase_hex, key_id_from_pubkey, parse_sig_key_id,
-    sha256_hex, sign_payload_raw64, verify_detached_sig, verify_raw64_sig,
+    hex_decode_exact, hex_decode_exact_boxed, hex_encode, is_lowercase_hex,
+    key_id_from_hybrid_pubkeys, key_id_from_pubkey, parse_sig_key_id, sha256_hex,
+    sign_payload_raw64, verify_detached_sig, verify_hybrid_detached_sig, verify_hybrid_raw_sig,
+    verify_raw64_sig, HybridSigningKey,
 };
 use crate::merkle::validate_chunk_bytes;
 use crate::strict_json::{
@@ -12,10 +14,11 @@ use crate::strict_json::{
 use crate::types::{
     LeafDescriptor, PackLock, RegistryHeadEnvelope, RegistryHeadPayload, RegistryHeadVerifyOptions,
     RegistrySnapshot, SlotVerifyStatus, TrustError, TrustStore, TrustedComposer, TrustedLeafSigner,
-    VerifyOptions, VerifyReport, FORMAT_OVERLAY, FORMAT_PKG_LEAF, FORMAT_TX_EDITION,
-    MAX_JS_SAFE_INT, MAX_ROUTES, MAX_SLOTS, ROLE_DESCRIPTOR, ROLE_LOCK, ROLE_REGISTRY_HEAD,
-    ROLE_REGISTRY_SNAPSHOT, SCHEMA_DESCRIPTOR, SCHEMA_LOCK, SCHEMA_REGISTRY_HEAD,
-    SCHEMA_REGISTRY_SNAPSHOT, SCHEMA_TRUST_STORE,
+    VerifyOptions, VerifyReport, ED25519_SIG_LEN, FORMAT_OVERLAY, FORMAT_PKG_LEAF,
+    FORMAT_TX_EDITION, HYBRID_RAW_SIG_LEN, MAX_JS_SAFE_INT, MAX_ROUTES, MAX_SLOTS, MLDSA65_PK_LEN,
+    ROLE_DESCRIPTOR, ROLE_LOCK, ROLE_REGISTRY_HEAD, ROLE_REGISTRY_SNAPSHOT, SCHEMA_DESCRIPTOR,
+    SCHEMA_LOCK, SCHEMA_REGISTRY_HEAD, SCHEMA_REGISTRY_SNAPSHOT, SCHEMA_TRUST_STORE,
+    SIG_ALG_HYBRID,
 };
 use base64::{engine::general_purpose::STANDARD as BASE64_STD, Engine as _};
 use ed25519_dalek::SigningKey;
@@ -92,10 +95,100 @@ fn validate_trust_store(store: &TrustStore) -> Result<(), TrustError> {
     Ok(())
 }
 
+enum SignerKeyMaterial {
+    Ed25519([u8; 32]),
+    HybridEd25519MlDsa65 {
+        ed25519_pk: [u8; 32],
+        mldsa65_pk: Box<[u8; MLDSA65_PK_LEN]>,
+    },
+}
+
+impl SignerKeyMaterial {
+    fn verify_detached(&self, role: u8, payload: &[u8], sig: &[u8]) -> Result<[u8; 32], TrustError> {
+        match self {
+            SignerKeyMaterial::Ed25519(pk) => verify_detached_sig(pk, role, payload, sig),
+            SignerKeyMaterial::HybridEd25519MlDsa65 {
+                ed25519_pk,
+                mldsa65_pk,
+            } => verify_hybrid_detached_sig(ed25519_pk, mldsa65_pk, role, payload, sig),
+        }
+    }
+
+    fn verify_raw(&self, role: u8, payload: &[u8], raw_sig: &[u8]) -> Result<[u8; 32], TrustError> {
+        match self {
+            SignerKeyMaterial::Ed25519(pk) => verify_raw64_sig(pk, role, payload, raw_sig),
+            SignerKeyMaterial::HybridEd25519MlDsa65 {
+                ed25519_pk,
+                mldsa65_pk,
+            } => verify_hybrid_raw_sig(ed25519_pk, mldsa65_pk, role, payload, raw_sig),
+        }
+    }
+}
+
+fn extract_signer_key_material(
+    label: &str,
+    declared_key_id: &str,
+    algorithm: Option<&str>,
+    ed25519_hex: &str,
+    mldsa65_hex: Option<&str>,
+) -> Result<SignerKeyMaterial, TrustError> {
+    let ed_pk = hex_decode_exact::<32>(ed25519_hex)?;
+    let is_hybrid = mldsa65_hex.is_some() || algorithm == Some(SIG_ALG_HYBRID);
+    if is_hybrid {
+        if let Some(alg) = algorithm {
+            if alg != SIG_ALG_HYBRID {
+                return Err(TrustError::new(
+                    "UNSUPPORTED_ALGORITHM",
+                    format!("Unsupported {label} algorithm '{alg}'"),
+                ));
+            }
+        }
+        let ml_hex = mldsa65_hex.ok_or_else(|| {
+            TrustError::new(
+                "TRUST_STORE_CORRUPT",
+                format!("{label} {declared_key_id} declares '{SIG_ALG_HYBRID}' but omits mlDsa65PublicKeyHex"),
+            )
+        })?;
+        let ml_pk = hex_decode_exact_boxed::<MLDSA65_PK_LEN>(ml_hex)?;
+        let derived = hex_encode(&key_id_from_hybrid_pubkeys(&ed_pk, &ml_pk));
+        if derived != declared_key_id {
+            return Err(TrustError::new(
+                "TRUST_STORE_CORRUPT",
+                format!(
+                    "Trust store {label} keyId {declared_key_id} != hybrid keyId {derived}"
+                ),
+            ));
+        }
+        Ok(SignerKeyMaterial::HybridEd25519MlDsa65 {
+            ed25519_pk: ed_pk,
+            mldsa65_pk: ml_pk,
+        })
+    } else {
+        if let Some(alg) = algorithm {
+            if alg != "ed25519" {
+                return Err(TrustError::new(
+                    "UNSUPPORTED_ALGORITHM",
+                    format!("Unsupported {label} algorithm '{alg}'"),
+                ));
+            }
+        }
+        let derived = hex_encode(&key_id_from_pubkey(&ed_pk));
+        if derived != declared_key_id {
+            return Err(TrustError::new(
+                "TRUST_STORE_CORRUPT",
+                format!(
+                    "Trust store {label} keyId {declared_key_id} != SHA-256(pubkey) {derived}"
+                ),
+            ));
+        }
+        Ok(SignerKeyMaterial::Ed25519(ed_pk))
+    }
+}
+
 fn find_composer<'a>(
     store: &'a TrustStore,
     key_id_hex: &str,
-) -> Result<(&'a TrustedComposer, [u8; 32]), TrustError> {
+) -> Result<(&'a TrustedComposer, SignerKeyMaterial), TrustError> {
     if store.revoked_key_ids.iter().any(|k| k == key_id_hex) {
         return Err(TrustError::new(
             "KEY_REVOKED",
@@ -118,24 +211,20 @@ fn find_composer<'a>(
             format!("Composer key {key_id_hex} is marked revoked"),
         ));
     }
-    let pubkey = hex_decode_exact::<32>(&composer.public_key_hex)?;
-    let derived = hex_encode(&key_id_from_pubkey(&pubkey));
-    if derived != composer.key_id {
-        return Err(TrustError::new(
-            "TRUST_STORE_CORRUPT",
-            format!(
-                "Trust store composer keyId {} != SHA-256(pubkey) {}",
-                composer.key_id, derived
-            ),
-        ));
-    }
-    Ok((composer, pubkey))
+    let key_mat = extract_signer_key_material(
+        "composer",
+        &composer.key_id,
+        composer.algorithm.as_deref(),
+        &composer.public_key_hex,
+        composer.ml_dsa_65_public_key_hex.as_deref(),
+    )?;
+    Ok((composer, key_mat))
 }
 
 fn find_leaf_signer<'a>(
     store: &'a TrustStore,
     key_id_hex: &str,
-) -> Result<(&'a TrustedLeafSigner, [u8; 32]), TrustError> {
+) -> Result<(&'a TrustedLeafSigner, SignerKeyMaterial), TrustError> {
     if store.revoked_key_ids.iter().any(|k| k == key_id_hex) {
         return Err(TrustError::new(
             "KEY_REVOKED",
@@ -158,21 +247,17 @@ fn find_leaf_signer<'a>(
             format!("Leaf signer key {key_id_hex} is marked revoked"),
         ));
     }
-    let pubkey = hex_decode_exact::<32>(&signer.public_key_hex)?;
-    let derived = hex_encode(&key_id_from_pubkey(&pubkey));
-    if derived != signer.key_id {
-        return Err(TrustError::new(
-            "TRUST_STORE_CORRUPT",
-            format!(
-                "Trust store leaf signer keyId {} != SHA-256(pubkey) {}",
-                signer.key_id, derived
-            ),
-        ));
-    }
-    Ok((signer, pubkey))
+    let key_mat = extract_signer_key_material(
+        "leaf signer",
+        &signer.key_id,
+        signer.algorithm.as_deref(),
+        &signer.public_key_hex,
+        signer.ml_dsa_65_public_key_hex.as_deref(),
+    )?;
+    Ok((signer, key_mat))
 }
 
-/// Verify a single signed descriptor payload + detached 96-byte `.sig`.
+/// Verify a single signed descriptor payload + detached `.sig` (hybrid 3,405 B or legacy 96 B).
 pub fn verify_descriptor_bytes(
     payload: &[u8],
     sig: &[u8],
@@ -210,7 +295,7 @@ pub fn verify_descriptor_bytes(
         }
     }
 
-    let (signer, pubkey) = find_leaf_signer(trust_store, &sig_key_id_hex)?;
+    let (signer, key_mat) = find_leaf_signer(trust_store, &sig_key_id_hex)?;
     check_time_window(
         "leaf_signer",
         signer.not_before,
@@ -219,7 +304,7 @@ pub fn verify_descriptor_bytes(
     )?;
 
     // Verify signature over EXACT received bytes before trusting any JSON fields.
-    verify_detached_sig(&pubkey, ROLE_DESCRIPTOR, payload, sig)?;
+    key_mat.verify_detached(ROLE_DESCRIPTOR, payload, sig)?;
 
     let desc = parse_strict_descriptor(payload)?;
     if desc.schema != SCHEMA_DESCRIPTOR {
@@ -369,7 +454,7 @@ pub fn verify_lock_bytes(
 ) -> Result<(PackLock, String, String), TrustError> {
     validate_trust_store(trust_store)?;
     let sig_key_id_hex = hex_encode(&parse_sig_key_id(sig)?);
-    let (composer, pubkey) = find_composer(trust_store, &sig_key_id_hex)?;
+    let (composer, key_mat) = find_composer(trust_store, &sig_key_id_hex)?;
     check_time_window(
         "composer_key",
         composer.not_before,
@@ -377,8 +462,8 @@ pub fn verify_lock_bytes(
         opts.now_epoch,
     )?;
 
-    // Verify Ed25519 signature over exact raw payload bytes BEFORE parsing JSON.
-    verify_detached_sig(&pubkey, ROLE_LOCK, payload, sig)?;
+    // Verify signature over exact raw payload bytes BEFORE parsing JSON.
+    key_mat.verify_detached(ROLE_LOCK, payload, sig)?;
     let lock_sha = sha256_hex(payload);
 
     let lock = parse_strict_lock(payload)?;
@@ -830,7 +915,7 @@ fn registry_signer_pool(store: &TrustStore) -> &[TrustedComposer] {
 fn find_registry_signer<'a>(
     store: &'a TrustStore,
     key_id_hex: &str,
-) -> Result<(&'a TrustedComposer, [u8; 32]), TrustError> {
+) -> Result<(&'a TrustedComposer, SignerKeyMaterial), TrustError> {
     if store.revoked_key_ids.iter().any(|k| k == key_id_hex) {
         return Err(TrustError::new(
             "KEY_REVOKED",
@@ -853,21 +938,17 @@ fn find_registry_signer<'a>(
             format!("Registry signer key {key_id_hex} is marked revoked"),
         ));
     }
-    let pubkey = hex_decode_exact::<32>(&signer.public_key_hex)?;
-    let derived = hex_encode(&key_id_from_pubkey(&pubkey));
-    if derived != signer.key_id {
-        return Err(TrustError::new(
-            "TRUST_STORE_CORRUPT",
-            format!(
-                "Trust store registry signer keyId {} != SHA-256(pubkey) {}",
-                signer.key_id, derived
-            ),
-        ));
-    }
-    Ok((signer, pubkey))
+    let key_mat = extract_signer_key_material(
+        "registry signer",
+        &signer.key_id,
+        signer.algorithm.as_deref(),
+        &signer.public_key_hex,
+        signer.ml_dsa_65_public_key_hex.as_deref(),
+    )?;
+    Ok((signer, key_mat))
 }
 
-/// Sign a `RegistryHeadPayload` into a self-contained `RegistryHeadEnvelope` JSON byte vector.
+/// Sign a `RegistryHeadPayload` with a classical Ed25519 key (legacy tests).
 pub fn sign_registry_head_envelope(
     payload: &RegistryHeadPayload,
     signing_key: &SigningKey,
@@ -886,10 +967,30 @@ pub fn sign_registry_head_envelope(
         .map_err(|e| TrustError::new("REGISTRY_HEAD_ENCODE", format!("{e}")))
 }
 
+/// Sign a `RegistryHeadPayload` into a self-contained `RegistryHeadEnvelope` using
+/// NIST Post-Quantum Hybrid `Ed25519 + ML-DSA-65` (FIPS 204; 3,373-byte `sigB64`).
+pub fn sign_registry_head_envelope_hybrid(
+    payload: &RegistryHeadPayload,
+    signing_key: &HybridSigningKey,
+) -> Result<Vec<u8>, TrustError> {
+    let payload_bytes = serde_json::to_vec(payload)
+        .map_err(|e| TrustError::new("REGISTRY_HEAD_ENCODE", format!("{e}")))?;
+    let raw_sig = signing_key.sign_raw(ROLE_REGISTRY_HEAD, &payload_bytes)?;
+    let env = RegistryHeadEnvelope {
+        schema: SCHEMA_REGISTRY_HEAD.into(),
+        payload_b64: BASE64_STD.encode(&payload_bytes),
+        sig_b64: BASE64_STD.encode(raw_sig),
+        signer_key_id: Some(signing_key.key_id_hex()),
+        delegation: None,
+    };
+    serde_json::to_vec(&env)
+        .map_err(|e| TrustError::new("REGISTRY_HEAD_ENCODE", format!("{e}")))
+}
+
 /// Verify `releases/v1/registry.json` (`fhir-registry-head/1`):
 /// - Strict JSON (no duplicate keys, no unknown fields, no trailing bytes)
-/// - Decodes exact base64 payload bytes and 64-byte Ed25519 signature
-/// - Verifies Ed25519 signature over `ROLE_REGISTRY_HEAD` frame against trusted registry signer
+/// - Decodes exact base64 payload bytes and signature (3,373 B hybrid or 64 B legacy Ed25519)
+/// - Verifies signature over `ROLE_REGISTRY_HEAD` frame against trusted registry signer
 /// - Checks channel match, `sequence >= min_sequence`, key & head expiry windows, digests, and optional `pinnedEngineSha`
 pub fn verify_registry_head_bytes(
     envelope_bytes: &[u8],
@@ -913,11 +1014,11 @@ pub fn verify_registry_head_bytes(
     let sig_bytes = BASE64_STD
         .decode(env.sig_b64.as_bytes())
         .map_err(|e| TrustError::new("INVALID_BASE64", format!("Invalid sigB64: {e}")))?;
-    if sig_bytes.len() != 64 {
+    if sig_bytes.len() != HYBRID_RAW_SIG_LEN && sig_bytes.len() != ED25519_SIG_LEN {
         return Err(TrustError::new(
-            "INVALID_SIG_LENGTH",
+            "SIGNATURE_INVALID",
             format!(
-                "Expected 64-byte Ed25519 signature in sigB64, got {} bytes",
+                "Expected {HYBRID_RAW_SIG_LEN}-byte hybrid or {ED25519_SIG_LEN}-byte legacy signature in sigB64, got {} bytes",
                 sig_bytes.len()
             ),
         ));
@@ -931,8 +1032,8 @@ pub fn verify_registry_head_bytes(
                 format!("Invalid signerKeyId '{kid}'"),
             ));
         }
-        let (signer, pubkey) = find_registry_signer(trust_store, kid)?;
-        verify_raw64_sig(&pubkey, ROLE_REGISTRY_HEAD, &payload_bytes, &sig_bytes)?;
+        let (signer, key_mat) = find_registry_signer(trust_store, kid)?;
+        key_mat.verify_raw(ROLE_REGISTRY_HEAD, &payload_bytes, &sig_bytes)?;
         signer
     } else {
         let pool = registry_signer_pool(trust_store);
@@ -941,13 +1042,19 @@ pub fn verify_registry_head_bytes(
             if cand.revoked || trust_store.revoked_key_ids.iter().any(|k| k == &cand.key_id) {
                 continue;
             }
-            let Ok(pubkey) = hex_decode_exact::<32>(&cand.public_key_hex) else {
+            let Ok(key_mat) = extract_signer_key_material(
+                "registry signer",
+                &cand.key_id,
+                cand.algorithm.as_deref(),
+                &cand.public_key_hex,
+                cand.ml_dsa_65_public_key_hex.as_deref(),
+            ) else {
                 continue;
             };
-            if hex_encode(&key_id_from_pubkey(&pubkey)) != cand.key_id {
-                continue;
-            }
-            if verify_raw64_sig(&pubkey, ROLE_REGISTRY_HEAD, &payload_bytes, &sig_bytes).is_ok() {
+            if key_mat
+                .verify_raw(ROLE_REGISTRY_HEAD, &payload_bytes, &sig_bytes)
+                .is_ok()
+            {
                 matched = Some(cand);
                 break;
             }
@@ -1071,8 +1178,8 @@ pub fn verify_registry_snapshot_bytes(
         ));
     }
     let sig_key_id_hex = hex_encode(&parse_sig_key_id(sig_bytes)?);
-    let (_signer, pubkey) = find_registry_signer(trust_store, &sig_key_id_hex)?;
-    verify_detached_sig(&pubkey, ROLE_REGISTRY_SNAPSHOT, snap_bytes, sig_bytes)?;
+    let (_signer, key_mat) = find_registry_signer(trust_store, &sig_key_id_hex)?;
+    key_mat.verify_detached(ROLE_REGISTRY_SNAPSHOT, snap_bytes, sig_bytes)?;
 
     let snap = parse_strict_registry_snapshot(snap_bytes)?;
     if snap.schema != SCHEMA_REGISTRY_SNAPSHOT {

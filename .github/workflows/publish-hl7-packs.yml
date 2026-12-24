@@ -248,7 +248,7 @@ jobs:
             --sequence "$NEXT_SEQ"
             --issued-at "$NOW_EPOCH"
             --expires-at "$EXP_EPOCH"
-            --engine-sha "${ENGINE_SHA:-478a8a9b79db9ae390315b7e1db0877c7e7c5e21b7cc914d44191c06e0fca0b8}"
+            --engine-sha "${ENGINE_SHA:-620d4016f2a02758108f2baf2aaa4d55bee8a9483dbf059d2a11b53820a9a041}"
             --key-env PACK_REGISTRY_SIGN_KEY_HEX
           )
           if [[ -f prev/snapshot.json ]]; then

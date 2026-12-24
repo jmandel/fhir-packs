@@ -505,6 +505,10 @@ enum Commands {
         iters: usize,
     },
 
+    /// Generate a fresh NIST Post-Quantum Hybrid `Ed25519 + ML-DSA-65` (FIPS 204) key pair
+    /// from `/dev/urandom` and print JSON `{ seedHex, keyId, algorithm, publicKeyHex, mlDsa65PublicKeyHex }`.
+    Keygen,
+
     /// Benchmark read-only SQLite point-lookup latency on a built `.sqlite` IG pack.
     Bench {
         /// Path to `.sqlite` pack file
@@ -1134,6 +1138,24 @@ fn run() -> Result<(), String> {
             if !report.ok {
                 return Err("M1 equivalence gate FAILED (see JSON report above)".into());
             }
+            Ok(())
+        }
+
+        Commands::Keygen => {
+            let (hk, seed) = leaf::generate_ephemeral_hybrid_signing_key()?;
+            let (ed_pk, ml_pk) = hk.verifying_keys();
+            let out = serde_json::json!({
+                "seedHex": pack_trust::hex_encode(&seed),
+                "keyId": hk.key_id_hex(),
+                "algorithm": pack_trust::SIG_ALG_HYBRID,
+                "publicKeyHex": pack_trust::hex_encode(&ed_pk),
+                "mlDsa65PublicKeyHex": pack_trust::hex_encode(&ml_pk),
+            });
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&out)
+                    .map_err(|e| format!("Failed printing keygen JSON: {e}"))?
+            );
             Ok(())
         }
 

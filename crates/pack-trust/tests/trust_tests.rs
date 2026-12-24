@@ -27,7 +27,9 @@ fn test_keys() -> (SigningKey, SigningKey, TrustStore) {
         pinned_engine_sha: Some("0".repeat(64)),
         leaf_signers: vec![TrustedLeafSigner {
             key_id: leaf_kid,
+            algorithm: None,
             public_key_hex: hex_encode(&leaf_pk),
+            ml_dsa_65_public_key_hex: None,
             allowed_formats: vec![FORMAT_PKG_LEAF.into(), FORMAT_TX_EDITION.into()],
             allowed_ids: vec!["example.*".into()],
             allowed_systems: vec!["http://snomed.info/sct".into()],
@@ -38,7 +40,9 @@ fn test_keys() -> (SigningKey, SigningKey, TrustStore) {
         }],
         composers: vec![TrustedComposer {
             key_id: comp_kid,
+            algorithm: None,
             public_key_hex: hex_encode(&comp_pk),
+            ml_dsa_65_public_key_hex: None,
             allowed_releases: vec!["R4".into()],
             allowed_channels: vec!["spike".into()],
             not_before: 1_700_000_000,
@@ -806,7 +810,9 @@ fn registry_head_and_snapshot_verification_and_negatives() {
     let reg_kid = hex_encode(&key_id_from_pubkey(&reg_pk));
     store.registry_signers = vec![TrustedComposer {
         key_id: reg_kid,
+        algorithm: None,
         public_key_hex: hex_encode(&reg_pk),
+        ml_dsa_65_public_key_hex: None,
         allowed_releases: vec!["R4".into()],
         allowed_channels: vec!["spike".into()],
         not_before: 1_700_000_000,
@@ -827,4 +833,317 @@ fn registry_head_and_snapshot_verification_and_negatives() {
         head
     );
     let _ = ROLE_REGISTRY_HEAD;
+}
+
+#[test]
+fn hybrid_ed25519_mldsa65_roundtrip_and_adversarial_tests() {
+    use pack_trust::{
+        key_id_from_hybrid_pubkeys, sign_registry_head_envelope_hybrid, verify_lock_bytes,
+        verify_registry_head_bytes, verify_registry_snapshot_bytes, HybridSigningKey,
+        RegistryHeadEnvelope, RegistryHeadPayload, RegistryHeadVerifyOptions, RegistryPackageRow,
+        RegistrySnapshot, RegistryVersionRow, ED25519_PK_LEN, ED25519_SIG_LEN, HYBRID_RAW_SIG_LEN,
+        HYBRID_SIG_LEN, MLDSA65_PK_LEN, ROLE_REGISTRY_SNAPSHOT, SCHEMA_REGISTRY_HEAD,
+        SCHEMA_REGISTRY_SNAPSHOT, SIG_ALG_HYBRID, SIG_LEN,
+    };
+
+    let leaf_seed = [0x41u8; 64];
+    let comp_seed = [0x42u8; 64];
+    let leaf_hk = HybridSigningKey::from_seed_64(&leaf_seed);
+    let comp_hk = HybridSigningKey::from_seed_64(&comp_seed);
+
+    let (leaf_ed_pk, leaf_ml_pk) = leaf_hk.verifying_keys();
+    let (comp_ed_pk, comp_ml_pk) = comp_hk.verifying_keys();
+    assert_eq!(leaf_ed_pk.len(), ED25519_PK_LEN);
+    assert_eq!(leaf_ml_pk.len(), MLDSA65_PK_LEN);
+    assert_eq!(
+        leaf_hk.key_id(),
+        key_id_from_hybrid_pubkeys(&leaf_ed_pk, &leaf_ml_pk)
+    );
+
+    let store = TrustStore {
+        schema: SCHEMA_TRUST_STORE.into(),
+        pinned_engine_sha: Some("0".repeat(64)),
+        leaf_signers: vec![TrustedLeafSigner {
+            key_id: leaf_hk.key_id_hex(),
+            algorithm: Some(SIG_ALG_HYBRID.into()),
+            public_key_hex: hex_encode(&leaf_ed_pk),
+            ml_dsa_65_public_key_hex: Some(hex_encode(&leaf_ml_pk)),
+            allowed_formats: vec![FORMAT_PKG_LEAF.into(), FORMAT_TX_EDITION.into()],
+            allowed_ids: vec!["example.*".into()],
+            allowed_systems: vec!["*".into()],
+            allowed_rights: vec!["test-fixture".into()],
+            not_before: 1_700_000_000,
+            not_after: 1_900_000_000,
+            revoked: false,
+        }],
+        composers: vec![TrustedComposer {
+            key_id: comp_hk.key_id_hex(),
+            algorithm: Some(SIG_ALG_HYBRID.into()),
+            public_key_hex: hex_encode(&comp_ed_pk),
+            ml_dsa_65_public_key_hex: Some(hex_encode(&comp_ml_pk)),
+            allowed_releases: vec!["R4".into()],
+            allowed_channels: vec!["v1".into()],
+            not_before: 1_700_000_000,
+            not_after: 1_900_000_000,
+            revoked: false,
+        }],
+        registry_signers: vec![],
+        revoked_key_ids: vec![],
+        sequence_state: BTreeMap::new(),
+    };
+
+    // Verify JSON serialization uses exact field names `algorithm` and `mlDsa65PublicKeyHex`
+    let ts_json = serde_json::to_string(&store).unwrap();
+    assert!(ts_json.contains("\"algorithm\":\"ed25519+ml-dsa-65\""));
+    assert!(ts_json.contains("\"mlDsa65PublicKeyHex\":\""));
+
+    // 1. Descriptor (ROLE_DESCRIPTOR = 1)
+    let file_bytes = b"SQLite format 3\0hybrid-leaf-payload".to_vec();
+    let desc = LeafDescriptor {
+        schema: SCHEMA_DESCRIPTOR.into(),
+        format: FORMAT_PKG_LEAF.into(),
+        identity: ["example.pq.pkg".into(), "1.0.0".into()],
+        release: "R4".into(),
+        source_kind: "tree-v1".into(),
+        source_sha: sha256_hex(b"pq-src"),
+        builder_sha: sha256_hex(b"builder-v3"),
+        file_sha: sha256_hex(&file_bytes),
+        bytes: file_bytes.len() as u64,
+        page_bytes: 4096,
+        capabilities: vec![FORMAT_PKG_LEAF.into()],
+        rights: "test-fixture".into(),
+        merkle: None,
+    };
+    let desc_bytes = serde_json::to_vec(&desc).unwrap();
+    let desc_sha = sha256_hex(&desc_bytes);
+    let desc_sig = leaf_hk.sign_detached(ROLE_DESCRIPTOR, &desc_bytes).unwrap();
+    assert_eq!(desc_sig.len(), HYBRID_SIG_LEN);
+    // Deterministic signing check
+    assert_eq!(
+        desc_sig,
+        leaf_hk.sign_detached(ROLE_DESCRIPTOR, &desc_bytes).unwrap()
+    );
+
+    let (parsed_desc, got_sha, got_kid) = verify_descriptor_bytes(
+        &desc_bytes,
+        &desc_sig,
+        Some(&desc_sha),
+        Some(&leaf_hk.key_id_hex()),
+        &store,
+        VerifyOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(parsed_desc, desc);
+    assert_eq!(got_sha, desc_sha);
+    assert_eq!(got_kid, leaf_hk.key_id_hex());
+
+    // Adversarial A: Flip 1 bit in Ed25519 half -> MUST FAIL even though ML-DSA-65 is valid!
+    let mut bad_ed = desc_sig.clone();
+    bad_ed[32] ^= 0x01;
+    assert_eq!(
+        verify_descriptor_bytes(
+            &desc_bytes,
+            &bad_ed,
+            Some(&desc_sha),
+            None,
+            &store,
+            VerifyOptions::default(),
+        )
+        .unwrap_err()
+        .code,
+        "SIGNATURE_INVALID"
+    );
+
+    // Adversarial B: Flip 1 bit in ML-DSA-65 half -> MUST FAIL even though Ed25519 is valid!
+    let mut bad_ml = desc_sig.clone();
+    bad_ml[32 + ED25519_SIG_LEN + 100] ^= 0x01;
+    assert_eq!(
+        verify_descriptor_bytes(
+            &desc_bytes,
+            &bad_ml,
+            Some(&desc_sha),
+            None,
+            &store,
+            VerifyOptions::default(),
+        )
+        .unwrap_err()
+        .code,
+        "SIGNATURE_INVALID"
+    );
+
+    // Adversarial C: Present a 96-byte classical-only .sig with the hybrid keyId prefix -> MUST FAIL!
+    let mut classical_downgrade = Vec::with_capacity(SIG_LEN);
+    classical_downgrade.extend_from_slice(&desc_sig[..32]);
+    classical_downgrade.extend_from_slice(&desc_sig[32..32 + ED25519_SIG_LEN]);
+    assert_eq!(classical_downgrade.len(), SIG_LEN);
+    assert_eq!(
+        verify_descriptor_bytes(
+            &desc_bytes,
+            &classical_downgrade,
+            Some(&desc_sha),
+            None,
+            &store,
+            VerifyOptions::default(),
+        )
+        .unwrap_err()
+        .code,
+        "SIGNATURE_INVALID"
+    );
+
+    // 2. Lock (ROLE_LOCK = 2)
+    let lock = PackLock {
+        schema: SCHEMA_LOCK.into(),
+        abi: 2,
+        engine_sha: "0".repeat(64),
+        release: "R4".into(),
+        channel: "v1".into(),
+        sequence: 1,
+        issued_at: 1_750_000_000,
+        expires_at: 1_850_000_000,
+        roots: vec![1],
+        slots: vec![SlotEntry {
+            slot: 1,
+            descriptor_sha: desc_sha.clone(),
+            signer_key_id: leaf_hk.key_id_hex(),
+            required: true,
+            master: false,
+            selected_rids: vec![1],
+        }],
+        dependencies: vec![],
+        routes: vec![],
+        supplements: vec![],
+        policy: LockPolicy {
+            language: "en".into(),
+            timezone: "UTC".into(),
+            strict: true,
+            registry_epoch: "2026-12-24".into(),
+            system_defaults: vec![],
+            parameters: vec![],
+        },
+        gaps: vec![],
+    };
+    let lock_bytes = serde_json::to_vec(&lock).unwrap();
+    let lock_sig = comp_hk.sign_detached(ROLE_LOCK, &lock_bytes).unwrap();
+    assert_eq!(lock_sig.len(), HYBRID_SIG_LEN);
+    let (vlock, _, vkid) =
+        verify_lock_bytes(&lock_bytes, &lock_sig, &store, VerifyOptions::default()).unwrap();
+    assert_eq!(vlock, lock);
+    assert_eq!(vkid, comp_hk.key_id_hex());
+
+    // 3. Registry Snapshot (ROLE_REGISTRY_SNAPSHOT = 4)
+    let snap = RegistrySnapshot {
+        schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
+        snapshot_revision: 1,
+        generated_at: 1_750_000_000,
+        composer_revision: 1,
+        pkg_ids: vec!["example.pq.pkg".into()],
+        packages: vec![RegistryPackageRow {
+            id_idx: 0,
+            title: "PQ Test".into(),
+            canonical: "http://example.org/pq".into(),
+            releases: vec!["R4".into()],
+            latest_idx: Some(0),
+            current_idx: None,
+        }],
+        versions: vec![RegistryVersionRow {
+            id_idx: 0,
+            version: "1.0.0".into(),
+            channel: "stable".into(),
+            build_id: None,
+            release: "R4".into(),
+            status: "ok".into(),
+            desc_sha: Some(desc_sha.clone()),
+            file_sha: Some(desc.file_sha.clone()),
+            file_size: Some(desc.bytes),
+            compose_graph_spans: vec![[0, 32768]],
+            deps: vec![],
+            published_at: Some(1_750_000_000),
+            failure_reason: None,
+        }],
+        editions: vec![],
+        presets: vec![],
+    };
+    let snap_bytes = serde_json::to_vec(&snap).unwrap();
+    let snap_sha = sha256_hex(&snap_bytes);
+    let snap_sig = comp_hk
+        .sign_detached(ROLE_REGISTRY_SNAPSHOT, &snap_bytes)
+        .unwrap();
+    assert_eq!(snap_sig.len(), HYBRID_SIG_LEN);
+    let vsnap =
+        verify_registry_snapshot_bytes(&snap_bytes, &snap_sig, &snap_sha, &store).unwrap();
+    assert_eq!(vsnap, snap);
+
+    // Flip 1 bit in ML-DSA-65 half of snapshot sig -> MUST FAIL
+    let mut bad_snap_sig = snap_sig.clone();
+    bad_snap_sig[HYBRID_SIG_LEN - 1] ^= 0x80;
+    assert_eq!(
+        verify_registry_snapshot_bytes(&snap_bytes, &bad_snap_sig, &snap_sha, &store)
+            .unwrap_err()
+            .code,
+        "SIGNATURE_INVALID"
+    );
+
+    // 4. Registry Head Envelope (ROLE_REGISTRY_HEAD = 3)
+    let head = RegistryHeadPayload {
+        schema: SCHEMA_REGISTRY_HEAD.into(),
+        channel: "v1".into(),
+        sequence: 1,
+        issued_at: 1_750_000_000,
+        expires_at: 1_850_000_000,
+        snapshot_sha: snap_sha,
+        engine_sha: "0".repeat(64),
+        abi: 2,
+        composer_revision: 1,
+        trust_epoch: "2026-12-24".into(),
+        minimum_host_revision: 1,
+    };
+    let head_env_bytes = sign_registry_head_envelope_hybrid(&head, &comp_hk).unwrap();
+    let env_parsed: RegistryHeadEnvelope = serde_json::from_slice(&head_env_bytes).unwrap();
+    use base64::{engine::general_purpose::STANDARD as BASE64_STD, Engine as _};
+    let raw_sig_decoded = BASE64_STD.decode(env_parsed.sig_b64.as_bytes()).unwrap();
+    assert_eq!(raw_sig_decoded.len(), HYBRID_RAW_SIG_LEN);
+
+    let head_opts = RegistryHeadVerifyOptions {
+        expected_channel: Some("v1".into()),
+        min_sequence: Some(1),
+        now_epoch: Some(1_760_000_000),
+        check_engine_sha: true,
+    };
+    assert_eq!(
+        verify_registry_head_bytes(&head_env_bytes, &store, &head_opts).unwrap(),
+        head
+    );
+
+    // Also verifies when signerKeyId is omitted (auto-scan trusted hybrid pool)
+    let mut env_no_kid = env_parsed.clone();
+    env_no_kid.signer_key_id = None;
+    let env_no_kid_bytes = serde_json::to_vec(&env_no_kid).unwrap();
+    assert_eq!(
+        verify_registry_head_bytes(&env_no_kid_bytes, &store, &head_opts).unwrap(),
+        head
+    );
+
+    // Adversarial D: 64-byte classical-only sigB64 against hybrid trust anchor -> MUST FAIL
+    let mut env_downgrade = env_parsed.clone();
+    env_downgrade.sig_b64 = BASE64_STD.encode(&raw_sig_decoded[..ED25519_SIG_LEN]);
+    let env_downgrade_bytes = serde_json::to_vec(&env_downgrade).unwrap();
+    assert_eq!(
+        verify_registry_head_bytes(&env_downgrade_bytes, &store, &head_opts)
+            .unwrap_err()
+            .code,
+        "SIGNATURE_INVALID"
+    );
+
+    // Adversarial E: Flip 1 bit in ML-DSA-65 half of head sigB64 -> MUST FAIL
+    let mut tampered_raw = raw_sig_decoded.clone();
+    tampered_raw[ED25519_SIG_LEN + 50] ^= 0x04;
+    let mut env_tampered = env_parsed;
+    env_tampered.sig_b64 = BASE64_STD.encode(&tampered_raw);
+    let env_tampered_bytes = serde_json::to_vec(&env_tampered).unwrap();
+    assert_eq!(
+        verify_registry_head_bytes(&env_tampered_bytes, &store, &head_opts)
+            .unwrap_err()
+            .code,
+        "SIGNATURE_INVALID"
+    );
 }

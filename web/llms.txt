@@ -24,7 +24,7 @@ Base URL https://packs.fhir.me/
 - merkle/{fileSha}.b3tree authenticates SQLite blocks from cas/sha256/{first two hex digits}/{fileSha}.
 - engine/{engineSha}/fhir-validator.wasm is the ABI 2 engine. Verify decoded SHA-256 before compiling.
 
-Production stable uses trust epoch 2026-12-24-prod1, starts at sequence 1 and accepts only ABI 2 engine SHA-256 478a8a9b79db9ae390315b7e1db0877c7e7c5e21b7cc914d44191c06e0fca0b8. Verify the stable head and use its snapshot digest for live discovery. Keep the production sequence watermark separate from development data.
+Production stable uses trust epoch 2026-12-24-prod1, starts at sequence 1 and accepts only ABI 2 engine SHA-256 620d4016f2a02758108f2baf2aaa4d55bee8a9483dbf059d2a11b53820a9a041. Verify the stable head and use its snapshot digest for live discovery. Keep the production sequence watermark separate from development data.
 
 Production Ed25519 public keys
 - Registry / composer key ID 02e6b55454236cb248ea8a5d9fd5bd4b533e8aca02b702a46c40404a83177d22 with public key 18ad99ca8eea1c7fc3fe8e622abc05b87e56e91215fdf1712ef338483397e879

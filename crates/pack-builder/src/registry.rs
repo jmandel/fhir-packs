@@ -4,15 +4,14 @@
 use crate::compose::{load_cas_descriptors_from, load_leaf_graph_from_sqlite, read_leaf_manifest_deps};
 use crate::leaf::compute_compose_graph_spans;
 use crate::metrics;
-use ed25519_dalek::SigningKey;
 use pack_compose::{
     parse_semver_triple, ClockPolicy, ComposeRequest, ComposeStep, ComposerSession,
     EditionSelection, COMPOSER_REVISION,
 };
 use pack_trust::{
-    hex_encode, is_lowercase_hex, key_id_from_pubkey, parse_strict_lock, sha256_hex, sign_payload,
-    sign_registry_head_envelope, verify_descriptor_bytes, verify_registry_head_bytes,
-    verify_registry_snapshot_bytes, PackLock, RegistryEditionRow, RegistryHeadPayload,
+    is_lowercase_hex, parse_strict_lock, sha256_hex, sign_registry_head_envelope_hybrid,
+    verify_descriptor_bytes, verify_registry_head_bytes, verify_registry_snapshot_bytes,
+    HybridSigningKey, PackLock, RegistryEditionRow, RegistryHeadPayload,
     RegistryHeadVerifyOptions, RegistryPackageRow, RegistryPreset, RegistrySnapshot,
     RegistryVersionRow, TrustStore, VerifyOptions, DEFAULT_CHUNK_BYTES, FORMAT_PKG_LEAF,
     FORMAT_TX_EDITION, LEAF_CHUNK_BYTES, ROLE_REGISTRY_SNAPSHOT, SCHEMA_REGISTRY_HEAD,
@@ -32,7 +31,7 @@ pub struct RegistryBuildConfig {
     pub descriptors_dir: PathBuf,
     pub base_snapshot: Option<PathBuf>,
     pub presets_file: Option<PathBuf>,
-    pub signing_key: SigningKey,
+    pub signing_key: HybridSigningKey,
     pub engine_sha: String,
     pub channel: String,
     pub sequence: u64,
@@ -454,7 +453,9 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
     let snap_bytes =
         serde_json::to_vec(&snapshot).map_err(|e| format!("serialize RegistrySnapshot: {e}"))?;
     let snapshot_sha = sha256_hex(&snap_bytes);
-    let snap_sig = sign_payload(&cfg.signing_key, ROLE_REGISTRY_SNAPSHOT, &snap_bytes)
+    let snap_sig = cfg
+        .signing_key
+        .sign_detached(ROLE_REGISTRY_SNAPSHOT, &snap_bytes)
         .map_err(|e| format!("sign RegistrySnapshot: {e}"))?;
 
     let reg_dir = cfg.catalog_root.join("registry");
@@ -482,7 +483,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
         trust_epoch: cfg.trust_epoch.clone(),
         minimum_host_revision: cfg.minimum_host_revision,
     };
-    let head_bytes = sign_registry_head_envelope(&head_payload, &cfg.signing_key)
+    let head_bytes = sign_registry_head_envelope_hybrid(&head_payload, &cfg.signing_key)
         .map_err(|e| format!("sign RegistryHeadEnvelope: {e}"))?;
     let head_path = rel_dir.join("registry.json");
     let head_tmp = rel_dir.join(".registry.json.tmp");
@@ -491,9 +492,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
     fs::rename(&head_tmp, &head_path)
         .map_err(|e| format!("rename {}: {e}", head_path.display()))?;
 
-    let signer_key_id = hex_encode(&key_id_from_pubkey(
-        &cfg.signing_key.verifying_key().to_bytes(),
-    ));
+    let signer_key_id = cfg.signing_key.key_id_hex();
     let usage = metrics::summarize_usage(t_start.elapsed().as_secs_f64() * 1000.0, cpu_start);
 
     Ok(RegistryBuildReport {

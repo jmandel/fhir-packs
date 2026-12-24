@@ -317,10 +317,21 @@ mod tests {
         assert!(answer["result"].is_null());
         assert_eq!(server.coverage()["complete"], false);
     }
+    fn find_edition(name: &str) -> Option<std::path::PathBuf> {
+        let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        for rel in ["../editions", "../../../fhir-wasm-spike/editions"] {
+            let p = base.join(rel).join(name);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+        None
+    }
     #[test]
     fn real_edition() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../editions/sct-test-20250909.db");
+        let Some(path) = find_edition("sct-test-20250909.db") else {
+            return;
+        };
         let server = server(vec![path]);
         let a = server.direct_validate_code(None, "http://snomed.info/sct", "138875005", None);
         assert_eq!(a["result"], true, "{a}");
@@ -331,8 +342,9 @@ mod tests {
         let vs = "urn:test:class-2";
         let value_set = json!({"resourceType":"ValueSet","url":vs,"version":"1","status":"active",
             "compose":{"include":[{"system":system,"version":"2.83","filter":[{"property":"CLASSTYPE","op":"=","value":"2"}]}]}});
-        let path =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../editions/loinc-2.83.db");
+        let Some(path) = find_edition("loinc-2.83.db") else {
+            return;
+        };
         let mut tx = server(vec![]);
         tx.catalog = Arc::new(Catalog::load(vec![path], vec![value_set]).unwrap());
         tx.defaults.insert(system.into(), "2.83".into());

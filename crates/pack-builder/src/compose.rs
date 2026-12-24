@@ -12,14 +12,13 @@ use crate::leaf::{
     CS_IMPORTER_REV, LEAF_COLD_INDEXES, LEAF_HOT_COLD_SCHEMA, LEAF_PAGE_SIZE, VS_IMPORTER_REV,
 };
 use crate::metrics;
-use ed25519_dalek::SigningKey;
 use pack_compose::{
     decode_compose_graph_parts, is_core_pkg, resolve_core, CoreEditionSlotInput, CoreLeafInput,
     CoreResolveInput, GraphEdgeRow, GraphEntryRow, LeafGraphInput,
 };
 use pack_trust::{
-    hex_encode, key_id_from_pubkey, parse_strict_descriptor, sha256_bytes, sha256_hex,
-    sign_payload, LeafDescriptor, LockPolicy, PackLock, RouteRow, SlotEntry, SupplementEdge,
+    hex_encode, parse_sig_key_id, parse_strict_descriptor, sha256_bytes, sha256_hex,
+    HybridSigningKey, LeafDescriptor, LockPolicy, PackLock, RouteRow, SlotEntry, SupplementEdge,
     FORMAT_PKG_LEAF, FORMAT_TX_EDITION, ROLE_LOCK, SCHEMA_DESCRIPTOR, SCHEMA_LOCK,
 };
 use rusqlite::{params, Connection, OpenFlags};
@@ -54,8 +53,8 @@ pub struct ComposeConfig {
     pub edition_descriptors: Vec<String>,
     /// Explicit per-package override `(pkg_id, pkg_ver) -> descriptorSha` (e.g. compact derivative leaves).
     pub leaf_overrides: HashMap<(String, String), String>,
-    pub composer_key: SigningKey,
-    pub leaf_signer_key_for_merged: Option<SigningKey>,
+    pub composer_key: HybridSigningKey,
+    pub leaf_signer_key_for_merged: Option<HybridSigningKey>,
     pub engine_sha: String,
     pub release: String,
     pub channel: String,
@@ -139,10 +138,9 @@ pub fn load_cas_descriptors_from(
         let sig_path = PathBuf::from(format!("{}.sig", p.display()));
         let sig_bytes = fs::read(&sig_path)
             .map_err(|e| format!("read {}: {e}", sig_path.display()))?;
-        if sig_bytes.len() != 96 {
-            return Err(format!("Invalid sig length at {}", sig_path.display()));
-        }
-        let signer_key_id = hex_encode(&sig_bytes[..32]);
+        let key_id_bytes = parse_sig_key_id(&sig_bytes)
+            .map_err(|e| format!("invalid sig at {}: {e}", sig_path.display()))?;
+        let signer_key_id = hex_encode(&key_id_bytes);
         let desc = parse_strict_descriptor(&bytes)
             .map_err(|e| format!("parse {}: {e}", p.display()))?;
         let cas_path = cas_dir
@@ -626,10 +624,11 @@ pub fn compose_pack_cached(
     let lock_bytes =
         serde_json::to_vec(&lock).map_err(|e| format!("serialize pack.lock: {e}"))?;
     let lock_sha = sha256_hex(&lock_bytes);
-    let lock_sig = sign_payload(&cfg.composer_key, ROLE_LOCK, &lock_bytes)
+    let lock_sig = cfg
+        .composer_key
+        .sign_detached(ROLE_LOCK, &lock_bytes)
         .map_err(|e| format!("sign pack.lock: {e}"))?;
-    let composer_key_id =
-        hex_encode(&key_id_from_pubkey(&cfg.composer_key.verifying_key().to_bytes()));
+    let composer_key_id = cfg.composer_key.key_id_hex();
 
     let lock_path = cfg.out_dir.join("pack.lock");
     let sig_path = cfg.out_dir.join("pack.lock.sig");
@@ -691,8 +690,8 @@ fn emit_matched_merged_db(
     selected: &BTreeMap<u32, BTreeSet<u32>>,
     orig_lock: &PackLock,
     roots: &[String],
-    composer_key: &SigningKey,
-    leaf_signer_key: &SigningKey,
+    composer_key: &HybridSigningKey,
+    leaf_signer_key: &HybridSigningKey,
 ) -> Result<(u64, String), String> {
     if let Some(parent) = out_path.parent() {
         if !parent.as_os_str().is_empty() {
@@ -1228,7 +1227,8 @@ fn emit_matched_merged_db(
     };
     let mlock_bytes =
         serde_json::to_vec(&merged_lock).map_err(|e| format!("serialize merged lock: {e}"))?;
-    let mlock_sig = sign_payload(composer_key, ROLE_LOCK, &mlock_bytes)
+    let mlock_sig = composer_key
+        .sign_detached(ROLE_LOCK, &mlock_bytes)
         .map_err(|e| format!("sign merged lock: {e}"))?;
     fs::write(merged_pack_dir.join("pack.lock"), &mlock_bytes)
         .map_err(|e| format!("write merged pack.lock: {e}"))?;

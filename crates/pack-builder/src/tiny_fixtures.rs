@@ -4,13 +4,14 @@
 use crate::bundle::bundle_fhirpack;
 use crate::compose::{compose_pack, ComposeConfig};
 use crate::leaf::{
-    build_package_leaf, builder_sha_hex, generate_ephemeral_signing_key, write_signed_descriptor,
+    build_package_leaf, builder_sha_hex, generate_ephemeral_hybrid_signing_key,
+    write_signed_descriptor,
 };
 use pack_trust::verify::sequence_state_key;
 use pack_trust::{
-    hex_encode, key_id_from_pubkey, sha256_hex, sign_payload, LeafDescriptor, SequenceRecord,
-    TrustStore, TrustedComposer, TrustedLeafSigner, FORMAT_PKG_LEAF, FORMAT_TX_EDITION,
-    ROLE_DESCRIPTOR, ROLE_LOCK, SCHEMA_DESCRIPTOR, SCHEMA_TRUST_STORE,
+    hex_encode, sha256_hex, LeafDescriptor, SequenceRecord, TrustStore, TrustedComposer,
+    TrustedLeafSigner, FORMAT_PKG_LEAF, FORMAT_TX_EDITION, ROLE_DESCRIPTOR, ROLE_LOCK,
+    SCHEMA_DESCRIPTOR, SCHEMA_TRUST_STORE, SIG_ALG_HYBRID,
 };
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -29,12 +30,12 @@ pub fn generate_tiny_fixtures(out_root: &Path) -> Result<serde_json::Value, Stri
     fs::create_dir_all(&src_dir).map_err(|e| format!("mkdir: {e}"))?;
     fs::create_dir_all(&cas_dir).map_err(|e| format!("mkdir: {e}"))?;
 
-    let leaf_sk = generate_ephemeral_signing_key()?;
-    let comp_sk = generate_ephemeral_signing_key()?;
-    let leaf_pk = leaf_sk.verifying_key().to_bytes();
-    let comp_pk = comp_sk.verifying_key().to_bytes();
-    let leaf_kid = hex_encode(&key_id_from_pubkey(&leaf_pk));
-    let comp_kid = hex_encode(&key_id_from_pubkey(&comp_pk));
+    let (leaf_sk, _) = generate_ephemeral_hybrid_signing_key()?;
+    let (comp_sk, _) = generate_ephemeral_hybrid_signing_key()?;
+    let (leaf_ed_pk, leaf_ml_pk) = leaf_sk.verifying_keys();
+    let (comp_ed_pk, comp_ml_pk) = comp_sk.verifying_keys();
+    let leaf_kid = leaf_sk.key_id_hex();
+    let comp_kid = comp_sk.key_id_hex();
     let engine_sha = "0".repeat(64);
 
     // -------------------------------------------------------------------------
@@ -368,7 +369,9 @@ pub fn generate_tiny_fixtures(out_root: &Path) -> Result<serde_json::Value, Stri
         pinned_engine_sha: Some(engine_sha),
         leaf_signers: vec![TrustedLeafSigner {
             key_id: leaf_kid.clone(),
-            public_key_hex: hex_encode(&leaf_pk),
+            algorithm: Some(SIG_ALG_HYBRID.into()),
+            public_key_hex: hex_encode(&leaf_ed_pk),
+            ml_dsa_65_public_key_hex: Some(hex_encode(&leaf_ml_pk)),
             allowed_formats: vec![FORMAT_PKG_LEAF.into(), FORMAT_TX_EDITION.into()],
             allowed_ids: vec!["example.*".into(), "merged.*".into()],
             allowed_systems: vec!["http://snomed.info/sct".into()],
@@ -379,7 +382,9 @@ pub fn generate_tiny_fixtures(out_root: &Path) -> Result<serde_json::Value, Stri
         }],
         composers: vec![TrustedComposer {
             key_id: comp_kid.clone(),
-            public_key_hex: hex_encode(&comp_pk),
+            algorithm: Some(SIG_ALG_HYBRID.into()),
+            public_key_hex: hex_encode(&comp_ed_pk),
+            ml_dsa_65_public_key_hex: Some(hex_encode(&comp_ml_pk)),
             allowed_releases: vec!["R4".into()],
             allowed_channels: vec!["spike".into()],
             not_before: 1_700_000_000,
@@ -413,7 +418,7 @@ pub fn generate_tiny_fixtures(out_root: &Path) -> Result<serde_json::Value, Stri
     // 2. wrong-role (pack.lock signed with ROLE_DESCRIPTOR=1 instead of ROLE_LOCK=2)
     let n2 = neg_dir.join("wrong-role");
     fs::create_dir_all(&n2).unwrap();
-    let wrong_role_sig = sign_payload(&comp_sk, ROLE_DESCRIPTOR, &lock_bytes).unwrap();
+    let wrong_role_sig = comp_sk.sign_detached(ROLE_DESCRIPTOR, &lock_bytes).unwrap();
     fs::write(n2.join("pack.lock"), &lock_bytes).unwrap();
     fs::write(n2.join("pack.lock.sig"), wrong_role_sig).unwrap();
 
@@ -433,7 +438,7 @@ pub fn generate_tiny_fixtures(out_root: &Path) -> Result<serde_json::Value, Stri
         r#""channel":"spike","channel":"spike""#,
         1,
     );
-    let dup_sig = sign_payload(&comp_sk, ROLE_LOCK, dup_str.as_bytes()).unwrap();
+    let dup_sig = comp_sk.sign_detached(ROLE_LOCK, dup_str.as_bytes()).unwrap();
     fs::write(n4.join("pack.lock"), dup_str.as_bytes()).unwrap();
     fs::write(n4.join("pack.lock.sig"), dup_sig).unwrap();
 

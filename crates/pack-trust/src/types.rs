@@ -12,7 +12,25 @@ pub const ROLE_DESCRIPTOR: u8 = 1;
 pub const ROLE_LOCK: u8 = 2;
 pub const ROLE_REGISTRY_HEAD: u8 = 3;
 pub const ROLE_REGISTRY_SNAPSHOT: u8 = 4;
+/// Legacy classical Ed25519-only detached `.sig` length (`keyId:32 || ed25519_sig:64`).
 pub const SIG_LEN: usize = 96;
+
+/// NIST Post-Quantum Hybrid Ed25519 + ML-DSA-65 (FIPS 204 final) constants.
+pub const SIG_ALG_HYBRID: &str = "ed25519+ml-dsa-65";
+pub const ED25519_PK_LEN: usize = 32;
+pub const ED25519_SIG_LEN: usize = 64;
+pub const MLDSA65_PK_LEN: usize = 1952;
+pub const MLDSA65_SIG_LEN: usize = 3309;
+/// Hybrid raw signature length (`ed25519_sig:64 || mldsa65_sig:3309`), used in `RegistryHeadEnvelope.sigB64`.
+pub const HYBRID_RAW_SIG_LEN: usize = ED25519_SIG_LEN + MLDSA65_SIG_LEN;
+/// Hybrid detached `.sig` length (`keyId:32 || ed25519_sig:64 || mldsa65_sig:3309`).
+pub const HYBRID_SIG_LEN: usize = 32 + HYBRID_RAW_SIG_LEN;
+/// Hybrid seed length (`ed25519_seed:32 || mldsa65_xi_seed:32` = 128 lowercase hex chars).
+pub const HYBRID_SEED_LEN: usize = 64;
+/// FIPS 204 ML-DSA-65 domain separation context string.
+pub const MLDSA65_CONTEXT: &[u8] = b"FHIR-PACK/v1";
+/// Domain prefix for binding both Ed25519 and ML-DSA-65 public keys into a 32-byte hybrid keyId.
+pub const HYBRID_KEY_ID_DOMAIN: &[u8] = b"fhir-pack-hybrid-ed25519-mldsa65-v1\0";
 
 pub const SCHEMA_DESCRIPTOR: &str = "fhir-leaf-descriptor/1";
 pub const SCHEMA_LOCK: &str = "fhir-composite/1";
@@ -222,7 +240,11 @@ pub struct TrustStore {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TrustedLeafSigner {
     pub key_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub algorithm: Option<String>,
     pub public_key_hex: String,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "mlDsa65PublicKeyHex")]
+    pub ml_dsa_65_public_key_hex: Option<String>,
     pub allowed_formats: Vec<String>,
     /// Package IDs or exact prefixes ending in `*`, or `"*"` for any.
     #[serde(default)]
@@ -243,7 +265,11 @@ pub struct TrustedLeafSigner {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TrustedComposer {
     pub key_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub algorithm: Option<String>,
     pub public_key_hex: String,
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "mlDsa65PublicKeyHex")]
+    pub ml_dsa_65_public_key_hex: Option<String>,
     pub allowed_releases: Vec<String>,
     pub allowed_channels: Vec<String>,
     pub not_before: u64,

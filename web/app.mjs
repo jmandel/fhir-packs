@@ -822,7 +822,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=prod1', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq1', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -1911,7 +1911,7 @@ function recipes() {
   const options = selection()
   const browser = `// Console on https://packs.fhir.me/
 {
-  const w = new Worker('/worker.mjs?v=prod1', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq1', {type:'module'})
   const sample = ${JSON.stringify(sample)}
   let request, id = 1
   const send = args => w.postMessage(request = {...args, id:++id})

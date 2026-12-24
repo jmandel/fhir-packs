@@ -3,15 +3,15 @@
 const DEFAULT_BASE = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname)
   ? self.location.origin + "/catalog-v2"
   : "https://packs.fhir.me";
-const ENGINE = "478a8a9b79db9ae390315b7e1db0877c7e7c5e21b7cc914d44191c06e0fca0b8";
+const ENGINE = "620d4016f2a02758108f2baf2aaa4d55bee8a9483dbf059d2a11b53820a9a041";
 const PINNED_COMPOSERS = new Map([
-  ["02e6b55454236cb248ea8a5d9fd5bd4b533e8aca02b702a46c40404a83177d22", "18ad99ca8eea1c7fc3fe8e622abc05b87e56e91215fdf1712ef338483397e879"],
+  ["7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8", "f6fc2c2dd32beba1c50792ca173c4a8efeec14cc7bfc1cfa609d044bdb27331e"],
 ]);
 const PINNED_LEAF_SIGNERS = new Map([
-  ["826af98d867878c8e3006c8f49db56be3edcd13c773ed0db1bc68ed3b61e2be3", "363b297091f6f1b765c389a657db2c5985419ee4eb574d64ebd5bf5b6df4d074"],
+  ["48e799f98e2299510f50fd715233d12e4bf50f83b1e87d8140759764601017f7", "1328f58fad0f670d55d30fdf1780e9519ee89aa77304b95ad613f6be0fc25da4"],
 ]);
-// Keep the production sequence and signatures independent of the development release.
-const META_CACHE = "fhir-packs-meta-production";
+// Keep post-quantum hybrid production sequence and signatures independent of prior releases.
+const META_CACHE = "fhir-packs-meta-pq1";
 const savedEngine = (p) => p.files.find((f) => f.key === "engine")?.sha;
 const compatiblePack = (p) => p.production === true && !!p.snapshotSha && savedEngine(p) === ENGINE;
 const MAX_BLOCK = 131072,
@@ -239,8 +239,10 @@ function checkTrust(raw) {
   function pinned(entries, pins) {
     if (!Array.isArray(entries) || !entries.length) return false;
     const seen = new Set();
-    for (const { keyId, publicKeyHex, revoked: disabled } of entries) {
+    for (const { keyId, algorithm, publicKeyHex, mlDsa65PublicKeyHex, revoked: disabled } of entries) {
       if (seen.has(keyId) || disabled || revoked.has(keyId)) return false;
+      if (algorithm !== "ed25519+ml-dsa-65") return false;
+      if (typeof mlDsa65PublicKeyHex !== "string" || !/^[0-9a-f]{3904}$/.test(mlDsa65PublicKeyHex)) return false;
       if (!pins.has(keyId) || pins.get(keyId) !== publicKeyHex) return false;
       seen.add(keyId);
     }

@@ -9,7 +9,6 @@
 //! - Streaming one-file-at-a-time processing for bounded RSS even on 883 MB VSAC packages.
 
 use crate::metrics;
-use ed25519_dalek::SigningKey;
 use flate2::write::{DeflateEncoder, GzEncoder};
 use flate2::Compression;
 use pack_compose::{
@@ -20,8 +19,8 @@ use pack_trust::merkle::{
     build_tree_from_leaves, encode_b3tree, hash_leaf, DEFAULT_CHUNK_BYTES, LEAF_CHUNK_BYTES,
 };
 use pack_trust::{
-    hex_encode, key_id_from_pubkey, sha256_bytes, sha256_hex, sign_payload, LeafDescriptor,
-    MerkleInfo, FORMAT_PKG_LEAF, FORMAT_TX_EDITION, ROLE_DESCRIPTOR, SCHEMA_DESCRIPTOR,
+    hex_encode, sha256_bytes, sha256_hex, HybridSigningKey, LeafDescriptor, MerkleInfo,
+    FORMAT_PKG_LEAF, FORMAT_TX_EDITION, HYBRID_SEED_LEN, ROLE_DESCRIPTOR, SCHEMA_DESCRIPTOR,
 };
 use regex::Regex;
 use rusqlite::{params, Connection, OpenFlags};
@@ -203,12 +202,13 @@ pub fn builder_sha_hex() -> String {
     sha256_hex(b"pack-builder/fhir-pkg-leaf-v1/cs11/vs4/sqlite-page4096/hotcold-v3-composegraph")
 }
 
-/// Resolve a signing key from `--key`, `--key-env`, or an optional test fallback seed.
+/// Resolve a NIST Post-Quantum Hybrid `Ed25519 + ML-DSA-65` signing key (128-hex 64-byte seed)
+/// from `--key-env` or `--key`.
 pub fn resolve_signing_key(
     key_arg: Option<&str>,
     key_env: Option<&str>,
     default_seed: Option<&str>,
-) -> Result<SigningKey, String> {
+) -> Result<HybridSigningKey, String> {
     if let Some(env_name) = key_env {
         let val = std::env::var(env_name).map_err(|_| {
             format!("Environment variable '{env_name}' not set (required by --key-env)")
@@ -221,25 +221,25 @@ pub fn resolve_signing_key(
     if let Some(def) = default_seed {
         return parse_signing_key(def);
     }
-    Err("Signing key required: provide --key-env <ENV_VAR> or --key <64-hex-seed>".into())
+    Err("Hybrid signing key required: provide --key-env <ENV_VAR> or --key <128-hex-seed>".into())
 }
 
-/// Parse a 32-byte (64-hex) Ed25519 signing seed.
-pub fn parse_signing_key(seed_hex: &str) -> Result<SigningKey, String> {
-    let raw = pack_trust::hex_decode_exact::<32>(seed_hex)
-        .map_err(|e| format!("Invalid 64-hex Ed25519 seed: {e}"))?;
-    Ok(SigningKey::from_bytes(&raw))
+/// Parse a 64-byte (128-hex) hybrid `Ed25519 + ML-DSA-65` signing seed.
+pub fn parse_signing_key(seed_hex: &str) -> Result<HybridSigningKey, String> {
+    HybridSigningKey::from_seed_hex(seed_hex)
+        .map_err(|e| format!("Invalid 128-hex hybrid ed25519+ml-dsa-65 seed: {e}"))
 }
 
-/// Generate a fresh ephemeral Ed25519 signing key from OS randomness (`/dev/urandom`).
-pub fn generate_ephemeral_signing_key() -> Result<SigningKey, String> {
+/// Generate a fresh ephemeral 64-byte hybrid `Ed25519 + ML-DSA-65` key pair from OS randomness (`/dev/urandom`).
+pub fn generate_ephemeral_hybrid_signing_key() -> Result<(HybridSigningKey, [u8; HYBRID_SEED_LEN]), String> {
     use std::io::Read;
-    let mut seed = [0u8; 32];
+    let mut seed = [0u8; HYBRID_SEED_LEN];
     let mut f = fs::File::open("/dev/urandom")
         .map_err(|e| format!("open /dev/urandom for ephemeral key: {e}"))?;
     f.read_exact(&mut seed)
         .map_err(|e| format!("read /dev/urandom for ephemeral key: {e}"))?;
-    Ok(SigningKey::from_bytes(&seed))
+    let hk = HybridSigningKey::from_seed_64(&seed);
+    Ok((hk, seed))
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -693,18 +693,19 @@ pub fn publish_cas_file(cas_dir: &Path, src_tmp: &Path, file_sha_hex: &str) -> R
     Ok(dest)
 }
 
-/// Write signed descriptor JSON + 96-byte detached `.sig` into `descriptors_dir`.
+/// Write signed descriptor JSON + 3,405-byte hybrid detached `.sig` into `descriptors_dir`.
 pub fn write_signed_descriptor_to(
     descriptors_dir: &Path,
     desc: &LeafDescriptor,
-    signing_key: &SigningKey,
+    signing_key: &HybridSigningKey,
 ) -> Result<(String, String, PathBuf), String> {
     let desc_bytes =
         serde_json::to_vec(desc).map_err(|e| format!("serialize descriptor: {e}"))?;
     let desc_sha = sha256_hex(&desc_bytes);
-    let sig = sign_payload(signing_key, ROLE_DESCRIPTOR, &desc_bytes)
+    let sig = signing_key
+        .sign_detached(ROLE_DESCRIPTOR, &desc_bytes)
         .map_err(|e| format!("sign descriptor: {e}"))?;
-    let signer_key_id = hex_encode(&key_id_from_pubkey(&signing_key.verifying_key().to_bytes()));
+    let signer_key_id = signing_key.key_id_hex();
 
     fs::create_dir_all(descriptors_dir)
         .map_err(|e| format!("mkdir {}: {e}", descriptors_dir.display()))?;
@@ -721,11 +722,11 @@ pub fn write_signed_descriptor_to(
     Ok((desc_sha, signer_key_id, desc_path))
 }
 
-/// Write signed descriptor JSON + 96-byte detached `.sig` into `<cas>/descriptors/`.
+/// Write signed descriptor JSON + 3,405-byte hybrid detached `.sig` into `<cas>/descriptors/`.
 pub fn write_signed_descriptor(
     cas_dir: &Path,
     desc: &LeafDescriptor,
-    signing_key: &SigningKey,
+    signing_key: &HybridSigningKey,
 ) -> Result<(String, String, PathBuf), String> {
     write_signed_descriptor_to(&cas_dir.join("descriptors"), desc, signing_key)
 }
@@ -762,7 +763,7 @@ fn is_conformance_resource(rt: &str, has_url: bool) -> bool {
 pub fn build_package_leaf(
     pkg_dir_root: &Path,
     cas_dir: &Path,
-    signing_key: &SigningKey,
+    signing_key: &HybridSigningKey,
     release_override: Option<&str>,
     rights: &str,
     compute_merkle: bool,
@@ -788,7 +789,7 @@ pub fn build_package_leaf_into(
     cas_dir: &Path,
     descriptors_dir: &Path,
     merkle_dir: &Path,
-    signing_key: &SigningKey,
+    signing_key: &HybridSigningKey,
     release_override: Option<&str>,
     rights: &str,
     compute_merkle: bool,
@@ -815,7 +816,7 @@ pub fn build_package_leaf_into_opt(
     cas_dir: &Path,
     descriptors_dir: &Path,
     merkle_dir: &Path,
-    signing_key: Option<&SigningKey>,
+    signing_key: Option<&HybridSigningKey>,
     release_override: Option<&str>,
     rights: &str,
     compute_merkle: bool,
@@ -1215,7 +1216,7 @@ pub fn build_edition_descriptor(
     cas_dir: &Path,
     descriptors_dir: &Path,
     merkle_dir: &Path,
-    signing_key: &SigningKey,
+    signing_key: &HybridSigningKey,
     release: &str,
     rights: &str,
     compute_merkle: bool,
@@ -1358,7 +1359,7 @@ pub fn build_compact_derivative_leaf(
     cas_dir: &Path,
     descriptors_dir: &Path,
     merkle_dir: &Path,
-    signing_key: &SigningKey,
+    signing_key: &HybridSigningKey,
     compute_merkle: bool,
     chunk_bytes: u32,
     compute_gzip_size: bool,

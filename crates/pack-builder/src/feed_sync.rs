@@ -10,11 +10,10 @@ use crate::leaf::{
     build_package_leaf_into_opt, hash_file_streaming, write_signed_descriptor_to,
 };
 use crate::metrics;
-use ed25519_dalek::SigningKey;
 use flate2::read::GzDecoder;
 use pack_trust::{
     decode_and_verify_b3tree, hex_decode_exact, hex_encode, parse_strict_descriptor, sha256_bytes,
-    LEAF_CHUNK_BYTES,
+    HybridSigningKey, LEAF_CHUNK_BYTES,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -40,7 +39,7 @@ pub struct FeedSyncConfig {
     pub release: Option<String>,
     pub max_builds: Option<usize>,
     pub unsigned: bool,
-    pub signing_key: Option<SigningKey>,
+    pub signing_key: Option<HybridSigningKey>,
     pub rights: String,
     pub dry_run: bool,
 }
@@ -522,7 +521,7 @@ pub fn run_sign_batch(
     cas_dir: &Path,
     merkle_dir: &Path,
     descriptors_dir: &Path,
-    signing_key: &SigningKey,
+    signing_key: &HybridSigningKey,
 ) -> Result<SignBatchReport, String> {
     let t_start = Instant::now();
     let cpu_start = metrics::cpu_snapshot();

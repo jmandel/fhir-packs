@@ -15,9 +15,9 @@ use crate::leaf::{
 };
 use crate::metrics;
 use pack_trust::{
-    hex_encode, is_lowercase_hex, key_id_from_pubkey, parse_strict_lock, sha256_hex, sign_payload,
-    TrustStore, TrustedComposer, TrustedLeafSigner, FORMAT_PKG_LEAF, FORMAT_TX_EDITION, ROLE_LOCK,
-    SCHEMA_TRUST_STORE,
+    hex_encode, is_lowercase_hex, parse_strict_lock, sha256_hex, TrustStore, TrustedComposer,
+    TrustedLeafSigner, FORMAT_PKG_LEAF, FORMAT_TX_EDITION, ROLE_LOCK, SCHEMA_TRUST_STORE,
+    SIG_ALG_HYBRID,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -142,15 +142,15 @@ pub fn build_showcase_catalog(
     fs::create_dir_all(&release_dir).map_err(|e| format!("mkdir releases/v1: {e}"))?;
 
     let comp_sk = parse_signing_key(
-        composer_seed.ok_or("build-catalog requires an explicit composer signing key (--key)")?,
+        composer_seed.ok_or("build-catalog requires an explicit hybrid composer signing key (--key)")?,
     )?;
     let leaf_sk = parse_signing_key(
-        leaf_seed.ok_or("build-catalog requires an explicit leaf signing key (--leaf-key)")?,
+        leaf_seed.ok_or("build-catalog requires an explicit hybrid leaf signing key (--leaf-key)")?,
     )?;
-    let comp_pk = comp_sk.verifying_key().to_bytes();
-    let leaf_pk = leaf_sk.verifying_key().to_bytes();
-    let comp_kid = hex_encode(&key_id_from_pubkey(&comp_pk));
-    let leaf_kid = hex_encode(&key_id_from_pubkey(&leaf_pk));
+    let (comp_ed_pk, comp_ml_pk) = comp_sk.verifying_keys();
+    let (leaf_ed_pk, leaf_ml_pk) = leaf_sk.verifying_keys();
+    let comp_kid = comp_sk.key_id_hex();
+    let leaf_kid = leaf_sk.key_id_hex();
 
     let main_editions = vec![
         sct_us_desc.to_string(),
@@ -408,7 +408,9 @@ pub fn build_showcase_catalog(
         pinned_engine_sha: Some(engine_sha.to_string()),
         leaf_signers: vec![TrustedLeafSigner {
             key_id: leaf_kid.clone(),
-            public_key_hex: hex_encode(&leaf_pk),
+            algorithm: Some(SIG_ALG_HYBRID.into()),
+            public_key_hex: hex_encode(&leaf_ed_pk),
+            ml_dsa_65_public_key_hex: Some(hex_encode(&leaf_ml_pk)),
             allowed_formats: vec![FORMAT_PKG_LEAF.into(), FORMAT_TX_EDITION.into()],
             allowed_ids: vec!["*".into()],
             allowed_systems: vec![
@@ -427,7 +429,9 @@ pub fn build_showcase_catalog(
         }],
         composers: vec![TrustedComposer {
             key_id: comp_kid.clone(),
-            public_key_hex: hex_encode(&comp_pk),
+            algorithm: Some(SIG_ALG_HYBRID.into()),
+            public_key_hex: hex_encode(&comp_ed_pk),
+            ml_dsa_65_public_key_hex: Some(hex_encode(&comp_ml_pk)),
             allowed_releases: vec!["R4".into()],
             allowed_channels: vec!["v1".into()],
             not_before: 1_700_000_000,
@@ -558,7 +562,7 @@ pub fn re_sign_engine(
     let release_dir = catalog_root.join("releases").join("v1");
 
     // 1. Re-sign every unique lock in locks/by-sha/
-    let mut sha_map: HashMap<String, (String, Vec<u8>, [u8; 96])> = HashMap::new();
+    let mut sha_map: HashMap<String, (String, Vec<u8>, Vec<u8>)> = HashMap::new();
     let mut old_dirs: Vec<PathBuf> = fs::read_dir(&locks_by_sha_dir)
         .map_err(|e| format!("read_dir locks/by-sha: {e}"))?
         .flatten()
@@ -581,7 +585,8 @@ pub fn re_sign_engine(
         let new_bytes =
             serde_json::to_vec(&lock).map_err(|e| format!("serialize re-signed lock: {e}"))?;
         let new_sha = sha256_hex(&new_bytes);
-        let new_sig = sign_payload(&comp_sk, ROLE_LOCK, &new_bytes)
+        let new_sig = comp_sk
+            .sign_detached(ROLE_LOCK, &new_bytes)
             .map_err(|e| format!("re-sign lock: {e}"))?;
         sha_map.insert(old_sha, (new_sha, new_bytes, new_sig));
     }
