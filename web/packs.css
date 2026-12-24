@@ -2389,3 +2389,186 @@ footer {
     padding: 6px 8px;
   }
 }
+
+/* Debugging tools share a fixed header so issue navigation never moves the editor. */
+.resultHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+}
+.resultHead h3 {
+  margin: 0;
+  line-height: 34px;
+}
+.resultActions,
+#issueNav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.resultActions {
+  grid-column: 1/-1;
+}
+.resultHead button,
+#save {
+  padding: 6px 10px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+#issueNav button {
+  width: 32px;
+  height: 32px;
+}
+#issueCount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#clearCheck {
+  margin-left: auto;
+}
+#outcome.stale {
+  opacity: 0.55;
+}
+#status.staleStatus {
+  background: var(--warm);
+}
+.issue.currentIssue {
+  box-shadow: inset 3px 0 var(--accent);
+  background: var(--tint);
+}
+#outcome .issue {
+  padding-inline: 9px;
+}
+#editDelta {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  background: var(--tint);
+  padding: 6px 9px;
+  border-radius: 5px;
+  align-self: flex-start;
+}
+#receiptProfile {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+#editions .vocab-used {
+  flex-basis: 100%;
+  font-size: 13px;
+}
+#editions .vocab-used strong {
+  font-size: 13px;
+}
+#editions .vocab-used + .vocab-used {
+  border-top: 1px solid var(--grid);
+  padding-top: 8px;
+}
+#upgradeInputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+#upgradeInputs select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+#upgradeNote {
+  color: var(--muted);
+  font-size: 13px;
+}
+#upgradeStatus {
+  font-size: 13px;
+  min-height: 3.1em;
+  display: grid;
+  align-items: center;
+  margin-top: 10px;
+}
+#upgradeStatus #progress {
+  grid-template-rows: repeat(2, 1.55em);
+}
+#upgradeResults small {
+  display: block;
+  font-family: inherit;
+}
+#upgradeResults table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+#upgradeResults :is(td, th) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#upgradeResults :is(td, th):first-child {
+  width: 30%;
+}
+@media (max-width: 640px) {
+  .resultHead h3 {
+    font-size: 16px;
+  }
+  .resultHead button,
+  #save {
+    font-size: 12px;
+    padding: 7px 8px;
+  }
+  #issueNav {
+    gap: 3px;
+  }
+  #issueNav button {
+    width: 29px;
+  }
+  #issueCount {
+    font-size: 11px;
+  }
+  #upgradeInputs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  #upgradeInputs label:nth-child(3n + 1) {
+    grid-column: 1/-1;
+  }
+  #upgradeResults thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  #upgradeResults :is(table, tbody) {
+    display: block;
+  }
+  #upgradeResults tr {
+    display: grid;
+    grid-template-columns: 1fr 0.7fr 0.8fr 1.25fr;
+  }
+  #upgradeResults td {
+    padding: 6px 3px;
+    text-align: center;
+    font-size: 12px;
+  }
+  #upgradeResults td:first-child {
+    grid-column: 1/-1;
+    width: 100%;
+    text-align: left;
+    padding-top: 12px;
+    background: var(--bg);
+  }
+  #upgradeResults td::before {
+    display: block;
+    font: 11px/1.6 system-ui;
+    color: var(--muted);
+  }
+  #upgradeResults td:nth-child(2)::before {
+    content: 'Resolved';
+  }
+  #upgradeResults td:nth-child(3)::before {
+    content: 'New';
+  }
+  #upgradeResults td:nth-child(4)::before {
+    content: 'Same';
+  }
+  #upgradeResults td:nth-child(5)::before {
+    content: 'Coverage';
+  }
+}

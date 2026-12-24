@@ -5,7 +5,7 @@
 #   sync-r2.sh --catalog-dir <dir> [--web-dir <dir>] [--engine-dir <dir>] [--r2-remote cf-r2:fhir-packs]
 #
 # Guarantees:
-# 1. Immutable objects (cas/, descriptors/, merkle/, registry/, engine/) are uploaded FIRST
+# 1. Immutable objects (cas/, descriptors/, merkle/, hot/, registry/, engine/) are uploaded FIRST
 #    with 1-year immutable Cache-Control and verified present before head swap.
 # 2. Mutable head releases/v1/registry.json is uploaded LAST (self-contained signed envelope)
 #    with short TTL so readers see either the complete old or complete new generation.
@@ -68,6 +68,7 @@ if [[ -n "$CATALOG_DIR" ]]; then
   upload_immutable_dir "$CATALOG_DIR/cas/sha256" "cas/sha256" "application/octet-stream"
   upload_immutable_dir "$CATALOG_DIR/canonicals" "canonicals" "application/json"
   upload_immutable_dir "$CATALOG_DIR/merkle" "merkle" "application/octet-stream"
+  upload_immutable_dir "$CATALOG_DIR/hot" "hot" "application/octet-stream"
   if [[ -d "$CATALOG_DIR/descriptors" ]]; then
     rclone copy "$CATALOG_DIR/descriptors" "$R2_REMOTE/descriptors" \
       "${RCLONE_FLAGS[@]}" --include "*.json" --ignore-existing \

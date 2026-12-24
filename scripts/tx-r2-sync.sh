@@ -170,6 +170,16 @@ for idx in $(seq 0 $((TOTAL - 1))); do
       --s3-no-check-bucket
   fi
 
+  HOT_FILE="$ACTUAL_SHA.$CHUNK_BYTES.pack"
+  if [[ -f "$STAGE_META/hot/$HOT_FILE" ]]; then
+    HOT_DEST="$R2_REMOTE"
+    if [[ "$DIRECT" -ne 1 ]]; then HOT_DEST="$STAGE_PREFIX"; fi
+    rclone --config "$RCLONE_CONFIG" copyto "$STAGE_META/hot/$HOT_FILE" \
+      "$HOT_DEST/hot/$HOT_FILE" --ignore-existing --s3-no-check-bucket \
+      --header-upload "Cache-Control: public, max-age=31536000, immutable" \
+      --header-upload "Content-Type: application/octet-stream"
+  fi
+
   INVENTORY_ITEMS+=("$(jq -nc --arg path "$REL_PATH" --arg sha "$ACTUAL_SHA" --arg desc "$DESC_SHA" --arg name "$ED_NAME" --arg id "$ED_ID" '{path:$path,fileSha:$sha,descriptorSha:$desc,name:$name,id:$id}')")
   UPLOADED=$((UPLOADED + 1))
 done

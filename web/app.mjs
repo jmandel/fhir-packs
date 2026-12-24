@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq11'
+import { examples, guides, probes } from './examples.mjs?v=pq12'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -649,6 +649,7 @@ function expandVocabs(open) {
   set('vocabAction', open ? 'Close ▴' : 'Change ▾')
 }
 click('vocabToggle', () => expandVocabs($('vocabToggle').getAttribute('aria-expanded') !== 'true'))
+let editorSystems = new Set()
 function renderVocabs(builder) {
   if (!builder)
     set(
@@ -683,7 +684,10 @@ function renderVocabs(builder) {
   const saved = !builder && offline,
     unavailable = (e) => saved && !saved.editions.includes(e.id)
   const main = [],
+    present = [],
     more = []
+  const inResource = new Set()
+  if (!builder) for (const system of editorSystems) matchSystem(system, groups, inResource)
   let extra = 0
   for (const [system, list] of groups) {
     const on = list.find((e) => enabled.includes(e.id))
@@ -733,7 +737,8 @@ function renderVocabs(builder) {
         ? '<small>Not saved</small>'
         : '') +
       '</div>'
-    if (used?.has(system)) main.push(row)
+    if (inResource.has(system)) present.push(row)
+    else if (used?.has(system)) main.push(row)
     else {
       more.push(row)
       if (on) extra++
@@ -748,12 +753,23 @@ function renderVocabs(builder) {
     : !used
     ? 'Checking guide references…'
     : "This guide doesn't reference external clinical vocabularies."
+  const guideHeading = builder
+    ? ids.length > 1
+      ? 'Used by these guides'
+      : 'Used by this guide'
+    : ids.length > 1
+    ? 'Also referenced by these guides'
+    : 'Also referenced by this guide'
+  const section = (heading, rows) =>
+    '<div class="vocab-used"><strong>' + heading + '</strong>' + rows + '</div>'
   host.innerHTML =
-    '<div class="vocab-used"><strong>' +
-    (ids.length > 1 ? 'Used by these guides' : 'Used by this guide') +
-    '</strong>' +
-    (main.join('') || '<span>' + message + '</span>') +
-    '</div>' +
+    (builder
+      ? ''
+      : section('Used in this resource', present.join('') || '<span>No matching vocabularies</span>')) +
+    section(
+      guideHeading,
+      main.join('') || '<span>' + (present.length && used ? 'No other vocabularies' : message) + '</span>'
+    ) +
     (more.length
       ? '<details ' +
         (opened ? 'open' : '') +
@@ -808,6 +824,7 @@ for (const builder of [true, false]) {
       if (previous || probeRun) status('Vocabularies changed. Run again to compare results.')
     }
     renderVocabs(builder)
+    if (!builder) prepareUpgrade()
   }
 }
 function changeRoots(ids) {
@@ -821,6 +838,7 @@ function controls() {
   $('reverse').checked = duo() && roots[0] === 6
   renderVocabs(true)
   editionBar()
+  prepareUpgrade()
   orderedRoots()
   shareState()
   plan()
@@ -1407,19 +1425,26 @@ const familiarTypes = new Map(
   ].map((type) => [type.toLowerCase(), type])
 )
 function inspectText(text) {
-  const result = { type: '', profile: '' }
+  const result = { type: '', profile: '', systems: new Set() }
   try {
     let type, profile
     if (/^\s*</.test(text)) {
       if (/<!DOCTYPE|<!ENTITY/i.test(text)) return result
       const doc = new DOMParser().parseFromString(text, 'application/xml')
       if (doc.querySelector('parsererror')) return result
+      for (const node of doc.getElementsByTagNameNS('*', 'system')) {
+        const system = node.getAttribute('value')
+        if (system) result.systems.add(system)
+      }
       const root = doc.documentElement
       type = root.localName
       const meta = [...root.children].find((el) => el.localName === 'meta')
       profile = meta && [...meta.children].find((el) => el.localName === 'profile')?.getAttribute('value')
     } else {
-      const data = JSON.parse(text)
+      const data = JSON.parse(text, (key, value) => {
+        if (key === 'system' && typeof value === 'string') result.systems.add(value)
+        return value
+      })
       type = data?.resourceType
       if (Array.isArray(data?.meta?.profile)) profile = data.meta.profile[0]
     }
@@ -1443,6 +1468,13 @@ function targetType(profile) {
   if (matches.length === 1) return matches[0]
 }
 function checkProfile(info = inspectText(editorText())) {
+  if (
+    info.systems.size !== editorSystems.size ||
+    [...info.systems].some((system) => !editorSystems.has(system))
+  ) {
+    editorSystems = info.systems
+    renderVocabs(false)
+  }
   const profile = $('profile').value.trim()
   $('profile').title = profile
   const { type, profile: declared } = info
@@ -1516,8 +1548,9 @@ function updateDraft(info) {
   lines()
   exampleHint()
   checkProfile(info)
+  prepareUpgrade()
   shareState()
-  clearResults()
+  retainResult()
 }
 const editor = $('resource')
 function markReplacement() {
@@ -1691,7 +1724,7 @@ function showProgress(message, host = $('status')) {
     })
     progressObserver.observe(host)
   }
-  $('stop').hidden = !busy || host !== $('status')
+  $('stop').hidden = !busy || (host !== $('status') && host !== $('upgradeStatus'))
   liveText.update(message)
 }
 function status(message, kind = '') {
@@ -1721,7 +1754,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq11', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq12', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -1807,7 +1840,13 @@ async function send(type, args = {}) {
   const payload = metered
     ? { ...args, budgetWarnBytes: Math.max(0, downloadBudget - spent), budgetConfirmed: approvedRun }
     : args
-  const update = storageBusy ? undefined : (event) => showProgress(progressMessage(type, event, spent))
+  const update = storageBusy
+    ? undefined
+    : (event) => {
+        const message = progressMessage(type, event, spent)
+        if (!comparisonStep) return showProgress(message)
+        showProgress({ ...message, stage: comparisonStep + ' · ' + message.stage }, $('upgradeStatus'))
+      }
   update?.()
   const d = await request(type, payload, update)
   if (metered) spent += d.downloadedBytes || 0
@@ -1836,7 +1875,7 @@ async function send(type, args = {}) {
   }
   return result
 }
-async function run(job) {
+async function run(job, host = $('status')) {
   if (busy) return
   if (transfer || storageBusy) return toast('Finish or cancel the current storage operation first.')
   const ticket = navigation
@@ -1847,7 +1886,7 @@ async function run(job) {
   $('finish').hidden = true
   $('inspector').classList.add('checking')
   $('cancel').disabled = false
-  if (!ready && !progressHost) showProgress('Preparing validator…')
+  if (!ready && !progressHost) showProgress('Preparing validator…', host)
   const locked = all('main button,main select,main input,textarea').filter(
     (x) => !x.disabled && x.id !== 'cancel' && !x.dataset.copy
   )
@@ -1869,8 +1908,9 @@ async function run(job) {
     if (progressHost) status('○ Ready to validate')
     $('inspector').classList.remove('checking')
     locked.forEach((x) => (x.disabled = false))
+    syncResultActions()
     $('cancel').disabled = true
-    $('tamper').disabled = !mounted
+    $('tamper').disabled = !mounted && !lastReport
     $('export').disabled = !lastReport
     controls()
     if (ticket === navigation && !sharePin) refreshStorage(false)
@@ -1887,7 +1927,7 @@ async function init(savedPackId = offline?.packId) {
     const startup = (event) => {
       if (storageBusy || transfer) return
       const message = progressMessage('init', event)
-      if (busy || view === 'try') showProgress(message)
+      if (busy || view === 'try') showProgress(message, progressHost || $('status'))
       else if (view === 'build') planProgress(message)
     }
     startup()
@@ -2149,6 +2189,12 @@ function clearResults() {
   $('runSummary').hidden = true
   $('handoff').hidden = true
   previous = baseline = probeRun = null
+  issueLocations = []
+  stale = false
+  syncResultActions()
+  $('editDelta').hidden = true
+  clearUpgrade()
+  prepareUpgrade()
   $('probeActions').hidden = true
   $('save').disabled = $('replay').disabled = true
   $('restore').hidden = true
@@ -2175,34 +2221,199 @@ function clearResults() {
       '</div>'
   )
 }
-function jump(path, line) {
-  const r = $('resource'),
-    rows = r.value.split('\n')
-  let index = 0
-  if (line) index = Math.min(rows.length - 1, line - 1)
-  else
-    for (const part of path.split('.').slice(1)) {
-      const name = part.split('[')[0]
-      const found = rows.findIndex((s, i) => i >= index && s.includes(syntax ? '<' + name : '"' + name + '"'))
-      if (found >= 0) index = found
+// Editor offsets are UTF-16 code units. Index the source, never a reformatted copy.
+const issuePath = (i) => i.expression?.[0] || i.location?.[0] || ''
+const normalPath = (path) =>
+  path
+    .trim()
+    .replace(/\/\*.*?\*\//g, '')
+    .replace(/^%resource\.?/, '')
+    .replace(/\.ofType\(\w+\)/g, '')
+    .replace(/\[0\]/g, '')
+    .replace(/\.(resource|contained)(\[\d+\])?\.[A-Z]\w*(?=\.|$)/g, '.$1$2')
+function sourceLocator(text) {
+  const ranges = new Map(),
+    lines = [0]
+  for (const m of text.matchAll(/\n/g)) lines.push(m.index + 1)
+  let root = ''
+  function put(path, start, end) {
+    ranges.set(normalPath(path), { start, end })
+  }
+  try {
+    if (/^\s*</.test(text)) {
+      const stack = []
+      for (const m of text.matchAll(
+        /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<(\/*)(?:[\w.-]+:)?([\w.-]+)(?:[^"'<>]|"[^"]*"|'[^']*')*>/g
+      )) {
+        if (!m[2]) continue
+        if (!m[1]) {
+          const parent = stack.at(-1),
+            name = m[2]
+          if (!parent) root = name
+          const n = parent?.counts.get(name) || 0
+          parent?.counts.set(name, n + 1)
+          const path = parent ? parent.path + '.' + name + (n ? '[' + n + ']' : '') : name
+          stack.push({ path, start: m.index, counts: new Map() })
+          if (!m[0].endsWith('/>')) continue
+        }
+        const node = stack.pop()
+        if (node) put(node.path, node.start, m.index + m[0].length)
+      }
+    } else {
+      root = JSON.parse(text)?.resourceType || 'Resource'
+      const tokens = /"(?:\\.|[^"\\])*"|[{}\[\]:,]|[^\s{}\[\]:,"]+/g
+      const take = () => tokens.exec(text)
+      function walk(path, token) {
+        const start = token.index
+        if (token[0] === '{') {
+          let key = take()
+          while (key[0] !== '}') {
+            take()
+            walk(path + '.' + JSON.parse(key[0]), take())
+            key = take()
+            if (key[0] === ',') key = take()
+          }
+        } else if (token[0] === '[') {
+          let n = 0,
+            child = take()
+          while (child[0] !== ']') {
+            walk(path + '[' + n++ + ']', child)
+            child = take()
+            if (child[0] === ',') child = take()
+          }
+          if (n) return // The unindexed path denotes the first occurrence.
+        }
+        put(path, start, tokens.lastIndex)
+      }
+      walk(root, take())
     }
-  const offset = rows.slice(0, index).reduce((n, l) => n + l.length + 1, 0)
-  r.focus()
-  r.setSelectionRange(offset, offset + rows[index].length)
-  r.scrollTop = Math.max(0, index * 21 - 80)
+  } catch {
+    ranges.clear()
+  } // Syntax diagnostics may only provide a line.
+  return (path, hint) => {
+    let key = normalPath(path)
+    if (key && root && key !== root && !key.startsWith(root + '.')) key = root + '.' + key
+    let approximate = false
+    while (key && !ranges.has(key)) {
+      approximate = true
+      key = key.slice(0, Math.max(0, key.lastIndexOf('.')))
+    }
+    const range = ranges.get(key)
+    if (!range) {
+      const line = Math.max(1, Math.min(lines.length, Number(hint) || 1))
+      return { start: lines[line - 1], end: (lines[line] ?? text.length + 1) - 1, line, approximate: true }
+    }
+    let line = 1,
+      high = lines.length
+    while (line < high) {
+      const mid = (line + high) >> 1
+      if (lines[mid] <= range.start) line = mid + 1
+      else high = mid
+    }
+    return { ...range, line, approximate }
+  }
 }
-function outcome(d) {
+let issueLocations = [],
+  issueCursor = -1
+function jump(index) {
+  if (stale || !issueLocations.length) return
+  issueCursor = (index + issueLocations.length) % issueLocations.length
+  const { start, end, line } = issueLocations[issueCursor]
+  const buttons = all('#outcome [data-line]')
+  buttons.forEach((b, n) => b.closest('.issue').classList.toggle('currentIssue', n === issueCursor))
+  const row = buttons[issueCursor].closest('.issue')
+  $('outcome').scrollTop += row.getBoundingClientRect().top - $('outcome').getBoundingClientRect().top - 8
+  set('issueCount', issueCursor + 1 + ' / ' + buttons.length)
+  editor.focus({ preventScroll: true })
+  editor.setSelectionRange(start, end)
+  editor.scrollTop = Math.max(0, (line - 1) * parseFloat(getComputedStyle(editor).lineHeight) - 48)
+  const col = start - editor.value.lastIndexOf('\n', start - 1) - 1
+  editor.scrollLeft = Math.max(
+    0,
+    col * parseFloat(getComputedStyle(editor).fontSize) * 0.6 - editor.clientWidth / 2
+  )
+  if (!inViewport(editor)) editor.scrollIntoView({ block: 'center' })
+}
+click('prevIssue', () => jump(issueCursor < 0 ? -1 : issueCursor - 1))
+click('nextIssue', () => jump(issueCursor + 1))
+function issueKeys(d) {
+  return (d.outcome.issue || [])
+    .map((i) => {
+      const ext = (s) => i.extension?.find((e) => e.url.endsWith(s))
+      const id = ext('message-id'),
+        source = ext('issue-source')
+      return JSON.stringify([
+        id?.valueCode || id?.valueString || i.details?.coding?.[0]?.code || i.code,
+        source?.valueString || source?.valueCode || i.source,
+        normalPath(issuePath(i)),
+        i.severity,
+      ])
+    })
+    .sort()
+}
+function issueDelta(before, after) {
+  // Count duplicates separately when the same rule fires more than once.
+  const left = new Map()
+  for (const key of before) left.set(key, (left.get(key) || 0) + 1)
+  let unchanged = 0
+  for (const key of after)
+    if (left.get(key)) {
+      unchanged++
+      left.set(key, left.get(key) - 1)
+    }
+  return { resolved: before.length - unchanged, added: after.length - unchanged, unchanged }
+}
+function verdictFor(d) {
   const issues = d.outcome.issue || []
   const errors = issues.filter((i) => ['error', 'fatal'].includes(i.severity)).length
   const warnings = issues.filter((i) => i.severity === 'warning').length
-  const complete = d.coverage?.complete
-  const notes = issues.length - errors - warnings
+  return {
+    errors,
+    warnings,
+    notes: issues.length - errors - warnings,
+    complete: d.coverage?.complete ?? null,
+    gapsCount: (d.coverage?.runtimeGaps ?? d.coverage?.gaps ?? []).length,
+  }
+}
+function syncResultActions() {
+  const active = !!previous && !stale
+  $('save').disabled = $('receipt').disabled = !active
+  $('clearCheck').disabled = !previous
+  $('issueNav').hidden = issueLocations.length < 2
+  $('prevIssue').disabled = $('nextIssue').disabled = !active
+  $('outcome').classList.toggle('stale', stale)
+  $('outcome').inert = stale
+}
+let stale = false
+function retainResult() {
+  clearUpgrade()
+  if (!previous) return clearResults()
+  stale = true
+  probeRun = baseline = null
+  syncResultActions()
+  $('replay').disabled = true
+  $('restore').hidden =
+    $('editDelta').hidden =
+    $('probeActions').hidden =
+    $('handoff').hidden =
+    $('runSummary').hidden =
+      true
+  for (const id of ['raw', 'diff', 'answer']) set(id, '')
+  status('Stale · edited since last run', 'staleStatus')
+}
+click('clearCheck', clearResults)
+function outcome(d) {
+  const issues = d.outcome.issue || []
+  const { errors, warnings, complete, notes } = verdictFor(d)
   const summary =
     `${errors ? '!' : complete === false ? '△' : '✓ Valid ·'} ${errors} error${
       errors === 1 ? '' : 's'
     } · ${warnings} warning${warnings === 1 ? '' : 's'}` +
     (notes ? ` · ${notes} note${notes === 1 ? '' : 's'}` : '')
-  const locations = []
+  const locate = sourceLocator(editor.value)
+  issueLocations = []
+  issueCursor = -1
+  set('issueCount', '– / ' + issues.length)
   html(
     'outcome',
     `<p>Profile language · ${esc(d.effectiveLanguage || mounted.lock.policy?.language)}<br>Code checks · ${
@@ -2211,22 +2422,26 @@ function outcome(d) {
       issues
         .map((i) => {
           const ext = (s) => i.extension?.find((x) => x.url.endsWith(s))
-          const path = i.expression?.[0] || i.location?.[0] || ''
-          const line = ext('issue-line')?.valueInteger || i.line
+          const path = issuePath(i)
+          const location = locate(path, ext('issue-line')?.valueInteger || i.line)
+          // Cardinality errors can point directly at the containing element.
+          if (/minimum required\s*=.*only found\s+0\b/i.test(i.details?.text || i.diagnostics || ''))
+            location.approximate = true
+          const line = location.line
           const source =
             ext('issue-source')?.valueString || ext('issue-source')?.valueCode || i.source || i.code
-          locations.push([path, line])
+          issueLocations.push(location)
           return `<div class="issue"><span class="pill ${esc(i.severity)}">${
             i.severity === 'information' ? 'ⓘ' : '!'
           } ${esc(i.severity)}</span> <small>${esc(source)}</small>
-        <button class="link" data-line="${locations.length - 1}">${esc(path || 'Resource')}${
-            line ? ' · line ' + Number(line) : ''
-          } ↗</button>
+        <button class="link" data-line="${issueLocations.length - 1}">${esc(
+            path || 'Resource'
+          )}${` · line ${line}${location.approximate ? ' (approx.)' : ''}`} ↗</button>
         <div>${esc(i.details?.text || i.diagnostics || i.code)}</div></div>`
         })
         .join('')
   )
-  all('[data-line]').forEach((b) => (b.onclick = () => jump(...locations[b.dataset.line])))
+  all('#outcome [data-line]').forEach((b) => (b.onclick = () => jump(Number(b.dataset.line))))
   html(
     'raw',
     raw('OperationOutcome JSON', 'ooJson', d.outcome) + raw('Code coverage JSON', 'coverageJson', d.coverage)
@@ -2235,6 +2450,64 @@ function outcome(d) {
   return summary
 }
 click('save', () => save('OperationOutcome.json', previous.d.outcome))
+// Only allow known public profile names into the receipt. Never export an
+// arbitrary URL pasted into the profile field or values from the resource.
+async function receiptProfile(check) {
+  const profile = check.profile
+  if (!profile) return null
+  const [url, version, ...extra] = profile.split('|')
+  if (extra.length || (version !== undefined && !check.roots.some((i) => guides[i].version === version)))
+    return null
+  if (profileTypes.has(url)) return profile
+  const publicIndex = await canonicalIndexes.get(check.snapshotSha)
+  return publicIndex?.has(url) ? profile : null
+}
+const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+click('receipt', async () => {
+  const result = previous
+  if (!result || stale || busy) return
+  const check = result.check
+  try {
+    // Use the exact validation input, including whitespace. Reopening this
+    // dialog for the same run offers the same pair of files.
+    const nonce = (result.nonce ??= crypto.getRandomValues(new Uint8Array(32)))
+    const bytes = new TextEncoder().encode(result.args.resource)
+    const input = new Uint8Array(nonce.length + bytes.length)
+    input.set(nonce)
+    input.set(bytes, nonce.length)
+    const resourceCommitment = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', input)))
+    const profile = await receiptProfile(check)
+    if (result !== previous || stale || busy || view !== 'try') return
+    const receipt = {
+      schema: 'fhir-validation-receipt/1',
+      resourceCommitment,
+      commitmentAlg: 'sha256(nonce||bytes)',
+      engineSha: check.engineSha,
+      snapshotSha: check.snapshotSha,
+      lockSha: check.lockSha,
+      roots: check.roots.map(specOf),
+      editions: check.mask,
+      clock: { mode: 'fixed', epoch: check.clock },
+      language: check.lang,
+      profile,
+      verdict: verdictFor(result.d),
+    }
+    set(
+      'receiptProfile',
+      profile || (check.profile ? 'Unrecognized profile omitted for privacy.' : 'No explicit profile.')
+    )
+    click('saveReceipt', () => save('validation-receipt.json', receipt))
+    click('saveOpening', () => save('private-opening.json', { nonce: hex(nonce) }))
+    $('receiptDialog').showModal()
+  } catch {
+    toast('Could not create the receipt in this browser.')
+  }
+})
+click('closeReceipt', () => $('receiptDialog').close())
+$('receiptDialog').onclose = () => {
+  $('saveReceipt').onclick = $('saveOpening').onclick = null
+}
+
 function evidence(d) {
   const result = d.result || d.control?.result || {}
   return (
@@ -2274,6 +2547,238 @@ function compare(old, current) {
   )
   $('restore').hidden = same
 }
+// Compare a frozen editor input on the same worker. The on-demand budget
+// spans the whole experiment. The main check remains independently exportable.
+let upgradeKey = '',
+  comparisonStep = '',
+  upgradeSnapshot
+function clearUpgrade() {
+  set('upgradeResults', '')
+  set('upgradeStatus', '')
+}
+function optionsFor(id, items, selected) {
+  const select = $(id)
+  select.replaceChildren(...items.map(([value, label]) => new Option(label, String(value))))
+  if (selected != null) select.value = String(selected)
+  select.disabled = items.length < 2
+}
+function upgradeGuides() {
+  const active = Number($('upgradeGuide').value)
+  const rows = packagesById.get(packageId(active))?.releases || []
+  const list = rows
+    .filter((r) => r.row.ready !== false && published(specOf(r.index)))
+    .sort((a, b) => a.version.localeCompare(b.version, undefined, { numeric: true }))
+    .map((r) => [r.index, r.version])
+  const n = list.findIndex(([i]) => i === active)
+  optionsFor('guideBefore', list, list[n - 1]?.[0] ?? active)
+  optionsFor('guideAfter', list, active)
+}
+function upgradeEditions() {
+  const system = $('upgradeSystem').value
+  const list = vocabularyGroups().get(system) || []
+  const items = [['', 'Off'], ...list.map((e) => [e.id, versionLabel(e)])]
+  const enabled = list.find((e) => mask.includes(e.id))
+  const sibling =
+    enabled &&
+    list.find(
+      (e) =>
+        e.id !== enabled.id &&
+        !testEdition(e) &&
+        (system !== 'http://snomed.info/sct' ||
+          versionLabel(e).split(' ')[0] === versionLabel(enabled).split(' ')[0])
+    )
+  optionsFor('editionBefore', items, sibling?.id ?? enabled?.id ?? '')
+  optionsFor('editionAfter', items, enabled?.id ?? '')
+}
+function prepareUpgrade() {
+  if (!$('upgradeScope').open || busy) return
+  const key = json([ready?.snapshotSha ?? upgradeSnapshot, roots, mask, !!offline])
+  if (key !== upgradeKey) {
+    upgradeKey = key
+    upgradeSnapshot = ready?.snapshotSha
+    clearUpgrade()
+    optionsFor(
+      'upgradeGuide',
+      roots.map((i) => [i, guides[i].title]),
+      roots[0]
+    )
+    upgradeGuides()
+    const systems = [...vocabularyGroups()].filter(([, list]) => list.length > 1)
+    const primary = systems.find(([, list]) => list.some((e) => mask.includes(e.id)))
+    optionsFor(
+      'upgradeSystem',
+      [['', 'Keep current settings'], ...systems.map(([uri, list]) => [uri, systemName(list[0])])],
+      primary?.[0] ?? ''
+    )
+    upgradeEditions()
+  }
+  const guide = $('guideBefore').value !== $('guideAfter').value
+  const edition = $('editionBefore').value !== $('editionAfter').value
+  const reason = offline
+    ? 'Switch to on demand to compare versions.'
+    : !upgradeSnapshot
+    ? 'Load the guide catalog first.'
+    : !editorText().trim()
+    ? 'Enter a resource in the editor first.'
+    : !$('guideBefore').value || !$('guideAfter').value
+    ? 'No ready release for this guide.'
+    : !guide && !edition
+    ? 'Select two different versions or editions.'
+    : ''
+  $('compareVersions').disabled = !!reason
+  set(
+    'upgradeNote',
+    reason ||
+      (guide && edition ? 'Four checks' : 'Two checks') +
+        ' on demand. Your setup stays selected.' +
+        ((guide || $('guideBefore').value !== $('upgradeGuide').value) && $('profile').value.includes('|')
+          ? ' Checks use the profile URL without its version suffix.'
+          : '')
+  )
+}
+$('upgradeScope').ontoggle = prepareUpgrade
+$('upgradeInputs').onchange = ({ target }) => {
+  if (target.id === 'upgradeGuide') upgradeGuides()
+  if (target.id === 'upgradeSystem') upgradeEditions()
+  clearUpgrade()
+  prepareUpgrade()
+}
+function showUpgrade(rows) {
+  const first = rows[0]
+  const coverage = (row) =>
+    row.complete == null
+      ? 'Unknown'
+      : row.complete
+      ? 'Complete'
+      : row.gapsCount + ' gap' + (row.gapsCount === 1 ? '' : 's')
+  const differs = (a, b) => a.signature !== b.signature
+  let note
+  if (rows.length === 4) {
+    const [, guide, term, both] = rows
+    const g = differs(first, guide),
+      t = differs(first, term)
+    note =
+      !g && !t && differs(first, both)
+        ? 'Only changing both affected the result.'
+        : !g && !t
+        ? 'No change in issues or coverage.'
+        : g && t
+        ? 'Both upgrades independently affected the result.'
+        : g
+        ? 'The guide alone changed the result.'
+        : 'The vocabulary alone changed the result.'
+    if (g !== t && differs(g ? guide : term, both))
+      note += ' Combining the upgrades had an additional effect.'
+    if ((g || t) && !differs(first, both)) note += ' Together they reproduced the baseline.'
+  } else
+    note = differs(first, rows[1])
+      ? rows[1].name + ' changed the result.'
+      : 'No change in issues or coverage.'
+  const cells = rows.map((r, i) => {
+    const delta = issueDelta(first.keys, r.keys)
+    const cov = coverage(r)
+    const change = !i
+      ? cov
+      : r.coverage === first.coverage
+      ? 'Same'
+      : cov === coverage(first)
+      ? cov + ' · changed'
+      : cov
+    return [
+      '<b>' + esc(r.name) + '</b><small>' + esc(r.label) + '</small>',
+      i ? delta.resolved : '—',
+      i ? delta.added : '—',
+      i ? delta.unchanged : '—',
+      esc(change),
+    ]
+  })
+  html(
+    'upgradeResults',
+    '<p><strong>' +
+      esc(note) +
+      '</strong></p><small>Compared with Before · ' +
+      first.keys.length +
+      (first.keys.length === 1 ? ' issue' : ' issues') +
+      '. Coverage refers to code checks.</small>' +
+      table(['Change', 'Resolved', 'New issues', 'Unchanged', 'Coverage change'], cells)
+  )
+}
+click('cancelUpgrade', () => $('cancel').click())
+click('compareVersions', () =>
+  run(async () => {
+    const resource = editorText(),
+      clock = activeClock(),
+      language = $('lang').value
+    const original = $('profile').value
+    const guide = Number($('upgradeGuide').value)
+    const before = Number($('guideBefore').value),
+      after = Number($('guideAfter').value)
+    const oldEdition = $('editionBefore').value,
+      newEdition = $('editionAfter').value
+    const system = $('upgradeSystem').value
+    const profile = before === guide && after === guide ? original : original.split('|')[0]
+    const other = mask.filter((id) => !editions().some((e) => e.id === id && e.system === system))
+    const jobs = [['Before', before, oldEdition]]
+    if (before !== after) jobs.push(['Guide', after, oldEdition])
+    if (oldEdition !== newEdition) jobs.push(['Vocabulary', before, newEdition])
+    if (jobs.length === 3) jobs.push(['Both', after, newEdition])
+    const results = []
+    const snapshotSha = upgradeSnapshot
+    const ticket = navigation
+    if (offline || !snapshotSha) return
+    set('upgradeResults', '')
+    $('cancelUpgrade').disabled = false
+    try {
+      if (!ready) await init()
+      if (ready.snapshotSha !== snapshotSha)
+        throw Error('The catalog changed. Review the versions and compare again.')
+      if (/<!DOCTYPE|<!ENTITY/i.test(resource) && /^\s*</.test(resource))
+        throw Error('External XML declarations are unsupported.')
+      for (const [name, i, id] of jobs) {
+        comparisonStep = results.length + 1 + '/' + jobs.length
+        const config = { roots: roots.map((n) => (n === guide ? i : n)), mask: id ? [...other, id] : other }
+        mounted = null
+        const pack = await send('mount', { ...selection(config, clock), snapshotSha })
+        if (pack.type !== 'mounted') throw Error('Could not load this version.')
+        mounted = pack
+        const d = await send('validate', { resource, profile, clock, displayLanguage: language })
+        const keys = issueKeys(d),
+          verdict = verdictFor(d)
+        const coverage = json([
+          verdict.complete,
+          (d.coverage?.runtimeGaps ?? d.coverage?.gaps ?? []).map(json).sort(),
+        ])
+        results.push({
+          name,
+          keys,
+          coverage,
+          ...verdict,
+          signature: json([keys, coverage]),
+          label: guides[i].version + (system ? ' · ' + (id ? editionName(id) : 'Off') : ''),
+        })
+      }
+      showUpgrade(results)
+      finishComparison('Compared ' + jobs.length + ' checks.')
+    } catch (error) {
+      if (ticket === navigation)
+        finishComparison(
+          error.message === 'Cancelled'
+            ? 'Comparison cancelled.'
+            : (jobs[results.length]?.[0] || 'Comparison') + ' · ' + error.message
+        )
+    } finally {
+      mounted = null // Force the next main check to remount its own exact settings.
+      comparisonStep = ''
+      $('cancelUpgrade').disabled = true
+      if (progressHost === $('upgradeStatus')) endProgress()
+    }
+  }, $('upgradeStatus'))
+)
+function finishComparison(text) {
+  if (progressHost === $('upgradeStatus')) endProgress()
+  set('upgradeStatus', text)
+}
+
 function execute(replay = false, probe = null) {
   const prior = probeRun || previous
   const args = replay
@@ -2318,8 +2823,26 @@ function execute(replay = false, probe = null) {
       $('probeActions').hidden = false
       set('replay', '↻ Check again & compare')
     } else {
+      const delta = stale && previous ? issueDelta(issueKeys(previous.d), issueKeys(d)) : null
+      const changedProfile = delta && previous.args.profile !== args.profile
+      const changedEditions = delta && json(previous.mask) !== json(current.mask)
       current.summary = outcome(d)
       previous = current
+      stale = false
+      $('editDelta').hidden = !delta
+      if (delta)
+        set(
+          'editDelta',
+          delta.resolved +
+            ' resolved · ' +
+            delta.added +
+            ' new · ' +
+            delta.unchanged +
+            ' unchanged' +
+            (changedProfile ? ' · Profile changed' : '') +
+            (changedEditions ? ' · Vocabularies changed' : '')
+        )
+      syncResultActions()
       current.check = {
         roots: [...roots],
         mask: current.mask,
@@ -2978,7 +3501,7 @@ function recipes() {
 {
   const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
   if (!resource) throw Error('Load your resource in Try first.')
-  const w = new Worker('/worker.mjs?v=pq11', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq12', {type:'module'})
   let request, id = 0
   const send = args => w.postMessage(request = {...args, id:++id})
   w.onmessage = ({data:d}) => {
@@ -4061,6 +4584,7 @@ async function route() {
     terminate()
   }
   if ($('shareDialog').open) $('shareDialog').close()
+  if ($('receiptDialog').open) $('receiptDialog').close()
   if ($('guideBrowser').open) $('guideBrowser').close()
   if (replay || leaving) {
     routing = true

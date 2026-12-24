@@ -549,6 +549,7 @@ pub fn run_feed_sync(cfg: &FeedSyncConfig) -> Result<FeedSyncReport, String> {
                 false,
             )?;
 
+            crate::hot_bundle::emit(&rep, &cfg.cas_dir.join("hot"), LEAF_CHUNK_BYTES)?;
             Ok(FeedItemStatus {
                 pkg_id: item.pkg_id.clone(),
                 version: item.version.clone(),

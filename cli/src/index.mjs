@@ -128,8 +128,9 @@ class SyncRangeClient {
 // -----------------------------------------------------------------------------
 
 const GROUP = 128;
-async function rangeBytes(url, start, end, total) {
+async function rangeBytes(url, start, end, total, signal) {
   const res = await fetch(url, {
+    signal,
     headers: { Range: `bytes=${start}-${end}`, 'Accept-Encoding': 'identity' },
     redirect: 'error',
   });
@@ -182,6 +183,142 @@ async function bindProof(session, id, desc, opts) {
   return { bytes };
 }
 
+// Optional FPHB transport. The signed descriptor supplies all bounds.
+// Keep this decoder identical in the standalone worker and Node distribution.
+const MAX_HOT = 1536 * 1024;
+function decodeHot(bytes, chunk, size) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let pos = 0;
+  const u32 = () => view.getUint32((pos += 4) - 4, true);
+  const check = (ok) => {
+    if (!ok) throw Error("Malformed hot bundle");
+  };
+  check(bytes.length <= MAX_HOT && u32() === 0x42485046 && u32() === 1 && u32() === chunk);
+  const groups = u32(),
+    count = u32(),
+    total = Math.ceil(size / chunk);
+  check(groups > 0 && groups <= count && count <= Math.ceil(MAX_HOT / chunk));
+  function records(n, stride, length) {
+    const map = new Map();
+    for (let k = 0; k < n; k++) {
+      const i = u32(),
+        len = u32();
+      check(len > 0 && len === Math.min(stride, length - i * stride) && !map.has(i));
+      check(pos + len <= bytes.length);
+      map.set(i, bytes.subarray(pos, pos + len));
+      pos += len;
+    }
+    return map;
+  }
+  const pages = records(groups, 4096, total * 32),
+    blocks = records(count, chunk, size);
+  const needed = new Set([...blocks.keys()].map((i) => Math.floor(i / 128)));
+  check(pos === bytes.length && blocks.has(0) && needed.size === groups);
+  for (const g of needed) check(pages.has(g));
+  return { pages, blocks };
+}
+
+// One FIFO across files. Only real I/O occupies a lane, never dependencies.
+function scheduler(signal) {
+  const queue = [];
+  let active = 0;
+  function pump() {
+    while (active < 8 && queue.length) {
+      const { task, resolve, reject } = queue.shift();
+      active++;
+      Promise.resolve()
+        .then(() => {
+          signal?.throwIfAborted();
+          return task();
+        })
+        .then(resolve, reject)
+        .finally(() => {
+          active--;
+          pump();
+        });
+    }
+  }
+  return (task) =>
+    new Promise((resolve, reject) => {
+      queue.push({ task, resolve, reject });
+      pump();
+    });
+}
+
+// Settle outstanding lanes before disposing the WASM instance on failure.
+async function drain(tasks) {
+  const results = await Promise.allSettled(tasks);
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) throw failed.reason;
+  return results.map((r) => r.value);
+}
+
+async function tryHot(session, h, base, budget, signal) {
+  const manifest = h.blockDir && path.join(h.blockDir, 'hot.json');
+  try {
+    if (manifest && fs.existsSync(manifest)) {
+      const ids = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+      if (ids.length && ids.every(i => Number.isSafeInteger(i) && fs.existsSync(path.join(h.blockDir, i + '.blk')))) return;
+    }
+    const url = base + '/hot/' + h.fileSha + '.' + h.chunkBytes + '.pack';
+    if (budget.left < MAX_HOT) return;
+    budget.left -= MAX_HOT;
+    let r;
+    try {
+      r = await fetch(url, { signal, redirect: 'error', headers: { 'Accept-Encoding': 'identity' } });
+    } finally {
+      budget.left += MAX_HOT;
+    }
+    const n = Number(r.headers.get('Content-Length'));
+    if (r.status !== 200 || !Number.isInteger(n) || n < 20 || n > MAX_HOT || n > budget.left ||
+        ![null, 'identity'].includes(r.headers.get('Content-Encoding'))) {
+      await r.body?.cancel();
+      return;
+    }
+    budget.left -= n;
+    const bytes = Buffer.from(await r.arrayBuffer());
+    h.stats.hotBytes = bytes.length;
+    h.stats.httpBytes += bytes.length;
+    if (bytes.length !== n) return;
+    const { pages, blocks } = decodeHot(bytes, h.chunkBytes, h.fileBytes);
+    for (const [g, page] of pages) {
+      if (h.proof.pages) {
+        h.proof.install(g, Buffer.from(page));
+        h.stats.proofBytes += page.length;
+        if (h.blockDir) cacheBytes(h.pagePath(g), page);
+      } else if (!page.equals(h.b3Bytes.subarray(g * 4096, (g + 1) * 4096))) return;
+    }
+    for (const [i, data] of blocks) session.callLegacy('verify_block', [h.slot, BigInt(i), data]);
+    for (const [i, data] of blocks) {
+      h.writeBlockToDisk(i, data);
+      h.putMem(i, Buffer.from(data));
+      h.stats.prefetchBlocks++;
+    }
+    if (manifest) cacheBytes(manifest, JSON.stringify([...blocks.keys()]));
+  } catch (e) {
+    signal?.throwIfAborted();
+    if (e instanceof WebAssembly.RuntimeError) throw e;
+    // Optional optimization. Fall back to normal authenticated ranges.
+  }
+}
+
+// Sequential SQLite scans otherwise cost a round trip per block. Grow only
+// after adjacent misses, never across a proof boundary or an existing hit.
+function scanEnd(state, i, chunk, size, present, allowance = Infinity) {
+  const adjacent = state.end + 1 === i;
+  state.width = adjacent ? Math.min(524288 / chunk, state.width * 4) : 1;
+  const stop = Math.min(
+    i + state.width,
+    Math.ceil(size / chunk),
+    (Math.floor(i / GROUP) + 1) * GROUP,
+    i + Math.max(1, Math.floor(allowance / chunk))
+  );
+  let last = i;
+  while (last + 1 < stop && !present(last + 1)) last++;
+  state.end = last;
+  return last;
+}
+
 class VerifiedRangeHandle {
   constructor({ slot, desc, b3Bytes, url, cacheDir, rangeClient, localFallbackPath = null, maxMemBlocks = 96 }) {
     this.slot = slot;
@@ -217,12 +354,16 @@ class VerifiedRangeHandle {
     };
   }
 
+  pagePath(group) {
+    return path.join(this.blockDir, this.proof.total + '-' + this.desc.merkle.root + '-' + group + '.page');
+  }
+
   ensureProof(group, asyncRead = false) {
     const proof = this.proof;
     if (!proof?.pages || proof.pages.has(group)) return;
     const start = group * GROUP * 32;
     const end = Math.min(start + GROUP * 32, proof.total) - 1;
-    const file = this.blockDir && path.join(this.blockDir, proof.total + '-' + this.desc.merkle.root + '-' + group + '.page');
+    const file = this.blockDir && this.pagePath(group);
     if (file && fs.existsSync(file)) {
       proof.install(group, fs.readFileSync(file));
       return;
@@ -233,7 +374,7 @@ class VerifiedRangeHandle {
       this.stats.proofBytes += data.length;
       this.stats.proof206Count = (this.stats.proof206Count || 0) + 1;
     };
-    if (asyncRead) return rangeBytes(proof.url, start, end, proof.total).then(accept);
+    if (asyncRead) return rangeBytes(proof.url, start, end, proof.total, this.signal).then(accept);
     accept(this.rangeClient.fetchRangeSync(proof.url, BigInt(start), BigInt(end), BigInt(proof.total)));
   }
 
@@ -285,7 +426,7 @@ class VerifiedRangeHandle {
    * Coalesced async Range prefetch for `composeGraphSpans: [[startByte, endByte], ...]`.
    * Verifies every chunk against `.b3tree` before placing it in memory/disk cache.
    */
-  async prefetchSpansAsync(spans) {
+  async prefetchSpansAsync(spans, schedule, checkDisk = true) {
     if (!Array.isArray(spans) || spans.length === 0) return;
     const totalChunks = Math.ceil(this.fileBytes / this.chunkBytes);
     const neededSet = new Set();
@@ -299,14 +440,21 @@ class VerifiedRangeHandle {
     }
 
     const groups = new Set([...neededSet].map(idx => Math.floor(idx / GROUP)));
-    await Promise.all([...groups].map(g => this.ensureProof(g, true)));
-    const uncached = [];
+    const ready = drain([...groups].map(g => schedule(() => this.ensureProof(g, true))));
+    const uncached = [], disk = [];
     for (const idx of [...neededSet].sort((a, b) => a - b)) {
       if (this.memCache.has(idx)) continue;
-      if (this.tryLoadDiskBlock(idx)) continue;
-      uncached.push(idx);
+      if (checkDisk && this.blockDir && fs.existsSync(path.join(this.blockDir, idx + '.blk'))) disk.push(idx);
+      else uncached.push(idx);
     }
-    if (uncached.length === 0) return;
+    const restore = ready.then(async () => {
+      const misses = disk.filter(i => !this.tryLoadDiskBlock(i));
+      if (misses.length) {
+        const spans = misses.map(i => [i * this.chunkBytes, (i + 1) * this.chunkBytes]);
+        await this.prefetchSpansAsync(spans, schedule, false);
+      }
+    });
+    if (uncached.length === 0) return restore;
 
     // Group contiguous chunk indices into coalesced Range requests
     const runs = [];
@@ -321,13 +469,13 @@ class VerifiedRangeHandle {
     }
     runs.push(cur);
 
-    await Promise.all(
-      runs.map(async (run) => {
+    await drain([restore,
+      ...runs.map(async (run) => {
         const firstIdx = run[0];
         const lastIdx = run[run.length - 1];
         const startByte = firstIdx * this.chunkBytes;
         const endByte = Math.min(this.fileBytes - 1, (lastIdx + 1) * this.chunkBytes - 1);
-        const buf = await rangeBytes(this.url, startByte, endByte, this.fileBytes);
+        const [buf] = await drain([schedule(() => rangeBytes(this.url, startByte, endByte, this.fileBytes, this.signal)), ready]);
         this.stats.http206Count++;
         this.stats.httpBytes += buf.length;
         let offset = 0;
@@ -341,7 +489,7 @@ class VerifiedRangeHandle {
           this.stats.prefetchBlocks++;
         }
       })
-    );
+    ]);
   }
 
   getBlockSync(chunkIdx) {
@@ -360,8 +508,9 @@ class VerifiedRangeHandle {
 
     // 3. Synchronous HTTP 206 Range fetch via worker_threads mailbox
     const start = chunkIdx * this.chunkBytes;
-    const expectedLen = Math.min(this.chunkBytes, this.fileBytes - start);
-    const end = start + expectedLen - 1;
+    const last = scanEnd(this.scan ??= {}, chunkIdx, this.chunkBytes, this.fileBytes,
+      i => this.memCache.has(i) || (this.blockDir && fs.existsSync(path.join(this.blockDir, i + '.blk'))));
+    const end = Math.min(this.fileBytes, (last + 1) * this.chunkBytes) - 1;
     let buf;
     try {
       buf = this.rangeClient.fetchRangeSync(
@@ -379,11 +528,14 @@ class VerifiedRangeHandle {
     }
 
     // Authenticate BEFORE caching or exposing a single byte to SQLite!
-    this.verifyBlock(chunkIdx, buf);
-
-    this.writeBlockToDisk(chunkIdx, buf);
-    this.putMem(chunkIdx, buf);
-    return buf;
+    for (let i = chunkIdx; i <= last; i++) {
+      const offset = (i - chunkIdx) * this.chunkBytes;
+      const block = Buffer.from(buf.subarray(offset, offset + this.chunkBytes));
+      this.verifyBlock(i, block);
+      this.writeBlockToDisk(i, block);
+      this.putMem(i, block);
+    }
+    return buf.subarray(0, this.chunkBytes);
   }
 
   putMem(chunkIdx, buf) {
@@ -893,6 +1045,7 @@ function createWasmSession(engine, handles, clockEpoch) {
       const rc = exportsObj[`wasm_${fnName}`](...flat);
       const fault = [...handles.values()].find(h => h.fault);
       if (fault) throw fault.fault;
+      if (fnName === 'verify_block' && rc === 0) return;
       const raw = readLastResult();
       if (rc !== expectedRc) {
         throw new Error(`WASM ${fnName} failed (rc=${rc}, expected ${expectedRc}): ${raw}`);
@@ -985,9 +1138,11 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
   };
 
   try {
+    const schedule = scheduler(options.signal);
+    const budget = { left: options.budgetWarnBytes ?? 16 * 1024 * 1024 };
     async function prepareHandle(desc, spans) {
       const id = nextHandleId++;
-      const proof = await bindProof(session, id, desc, fetchOpts);
+      const proof = await schedule(() => bindProof(session, id, desc, fetchOpts));
       const localFp = findLocalCasOrEditionFile(desc, { localCatalogDir, editionsDir: options.editionsDir });
       let handle;
       if (offline) {
@@ -999,9 +1154,14 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
           slot: id, desc, b3Bytes: proof.bytes, url, cacheDir, rangeClient, localFallbackPath: localFp,
         });
         handle.proof = proof;
+        handle.signal = options.signal;
       }
       handles.set(id, handle);
-      if (!offline && spans?.length) await handle.prefetchSpansAsync(spans);
+      if (!offline) {
+        if (mount && desc.bytes > 2 * 1024 * 1024 && session.exports.wasm_verify_block)
+          await schedule(() => tryHot(session, handle, gcsTrim, budget, options.signal));
+        await handle.prefetchSpansAsync(spans?.length ? spans : [[0, 1]], schedule);
+      }
       return id;
     }
 
@@ -1072,7 +1232,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
         }
       } else if (step.step === 'needGraphs') {
         const graphNeeds = step.items || [];
-        const ids = await Promise.all(graphNeeds.map(need => {
+        const ids = await drain(graphNeeds.map(need => {
           const rec = verifiedDescsBySha.get(need.descSha);
           if (!rec) throw new Error(`Missing verified descriptor ${need.descSha}`);
           return prepareHandle(rec.desc, need.composeGraphSpans);
@@ -1131,9 +1291,10 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
       return rec && rec.desc.format === 'tx-terminology/1';
     });
 
-    await Promise.all(editionSlots.map(s => prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc)));
+    await drain(editionSlots.map(s => prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc)));
 
     // 4. Activate locally composed lock atomically via one-time mountToken
+    options.signal?.throwIfAborted();
     session.callM1('init_local_composed', [
       finished.mountToken,
       finished.lockJson,

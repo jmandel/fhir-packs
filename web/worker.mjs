@@ -62,7 +62,7 @@ async function pool(tasks, fn) {
   let i = 0,
     failed;
   await Promise.all(
-    Array.from({ length: Math.min(6, tasks.length) }, async () => {
+    Array.from({ length: Math.min(8, tasks.length) }, async () => {
       while (!failed && i < tasks.length) {
         const j = i++;
         try {
@@ -302,6 +302,7 @@ function invalidate() {
   hot.clear();
   index.clear();
   free.clear();
+  warmSets.clear();
   hotBytes = slots = stamp = 0;
   try {
     directory?.truncate(0);
@@ -338,7 +339,7 @@ async function bytes(url, offline = false, mutable = false, engine, cacheKey = u
   let r;
   try {
     r = await fetch(url, {
-      signal: saving?.controller.signal,
+      signal: saving?.controller.signal ?? run.signal,
       cache: mutable || cacheKey !== url || url.endsWith(".sig") ? "no-cache" : "default",
       credentials: "omit",
       redirect: "error",
@@ -650,6 +651,7 @@ async function ensurePage(world, h, group) {
   const load = async () => {
     const request = pageRange(h, group);
     const response = await fetch(h.proofUrl, {
+      signal: run.signal,
       headers: { Range: request.range },
       credentials: "omit",
       redirect: "error",
@@ -760,6 +762,7 @@ function checkRange(h, first, last, status, header, b) {
 async function range(h, i, j = i) {
   reserve(h, Math.min((j + 1) * h.chunk, h.signedBytes) - i * h.chunk);
   const r = await fetch(h.url, {
+    signal: run.signal,
     headers: { Range: "bytes=" + i * h.chunk + "-" + (Math.min((j + 1) * h.chunk, h.signedBytes) - 1) },
     credentials: "omit",
     redirect: "error",
@@ -770,20 +773,48 @@ async function range(h, i, j = i) {
   }
   return checkRange(h, i, j, r.status, (k) => r.headers.get(k), new Uint8Array(await r.arrayBuffer()));
 }
-function syncRange(h, i) {
+// Sequential SQLite scans otherwise cost a round trip per block. Grow only
+// after adjacent misses, never across a proof boundary or an existing hit.
+function scanEnd(state, i, chunk, size, present, allowance = Infinity) {
+  const adjacent = state.end + 1 === i;
+  state.width = adjacent ? Math.min(524288 / chunk, state.width * 4) : 1;
+  const stop = Math.min(
+    i + state.width,
+    Math.ceil(size / chunk),
+    (Math.floor(i / GROUP) + 1) * GROUP,
+    i + Math.max(1, Math.floor(allowance / chunk))
+  );
+  let last = i;
+  while (last + 1 < stop && !present(last + 1)) last++;
+  state.end = last;
+  return last;
+}
+function syncRange(world, h, i) {
   requireOk(!h.offline, "Uncached " + h.label + " block " + i, "OFFLINE_MISS");
   requireOk(env.syncXhrSupported, "Synchronous worker XHR unavailable", "NO_SYNC_XHR");
-  reserve(h, Math.min(h.chunk, h.signedBytes - i * h.chunk));
+  const available = req.budgetConfirmed ? Infinity : (req.budgetWarnBytes ?? DEFAULT_BUDGET) - run.reserved;
+  const j = scanEnd(
+    (h.scan ??= {}),
+    i,
+    h.chunk,
+    h.signedBytes,
+    (k) => hot.has(blockKey(h, k)) || index.has(blockKey(h, k)),
+    available
+  );
+  reserve(h, Math.min((j + 1) * h.chunk, h.signedBytes) - i * h.chunk);
   const x = new XMLHttpRequest();
   x.open("GET", h.url, false);
   x.responseType = "arraybuffer";
   x.setRequestHeader(
     "Range",
-    "bytes=" + i * h.chunk + "-" + (Math.min(h.signedBytes, (i + 1) * h.chunk) - 1)
+    "bytes=" + i * h.chunk + "-" + (Math.min(h.signedBytes, (j + 1) * h.chunk) - 1)
   );
   sendRange(x);
-  return checkRange(h, i, i, x.status, (k) => x.getResponseHeader(k), new Uint8Array(x.response));
+  const data = checkRange(h, i, j, x.status, (k) => x.getResponseHeader(k), new Uint8Array(x.response));
+  for (let k = i; k <= j; k++) accept(world, h, k, data.slice((k - i) * h.chunk, (k - i + 1) * h.chunk));
+  return data.subarray(0, h.chunk);
 }
+
 function instance() {
   const world = {
     handles: new Map(),
@@ -831,8 +862,7 @@ function instance() {
           if (!b) {
             // A synchronous range read can block for seconds on a slow connection.
             progress("sqlOpen", h.label, undefined, undefined, run.downloadedBytes, h.format);
-            b = syncRange(h, i);
-            remember(blockKey(h, i), b);
+            b = syncRange(world, h, i);
           }
           requireOk(b.length === n, "Truncated block");
           mem(p, n).set(b);
@@ -1142,86 +1172,217 @@ function accept(world, h, i, b) {
   h.seen.add(i);
   if (!h.local) remember(blockKey(h, i), b);
 }
-// Edition-open roots only. Each list is specific to the file and chunk
-// geometry, never to the selected profile or a resource's clinical codes.
-const editionRoots = {
-  "bfef8e82861626309cb84c7b0ef0739c942a910a84dc5ddf91d577ed7081efe7@131072": [
-    0, 1, 16, 157, 162, 219, 228, 306, 321, 3853, 3854, 3856, 3858, 3864, 3878, 4224,
-  ],
-  "80d6ff7f871b6c693ab9e5563da1cff89b3b69a4ce5e65db5f23558a998d44ed@131072": [
-    0, 1, 16, 57, 62, 169, 170, 212, 226, 1080, 1312, 1313, 1314, 1315, 1318, 1324, 1329, 1332, 1335,
-  ],
-};
-function planned(h) {
-  return editionRoots[h.fileSha + "@" + h.chunk] ?? [0];
+// Optional FPHB transport. The signed descriptor supplies all bounds.
+// Keep this decoder identical in the standalone worker and Node distribution.
+const MAX_HOT = 1536 * 1024;
+function decodeHot(bytes, chunk, size) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let pos = 0;
+  const u32 = () => view.getUint32((pos += 4) - 4, true);
+  const check = (ok) => {
+    if (!ok) throw Error("Malformed hot bundle");
+  };
+  check(bytes.length <= MAX_HOT && u32() === 0x42485046 && u32() === 1 && u32() === chunk);
+  const groups = u32(),
+    count = u32(),
+    total = Math.ceil(size / chunk);
+  check(groups > 0 && groups <= count && count <= Math.ceil(MAX_HOT / chunk));
+  function records(n, stride, length) {
+    const map = new Map();
+    for (let k = 0; k < n; k++) {
+      const i = u32(),
+        len = u32();
+      check(len > 0 && len === Math.min(stride, length - i * stride) && !map.has(i));
+      check(pos + len <= bytes.length);
+      map.set(i, bytes.subarray(pos, pos + len));
+      pos += len;
+    }
+    return map;
+  }
+  const pages = records(groups, 4096, total * 32),
+    blocks = records(count, chunk, size);
+  const needed = new Set([...blocks.keys()].map((i) => Math.floor(i / 128)));
+  check(pos === bytes.length && blocks.has(0) && needed.size === groups);
+  for (const g of needed) check(pages.has(g));
+  return { pages, blocks };
 }
+
+// One FIFO across files. Only real I/O occupies a lane, never dependencies.
+function scheduler(signal) {
+  const queue = [];
+  let active = 0;
+  function pump() {
+    while (active < 8 && queue.length) {
+      const { task, resolve, reject } = queue.shift();
+      active++;
+      Promise.resolve()
+        .then(() => {
+          signal?.throwIfAborted();
+          return task();
+        })
+        .then(resolve, reject)
+        .finally(() => {
+          active--;
+          pump();
+        });
+    }
+  }
+  return (task) =>
+    new Promise((resolve, reject) => {
+      queue.push({ task, resolve, reject });
+      pump();
+    });
+}
+
+// Settle outstanding lanes before disposing the WASM instance on failure.
+async function drain(tasks) {
+  const results = await Promise.allSettled(tasks);
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) throw failed.reason;
+  return results.map((r) => r.value);
+}
+
+const warmSets = new Map();
+async function tryHot(world, h) {
+  const url = env.base + "/hot/" + h.fileSha + "." + h.chunk + ".pack";
+  try {
+    let ids = warmSets.get(url);
+    if (!ids && metadata) ids = await (await metadata.match(url))?.json();
+    if (ids?.length && ids.every((i) => hot.has(blockKey(h, i)) || index.has(blockKey(h, i)))) return;
+    // Account for all outstanding optional GETs before sending another one.
+    // Release unused space as soon as the response headers arrive.
+    if (
+      !req.budgetConfirmed &&
+      run.reserved + run.pendingHot + MAX_HOT > (req.budgetWarnBytes ?? DEFAULT_BUDGET)
+    )
+      return;
+    run.pendingHot += MAX_HOT;
+    let r;
+    try {
+      r = await fetch(url, { signal: run.signal, credentials: "omit", redirect: "error" });
+    } finally {
+      run.pendingHot -= MAX_HOT;
+    }
+    const len = Number(r.headers.get("Content-Length"));
+    if (
+      r.status !== 200 ||
+      !Number.isInteger(len) ||
+      len < 20 ||
+      len > MAX_HOT ||
+      ![null, "identity"].includes(r.headers.get("Content-Encoding"))
+    ) {
+      await r.body?.cancel();
+      return;
+    }
+    try {
+      reserve(h, len);
+    } catch {
+      await r.body.cancel();
+      return;
+    }
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    run.downloadedBytes += bytes.length;
+    h.wireBytes += bytes.length;
+    if (h.format === "tx-terminology/1") run.terminologyBytes += bytes.length;
+    else run.guideBytes += bytes.length;
+    if (bytes.length !== len) return;
+    const { pages, blocks } = decodeHot(bytes, h.chunk, h.signedBytes);
+    const proofBytes = [...pages.values()].reduce((sum, page) => sum + page.length, 0);
+    run.proofBytes += proofBytes;
+    if (h.format === "tx-terminology/1") run.terminologyBytes -= proofBytes;
+    else run.guideBytes -= proofBytes;
+    for (const [g, page] of pages) {
+      const key = pageKey(h, g);
+      if (h.proofUrl && !world.pages.has(key)) {
+        provide(world, h, g, page.slice());
+        if (metadata) run.writes.push(metadata.put(key, new Response(page)).catch(() => {}));
+      } else {
+        const known = h.proofUrl ? proofPages.get(key) : h.tree.subarray(g * PAGE, (g + 1) * PAGE);
+        if (known?.length !== page.length || !page.every((v, i) => v === known[i])) return;
+      }
+    }
+    // Verify the entire batch before publishing even its first data block.
+    for (const [i, data] of blocks) world.call("verify_block", h.handle, BigInt(i), data);
+    for (const [i, data] of blocks) {
+      run.touched.add(blockKey(h, i));
+      h.seen.add(i);
+      remember(blockKey(h, i), data.slice());
+    }
+    ids = [...blocks.keys()];
+    warmSets.set(url, ids);
+    if (metadata) run.writes.push(metadata.put(url, new Response(JSON.stringify(ids))).catch(() => {}));
+  } catch (e) {
+    run.signal?.throwIfAborted();
+    if (e instanceof WebAssembly.RuntimeError) throw e;
+    // Unpublished, malformed or unverifiable accelerator. Normal reads remain authoritative.
+  }
+}
+
 async function warm(world, graphs = null) {
   const t = now(),
-    runs = [];
+    schedule = scheduler(run.signal);
+  const jobs = [];
   let total = 0,
     done = 0;
   for (const h of world.handles.values()) {
-    if (h.local || (!graphs && !h.s.selectedRids.length && h.format !== "tx-terminology/1")) continue;
-    const blocks = [];
-    if (graphs)
-      for (const [a, b] of graphs.get(h.fileSha) || []) {
-        requireOk(a >= 0 && a < b && b <= h.signedBytes, "Invalid graph span");
-        for (let i = Math.floor(a / h.chunk); i < Math.ceil(b / h.chunk); i++) blocks.push(i);
-      }
-    const indices = graphs ? [...new Set(blocks)].sort((a, b) => a - b) : planned(h);
-    if (h.proofUrl)
-      await pool([...new Set(indices.map((i) => Math.floor(i / GROUP)))], (g) => ensurePage(world, h, g));
-    for (const i of indices) {
-      const b = cached(h, i);
-      if (b) {
-        accept(world, h, i, b);
-        continue;
-      }
-      if (h.offline) continue; // A hint is never required. Fail only on an actual miss.
-      const prev = runs.at(-1);
-      // Merge adjacent misses only. Short plans fan out across six lanes.
-      const batch = Math.min(524288, Math.max(131072, Math.ceil(total / 6) * h.chunk));
-      if (i && prev?.h === h && prev.j + 1 === i && (i - prev.i + 1) * h.chunk <= batch) prev.j = i;
-      else runs.push({ h, i, j: i });
-      total++;
+    if (h.local || h.offline || (!graphs && !h.s.selectedRids.length && h.format !== "tx-terminology/1"))
+      continue;
+    const blocks = new Set();
+    if (!graphs) blocks.add(0);
+    for (const [a, b] of graphs?.get(h.fileSha) ?? []) {
+      requireOk(a >= 0 && a < b && b <= h.signedBytes, "Invalid graph span");
+      for (let i = Math.floor(a / h.chunk); i < Math.ceil(b / h.chunk); i++) blocks.add(i);
     }
+    total += blocks.size;
+    const accelerator = !h.hotTried && h.signedBytes > 2 * MiB && (req.type === "mount" || run.restoring);
+    if (accelerator) h.hotTried = true;
+    if (accelerator || blocks.size)
+      progress("prefetch", h.label, 0, undefined, run.downloadedBytes, h.format);
+    jobs.push(
+      (async () => {
+        if (accelerator) await schedule(() => tryHot(world, h));
+        const proofs = new Map(),
+          runs = [],
+          hits = [];
+        for (const i of [...blocks].sort((a, b) => a - b)) {
+          const g = Math.floor(i / GROUP);
+          if (h.proofUrl && !world.pages.has(pageKey(h, g)) && !proofs.has(g))
+            proofs.set(
+              g,
+              schedule(() => ensurePage(world, h, g))
+            );
+          const data = cached(h, i);
+          if (data) {
+            hits.push([i, data]);
+            continue;
+          }
+          const prev = runs.at(-1);
+          if (prev && prev.j + 1 === i && (i - prev.i + 1) * h.chunk <= 524288) prev.j = i;
+          else runs.push({ i, j: i });
+        }
+        // Data can arrive first, but cannot enter the cache until its proofs pass.
+        const ready = drain([...proofs.values()]);
+        await drain([
+          ready.then(() => {
+            for (const [i, data] of hits) accept(world, h, i, data);
+            done += hits.length;
+          }),
+          ...runs.map(async ({ i, j }) => {
+            const [data] = await drain([schedule(() => range(h, i, j)), ready]);
+            for (let k = i; k <= j; k++)
+              accept(world, h, k, data.slice((k - i) * h.chunk, (k - i + 1) * h.chunk));
+            done += j - i + 1;
+            progress("prefetch", h.label, done, total, run.downloadedBytes, h.format);
+          }),
+        ]);
+      })()
+    );
   }
-  const breakdown = [];
-  for (const { h, i, j } of runs) {
-    const bytes = Math.min(h.signedBytes, (j + 1) * h.chunk) - i * h.chunk;
-    let item = breakdown.find((x) => x.label === h.label);
-    if (!item) {
-      item = { label: h.label, bytes: 0 };
-      breakdown.push(item);
-    }
-    item.bytes += bytes;
-  }
-  const plannedBytes = breakdown.reduce((n, x) => n + x.bytes, 0);
-  checkBudget(plannedBytes, breakdown, false);
-  if (runs.length) progress("prefetch", runs[0].h.label, 0, total, run.downloadedBytes, runs[0].h.format);
-  // Prioritize headers, then scattered root pages. Limit each wave to 12 MiB
-  // and each GET to 512 KiB. Spill later metadata waves to OPFS only.
-  runs.sort((a, b) => Number(a.i !== 0) - Number(b.i !== 0) || a.j - a.i - (b.j - b.i));
-  while (runs.length) {
-    const wave = [];
-    let blocks = 0;
-    while (runs.length && blocks + runs[0].j - runs[0].i + 1 <= 96) {
-      const r = runs.shift();
-      wave.push(r);
-      blocks += r.j - r.i + 1;
-    }
-    await pool(wave, async ({ h, i, j }) => {
-      const data = await range(h, i, j);
-      for (let k = i; k <= j; k++) {
-        accept(world, h, k, data.slice((k - i) * h.chunk, (k - i + 1) * h.chunk));
-        done++;
-      }
-      progress("prefetch", h.label, done, total, run.downloadedBytes, h.format);
-    });
-    if (!disk && !graphs) break;
-  }
+  await drain(jobs);
+  run.signal?.throwIfAborted();
   world.stages.prefetch += now() - t;
 }
+
 function report(world) {
   const timing = run.networkMs == null
     ? {}
@@ -1335,6 +1496,7 @@ async function mount(m) {
   const w = await prepare(m);
   try {
     await warm(w);
+    run.signal?.throwIfAborted();
     w.call("init_local_composed", w.mountToken, w.lockJson, w.request.language);
     delete w.mountToken;
     w.w.wasm_set_clock(BigInt(w.request.clock.epoch ?? Math.floor(Date.now() / 1000)));
@@ -1918,15 +2080,23 @@ async function execute(m) {
   return handle(m);
 }
 let queue = Promise.resolve();
+let mounting;
 self.onmessage = ({ data: m }) => {
+  let controller;
+  if (["mount", "compose", "init"].includes(m.type)) {
+    mounting?.abort();
+    mounting = controller = new AbortController();
+  }
   if (m.type === "cancelSave" && saving?.packId === m.packId) saving?.controller.abort();
   queue = queue.then(async () => {
     req = m;
     lastStage = undefined;
     start = now();
     run = {
+      signal: controller?.signal,
       writes: [],
       reserved: 0,
+      pendingHot: 0,
       proofBytes: 0,
       guideBytes: 0,
       terminologyBytes: 0,
@@ -1936,6 +2106,7 @@ self.onmessage = ({ data: m }) => {
       validationMs: 0,
     };
     try {
+      run.signal?.throwIfAborted();
       const result = await execute(m).finally(() => Promise.all(run.writes));
       postMessage({ id: m.id, ...result });
     } catch (e) {

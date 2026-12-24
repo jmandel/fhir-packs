@@ -7,6 +7,7 @@ mod catalog;
 mod catalog_v1;
 mod compose;
 mod feed_sync;
+mod hot_bundle;
 mod hull;
 mod leaf;
 mod lockfile;
@@ -36,6 +37,19 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Pack SQLite B-tree roots and interior pages with their Merkle proofs.
+    HotBundle {
+        #[arg(long)]
+        file: PathBuf,
+        #[arg(long)]
+        b3tree: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value_t = 32768)]
+        chunk_bytes: u32,
+        #[arg(long, default_value_t = hot_bundle::DEFAULT_BYTES)]
+        max_bytes: usize,
+    },
     /// Compile one exact FHIR package (`pkg#ver`) into a deterministic `fhir-pkg-leaf/v1` CAS object
     /// + signed descriptor, OR describe an unmodified tx-terminology/1 edition.
     /// Keyless --edition stages <sha>.json without a signature for the TX sync host.
@@ -63,6 +77,9 @@ enum Commands {
         /// Optional separate merkle `.b3tree` output directory (defaults to `<cas>/merkle`)
         #[arg(long)]
         merkle_dir: Option<PathBuf>,
+        /// Destination for structural warmup bundles (default <cas>/hot)
+        #[arg(long)]
+        hot_dir: Option<PathBuf>,
 
         /// Local FHIR NPM packages cache directory (read-only)
         #[arg(long)]
@@ -657,6 +674,13 @@ fn verify_dir_command(
 fn run() -> Result<(), String> {
     let cli = Cli::parse();
     match cli.command {
+        Commands::HotBundle {
+            file,
+            b3tree,
+            out,
+            chunk_bytes,
+            max_bytes,
+        } => hot_bundle::build(&file, &b3tree, &out, chunk_bytes, max_bytes),
         Commands::Leaf {
             pkg,
             pkg_dir,
@@ -664,6 +688,7 @@ fn run() -> Result<(), String> {
             cas,
             descriptors_dir,
             merkle_dir,
+            hot_dir,
             packages_dir,
             key,
             key_env,
@@ -731,6 +756,13 @@ fn run() -> Result<(), String> {
                     gzip_size,
                 )?
             };
+            if merkle {
+                hot_bundle::emit(
+                    &report,
+                    &hot_dir.unwrap_or_else(|| cas.join("hot")),
+                    chunk_bytes.unwrap_or(pack_trust::LEAF_CHUNK_BYTES),
+                )?;
+            }
             println!(
                 "{}",
                 serde_json::to_string_pretty(&report)

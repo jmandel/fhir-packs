@@ -5,7 +5,7 @@
 ## Start here
 
 - [Try](https://packs.fhir.me/#try) for local validation, direct terminology queries and read counters
-- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=pq11) exports examples, guides and probes
+- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=pq12) exports examples, guides and probes
 - [Official guide examples](https://packs.fhir.me/samples/index.json) lists resource types by exact package ID and version. Try searches by name, package ID or resource type. Learn links to the same guide browser.
 - [Learn](https://packs.fhir.me/#learn) for US Core 8.0.1, AU Core 2.0.0, CH Core 6.0.0, DE Basisprofil 1.5.4, IPS 2.0.0, SDC 3.0.0 and mCODE 4.0.0
 - [Build](https://packs.fhir.me/#build) for guide selections, dependencies, size estimates and offline downloads
@@ -39,7 +39,7 @@ Resolve pkgIds[version.idIdx] and packages[].latestIdx against the verified vers
 
 ## Dedicated browser worker
 
-Create new Worker('/worker.mjs?v=pq11', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error. A budgetConfirm requires explicit consent before retrying the same request with budgetConfirmed:true. The default limit is 16 MiB. Set budgetWarnBytes to the remaining allowance across related requests. The worker checks planned ranges, proof pages and unexpected reads before sending them. downloadedBytes counts completed transfers. plannedBytes is the next known amount, which can be less than the total still needed. A stopped read produces no validation or terminology answer.
+Create new Worker('/worker.mjs?v=pq12', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error. A budgetConfirm requires explicit consent before retrying the same request with budgetConfirmed:true. The default limit is 16 MiB. Set budgetWarnBytes to the remaining allowance across related requests. The worker checks planned ranges, proof pages and unexpected reads before sending them. downloadedBytes counts completed transfers. plannedBytes is the next known amount, which can be less than the total still needed. A stopped read produces no validation or terminology answer.
 
 Progress events share the request id. Startup stages include engineDownload, engineStart, catalogCheck, catalogDownload and catalogVerify. Cached files can skip download events. During composition and mounting, signature counts verified files against the complete file list. For prefetch and sqlOpen, detail identifies the package or edition and format identifies terminology files (tx-terminology/1). wireBytes is cumulative for the current request, including verification pages. Add only completed requests' downloadedBytes to show a running total. For downloadCompact the download stage tracks archive data instead. Use saveProgress for offline saves. Avoid displaying raw stage names or elapsed timers.
 
@@ -47,6 +47,20 @@ Progress events share the request id. Startup stages include engineDownload, eng
 2. Send {type:'compose',id:2,roots:['hl7.fhir.us.core#8.0.1','hl7.fhir.us.mcode#4.0.0'],release:'R4',editions:{mode:'explicit',use:['sct-us']},language:'en-US',clock:{mode:'fixed',epoch:1750000000},allowCI:false}. Alternatively provide preset:'au-core'. Use editions:{mode:'none',use:[]} for guide data only. Composition leaves any active validator in place.
 3. Send the same selection with type:'mount', optionally including snapshotSha and lockSha. Composition runs in WASM. The mounted reply includes the exact lockJson, lockSha, snapshotSha, exportEnvelope and generation. Export pack.lock using the original UTF-8 lockJson bytes. The lock is generated locally from verified inputs. No prebuilt lock service is used.
 4. Send {type:'validate',id:4,resource:JSON.stringify({resourceType:'Patient'}),profile:'',clock:1750000000}. Read outcome, coverage, composeMs, validationMs, downloadedBytes and fromCacheBytes. For validate and validateCode, networkMs measures time blocked in synchronous data and proof requests. computeMs is validationMs minus networkMs, clamped at zero. This estimates local elapsed time, including cache reads and verification. Both fields are also in telemetry.run and exclude setup. Block counts are separate from engine startup. Use validateCode for terminology, resolve for scoped profiles, and tamperTest for a one-byte negative control in an isolated instance.
+
+## Debugging in Try
+
+Jump to a finding from its path or use Previous and Next. JSON and XML locations are calculated locally on the editor text. Indexed Bundle entries and repeated codings retain their positions. An approximate match highlights the closest mapped parent or the reported line. This handles structural paths, not arbitrary FHIRPath evaluation.
+
+Editing marks the previous resource check stale. Revalidate to compare issue counts by rule identifier or code, source, normalized path and severity. Duplicate findings count separately. Clear discards the in-memory baseline and results without clearing the current editor. No editor text is written to browser storage by these features.
+
+The vocabulary groups distinguish systems in the resource, other guide references and additional available systems. Finding a system in the editor does not switch on a vocabulary. A comparison uses the selected baseline and changes each axis independently. Two checks vary one factor. Four checks vary both, with every result compared against Before. The worker mounts then validates each combination sequentially using the same snapshot, clock, language, input and cache. Changing guide versions removes the version suffix from the explicit profile argument for all comparison runs. The original document stays intact, including meta.profile. The panel uses on-demand data and cannot run in saved-only mode. It leaves the main result and selected versions unchanged.
+
+## Validation receipts
+
+Export receipt after a resource check. validation-receipt.json uses schema "fhir-validation-receipt/1" and commitmentAlg "sha256(nonce||bytes)". It includes resourceCommitment, engineSha, snapshotSha, lockSha, exact ordered roots, edition keys, fixed clock, language and a recognized public profile or null. The verdict includes errors, warnings, notes, complete and gapsCount (runtime coverage gaps). The receipt excludes resource contents, diagnostics, issue paths, raw coverage and unsalted resource digests. Check the remaining metadata before sharing.
+
+Each run gets a fresh cryptographically random 32-byte nonce on first export. Repeated downloads for the same result use the same opening. Download private-opening.json separately if later verification is needed. Keep its nonce private. Decode nonce from hex, concatenate those 32 bytes with the exact UTF-8 text passed to validation, hash with SHA-256 and compare the lowercase hex digest with resourceCommitment. Changing whitespace, formatting or line endings can break the match. Receipts are unsigned and do not independently prove that a validator ran or that its verdict is correct.
 
 ## Offline size estimates
 

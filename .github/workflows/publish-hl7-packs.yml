@@ -188,7 +188,7 @@ jobs:
           R2_BUCKET: ${{ secrets.R2_BUCKET || 'fhir-packs' }}
         run: |
           set -euo pipefail
-          mkdir -p merged/cas/sha256 merged/descriptors merged/merkle merged/registry merged/releases/v1 prev
+          mkdir -p merged/cas/sha256 merged/descriptors merged/merkle merged/hot merged/registry merged/releases/v1 prev
 
           # Pull current signed head + snapshot from packs.fhir.me
           # Publishing is incremental. Never treat an unavailable baseline as an empty registry.
@@ -209,6 +209,7 @@ jobs:
           if [[ -d staged/shards ]]; then
             for sdir in staged/shards/*; do
               [[ -d "$sdir/cas/sha256" ]] && cp -rn "$sdir/cas/sha256/." merged/cas/sha256/ || true
+              if [[ -d "$sdir/cas/hot" ]]; then cp -rn "$sdir/cas/hot/." merged/hot/; fi
               [[ -d "$sdir/merkle" ]] && cp -rn "$sdir/merkle/." merged/merkle/ || true
               [[ -d "$sdir/staging" ]] && cp -rn "$sdir/staging/." merged/staging/ || true
               [[ -d "$sdir/descriptors" ]] && cp -rn "$sdir/descriptors/." merged/descriptors/ || true
@@ -255,6 +256,12 @@ jobs:
               rclone copyto "merged/$rel" "$remote/$rel" --ignore-existing --s3-no-check-bucket \
                 --header-upload "Cache-Control: public, max-age=31536000, immutable" \
                 --header-upload "Content-Type: application/octet-stream"
+              # Rebuild from the checked edition so older stagers work too.
+              if [[ $(stat -c%s "merged/$rel") -gt 2097152 ]]; then
+                ./crates/pack-builder/target/release/pack-builder hot-bundle \
+                  --file "merged/$rel" --b3tree "merged/merkle/$sha.$chunk.b3tree" \
+                  --chunk-bytes "$chunk" --out "merged/hot/$sha.$chunk.pack"
+              fi
               rm "merged/$rel" "$draft"
               SIGNED_ANY=1
             done < prev/tx-list
