@@ -858,9 +858,43 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   display: flex;
   align-items: center;
 }
-#progress {
+#progress,
+#plan.loading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  overflow-wrap: anywhere;
   font-size: 14px;
   font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+#progress::before,
+#plan.loading::before {
+  content: '';
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #progress::before,
+  #plan.loading::before {
+    animation: loading 1s linear infinite;
+  }
+}
+@keyframes loading {
+  to {
+    transform: rotate(1turn);
+  }
+}
+#activity {
+  flex-wrap: nowrap;
+}
+#stop {
+  flex: none;
 }
 #inspector.checking :is(#timeline, #transfer) {
   display: none;

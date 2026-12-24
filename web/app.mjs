@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq7'
+import { examples, guides, probes } from './examples.mjs?v=pq8'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -548,11 +548,18 @@ function exampleEditions(resources) {
 function defaultMask(ids) {
   return exampleEditions(ids.map((id) => examples.find((e) => e.guide === id)?.valid))
 }
+const packageNames = new Map([
+  ['us.cdc.phinvads', 'CDC value sets'],
+  ['us.nlm.vsac', 'NLM value sets'],
+  ['de.basisprofil.r4', 'DE Basisprofil'],
+])
 function fileLabel(label) {
   const edition = editions().find((e) => e.system + '#' + e.version === label || e.id === label)
   if (edition) return editionName(edition.id)
-  const guide = guides.find((g) => g.spec === label)
-  return guide ? guide.title + ' ' + guide.version : label
+  const guide = guides[bySpec(label)]
+  if (!guide) return label
+  const id = label.split('#')[0]
+  return (infrastructure.get(id) || packageNames.get(id) || guide.title) + ' ' + guide.version
 }
 // Older snapshots need a lock without optional editions to distinguish guide references from user choices.
 const references = new Map(),
@@ -1046,9 +1053,39 @@ click('format', () => {
 
 // Move one live message to the viewport only when its inline home isn't visible.
 const progressText = $('progress')
-let progressHost,
-  stageTimer,
-  nextStageAt = 0
+// Each surface keeps just the most recent event. Slow requests show their last
+// milestone even if the next read takes several seconds.
+function pacedText(node) {
+  let timer,
+    next = 0
+  function reset() {
+    clearTimeout(timer)
+    next = 0
+  }
+  function update(message) {
+    clearTimeout(timer)
+    if (node.textContent === message) return
+    const paint = () => {
+      node.textContent = message
+      next = performance.now() + 225
+    }
+    const wait = next - performance.now()
+    if (wait > 0) timer = setTimeout(paint, wait)
+    else paint()
+  }
+  return { update, reset }
+}
+const liveText = pacedText(progressText)
+const planText = pacedText($('plan'))
+function planProgress(message) {
+  $('plan').classList.add('loading')
+  planText.update(message)
+}
+function stopPlanProgress() {
+  planText.reset()
+  $('plan').classList.remove('loading')
+}
+let progressHost
 function inViewport(node) {
   const rect = node.getBoundingClientRect()
   return (
@@ -1066,21 +1103,20 @@ function placeProgress() {
 }
 let progressObserver
 function endProgress() {
-  clearTimeout(stageTimer)
+  liveText.reset()
   progressObserver.disconnect()
   progressHost?.classList.remove('busy')
   progressHost = null
   $('activity').hidden = true
   $('activity').prepend(progressText)
   progressText.textContent = ''
-  nextStageAt = 0
 }
 function showProgress(message, host = $('status')) {
   if (progressHost !== host) {
+    if (progressHost) endProgress()
     progressHost = host
     host.textContent = ''
     host.className = 'busy'
-    $('stop').hidden = host !== $('status')
     placeProgress()
     const headerHeight = document.querySelector('header').offsetHeight
     progressObserver = new IntersectionObserver(placeProgress, {
@@ -1089,16 +1125,8 @@ function showProgress(message, host = $('status')) {
     })
     progressObserver.observe(host)
   }
-  clearTimeout(stageTimer)
-  if (progressText.textContent === message) return
-  // Skip transient stages on warm runs and never cycle through a backlog.
-  const paint = () => {
-    progressText.textContent = message
-    nextStageAt = performance.now() + 350
-  }
-  const wait = nextStageAt - performance.now()
-  if (wait > 0) stageTimer = setTimeout(paint, wait)
-  else paint()
+  $('stop').hidden = !busy || host !== $('status')
+  liveText.update(message)
 }
 function status(message, kind = '') {
   if (progressHost === $('status')) endProgress()
@@ -1113,6 +1141,8 @@ let initializing = null,
   initTime,
   engineFresh = false
 function terminate(message = 'Cancelled') {
+  stopPlanProgress()
+  if (!busy && progressHost === $('status')) status('○ Ready to validate')
   worker?.terminate()
   worker = ready = mounted = initializing = null
   engineFresh = false
@@ -1122,7 +1152,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq7', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq8', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -1159,12 +1189,50 @@ function request(type, args = {}, progress) {
   })
 }
 const activityLabels = {
-  init: 'Starting validator…',
   mount: 'Loading guides…',
   validate: 'Checking resource…',
   validateCode: 'Checking code…',
   resolve: 'Checking guide versions…',
   tamperTest: 'Checking file integrity…',
+}
+const startupLabels = {
+  engineDownload: 'Downloading validator…',
+  engineStart: 'Starting validator…',
+  catalogCheck: 'Checking catalog…',
+  catalogDownload: 'Downloading catalog…',
+  catalogVerify: 'Verifying catalog…',
+}
+function transferred(bytes) {
+  if (bytes >= 2 ** 30) return (bytes / 2 ** 30).toFixed(1) + ' GiB'
+  if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MiB'
+  if (bytes >= 1024) return Math.round(bytes / 1024) + ' KiB'
+  return bytes + ' B'
+}
+function progressMessage(type, d = {}, prior = 0) {
+  if (type === 'init') return startupLabels[d.stage] || 'Preparing validator…'
+  const composing = type === 'compose'
+  const reading = d.stage === 'sqlOpen' || d.stage === 'prefetch'
+  const edition = d.format === 'tx-terminology/1'
+  const label = d.detail ? fileLabel(d.detail) : ''
+  const amount = prior + (d.wireBytes || 0)
+  const parts = []
+  if (composing) parts.push('Looking up guide versions')
+  if (d.stage === 'signature') {
+    const count = d.completed && d.total ? ' (' + d.completed + ' of ' + d.total + ')' : ''
+    parts.push((composing ? 'Verifying files' : 'Verifying guides') + count, label)
+  } else if (d.stage === 'descriptors') {
+    if (label) parts.push('Checking ' + label)
+    else if (!composing) parts.push('Finding required files')
+  } else if (reading) {
+    if (composing) parts.push('Reading ' + label)
+    else if (edition) parts.push(type === 'mount' ? 'Loading vocabulary' : 'Checking codes', label)
+    else if (type === 'validate' || type === 'validateCode')
+      parts.push(type === 'validate' ? 'Checking resource' : 'Checking code', 'Reading ' + label)
+    else parts.push(type === 'mount' ? 'Loading guide data' : activityLabels[type]?.replace('…', ''), label)
+  } else if (!composing) parts.push((activityLabels[type] || 'Preparing download…').replace(/…$/, ''))
+  if (amount > 0) parts.push(transferred(amount))
+  const line = parts.filter(Boolean).join(' · ')
+  return line.includes(' · ') || line.endsWith('…') ? line : line + '…'
 }
 const downloadBudget = 16 * 1048576
 let spent = 0,
@@ -1174,8 +1242,9 @@ async function send(type, args = {}) {
   const payload = metered
     ? { ...args, budgetWarnBytes: Math.max(0, downloadBudget - spent), budgetConfirmed: approvedRun }
     : args
-  if (!storageBusy) showProgress(activityLabels[type] || 'Preparing download…')
-  const d = await request(type, payload)
+  const update = storageBusy ? undefined : (event) => showProgress(progressMessage(type, event, spent))
+  update?.()
+  const d = await request(type, payload, update)
   if (metered) spent += d.downloadedBytes || 0
   if (d.type !== 'budgetConfirm') return d
   if (!metered) throw Error('Offline mode blocks network requests.')
@@ -1192,7 +1261,7 @@ async function send(type, args = {}) {
   )
   if (!approved) throw Error('Download cancelled.')
   approvedRun = true
-  const result = await request(type, { ...payload, budgetConfirmed: true })
+  const result = await request(type, { ...payload, budgetConfirmed: true }, update)
   if (result.type === 'budgetConfirm') throw Error('Download size changed. Please try again.')
   spent += result.downloadedBytes || 0
   if (result.telemetry?.run) {
@@ -1213,7 +1282,7 @@ async function run(job) {
   $('runSummary').hidden = true
   $('inspector').classList.add('checking')
   $('cancel').disabled = false
-  if (!ready) showProgress(activityLabels.init)
+  if (!ready) showProgress(progressText.textContent || 'Preparing validator…')
   const locked = all('main button,main select,main input,textarea').filter(
     (x) => !x.disabled && x.id !== 'cancel' && !x.dataset.copy
   )
@@ -1250,12 +1319,23 @@ async function init(savedPackId = offline?.packId) {
   if (initializing) return initializing
   const t = performance.now()
   const starting = (initializing = (async () => {
-    const response = await (busy ? send : request)('init', {
-      baseUrl: base,
-      savedPackId,
-      snapshotSha: sharePin?.snapshotSha ?? replayRelease?.snapshotSha,
-      engineSha: sharePin?.engineSha ?? replayRelease?.engineSha,
-    })
+    const startup = (event) => {
+      if (storageBusy || transfer) return
+      const message = progressMessage('init', event)
+      if (busy || view === 'try') showProgress(message)
+      else if (view === 'build') planProgress(message)
+    }
+    startup()
+    const response = await request(
+      'init',
+      {
+        baseUrl: base,
+        savedPackId,
+        snapshotSha: sharePin?.snapshotSha ?? replayRelease?.snapshotSha,
+        engineSha: sharePin?.engineSha ?? replayRelease?.engineSha,
+      },
+      startup
+    )
     if (response.type !== 'ready') throw Error('Could not initialize the validator.')
     initTime = performance.now() - t
 
@@ -1268,7 +1348,11 @@ async function init(savedPackId = offline?.packId) {
   try {
     await starting
   } finally {
-    if (initializing === starting) initializing = null
+    if (initializing === starting) {
+      initializing = null
+      if (!busy && progressHost === $('status')) status('○ Ready to validate')
+      if (!ready) stopPlanProgress()
+    }
   }
 }
 async function mount(fresh = false, lockSha) {
@@ -1327,15 +1411,18 @@ function reportRun(d, control, code, elapsed, openedPack) {
   const downloaded = sum(calls, 'downloadedBytes')
   const totals = [sum(calls, 'guideBytes'), sum(calls, 'terminologyBytes')]
   const proofs = sum(calls, 'proofBytes')
-  const duration = run?.validationMs ?? d.durationMs
+  const duration = run.validationMs ?? d.durationMs
+  const network = run.networkMs ?? d.networkMs ?? 0
+  const local = run.computeMs ?? d.computeMs ?? Math.max(0, duration - network)
   const cached = sum(calls, 'fromCacheBytes')
   status(code ? '✓ Code check complete' : '✓ Validation complete')
   $('runSummary').hidden = false
   html(
     'runSummary',
-    pair('Downloaded', quantity(downloaded)) +
+    pair('Downloaded', transferred(downloaded)) +
       pair('From cache', quantity(cached)) +
-      pair(code ? 'Code check time' : 'Validation time', durationLabel(duration)) +
+      pair(code ? 'Local code check' : 'Local validation', durationLabel(local)) +
+      (network > 0 ? pair('Network wait', durationLabel(network)) : '') +
       '<a href="#inspector" id="showInspector">Technical &amp; integrity details ▸</a>'
   )
   click('showInspector', (event) => {
@@ -1345,7 +1432,8 @@ function reportRun(d, control, code, elapsed, openedPack) {
   })
   html(
     'transfer',
-    pair('Total time including setup', durationLabel(elapsed)) +
+    pair(code ? 'Total code check time' : 'Total validation time', durationLabel(duration)) +
+      pair('Total time including setup', durationLabel(elapsed)) +
       pair('Composition', durationLabel(openedPack ? mounted.composeMs : 0)) +
       table(
         ['Component', 'Downloaded', 'Uncompressed'],
@@ -1356,7 +1444,7 @@ function reportRun(d, control, code, elapsed, openedPack) {
           ...(proofs ? [['Verification pages', quantity(proofs), quantity(proofs)]] : []),
         ]
       ) +
-      '<p>Totals include setup and any separate code check. Guide and vocabulary files are read without compression.</p>'
+      '<p>Local time excludes waits for data and verification files during the check. The full run includes setup and any separate code check.</p>'
   )
   engineFresh = false
 }
@@ -1702,6 +1790,8 @@ function execute(replay = false, probe = null) {
             ...control,
             telemetry: {
               ...control.telemetry,
+              run: d.telemetry.run,
+              codeCheck: control.telemetry.run,
               stagesMs: { ...d.telemetry.stagesMs, codeCheck: control.durationMs },
             },
           }
@@ -1994,6 +2084,7 @@ function pair(label, value) {
   return `<div class="pair"><span>${esc(label)}</span> <b>${esc(value)}</b></div>`
 }
 function plan() {
+  stopPlanProgress()
   const args = selection()
   const key = JSON.stringify([ready?.snapshotSha, args])
   if (key !== previewKey) {
@@ -2033,7 +2124,8 @@ function plan() {
       $('plan').append(b)
       return
     }
-    set('plan', catalog ? 'Checking which versions work together…' : 'Looking up guide versions…')
+    if (view === 'build' && navigator.onLine) planProgress('Looking up guide versions…')
+    else set('plan', 'Looking up guide versions…')
     if (
       ['build', 'learn'].includes(view) &&
       ready &&
@@ -2046,8 +2138,12 @@ function plan() {
     )
       planTimer = setTimeout(async () => {
         planning = true
+        const update = (event, prior = 0) => {
+          if (key === previewKey && view === 'build' && !offline && !storageBusy && !busy)
+            planProgress(progressMessage('compose', event, prior))
+        }
         try {
-          const d = await request('compose', args)
+          const d = await request('compose', args, update)
           if (key !== previewKey || offline) return
           if (d.type === 'budgetConfirm') {
             planError = 'Checking these guides needs at least ' + quantity(d.plannedBytes) + ' more.'
@@ -2059,7 +2155,9 @@ function plan() {
                 'Download and continue'
               )
             ) {
-              const result = await request('compose', { ...args, budgetConfirmed: true })
+              const result = await request('compose', { ...args, budgetConfirmed: true }, (event) =>
+                update(event, d.downloadedBytes)
+              )
               if (key === previewKey) preview = result
             }
           } else preview = d
@@ -2221,7 +2319,7 @@ function recipes() {
   const options = selection()
   const browser = `// Console on https://packs.fhir.me/
 {
-  const w = new Worker('/worker.mjs?v=pq7', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq8', {type:'module'})
   const sample = ${JSON.stringify(sample)}
   let request, id = 1
   const send = args => w.postMessage(request = {...args, id:++id})

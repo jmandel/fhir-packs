@@ -5,7 +5,7 @@
 ## Start here
 
 - [Try](https://packs.fhir.me/#try) for local validation, direct terminology queries and read counters
-- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=pq7) exports examples, guides and probes
+- [Synthetic fixtures](https://packs.fhir.me/examples.mjs?v=pq8) exports examples, guides and probes
 - [Learn](https://packs.fhir.me/#learn) for US Core 8.0.1, AU Core 2.0.0, CH Core 6.0.0, DE Basisprofil 1.5.4, IPS 2.0.0, SDC 3.0.0 and mCODE 4.0.0
 - [Build](https://packs.fhir.me/#build) for guide selections, dependencies, size estimates and offline downloads
 - [Manage](https://packs.fhir.me/#manage) for saved packs and temporary data
@@ -32,12 +32,14 @@ Resolve pkgIds[version.idIdx] and packages[].latestIdx against the verified vers
 
 ## Dedicated browser worker
 
-Create new Worker('/worker.mjs?v=pq7', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error. A budgetConfirm requires explicit consent before retrying the same request with budgetConfirmed:true. The default limit is 16 MiB. Set budgetWarnBytes to the remaining allowance across related requests. The worker checks planned ranges, proof pages and unexpected reads before sending them. downloadedBytes counts completed transfers. plannedBytes is the next known amount, which can be less than the total still needed. A stopped read produces no validation or terminology answer.
+Create new Worker('/worker.mjs?v=pq8', {type:'module'}). Send messages with a unique id. Match replies by id, handle progress and saveProgress, and stop on error. A budgetConfirm requires explicit consent before retrying the same request with budgetConfirmed:true. The default limit is 16 MiB. Set budgetWarnBytes to the remaining allowance across related requests. The worker checks planned ranges, proof pages and unexpected reads before sending them. downloadedBytes counts completed transfers. plannedBytes is the next known amount, which can be less than the total still needed. A stopped read produces no validation or terminology answer.
+
+Progress events share the request id. Startup stages include engineDownload, engineStart, catalogCheck, catalogDownload and catalogVerify. Cached files can skip download events. During composition and mounting, signature counts verified files against the complete file list. For prefetch and sqlOpen, detail identifies the package or edition and format identifies terminology files (tx-terminology/1). wireBytes is cumulative for the current request, including verification pages. Add only completed requests' downloadedBytes to show a running total. For downloadCompact the download stage tracks archive data instead. Use saveProgress for offline saves. Avoid displaying raw stage names or elapsed timers.
 
 1. Send {type:'init',id:1}. The ready reply contains registry, snapshotSha, engineSha, engineWireBytes, engineDecodedBytes and savedPacks. Pass engineSha and snapshotSha together to pin a replay. Local development serves the same static tree via baseUrl.
 2. Send {type:'compose',id:2,roots:['hl7.fhir.us.core#8.0.1','hl7.fhir.us.mcode#4.0.0'],release:'R4',editions:{mode:'explicit',use:['sct-us']},language:'en-US',clock:{mode:'fixed',epoch:1750000000},allowCI:false}. Alternatively provide preset:'au-core'. Use editions:{mode:'none',use:[]} for guide data only. Composition leaves any active validator in place.
 3. Send the same selection with type:'mount', optionally including snapshotSha and lockSha. Composition runs in WASM. The mounted reply includes the exact lockJson, lockSha, snapshotSha, exportEnvelope and generation. Export pack.lock using the original UTF-8 lockJson bytes. The lock is generated locally from verified inputs. No prebuilt lock service is used.
-4. Send {type:'validate',id:4,resource:JSON.stringify({resourceType:'Patient'}),profile:'',clock:1750000000}. Read outcome, coverage, composeMs, validationMs, downloadedBytes and fromCacheBytes. Block counts are separate from engine startup. Use validateCode for terminology, resolve for scoped profiles, and tamperTest for a one-byte negative control in an isolated instance.
+4. Send {type:'validate',id:4,resource:JSON.stringify({resourceType:'Patient'}),profile:'',clock:1750000000}. Read outcome, coverage, composeMs, validationMs, downloadedBytes and fromCacheBytes. For validate and validateCode, networkMs measures time blocked in synchronous data and proof requests. computeMs is validationMs minus networkMs, clamped at zero. This estimates local elapsed time, including cache reads and verification. Both fields are also in telemetry.run and exclude setup. Block counts are separate from engine startup. Use validateCode for terminology, resolve for scoped profiles, and tamperTest for a one-byte negative control in an isolated instance.
 
 ## Offline size estimates
 

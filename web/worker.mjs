@@ -39,10 +39,12 @@ let env,
   serial = 0,
   req,
   start,
-  lastProgress = -Infinity;
-function progress(stage, detail, completed, total, wireBytes) {
+  lastProgress = -Infinity,
+  lastStage;
+function progress(stage, detail, completed, total, wireBytes = run.downloadedBytes, format) {
   const t = now();
-  if (t - lastProgress < 100) return;
+  if (stage === lastStage && t - lastProgress < 100 && (total == null || completed !== total)) return;
+  lastStage = stage;
   lastProgress = t;
   postMessage({
     id: req.id,
@@ -52,6 +54,7 @@ function progress(stage, detail, completed, total, wireBytes) {
     completed,
     total,
     wireBytes,
+    format,
     elapsedMs: t - start,
   });
 }
@@ -330,6 +333,8 @@ async function bytes(url, offline = false, mutable = false, engine, cacheKey = u
     }
   }
   requireOk(!offline, "Metadata missing from offline cache: " + url, "OFFLINE_MISS");
+  if (engine) progress("engineDownload");
+  else if (req.type === "init" && /\/registry\/[a-f0-9]{64}\.json$/.test(url)) progress("catalogDownload");
   let r;
   try {
     r = await fetch(url, {
@@ -415,6 +420,7 @@ async function readRegistry(w, saved, pin) {
   const { base } = env;
   const get = (path) =>
     saved ? savedBytes(saved, path) : bytes(base + "/" + path, false, path === HEAD || path === TRUST);
+  if (req.type === "init") progress("catalogCheck");
   const trust = await get(TRUST);
   const keys = checkTrust(trust);
   // Only an explicitly pinned replay may proceed without a published head.
@@ -433,6 +439,7 @@ async function readRegistry(w, saved, pin) {
   requireOk(digest.test(snapshotSha), "Invalid snapshot digest");
   const path = "registry/" + snapshotSha + ".json";
   const [raw, sig] = await Promise.all([get(path), get(path + ".sig")]);
+  if (req.type === "init") progress("catalogVerify");
   const verification = w.call("verify_registry_snapshot", raw, sig, snapshotSha, trust);
   const archival = snapshotSha !== payload?.snapshotSha;
   requireOk(verification.archival === archival, "Registry verification mode mismatch");
@@ -469,7 +476,6 @@ async function readRegistry(w, saved, pin) {
 async function init(m) {
   const base = new URL(m.baseUrl || m.gcsBase || DEFAULT_BASE, self.location.href).href.replace(/\/$/, "");
   await cacheInit();
-  progress("manifest", "Checking available guides");
   try {
     savedDir = await (
       await navigator.storage.getDirectory()
@@ -489,6 +495,7 @@ async function init(m) {
   const engine = { wireBytes: 0, encoding: "identity", cached: !!saved };
   const engineUrl = m.engineUrl || base + "/engine/" + engineSha + "/fhir-validator.wasm";
   const wasm = saved ? await savedBytes(saved, "engine") : await bytes(engineUrl, false, false, engine);
+  progress("engineStart");
   requireOk((await sha(wasm)) === engineSha, "Engine SHA-256 mismatch");
   const t = now(),
     module = await WebAssembly.compile(wasm),
@@ -661,6 +668,16 @@ async function ensurePage(world, h, group) {
     inFlight.delete(key);
   }
 }
+// Count only time blocked inside synchronous data and proof requests.
+function sendRange(x) {
+  if (run.networkMs == null) return x.send();
+  const started = now();
+  try {
+    x.send();
+  } finally {
+    run.networkMs += now() - started;
+  }
+}
 function syncPage(world, h, group) {
   const key = pageKey(h, group);
   if (world.pages.has(key)) return;
@@ -671,7 +688,7 @@ function syncPage(world, h, group) {
   x.open("GET", h.proofUrl, false);
   x.responseType = "arraybuffer";
   x.setRequestHeader("Range", request.range);
-  x.send();
+  sendRange(x);
   requireOk(
     validPage(x, request, (k) => x.getResponseHeader(k)),
     "Invalid proof page range",
@@ -764,7 +781,7 @@ function syncRange(h, i) {
     "Range",
     "bytes=" + i * h.chunk + "-" + (Math.min(h.signedBytes, (i + 1) * h.chunk) - 1)
   );
-  x.send();
+  sendRange(x);
   return checkRange(h, i, i, x.status, (k) => x.getResponseHeader(k), new Uint8Array(x.response));
 }
 function instance() {
@@ -812,6 +829,8 @@ function instance() {
           if (h.proofUrl) syncPage(world, h, Math.floor(i / GROUP));
           let b = cached(h, i);
           if (!b) {
+            // A synchronous range read can block for seconds on a slow connection.
+            progress("sqlOpen", h.label, undefined, undefined, run.downloadedBytes, h.format);
             b = syncRange(h, i);
             remember(blockKey(h, i), b);
           }
@@ -819,7 +838,7 @@ function instance() {
           mem(p, n).set(b);
           h.seen.add(i);
 
-          progress("sqlOpen", h.label, undefined, undefined, wire(world));
+          progress("sqlOpen", h.label, undefined, undefined, run.downloadedBytes, h.format);
           return 0;
         } catch (e) {
           world.fault ??= e;
@@ -958,6 +977,7 @@ async function prepare(m) {
     let step = world.call("compose_begin", raw, snapshotSha, env.engineSha, JSON.stringify(request));
     const handles = new Map();
     const leafSignerKeyIds = new Set();
+    progress("descriptors");
     while (step.step === "needDescriptors") {
       const items = step.items;
       const fetched = new Map();
@@ -998,13 +1018,17 @@ async function prepare(m) {
         };
         handles.set(h.fileSha, h);
         world.handles.set(h.handle, h);
-        progress("signature", h.label, handles.size, items.length);
+        progress("descriptors", h.label, handles.size);
       }
       world.stages.signature += now() - ts;
     }
     const tb = now();
+    // The total is known only once all descriptor waves have finished.
+    let verified = 0;
+    progress("signature", undefined, 0, handles.size);
     await pool([...handles.values()], async (h) => {
       await loadTree(world, h, get, saved);
+      progress("signature", h.label, ++verified, handles.size);
       if (saved) {
         requireOk(
           saved.files.some((f) => f.key === h.fileSha && f.sha === h.fileSha && f.bytes === h.signedBytes),
@@ -1174,6 +1198,7 @@ async function warm(world, graphs = null) {
   }
   const plannedBytes = breakdown.reduce((n, x) => n + x.bytes, 0);
   checkBudget(plannedBytes, breakdown, false);
+  if (runs.length) progress("prefetch", runs[0].h.label, 0, total, run.downloadedBytes, runs[0].h.format);
   // Prioritize headers, then scattered root pages. Limit each wave to 12 MiB
   // and each GET to 512 KiB. Spill later metadata waves to OPFS only.
   runs.sort((a, b) => Number(a.i !== 0) - Number(b.i !== 0) || a.j - a.i - (b.j - b.i));
@@ -1191,13 +1216,16 @@ async function warm(world, graphs = null) {
         accept(world, h, k, data.slice((k - i) * h.chunk, (k - i + 1) * h.chunk));
         done++;
       }
-      progress("prefetch", h.label, done, total, wire(world));
+      progress("prefetch", h.label, done, total, run.downloadedBytes, h.format);
     });
     if (!disk && !graphs) break;
   }
   world.stages.prefetch += now() - t;
 }
 function report(world) {
+  const timing = run.networkMs == null
+    ? {}
+    : { networkMs: run.networkMs, computeMs: Math.max(0, run.validationMs - run.networkMs) };
   const stats = world.call("stats"),
     coverage = world.call("coverage"),
     handles = [],
@@ -1264,6 +1292,7 @@ function report(world) {
     exportEnvelope: world.exportEnvelope,
     composeMs: world.stages.compose,
     validationMs: run.validationMs,
+    ...timing,
     downloadedBytes: run.downloadedBytes,
     fromCacheBytes: run.fromCacheBytes,
     engineWireBytes: env.engine.wireBytes,
@@ -1281,6 +1310,7 @@ function report(world) {
         terminologyBytes: run.terminologyBytes,
         fromCacheBytes: run.fromCacheBytes,
         validationMs: run.validationMs,
+        ...timing,
         totalMs: now() - start,
       },
       stagesMs: world.stages,
@@ -1841,6 +1871,8 @@ async function handle(m) {
       generation,
       results: m.queries.map((q) => active.call("resolve", JSON.stringify(q))),
     };
+  // Start after any mount restored for a budget retry.
+  run.networkMs = 0;
   const t = now();
   let result;
   if (m.type === "validateCode") {
@@ -1890,6 +1922,7 @@ self.onmessage = ({ data: m }) => {
   if (m.type === "cancelSave" && saving?.packId === m.packId) saving?.controller.abort();
   queue = queue.then(async () => {
     req = m;
+    lastStage = undefined;
     start = now();
     run = {
       writes: [],

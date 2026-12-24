@@ -398,9 +398,9 @@ export const probes = [
 // browser save. Cache just the public, static UI for disconnected reloads.
 // The validator worker owns all pack files, trust checks and block caching.
 if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWorkerGlobalScope) {
-  const cacheName = 'fhir-packs-ui-pq7'
+  const cacheName = 'fhir-packs-ui-pq8'
   const urls = ['./', './packs.css', './examples.mjs', './app.mjs', './worker.mjs'].map(
-    (name) => new URL(name === './' ? name : name + '?v=pq7', self.location.href).href
+    (name) => new URL(name === './' ? name : name + '?v=pq8', self.location.href).href
   )
   self.addEventListener('install', (event) => {
     event.waitUntil(
@@ -424,6 +424,7 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
             'fhir-packs-ui-pq4',
             'fhir-packs-ui-pq5',
             'fhir-packs-ui-pq6',
+            'fhir-packs-ui-pq7',
           ].map((name) => caches.delete(name))
         )
       })()

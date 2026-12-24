@@ -28,8 +28,8 @@
         height: auto;
       }
     </style>
-    <link rel="stylesheet" href="./packs.css?v=pq7" />
-    <script type="module" src="./app.mjs?v=pq7"></script>
+    <link rel="stylesheet" href="./packs.css?v=pq8" />
+    <script type="module" src="./app.mjs?v=pq8"></script>
   </head>
   <body>
     <header>
@@ -348,7 +348,7 @@
                   <h3>Validation results</h3>
                   <span class="push"></span> <button id="save" disabled>↓ Download</button>
                 </div>
-                <div id="status" role="status">○ Ready to validate</div>
+                <div id="status" role="status" aria-atomic="true">○ Ready to validate</div>
                 <div id="runSummary" hidden></div>
                 <div id="outcome" tabindex="0"></div>
                 <div id="diff"></div>
@@ -467,7 +467,7 @@
           </div>
           <div class="pane packSummary">
             <h3>Your setup</h3>
-            <div id="plan" aria-live="polite">Looking up guide versions…</div>
+            <div id="plan" role="status" aria-atomic="true">Looking up guide versions…</div>
             <details id="lockDetails" hidden>
               <summary>Lock file &amp; technical details</summary>
               <p id="lockInfo" class="mono"></p>
