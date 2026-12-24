@@ -1104,12 +1104,12 @@ dialog,
   max-width: 55%;
   overflow-wrap: anywhere;
 }
-#cost .pair:nth-child(3) {
+#cost .pair:last-of-type {
   border-top: 1px solid var(--line);
   padding-top: 12px;
   margin-top: 6px;
 }
-#cost .pair:nth-child(3) :is(span, b) {
+#cost .pair:last-of-type :is(span, b) {
   font-weight: 650;
   color: var(--fg);
 }
@@ -1194,19 +1194,82 @@ dialog .actions {
   padding-top: 10px;
 }
 .items summary {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 8px;
   color: var(--fg);
+  font-size: 14px;
+  list-style: none;
+}
+.items summary::-webkit-details-marker {
+  display: none;
+}
+.items summary:before {
+  content: '▸';
+  color: var(--accent);
+}
+.items[open] summary:before {
+  content: '▾';
+}
+.items summary small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--good);
+}
+.items[open] summary small {
+  display: none;
+}
+.items summary b,
+.file span {
+  font: 500 13px/1.5 var(--mono);
+  text-align: right;
 }
 .file {
-  padding: 8px 0;
-  border-bottom: 1px solid var(--grid);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 3px 10px;
+  padding: 8px 0 8px 16px;
+  border-top: 1px solid var(--grid);
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
 .file small {
   display: block;
-  margin: 2px 0;
+  margin-top: 2px;
+  font-size: 12px;
 }
-.file span {
-  font: 12px/1.5 var(--mono);
+.file .good {
+  grid-column: 1/-1;
+  margin: 0;
+  color: var(--good);
+}
+.packOverhead {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 6px;
+}
+#reviewBody {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .items summary {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .items summary b,
+  .file span {
+    font-size: 12px;
+  }
+  .file {
+    padding-left: 12px;
+    gap: 2px 6px;
+  }
+  .file span {
+    max-width: 14ch;
+  }
 }
 #meter {
   height: 14px;

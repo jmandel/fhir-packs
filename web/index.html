@@ -28,8 +28,8 @@
         height: auto;
       }
     </style>
-    <link rel="stylesheet" href="./packs.css?v=pq6" />
-    <script type="module" src="./app.mjs?v=pq6"></script>
+    <link rel="stylesheet" href="./packs.css?v=pq7" />
+    <script type="module" src="./app.mjs?v=pq7"></script>
   </head>
   <body>
     <header>
@@ -482,15 +482,12 @@
             </div>
             <div class="destination">
               <h3>Offline</h3>
-              <div id="cost"></div>
+              <div id="cost" role="group" aria-label="Estimated offline storage"></div>
               <div class="row">
                 <button class="primary" id="savePack">Save offline…</button>
                 <button id="download">Download .fhirpack…</button>
               </div>
-              <p>
-                Save in this browser or download a file to unzip for the command line. You’ll see the size
-                before you confirm.
-              </p>
+              <p>Review the exact storage or download size before you confirm.</p>
             </div>
             <div class="row">
               <button id="cli">Copy commands</button> <a href="#verify">Check file integrity ↗</a>

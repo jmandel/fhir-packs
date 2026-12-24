@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq6'
+import { examples, guides, probes } from './examples.mjs?v=pq7'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -462,25 +462,43 @@ const systemNames = new Map([
   ['http://loinc.org', 'LOINC'],
   ['http://www.nlm.nih.gov/research/umls/rxnorm', 'RxNorm'],
   ['http://id.who.int/icd/release/11/mms', 'ICD-11 MMS'],
+  ['http://id.who.int/icd/release/11/icf', 'ICD-11 ICF'],
+  ['http://id.who.int/icd/entity', 'ICD-11 Foundation'],
   ['http://hl7.org/fhir/sid/ndc', 'NDC'],
   ['http://www.ama-assn.org/go/cpt', 'CPT'],
   ['http://fdasis.nlm.nih.gov', 'UNII'],
   ['https://fhir-terminology.ohdsi.org', 'OMOP'],
 ])
 function systemName(e) {
-  return systemNames.get(e.system) || e.editionId || URL.parse(e.system)?.hostname || e.system
+  const display = systemNames.get(e.system)
+  if (display) return display
+  const id = e.editionId || e.key
+  return id && !id.includes('://') ? id : URL.parse(e.system)?.hostname || 'Vocabulary'
 }
 function testEdition(e) {
   return [e.key, e.version, e.editionId, ...(e.aliases || [])].some((s) =>
     /\/xsct\/|(?:^|[-_])test(?:$|[-_])/i.test(s)
   )
 }
+// Module IDs survive in shared links even when the registry key and aliases aren't present.
+const snomedRegions = new Map([
+  ['731000124108', 'US'],
+  ['900000000000207008', 'INTL'],
+  ['11000146104', 'NL'],
+  ['11010000107', 'LOINC'],
+  ['999000041000000102', 'UK'],
+  ['83821000000107', 'UK'],
+])
 function versionLabel(e) {
+  const version = e.version.split('/').filter(Boolean).at(-1)
+  if (testEdition(e)) return 'Test · ' + version
+  if (e.system !== 'http://snomed.info/sct') return version
+  const moduleId = e.version.match(/\/sct\/(\d+)\//)?.[1]
   const region = [e.key, ...(e.aliases || [])]
-    .map((s) => s?.match(/[-_]([a-z]{2}|intl)$/i)?.[1])
+    .map((s) => s?.match(/^(?:sct|snomed)[-_]([a-z]{2}|intl)(?:[-_]|$)/i)?.[1])
     .find(Boolean)
-  const prefix = testEdition(e) ? 'Test · ' : region ? region.toUpperCase() + ' ' : ''
-  return prefix + e.version.split('/').pop()
+  const edition = snomedRegions.get(moduleId) || region?.toUpperCase()
+  return edition ? edition + ' ' + version : version
 }
 function editions() {
   return (catalog?.editions || []).filter(
@@ -510,7 +528,10 @@ function vocabularyGroups() {
 }
 function editionName(id) {
   const e = editions().find((e) => e.id === id)
-  return e ? systemName(e) + ' ' + versionLabel(e) : id
+  if (!e) return id
+  const name = systemName(e),
+    version = versionLabel(e)
+  return name.endsWith(version) ? name : name + ' ' + version
 }
 function exampleEditions(resources) {
   const systems = new Set()
@@ -1101,7 +1122,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq6', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq7', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -2061,8 +2082,6 @@ function plan() {
     }
   }
   const packages = preview.slots.filter((s) => s.format !== 'tx-terminology/1')
-  const data = sum(packages, 'bytes'),
-    extra = sum(preview.slots, 'bytes') - data
   html(
     'plan',
     '<strong>' +
@@ -2073,13 +2092,7 @@ function plan() {
       ' included · ✓ Ready</p>'
   )
   set('lockInfo', 'Built in ' + durationLabel(preview.composeMs) + ' · Lock SHA-256 · ' + preview.lockSha)
-  html(
-    'cost',
-    pair('Guide data', quantity(data)) +
-      pair('Additional vocabularies', quantity(extra)) +
-      pair('Estimated size', quantity(data + extra)) +
-      '<small>Before you save, we’ll add the validator and subtract files already saved here.</small>'
-  )
+  html('cost', offlineCost(preview))
   if ($('lockDetails').open) set('lockJson', json(preview.lock))
   recipes()
   if ($('graph').open && $('network').dataset.lock !== preview.lockSha) network(preview)
@@ -2208,7 +2221,7 @@ function recipes() {
   const options = selection()
   const browser = `// Console on https://packs.fhir.me/
 {
-  const w = new Worker('/worker.mjs?v=pq6', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq7', {type:'module'})
   const sample = ${JSON.stringify(sample)}
   let request, id = 1
   const send = args => w.postMessage(request = {...args, id:++id})
@@ -2658,30 +2671,104 @@ click('clear', () =>
   })
 )
 
-function downloadDetails(estimate) {
-  const groups = { guides: 'Guide files', edition: 'Terminology', engine: 'Validator' }
-  return Object.entries(groups)
-    .map(([role, label]) => {
-      const items = estimate.items.filter((x) => x.role === role)
+// Match full coordinates: a selected guide and a dependency can share an ID but differ in version.
+const infrastructure = new Map([
+  ['hl7.fhir.r4.core', 'FHIR R4 core'],
+  ['hl7.terminology.r4', 'HL7 Terminology'],
+  ['hl7.fhir.uv.extensions.r4', 'FHIR extensions'],
+])
+function slotFiles(slots) {
+  const files = new Map()
+  for (const slot of slots) {
+    files.set(slot.fileSha, {
+      role: slot.format === 'tx-terminology/1' ? 'edition' : 'guides',
+      label: slot.label,
+      totalBytes: slot.bytes,
+    })
+  }
+  return [...files.values()]
+}
+function sizeGroups(files, roots) {
+  const selected = new Set(roots)
+  const groups = {
+    selected: { name: selected.size === 1 ? 'Selected guide' : 'Selected guides', items: [] },
+    core: { name: 'Core FHIR infrastructure', items: [] },
+    shared: { name: 'Shared guide dependencies', items: [] },
+    clinical: { name: 'Clinical vocabularies', items: [] },
+  }
+  for (const file of files) {
+    const group =
+      file.role === 'edition'
+        ? groups.clinical
+        : file.role === 'engine'
+        ? groups.core
+        : selected.has(file.label)
+        ? groups.selected
+        : infrastructure.has(file.label.split('#')[0])
+        ? groups.core
+        : groups.shared
+    group.items.push(file)
+  }
+  return Object.entries(groups).map(([id, group]) => ({ id, ...group }))
+}
+function offlineCost(pack) {
+  const files = slotFiles(pack.slots)
+  files.push({ role: 'engine', totalBytes: pack.engineDecodedBytes })
+  const rows = sizeGroups(files, pack.roots)
+    .filter((group) => group.items.length || group.id === 'clinical')
+    .map((group) => pair(group.name, quantity(sum(group.items, 'totalBytes'))))
+  return (
+    rows.join('') +
+    pair('Estimated total', quantity(sum(files, 'totalBytes'))) +
+    '<small>Your browser saves shared files once and reuses them across guides.</small>'
+  )
+}
+function reviewFile(file, archive) {
+  const engine = file.role === 'engine'
+  const [id, version] = file.role === 'guides' ? file.label.split('#') : ['']
+  const name = infrastructure.has(id) ? infrastructure.get(id) + ' ' + version : fileLabel(file.label)
+  const note = engine ? 'Shared across all guides' : id && !name.includes(id) ? id : ''
+  const reused = !archive && file.alreadySaved
+  return `<div class="file">
+    <div><strong>${esc(name)}</strong>${note ? '<small>' + esc(note) + '</small>' : ''}</div>
+    <span title="${exact(file.totalBytes)}">${quantity(file.totalBytes)}</span>
+    ${reused ? '<small class="good">✓ Already saved · 0 B extra</small>' : ''}
+  </div>`
+}
+function downloadDetails(estimate, roots, archive = false) {
+  // The browser estimate includes a separate aggregate for manifests, signatures and proofs.
+  const files = archive ? slotFiles(estimate.slots) : estimate.items.filter((item) => item.fileSha)
+  const measure = archive ? 'totalBytes' : 'additionalBytes'
+  const overhead = (archive ? estimate.bytes : estimate.storageBytes) - sum(files, measure)
+  const details = sizeGroups(files, roots)
+    .map(({ id, name, items }) => {
       if (!items.length) return ''
-      return (
-        `<details class="items" ${items.length <= 3 ? 'open' : ''}><summary>${label} · ${quantity(
-          sum(items, 'additionalBytes')
-        )}</summary>` +
-        items
-          .map(
-            (x) => `<div class="file"><strong>${esc(fileLabel(x.label))}</strong> <small>${exact(
-              x.totalBytes
-            )} total</small>
-        <span class="${x.alreadySaved ? 'good' : ''}">${
-              x.alreadySaved ? 'Already saved · 0 additional bytes' : exact(x.additionalBytes) + ' additional'
-            }</span></div>`
-          )
-          .join('') +
-        '</details>'
-      )
+      const bytes = sum(items, measure)
+      const selected = id === 'selected'
+      const saved = items.filter((item) => item.alreadySaved).length
+      const reuse = saved
+        ? '<small class="good">' + saved + ' of ' + items.length + ' already saved</small>'
+        : ''
+      const note =
+        archive && id === 'core'
+          ? '<div class="file"><div><strong>FHIR validator</strong><small>Shared across all guides</small></div><span>Installed with the CLI</span></div>'
+          : ''
+      return `<details class="items" ${selected ? 'open' : ''}>
+      <summary><span>${name}${reuse}</span><b>${quantity(bytes)}${archive ? '' : ' extra'}</b></summary>
+      ${note}${items.map((file) => reviewFile(file, archive)).join('')}
+    </details>`
     })
     .join('')
+  const label = archive ? 'Signatures and archive data' : 'Signatures and pack records'
+  return (
+    details +
+    '<div class="packOverhead">' +
+    pair(
+      label,
+      !archive && !overhead ? 'Already saved · 0 B extra' : quantity(overhead) + (archive ? '' : ' extra')
+    ) +
+    '</div>'
+  )
 }
 click('saveCurrent', () => {
   showChoices(false)
@@ -2703,27 +2790,16 @@ function reviewSave(config, file = false) {
       args = selection(snapshot, config === build ? 1750000000 : activeClock())
       args.snapshotSha = ready.snapshotSha
       if (file) {
-        const { bytes, slots, lockSha } = await send('estimateArchive', args)
-        args.lockSha = lockSha
-        const extras = editions().filter((e) => snapshot.mask.includes(e.id))
+        const archive = await send('estimateArchive', args)
+        if (archive.type !== 'archiveEstimate') throw Error('Could not verify the archive size.')
+        args.lockSha = archive.lockSha
         body =
-          '<p>Unzip this file to validate from the command line. It includes all selected guides and vocabularies, even those already saved in this browser.</p>' +
-          pair(
-            'Guide data',
-            quantity(
-              sum(
-                slots.filter((s) => s.format !== 'tx-terminology/1'),
-                'bytes'
-              )
-            )
-          ) +
-          extras.map((e) => pair(editionName(e.id), quantity(e.bytes))).join('') +
-          pair('File size', exact(bytes)) +
-          '<p>' +
-          quantity(bytes) +
-          ' · ' +
-          slots.filter((s) => s.required).length +
-          ' required files plus signatures. Install the validator separately.</p>'
+          '<p>The archive includes all selected data, even files saved in this browser. Install the command-line validator separately.</p>' +
+          pair('File size', quantity(archive.bytes)) +
+          '<small>' +
+          exact(archive.bytes) +
+          '</small>' +
+          downloadDetails(archive, args.roots, true)
       } else {
         if (storage.opfsSupported === false)
           throw Error('Browser storage unavailable. Choose Download .fhirpack instead.')
@@ -2739,7 +2815,7 @@ function reviewSave(config, file = false) {
         const short = Number.isFinite(d.availableBytes) && d.storageBytes > d.availableBytes
         disabled = short || duplicate
         body =
-          '<p>Save these files in this browser for offline validation.</p>' +
+          '<p>Only missing files need more space. Expand a group to see what’s already saved.</p>' +
           pair('Estimated download', quantity(d.downloadBytes)) +
           pair('Additional storage', quantity(d.storageBytes)) +
           '<small>' +
@@ -2750,7 +2826,7 @@ function reviewSave(config, file = false) {
             ? '<p class="error">There isn’t enough space. Deselect a vocabulary or delete another saved pack.</p>'
             : '') +
           (duplicate ? '<p class="good">✓ This selection is already saved.</p>' : '') +
-          downloadDetails(d)
+          downloadDetails(d, args.roots)
       }
     } finally {
       endProgress()
