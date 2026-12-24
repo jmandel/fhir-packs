@@ -40,7 +40,9 @@ const get = async (p) => {
   return r.json()
 }
 async function unseen() {
-  const dev = read('../dev/manifest.json').matrix.filter((c) => !c.tierOnly)
+  const prior = '../retired-v1/manifest.json'
+  const v2 = fs.existsSync(file(prior))
+  const dev = [...read('../dev/manifest.json').matrix, ...(v2 ? read(prior).matrix : [])]
   const index = await get('samples/index.json')
   const sha = read('../dev/manifest.json').head.snapshotSha
   const blob = Buffer.from(
@@ -76,7 +78,7 @@ async function unseen() {
   }
   const versions = new Map(dev.map((c) => c.ig.split('#')))
   for (const id of versions.keys()) keys(id).forEach((k) => used.add(k))
-  const rank = (x) => hash('hillclimb-v1/' + x)
+  const rank = (x) => hash((v2 ? 'hillclimb-v2/' : 'hillclimb-v1/') + x)
   const sorted = (x) => x.sort((a, b) => rank(a).localeCompare(rank(b)))
   const groups = {}
   for (const v of r.versions) {
@@ -227,7 +229,7 @@ function seal() {
     oracle,
   })
 }
-const tiers = ['Full', 'Compact', 'Sparse', 'Guides']
+const tiers = ['Full', 'Partial', 'Guides']
 const errors = (l) => l.filter((i) => ['error', 'fatal'].includes(i.severity))
 const verdict = (l, complete) => (errors(l).length ? 'I' : complete ? 'V' : 'U')
 const quant = (a, q) => a.toSorted((x, y) => x - y)[Math.ceil(a.length * q) - 1]
@@ -290,7 +292,7 @@ async function run() {
           continue
         }
         const start = performance.now()
-        const sct = c.ig.startsWith('hl7.fhir.us.') ? 'sct-us' : 'sct-intl-20250201'
+        const sct = c.ig.startsWith('hl7.fhir.us.') ? 'sct-us' : 'sct-intl-20260701'
         const pack = await composeAndOpenPack({
           roots: [c.ig],
           gcsBase,
@@ -304,13 +306,14 @@ async function run() {
             tier === 'Guides'
               ? 'none'
               : sct +
-                ',loinc,rxnorm' +
-                (tier === 'Full' ? ',ndc,unii,cpt,icd11-mms,icd11-foundation,icd11-icf,omop' : ''),
-          selectedOnly: ['Sparse', 'Guides'].includes(tier),
-          compactTier: ['Compact', 'Sparse'].includes(tier) ? 'codes' : 'none',
+                ',loinc' +
+                (tier === 'Full' ? ',rxnorm,ndc,unii,cpt,icd11-mms,icd11-foundation,icd11-icf,omop' : ''),
         })
         try {
-          if (pack.engineSha !== pin || pack.snapshotSha !== manifest.head.snapshotSha)
+          if (
+            pack.engineSha !== pin ||
+            pack.snapshotSha !== JSON.parse(Buffer.from(head.payloadB64, 'base64')).snapshotSha
+          )
             throw Error('Snapshot drift')
           const input = read(c.input)
           const v = pack.validate(input, { profile: c.profile })
@@ -407,6 +410,7 @@ function score(label) {
     .trim()
     .split('\n')
     .map(JSON.parse)
+    .filter((r) => label !== 'before' || r.tier === 'Full')
   if (
     new Set(rows.map((r) => r.engine)).size !== 1 ||
     (label === 'before' && rows[0].engine !== head.engineSha)
@@ -418,9 +422,7 @@ function score(label) {
     negatives = [],
     controls = {},
     checks = []
-  let prunedPass = 0,
-    prunedTotal = 0,
-    pairs = 0,
+  let pairs = 0,
     violations = 0,
     flips = 0,
     detected = 0,
@@ -429,7 +431,7 @@ function score(label) {
   for (const c of matrix) {
     if (hash(bytes(c.input)) !== c.sha256) throw Error('Changed input')
     let prev
-    for (const tier of c.refine ? tiers : ['Full']) {
+    for (const tier of c.refine && label !== 'before' ? tiers : ['Full']) {
       const row = rows[offset++]
       if (!row || row.id !== c.id || row.tier !== tier || row.fingerprint !== fingerprint)
         throw Error('Missing or unpaired row')
@@ -464,15 +466,6 @@ function score(label) {
         falsePass: row.falsePass,
         possibleFalseFail: row.possibleFalseFail,
         uncovered: row.uncovered,
-      }
-      if (
-        split === 'dev' &&
-        ['Sparse', 'Guides'].includes(tier) &&
-        ['hl7.fhir.au.core-Patient', 'hl7.fhir.uv.ips-Patient'].includes(c.id)
-      ) {
-        prunedTotal++
-        check.prunedWitness = row.result === 'U' && row.gaps.some((g) => /^pruned:\d+\/\d+$/.test(g.witness))
-        if (check.prunedWitness) prunedPass++
       }
       if (prev) {
         pairs++
@@ -513,8 +506,7 @@ function score(label) {
   if (
     offset !== rows.length ||
     official.length !== 80 ||
-    pairs !== (split === 'dev' ? 57 : 48) ||
-    prunedTotal !== (split === 'dev' ? 4 : 0) ||
+    pairs !== (label === 'before' ? 0 : split === 'dev' ? 38 : 32) ||
     confirmed !== (split === 'dev' ? 17 : 0)
   )
     throw Error('Changed denominator')
@@ -570,7 +562,11 @@ function score(label) {
     return d
   }
   const nativeFor = (r) => native.results[r.id]
-  const pack = differential((r) => r.issues, nativeFor, (r) => r.complete)
+  const pack = differential(
+    (r) => r.issues,
+    nativeFor,
+    (r) => r.complete
+  )
   const engineParity = differential(nativeFor, (r) => oracle[r.id])
   const javaFalsePass = { shared: 0, packOnly: 0 }
   for (const r of official.filter((r) => r.falsePass))
@@ -587,8 +583,6 @@ function score(label) {
     detected,
     controls,
     pairs,
-    prunedPass,
-    prunedTotal,
     violations,
     flips,
   }
@@ -614,10 +608,10 @@ if (command === 'compare') {
       after.detected === after.confirmed &&
       after.official.UvsDefinite <= before.official.UvsDefinite &&
       after.official.incomplete <= before.official.incomplete,
-    refinement: after.violations === 0 && after.prunedPass === after.prunedTotal,
+    refinement: after.violations === 0,
   }
   const a = readRows('before'),
-    b = readRows('after')
+    b = readRows('after').filter((r) => r.tier === 'Full')
   const exactLost = a.filter(
     (r, i) => r.tier === 'Full' && r.exact && !b[i].exact && b[i].detected === undefined
   ).length

@@ -1,24 +1,6 @@
 // Exercise the real Parameters boundary with a one-code local edition.
 use super::*;
-use pack_trust::compact::{Descriptor, LOINC, Projection, encode_keys, key};
-fn compact() -> Arc<crate::compact::Compact> {
-    use std::io::Write;
-    let mut data = b"compact-codes/v1\0".to_vec();
-    let keys = encode_keys(&[key(LOINC, "718-7").unwrap()]);
-    data.extend(1u32.to_le_bytes());
-    data.extend((keys.len() as u32).to_le_bytes());
-    data.extend(keys);
-    let mut writer = flate2::write::DeflateEncoder::new(data, flate2::Compression::fast());
-    writer.write_all(&[1, 0, 1]).unwrap();
-    let data = writer.finish().unwrap();
-    let desc:Descriptor=serde_json::from_value(json!({"schema":"compact-edition/v1","system":LOINC,"version":"1","editionId":"tiny","sourceFileSha":"test","compact":{"codesSha":pack_trust::sha256_hex(&data),"codesBytes":data.len(),"coveredRoots":[],"defaultLanguage":"en"}})).unwrap();
-    let mut c = crate::compact::Compact::default();
-    c.editions.insert(
-        LOINC.into(),
-        Arc::new(Projection::open(desc, &data, None).unwrap()),
-    );
-    Arc::new(c)
-}
+const LOINC: &str = "http://loinc.org";
 fn ask(tx: &TxServer, url: &str, codings: Value) -> Option<bool> {
     tx.reset();
     let p=node(&json!({"resourceType":"Parameters","parameter":[{"name":"url","valueUri":url},{"name":"codeableConcept","valueCodeableConcept":{"coding":codings}}]})).unwrap();
@@ -38,7 +20,6 @@ fn ask(tx: &TxServer, url: &str, codings: Value) -> Option<bool> {
 fn evidence_matrix() {
     let mut tx = server(vec![]);
     let base = tx.catalog.clone();
-    let compact = compact();
     let list = json!({"system":LOINC,"concept":[{"code":"718-7"}]});
     let filter =
         json!({"system":LOINC,"filter":[{"property":"concept","op":"descendent-of","value":"X"}]});
@@ -88,17 +69,15 @@ fn evidence_matrix() {
     }
     defs.push(json!({"resourceType":"CodeSystem","url":"urn:other","content":"complete","status":"active","concept":[{"code":"B"}]}));
     tx.known_systems
-        .extend([LOINC.into(), "urn:external-cs".into()]);
+        .extend([LOINC.into(), "urn:external-cs".into(), "urn:other".into()]);
     for content in ["complete", "fragment", "not-present", "supplement"] {
         let mut previous = HashMap::new();
-        for tier in ["Full", "Compact", "Sparse", "Guides"] {
+        for tier in ["Full", "Partial", "Guides"] {
             let mut resources = defs.clone();
-            tx.compact = Arc::default();
-            let projected = content == "complete" && matches!(tier, "Compact" | "Sparse");
-            if projected {
-                tx.compact = compact.clone();
-                resources.push(crate::compact::Compact::stub(&compact.editions[LOINC]));
-            } else if tier != "Guides" {
+            if tier != "Full" {
+                resources.retain(|r| r["url"] != "urn:other");
+            }
+            if tier != "Guides" {
                 let mut cs = json!({"resourceType":"CodeSystem","url":LOINC,"version":"1","status":"active","content":content});
                 if matches!(content, "complete" | "fragment") {
                     cs["concept"] = json!([{"code":"718-7","display":"Alpha"}])
@@ -108,10 +87,8 @@ fn evidence_matrix() {
                 }
                 resources.push(cs);
             }
-            tx.catalog = Arc::new(
-                base.bind_resources(resources.iter().map(|r| base.index(r)).collect())
-                    .with_point_provider(tx.compact.clone()),
-            );
+            tx.catalog =
+                Arc::new(base.bind_resources(resources.iter().map(|r| base.index(r)).collect()));
             for (case, code) in [
                 ("valid", "718-7"),
                 ("invalid", "999-9"),
@@ -145,9 +122,6 @@ fn evidence_matrix() {
                     if case == "invalid" && content == "complete" {
                         assert_ne!(result, Some(true), "{label}");
                     }
-                    if projected && case == "display" && sys == LOINC {
-                        assert_eq!(tx.coverage()["complete"], false, "{label}");
-                    }
                     if url == "urn:external-cs-vs" {
                         assert_eq!(result, None, "{label}")
                     }
@@ -164,21 +138,12 @@ fn evidence_matrix() {
                     {
                         assert_eq!(result, Some(case == "valid"), "{label}")
                     }
-                    if projected
-                        && matches!(url, "urn:unsupported" | "urn:unresolved-exclude")
-                        && case == "valid"
-                    {
-                        assert_eq!(result, None, "{label}")
-                    }
-                    if projected && url == "urn:mixed" && case == "valid" {
-                        assert_eq!(result, Some(true), "{label}")
-                    }
                     if matches!(content, "not-present" | "supplement") && url == "urn:simple" {
                         assert_ne!(result, Some(true), "{label}")
                     }
                 }
             }
-            if projected {
+            if tier == "Full" {
                 assert_eq!(
                     ask(
                         &tx,

@@ -46,16 +46,3 @@ test('SDC ad-hoc CodeSystem and ValueSet outside selected routes', async t => {
   }
   assert.equal(pack.validateCode({ system, code:'Y', version:'99.0' }).coverage, 'Uncovered')
 })
-
-// Optional replay of a 'pack-builder sparse' export of the same SDC guide.
-test('sparse completeness covers only selected rows', { skip: !process.env.SDC_SPARSE }, async t => {
-  const pack = await openPack({ path: process.env.SDC_SPARSE, offline: true,
-    enginePath: process.env.M1_WASM, trustStorePath: process.env.SDC_CATALOG + '/releases/v1/trust.json' })
-  t.after(() => pack.close())
-  assert.equal(pack.completeness.complete, true)
-  assert.equal(pack.completeness.selectedRids,
-    pack.lock.slots.reduce((n, s) => n + s.selectedRids.length, 0))
-  const miss = pack.validateCode({ system, code: 'Y' })
-  assert.equal(miss.coverage, 'Uncovered')
-  assert.equal(miss.result, null)
-})

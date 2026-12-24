@@ -51,6 +51,14 @@ pub(crate) fn base_url(context: &Context, url: &str) -> Option<String> {
     Some(parts[..=at].join("/"))
 }
 
+/// Apply local URL rules without consulting the package network. Unrelated
+/// external identifiers stay opaque. A missing HL7 definition is testable.
+pub fn resolves_pack_uri(context: &Context, url: &str, kind: &str) -> bool {
+    !super::urls::is_known_space(url)
+        || (kind == "uri" && is_mapping(url))
+        || resolves_locally(context, url).unwrap_or(false)
+}
+
 /// Whether a URL resolves, if that is clear without looking elsewhere.
 pub(crate) fn resolves_locally(context: &Context, url: &str) -> Option<bool> {
     let is_web = url.starts_with("http://") || url.starts_with("https://");

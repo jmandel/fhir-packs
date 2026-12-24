@@ -20,7 +20,7 @@ const server = http.createServer(async (req, res) => {
     let data,
       status = 200,
       headers = {}
-    const replay = cached(req.url, range)
+    const replay = staged(req.url, range) ?? cached(req.url, range)
     if (replay) ({ data, status, headers } = replay)
     else if (req.url === '/releases/v1/registry.json') data = Buffer.from(JSON.stringify(head))
     else if (fs.existsSync(key)) {
@@ -92,3 +92,23 @@ if (fs.existsSync(root))
     const d = JSON.parse(fs.readFileSync(root + f))
     descs.set(d.fileSha, d)
   }
+
+function staged(url, range) {
+  if (!process.env.STAGED_REGISTRY) return
+  const key = url.split('?')[0]
+  if (!/^\/(registry|descriptors|merkle|cas|hot)\/[a-zA-Z0-9./-]+$/.test(key) || key.includes('..')) return
+  const p = process.env.STAGED_REGISTRY + key
+  if (!fs.existsSync(p)) return
+  if (!range) return { data: fs.readFileSync(p), status: 200, headers: {} }
+  const [lo, hi] = range.slice(6).split('-').map(Number)
+  const size = fs.statSync(p).size
+  if (lo < 0 || hi >= size || hi < lo) throw Error('Invalid range')
+  const data = Buffer.alloc(hi - lo + 1)
+  const fd = fs.openSync(p, 'r')
+  try {
+    if (fs.readSync(fd, data, 0, data.length, lo) !== data.length) throw Error('short read')
+  } finally {
+    fs.closeSync(fd)
+  }
+  return { data, status: 206, headers: { 'content-range': 'bytes ' + lo + '-' + hi + '/' + size } }
+}

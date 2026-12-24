@@ -132,7 +132,6 @@ pub struct SlotEntry {
     pub signer_key_id: String,
     pub required: bool,
     pub master: bool,
-    pub selected_rids: Vec<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -315,7 +314,6 @@ pub struct SlotVerifyStatus {
     pub required: bool,
     pub present: bool,
     pub signer_key_id: String,
-    pub selected_rids_count: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -385,6 +383,8 @@ pub struct RegistryHeadVerifyOptions {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RegistrySnapshot {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub ambient_tx: Option<AmbientTx>,
     pub schema: String,
     pub snapshot_revision: u32,
     pub generated_at: u64,
@@ -435,8 +435,6 @@ pub struct RegistryVersionRow {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RegistryEditionRow {
-    #[serde(default,skip_serializing_if="Option::is_none")]
-    pub compact: Option<crate::compact::Metadata>,
     pub key: String,
     pub system: String,
     pub version: String,
@@ -485,4 +483,19 @@ pub struct PackExportEnvelope {
     pub composer_revision: u32,
     pub policy: LockPolicy,
     pub lock: PackLock,
+}
+
+#[derive(Debug,Clone,PartialEq,Eq,Serialize,Deserialize,Default)]
+#[serde(rename_all="camelCase",deny_unknown_fields)]
+pub struct AmbientTx {
+    pub default_code_system_versions: std::collections::BTreeMap<String, String>,
+    pub leaves: Vec<AmbientLeaf>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AmbientLeaf {
+    pub desc_sha: String,
+    pub identity: [String; 2],
+    // Tiny signed locator index. No graph or body reads until first use.
+    pub entries: Vec<(u32, String, String, Option<String>, Option<String>)>,
 }

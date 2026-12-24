@@ -669,7 +669,9 @@ impl Catalog {
         let loaded_edition = self.editions.iter().any(|edition| {
             field(&edition.meta, "url") == system && field(&edition.meta, "version") == version
         });
-        loaded_resource || loaded_edition || (procedural(system) && proc_version(system) == version)
+        loaded_resource || loaded_edition
+            || self.fallback.as_ref().is_some_and(|f| f.has_code_system(system, version))
+            || (procedural(system) && proc_version(system) == version)
     }
     pub fn with_code_system_defaults(
         mut self,

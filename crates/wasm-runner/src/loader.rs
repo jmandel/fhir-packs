@@ -319,8 +319,6 @@ struct Candidate {
 #[derive(Default)]
 pub(crate) struct Index {
     entries: HashMap<String, HashMap<String, Vec<Candidate>>>,
-    pub selected_only: bool,
-    pub omitted: std::sync::Mutex<Vec<(u32, u32)>>,
 }
 impl Index {
     fn find(&self, kind: &str, url: &str, v: Option<&str>, tx: bool) -> Option<&Candidate> {
@@ -347,16 +345,6 @@ impl Index {
                 loaded: OnceLock::new(),
             });
     }
-    fn accessible(&self, c: &Candidate) -> bool {
-        if !self.selected_only {
-            return true;
-        }
-        let mut missing = self.omitted.lock().unwrap();
-        if !missing.contains(&(c.slot, c.rid)) {
-            missing.push((c.slot, c.rid))
-        }
-        false
-    }
     pub fn contains(&self, reference: &str) -> bool {
         let (url, v) = reference
             .split_once('|')
@@ -364,12 +352,11 @@ impl Index {
         self.entries
             .keys()
             .find_map(|k| self.find(k, url, v, false))
-            .is_some_and(|c| self.accessible(c))
+            .is_some()
     }
 }
 
 // Only graph metadata is retained. No database probes on a canonical miss,
-// and no claim that these additional rows belong to a sparse download.
 #[cfg(target_arch = "wasm32")]
 pub use directory::Directory;
 
@@ -433,9 +420,6 @@ mod directory {
                 return None;
             }
             let c = self.composed.find(kind, url, v, false)?;
-            if !self.composed.accessible(c) {
-                return None;
-            }
             self.demanded
                 .lock()
                 .unwrap()
@@ -499,9 +483,6 @@ mod directory {
                     return Some(row);
                 }
             }
-            if self.composed.selected_only {
-                return None;
-            }
             self.composed.find(kind, url, version, true)
         }
         pub fn bind(
@@ -541,6 +522,11 @@ mod directory {
     }
 
     impl fhirsmith_next::PackFallback for Directory {
+        fn has_code_system(&self, system: &str, version: &str) -> bool {
+            self.composed
+                .find("CodeSystem", system, Some(version), true)
+                .is_some()
+        }
         fn get(&self, kind: &str, url: &str, version: Option<&str>) -> Option<&Arc<Indexed>> {
             let row = self.candidate(kind, url, version)?;
             let source = self.sources.get(&row.slot)?;

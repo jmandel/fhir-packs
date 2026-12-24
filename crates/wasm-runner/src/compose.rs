@@ -51,7 +51,6 @@ struct Descriptor {
 }
 type Verified = BTreeMap<String, Descriptor>;
 struct ComposeState {
-    selected_only: bool,
     editions: Vec<trust::RegistryEditionRow>,
     session: ComposerSession,
     descriptors: Verified,
@@ -61,11 +60,7 @@ struct ComposeState {
     snapshot: String,
 }
 struct Pending {
-    compact: crate::compact::Compact,
     directory: crate::loader::Directory,
-    trust_sha: String,
-    now: u64,
-    editions: Vec<trust::RegistryEditionRow>,
     token: String,
     lock_sha: String,
     descriptors: Verified,
@@ -241,15 +236,7 @@ pub extern "C" fn wasm_compose_begin(
         }
         let req = bytes(q, qn);
         trust::validate_strict_json(req, 1 << 20, true)?;
-        // A sparse transport can restrict reads to the proven selection.
-        // Strip this local restriction before deterministic composition.
-        let mut fields: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(req)?;
-        let selected_only: bool = fields
-            .remove("selectedOnly")
-            .map(serde_json::from_value)
-            .transpose()?
-            .unwrap_or(false);
-        let req: ComposeRequest = serde_json::from_value(serde_json::Value::Object(fields))?;
+        let req: ComposeRequest = serde_json::from_slice(req)?;
         SELECTION.with_borrow(|r| -> Result<()> {
             let selected = r.as_ref().ok_or("unverified registry")?;
             trust::verify::check_release_scope(&selected.releases, &req.release)?;
@@ -263,7 +250,6 @@ pub extern "C" fn wasm_compose_begin(
             ComposerSession::begin(registry, snapshot.into(), engine.into(), req)?
         };
         COMPOSE.set(Some(ComposeState {
-            selected_only,
             session,
             editions,
             descriptors: Verified::new(),
@@ -387,7 +373,6 @@ pub extern "C" fn wasm_compose_finish() -> i32 {
             .known_systems
             .extend(state.editions.iter().map(|e| e.system.clone()));
         let index = std::sync::Arc::get_mut(&mut directory.composed).unwrap();
-        index.selected_only = state.selected_only;
         let out = state.session.finish_with_directory(|slot, e| {
             if e.kind == "CodeSystem"
                 && let Some(url) = &e.url
@@ -400,10 +385,6 @@ pub extern "C" fn wasm_compose_finish() -> i32 {
         PENDING_MOUNT.set(Some(Pending {
             token: token.clone(),
             directory,
-            compact: Default::default(),
-            trust_sha: state.trust_sha,
-            now: state.now,
-            editions: state.editions,
             lock_sha: out.lock_sha.clone(),
             descriptors: state.descriptors,
             engine: state.engine,
@@ -461,7 +442,7 @@ pub extern "C" fn wasm_init_local_composed(
                 if slot.signer_key_id != rec.signer || sha256_hex(&rec.raw) != slot.descriptor_sha {
                     return Err("slot descriptor mismatch".into());
                 }
-                let h = if rec.edition {
+                let h = if rec.edition || rec.lease.is_none() {
                     verified::edition_handle(&rec.file, &rec.raw)?
                 } else {
                     let h = rec.lease.as_ref().ok_or("missing graph handle")?.0;
@@ -477,7 +458,6 @@ pub extern "C" fn wasm_init_local_composed(
         })?;
         let mut stage = Stage::new(raw)?;
         let mut pending = PENDING_MOUNT.take().ok_or("spent mount token")?;
-        stage.compact = pending.compact;
         stage.directory = pending.directory;
         for (slot, h) in bindings {
             let rec = pending
@@ -488,75 +468,5 @@ pub extern "C" fn wasm_init_local_composed(
         }
         stage.activate()?;
         Ok(json!({"mounted":true,"lockSha":pending.lock_sha,"snapshotSha":pending.snapshot}))
-    })
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn wasm_compact_mount(
-    d: *const u8,
-    dn: usize,
-    s: *const u8,
-    sn: usize,
-    c: *const u8,
-    cn: usize,
-    a: *const u8,
-    an: usize,
-    t: *const u8,
-    tn: usize,
-    p: *const u8,
-    pn: usize,
-) -> i32 {
-    reply(|| {
-        PENDING_MOUNT.with_borrow_mut(|pending| -> Result<_> {
-            let pending = pending.as_mut().ok_or("compose first")?;
-            if sha256_hex(bytes(t, tn)) != pending.trust_sha {
-                return Err("trust changed".into());
-            }
-            let desc = trust::verify::verify_compact(
-                bytes(d, dn),
-                bytes(s, sn),
-                &verified::store(bytes(t, tn))?,
-                pending.now,
-            )?;
-            let row = pending
-                .editions
-                .iter()
-                .find(|r| {
-                    r.file_sha == desc.source_file_sha
-                        && r.edition_id == desc.edition_id
-                        && r.system == desc.system
-                        && r.version == desc.version
-                })
-                .ok_or("wrong compact source")?;
-            if !pending
-                .descriptors
-                .get(&row.desc_sha)
-                .is_some_and(|r| r.edition && r.file == row.file_sha)
-                || row.compact.as_ref().is_some_and(|m| m != &desc.compact)
-            {
-                return Err("compact not bound to selected edition".into());
-            }
-            let warn = match text(p, pn)? {
-                "strict" => false,
-                "warn-display" => true,
-                _ => return Err("unknown policy".into()),
-            };
-            if pending.compact.provider(&desc.system).is_some()
-                || (!pending.compact.editions.is_empty() && warn != pending.compact.warn)
-            {
-                return Err("duplicate compact system or policy conflict".into());
-            }
-            let projection = trust::compact::Projection::open(
-                desc.clone(),
-                bytes(c, cn),
-                (an > 0).then(|| bytes(a, an)),
-            )?;
-            pending.compact.warn = warn;
-            pending
-                .compact
-                .editions
-                .insert(desc.system.clone(), std::sync::Arc::new(projection));
-            Ok(json!({"system":desc.system,"displays":an>0}))
-        })
     })
 }

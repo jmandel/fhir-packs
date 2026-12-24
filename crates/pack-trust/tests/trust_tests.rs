@@ -134,7 +134,6 @@ fn make_signed_fixture() -> (
                 signer_key_id: leaf_kid.clone(),
                 required: true,
                 master: true,
-                selected_rids: vec![1, 2],
             },
             SlotEntry {
                 slot: 2,
@@ -142,7 +141,6 @@ fn make_signed_fixture() -> (
                 signer_key_id: leaf_kid,
                 required: false,
                 master: false,
-                selected_rids: vec![],
             },
         ],
         dependencies: vec![DependencyEdge {
@@ -626,7 +624,7 @@ fn registry_head_and_snapshot_verification_and_negatives() {
 
     let (_leaf_sk, comp_sk, mut store) = test_keys();
 
-    let snap = RegistrySnapshot {
+    let snap = RegistrySnapshot { ambient_tx: None,
         schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
         snapshot_revision: 1,
         generated_at: 1_750_000_000,
@@ -689,7 +687,6 @@ fn registry_head_and_snapshot_verification_and_negatives() {
             },
         ],
         editions: vec![RegistryEditionRow {
-            compact: None,
             key: "sct-us".into(),
             system: "http://snomed.info/sct".into(),
             version: "http://snomed.info/sct/731000124108/version/20250901".into(),
@@ -1014,7 +1011,6 @@ fn hybrid_ed25519_mldsa65_roundtrip_and_adversarial_tests() {
             signer_key_id: leaf_hk.key_id_hex(),
             required: true,
             master: false,
-            selected_rids: vec![1],
         }],
         dependencies: vec![],
         routes: vec![],
@@ -1038,7 +1034,7 @@ fn hybrid_ed25519_mldsa65_roundtrip_and_adversarial_tests() {
     assert_eq!(vkid, comp_hk.key_id_hex());
 
     // 3. Registry Snapshot (ROLE_REGISTRY_SNAPSHOT = 4)
-    let snap = RegistrySnapshot {
+    let snap = RegistrySnapshot { ambient_tx: None,
         schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
         snapshot_revision: 1,
         generated_at: 1_750_000_000,

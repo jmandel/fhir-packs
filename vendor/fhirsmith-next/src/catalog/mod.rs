@@ -257,6 +257,7 @@ type CanonicalIndex = hashbrown::HashMap<CanonicalKey<String>, Vec<usize>, std::
 pub type PackRoutes = HashMap<(u32, String, String, Option<String>), Option<Arc<Indexed>>>;
 /// Optional mount-local lookup for instance canonicals outside the static closure.
 pub trait PackFallback: Send + Sync {
+    fn has_code_system(&self, _system: &str, _version: &str) -> bool { false }
     fn get(&self, kind: &str, url: &str, version: Option<&str>) -> Option<&Arc<Indexed>>;
 }
 pub struct Catalog {

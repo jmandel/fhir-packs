@@ -279,6 +279,13 @@ function run(bin, args, stdout, stderr) {
 async function candidateOptions(snapshot, pinnedHead) {
   const engine = process.env.CANDIDATE
   if (!engine) return []
+  if (snapshot && process.env.STAGED_REGISTRY) {
+    const readStaged = key => JSON.parse(fs.readFileSync(process.env.STAGED_REGISTRY + '/' + key))
+    const head = readStaged('releases/v1/registry.json')
+    const trustStore = readStaged('stage-trust.json')
+    trustStore.pinnedEngineSha = createHash('sha256').update(fs.readFileSync(engine)).digest('hex')
+    return { head, trustStore }
+  }
   const url = origin + '/releases/v1/registry.json'
   const head = pinnedHead ?? (await (await fetch(url)).json())
   const data = JSON.parse(Buffer.from(head.payloadB64, 'base64'))
@@ -338,6 +345,8 @@ async function adapter() {
       for await (const b of req) chunks.push(b)
       let body = Buffer.concat(chunks)
       const headers = { accept: req.headers.accept || 'application/fhir+json' }
+      // Preserve the session that holds previously forwarded tx-resources.
+      if (req.headers['x-cache-id']) headers['x-cache-id'] = req.headers['x-cache-id']
       if (body.length) {
         if (req.headers['content-encoding'] === 'gzip') body = gunzipSync(body)
         headers['content-type'] = req.headers['content-type']

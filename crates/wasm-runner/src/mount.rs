@@ -19,7 +19,6 @@ struct Slot {
     descriptor_sha: String,
     required: bool,
     master: bool,
-    selected_rids: Vec<u32>,
 }
 #[derive(Deserialize)]
 struct Lock {
@@ -73,7 +72,6 @@ struct File {
 }
 pub(crate) struct Stage {
     pub(crate) directory: loader::Directory,
-    pub(crate) compact: crate::compact::Compact,
     lock: Lock,
     files: HashMap<u32, File>,
     open_us: u128,
@@ -81,7 +79,6 @@ pub(crate) struct Stage {
 thread_local! {static STAGE:RefCell<Option<Stage>>=const{RefCell::new(None)};}
 type Plan = (u32, bool, Option<Arc<fhir_validator::package::Package>>);
 pub struct Mounted {
-    selected: HashMap<u32, Vec<u32>>,
     pub directory: Arc<loader::Directory>,
     plans: Vec<Plan>,
     scopes: Arc<HashMap<String, u32>>,
@@ -234,12 +231,10 @@ impl Stage {
             || lock.abi != 2
             || lock.slots.len() > 64
             || lock.routes.len() > 100000
-            || lock.slots.iter().any(|s| {
-                s.slot == 0
-                    || !ids.insert(s.slot)
-                    || s.selected_rids.first() == Some(&0)
-                    || !s.selected_rids.windows(2).all(|w| w[0] < w[1])
-            })
+            || lock
+                .slots
+                .iter()
+                .any(|s| s.slot == 0 || !ids.insert(s.slot))
         {
             return Err("invalid lock".into());
         }
@@ -250,7 +245,6 @@ impl Stage {
             files: HashMap::new(),
             open_us: 0,
             directory: loader::Directory::legacy(order),
-            compact: Default::default(),
         })
     }
 }
@@ -320,15 +314,14 @@ impl Stage {
         {
             return Err("invalid descriptor".into());
         }
-        if desc.format == "tx-terminology/1"
-            && stage
-                .compact
-                .provider(&desc.identity[0])
-                .is_some_and(|p| p.desc.version == desc.identity[1])
-            && spec.selected_rids.is_empty()
-            || desc.format == "fhir-pkg-leaf/v1"
-                && spec.selected_rids.is_empty()
-                && !cfg!(feature = "bench-eager")
+        if desc.format == "fhir-pkg-leaf/v1"
+            && !stage.lock.routes.iter().any(|r| r.4 == slot)
+            && !stage
+                .lock
+                .supplements
+                .iter()
+                .any(|e| e.layer_slot == slot || e.base_slot == slot)
+            && !cfg!(feature = "bench-eager")
         {
             stage.files.insert(
                 slot,
@@ -358,7 +351,7 @@ impl Stage {
                         |r| Ok([r.get(0)?, r.get(1)?]),
                     )
                     .map_err(|e| e.to_string())?;
-                if !spec.selected_rids.is_empty() || pair != desc.identity {
+                if pair != desc.identity {
                     return Err("edition identity mismatch".into());
                 }
             }
@@ -387,7 +380,6 @@ impl Stage {
             lock,
             files,
             open_us,
-            compact,
             mut directory,
         } = self;
         let mut leaves = HashMap::new();
@@ -418,7 +410,7 @@ impl Stage {
         let start = Instant::now();
         for s in &lock.slots {
             let Some(f) = files.get(&s.slot) else {
-                if s.required || !s.selected_rids.is_empty() {
+                if s.required {
                     return Err(format!("missing slot {}", s.slot));
                 }
                 continue;
@@ -479,12 +471,25 @@ impl Stage {
                 .filter(|x| x.layer_slot == s.slot)
                 .map(|x| x.layer_rid)
                 .collect();
+            let entries = selected_entries.remove(&s.slot).unwrap_or_default();
+            let mut routed: Vec<_> = entries
+                .keys()
+                .copied()
+                .chain(
+                    lock.supplements
+                        .iter()
+                        .flat_map(|e| [(e.base_slot, e.base_rid), (e.layer_slot, e.layer_rid)])
+                        .filter_map(|(slot, rid)| (slot == s.slot).then_some(rid)),
+                )
+                .collect();
+            routed.sort_unstable();
+            routed.dedup();
             let leaf = loader::load(
                 db.clone(),
                 &path,
                 &f.desc.identity,
-                &s.selected_rids,
-                selected_entries.remove(&s.slot).unwrap_or_default(),
+                &routed,
+                entries,
                 &layers,
             )?;
             for (rid, idx) in &leaf.resources {
@@ -649,17 +654,9 @@ impl Stage {
         }
         let known_systems = std::mem::take(&mut directory.known_systems);
         let directory = Arc::new(directory);
-        let compact = Arc::new(compact);
         let base = Catalog::load(paths, vec![]).map_err(|e| e.message)?;
-        for p in compact.editions.values() {
-            installed.retain(|i| {
-                i.resource["resourceType"] != "CodeSystem" || i.resource["url"] != p.desc.system
-            });
-            installed.push(base.index(&crate::compact::Compact::stub(p)));
-        }
         let catalog = Arc::new(
             base.bind_resources(installed)
-                .with_point_provider(compact.clone())
                 .with_pack_routes(tx_routes)
                 .with_pack_fallback(directory.clone())
                 .with_global_supplements(&layers)
@@ -667,7 +664,6 @@ impl Stage {
                 .with_installed_code_system_defaults(&defaults),
         );
         let tx_server = Arc::new(TxServer {
-            compact,
             catalog,
             release,
             kept,
@@ -686,11 +682,6 @@ impl Stage {
             tx_server,
             validation: Default::default(),
             mounted: Mounted {
-                selected: lock
-                    .slots
-                    .iter()
-                    .map(|s| (s.slot, s.selected_rids.clone()))
-                    .collect(),
                 directory,
                 plans: packs,
                 scopes: Arc::new(scopes),
@@ -711,43 +702,5 @@ pub extern "C" fn wasm_resolve(p: *const u8, n: usize) -> i32 {
         let key =
             serde_json::from_slice(unsafe { slice_from_raw(p, n) }).map_err(|e| e.to_string())?;
         Ok(json!(s.mounted.resolve(key)))
-    }))
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn wasm_verify_completeness(slot: u32) -> i32 {
-    reply(ENGINE.with_borrow(|e| {
-        let m = &e.as_ref().ok_or("no mount")?.mounted;
-        let mut count = 0;
-        if slot != 0 && !m.files.contains_key(&slot) {
-            return Err("unknown slot".into());
-        }
-        for (&id, file) in &m.files {
-            if slot != 0 && id != slot {
-                continue;
-            }
-            if file.desc.format != "fhir-pkg-leaf/v1" {
-                if slot == id {
-                    return Err("not a package".into());
-                }
-                continue;
-            }
-            let keys = &m.selected[&id];
-            if keys.is_empty() {
-                continue;
-            }
-            let db = file.db.as_ref().ok_or("missing database")?;
-            if !crate::verified::check_bound(file.lease.0) {
-                return Err("unauthenticated handle".into());
-            }
-            count += crate::completeness::verify(
-                &db.lock(),
-                file.lease.0,
-                file.desc.page_bytes as usize,
-                keys,
-            )
-            .map_err(|e| format!("slot {id}: {e}"))?;
-        }
-        Ok(json!({"complete":true,"selectedRids":count}))
     }))
 }

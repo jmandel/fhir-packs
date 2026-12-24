@@ -1,30 +1,20 @@
 //! `pack-builder`: 100% pure-Rust composable FHIR IG leaf compiler, multi-IG composer,
 //! deterministic `.fhirpack` bundler, hierarchical verifier, and WASM custom-section stamper.
 
-mod bench;
 mod bundle;
-mod catalog;
-mod catalog_v1;
 mod compose;
-mod compact_edition;
 mod feed_sync;
 mod hot_bundle;
-mod hull;
 mod leaf;
-mod lockfile;
 mod metrics;
 mod registry;
-mod sparse;
-mod sqlite_writer;
 mod tiny_fixtures;
 mod wasm_stamp;
 
 use clap::{Parser, Subcommand};
 use pack_trust::{verify_composed_pack, FileCheck, TrustStore, VerifyOptions};
-use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 #[derive(Parser)]
 #[command(
@@ -39,22 +29,6 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Materialize signed chunks for all selected resources in a CLI compose export.
-    Sparse {
-        #[arg(long)] catalog: PathBuf,
-        #[arg(long)] export: PathBuf,
-        #[arg(long)] out: PathBuf,
-    },
-    /// Build and exhaustively verify signed codes and preferred displays.
-    CompactEdition {
-        #[arg(long,alias="edition")] file: PathBuf,
-        #[arg(long)] out: PathBuf,
-        #[arg(long)] key_env: String,
-        #[arg(long)] edition_id: Option<String>,
-        #[arg(long)] system: Option<String>,
-        #[arg(long)] version: Option<String>,
-        #[arg(long)] source_file_sha: Option<String>,
-    },
     /// Pack SQLite B-tree roots and interior pages with their Merkle proofs.
     HotBundle {
         #[arg(long)]
@@ -162,9 +136,6 @@ enum Commands {
         #[arg(long)]
         key: Option<String>,
 
-        /// 64-hex Ed25519 leaf signer seed used when signing `--emit-merged` companion control pack
-        #[arg(long)]
-        leaf_key: Option<String>,
 
         /// Pinned engine SHA-256 (64 lowercase hex)
         #[arg(long, default_value = "0000000000000000000000000000000000000000000000000000000000000000")]
@@ -194,79 +165,10 @@ enum Commands {
         #[arg(long, default_value = "2026-12-24")]
         registry_epoch: String,
 
-        /// Optionally emit a matched merged control DB from the exact selected rows
-        #[arg(long)]
-        emit_merged: Option<PathBuf>,
 
         /// Override specific package leaves with explicit descriptor SHAs (`id#ver=<descriptorSha>`)
         #[arg(long = "override-leaf")]
         override_leaves: Vec<String>,
-    },
-
-    /// Build the Phase 1 signed 7-IG showcase catalog (127 subsets + presets + compact derivatives + catalog.json).
-    BuildCatalog {
-        /// Catalog root directory (e.g. `catalog-v1`)
-        #[arg(long)]
-        catalog: PathBuf,
-
-        /// Pinned engine SHA-256 (64 lowercase hex)
-        #[arg(long, default_value = "0000000000000000000000000000000000000000000000000000000000000000")]
-        engine_sha: String,
-
-        /// 64-hex Ed25519 composer signing key seed
-        #[arg(long)]
-        key: Option<String>,
-
-        /// 64-hex Ed25519 leaf signing key seed (for compact derivative leaves)
-        #[arg(long)]
-        leaf_key: Option<String>,
-
-        /// Descriptor SHA for SNOMED CT US edition
-        #[arg(long)]
-        sct_us_desc: String,
-
-        /// Descriptor SHA for LOINC 2.83 edition
-        #[arg(long)]
-        loinc_desc: String,
-
-        /// Descriptor SHA for RxNorm edition
-        #[arg(long)]
-        rxnorm_desc: String,
-
-        /// Descriptor SHA for SNOMED CT Test edition
-        #[arg(long)]
-        sct_test_desc: String,
-
-        /// Monotone lock sequence number
-        #[arg(long, default_value_t = 1)]
-        sequence: u64,
-
-        /// Fixed issuedAt UTC epoch seconds
-        #[arg(long, default_value_t = 1_750_000_000)]
-        issued_at: u64,
-
-        /// Fixed expiresAt UTC epoch seconds
-        #[arg(long, default_value_t = 1_850_000_000)]
-        expires_at: u64,
-
-        /// Dated registry epoch string
-        #[arg(long, default_value = "2026-12-24")]
-        registry_epoch: String,
-    },
-
-    /// Fast re-sign every lock in a built catalog with a new pinned `engineSha`.
-    ReSignEngine {
-        /// Catalog root directory (e.g. `catalog-v1`)
-        #[arg(long)]
-        catalog: PathBuf,
-
-        /// New pinned engine SHA-256 (64 lowercase hex)
-        #[arg(long)]
-        engine_sha: String,
-
-        /// 64-hex Ed25519 composer signing key seed
-        #[arg(long)]
-        key: Option<String>,
     },
 
     /// Bundle a composed pack (`pack.lock` + descriptors + CAS objects) into a deterministic `.fhirpack` STORE ZIP.
@@ -312,29 +214,6 @@ enum Commands {
         /// Output directory (e.g. `fixtures/composable/tiny`)
         #[arg(long)]
         out: PathBuf,
-    },
-
-    /// [Legacy control] Build one merged `fhir-sqlite-pack/v1` SQLite IG pack + pack.lock JSON.
-    Build {
-        /// Root FHIR IG spec, e.g. `hl7.fhir.us.core#8.0.1`
-        #[arg(long)]
-        ig: String,
-
-        /// Output `.sqlite` file path or output directory
-        #[arg(long)]
-        out: PathBuf,
-
-        /// Local FHIR NPM packages cache directory (read-only)
-        #[arg(long)]
-        packages_dir: Option<PathBuf>,
-
-        /// Keep HTML narrative (`text`) elements in stored JSON blobs
-        #[arg(long, default_value_t = false)]
-        keep_narrative: bool,
-
-        /// Also run read-only SQLite point-lookup benchmark after building
-        #[arg(long, default_value_t = false)]
-        bench_queries: bool,
     },
 
     /// Stamp a `.fhirpack` ZIP or `.sqlite` pack into a `.wasm` binary's `"fhir.pack"` custom section.
@@ -383,6 +262,11 @@ enum Commands {
     /// Build & sign `fhir-registry/1` snapshot (`registry/{snapshotSha}.json{,.sig}`) and
     /// `releases/v1/registry.json` signed head envelope from CAS + descriptors.
     Registry {
+        /// Staged tx manifest, with sibling package trees and state directory.
+        #[arg(long, requires="tx_key_env")]
+        tx_manifest: Option<PathBuf>,
+        #[arg(long, requires="tx_manifest")]
+        tx_key_env: Option<String>,
         /// Catalog root directory (writes `registry/` and `releases/v1/registry.json`)
         #[arg(long)]
         catalog: PathBuf,
@@ -530,72 +414,10 @@ enum Commands {
         key_env: Option<String>,
     },
 
-    /// Run M1 equivalence gate + warm compose CPU p95 benchmark against golden locks.
-    VerifyM1 {
-        /// Catalog root containing `releases/v1/registry.json`, `registry/`, `cas/`, `descriptors/`
-        #[arg(long)]
-        catalog: PathBuf,
-
-        /// Directory containing golden pre-M1 locks (e.g. `<golden>/locks`)
-        #[arg(long)]
-        golden_locks: PathBuf,
-
-        /// Directory containing golden pre-M1 descriptors (e.g. `<golden>/descriptors`)
-        #[arg(long)]
-        golden_descriptors: PathBuf,
-
-        /// Number of warm compose iterations per case for p50/p95 measurement
-        #[arg(long, default_value_t = 20)]
-        iters: usize,
-    },
-
     /// Generate a fresh NIST Post-Quantum Hybrid `Ed25519 + ML-DSA-65` (FIPS 204) key pair
     /// from `/dev/urandom` and print JSON `{ seedHex, keyId, algorithm, publicKeyHex, mlDsa65PublicKeyHex }`.
     Keygen,
 
-    /// Benchmark read-only SQLite point-lookup latency on a built `.sqlite` IG pack.
-    Bench {
-        /// Path to `.sqlite` pack file
-        pack: PathBuf,
-
-        /// Lookup iterations per sampled ValueSet
-        #[arg(long, default_value_t = 200)]
-        iters: usize,
-    },
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct BuildSummary {
-    ig: String,
-    sqlite_path: String,
-    lock_path: String,
-    sqlite_bytes: u64,
-    sqlite_sha256: String,
-    packages: usize,
-    sds: usize,
-    value_sets: usize,
-    code_systems: usize,
-    cs_concepts: usize,
-    vs_members: usize,
-    stubbed_large_resources: usize,
-    external_systems: usize,
-    unresolved_vs: usize,
-    phase_ms: PhaseTimings,
-    resources: metrics::ResourceUsage,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    query_bench: Option<bench::PackBenchReport>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct PhaseTimings {
-    catalog_ms: f64,
-    catalog_peak_rss_mib: f64,
-    hull_ms: f64,
-    hull_peak_rss_mib: f64,
-    sqlite_write_ms: f64,
-    sqlite_peak_rss_mib: f64,
 }
 
 fn default_packages_dir() -> PathBuf {
@@ -604,22 +426,6 @@ fn default_packages_dir() -> PathBuf {
     }
     let home = std::env::var("HOME").unwrap_or_else(|_| "/home/jmandel".to_string());
     PathBuf::from(home).join(".fhir").join("packages")
-}
-
-fn resolve_out_paths(ig: &str, out: &PathBuf) -> (PathBuf, PathBuf) {
-    if out.extension().and_then(|e| e.to_str()) == Some("sqlite") {
-        let lock = out.with_extension("pack.lock");
-        (out.clone(), lock)
-    } else {
-        let slug = ig.replace('#', "-");
-        let sqlite = out.join(format!("{slug}.sqlite"));
-        let lock = out.join(format!("{slug}.pack.lock"));
-        (sqlite, lock)
-    }
-}
-
-fn round2(ms: f64) -> f64 {
-    (ms * 100.0).round() / 100.0
 }
 
 fn main() {
@@ -692,11 +498,6 @@ fn verify_dir_command(
 fn run() -> Result<(), String> {
     let cli = Cli::parse();
     match cli.command {
-        Commands::Sparse { catalog, export, out } => {
-            println!("{}", sparse::build(&catalog, &export, &out).map_err(|e|e.to_string())?);
-            Ok(())
-        }
-        Commands::CompactEdition { file,out,key_env,edition_id,system,version,source_file_sha } => compact_edition::build(&file,&out,leaf::resolve_signing_key(None,Some(&key_env),None)?,[edition_id,system,version,source_file_sha]).map_err(|e|e.to_string()),
         Commands::HotBundle {
             file,
             b3tree,
@@ -800,7 +601,6 @@ fn run() -> Result<(), String> {
             out,
             edition_descs,
             key,
-            leaf_key,
             engine_sha,
             release,
             channel,
@@ -808,16 +608,9 @@ fn run() -> Result<(), String> {
             issued_at,
             expires_at,
             registry_epoch,
-            emit_merged,
             override_leaves,
         } => {
             let composer_key = leaf::resolve_signing_key(key.as_deref(), None, None)?;
-            let leaf_signer_key = if let Some(lk) = leaf_key.as_deref() {
-                leaf::parse_signing_key(lk)?
-            } else {
-                composer_key.clone()
-            };
-
             let mut leaf_overrides = std::collections::HashMap::new();
             for ov in override_leaves {
                 let (spec, dsha) = ov
@@ -837,7 +630,6 @@ fn run() -> Result<(), String> {
                 edition_descriptors: edition_descs,
                 leaf_overrides,
                 composer_key,
-                leaf_signer_key_for_merged: Some(leaf_signer_key),
                 engine_sha,
                 release,
                 channel,
@@ -845,63 +637,12 @@ fn run() -> Result<(), String> {
                 issued_at,
                 expires_at,
                 registry_epoch,
-                emit_merged,
             };
             let report = compose::compose_pack(&cfg)?;
             println!(
                 "{}",
                 serde_json::to_string_pretty(&report)
                     .map_err(|e| format!("serialize compose report: {e}"))?
-            );
-            Ok(())
-        }
-
-        Commands::BuildCatalog {
-            catalog,
-            engine_sha,
-            key,
-            leaf_key,
-            sct_us_desc,
-            loinc_desc,
-            rxnorm_desc,
-            sct_test_desc,
-            sequence,
-            issued_at,
-            expires_at,
-            registry_epoch,
-        } => {
-            let report = catalog_v1::build_showcase_catalog(
-                &catalog,
-                &engine_sha,
-                key.as_deref(),
-                leaf_key.as_deref(),
-                &sct_us_desc,
-                &loinc_desc,
-                &rxnorm_desc,
-                &sct_test_desc,
-                sequence,
-                issued_at,
-                expires_at,
-                &registry_epoch,
-            )?;
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&report)
-                    .map_err(|e| format!("serialize catalog report: {e}"))?
-            );
-            Ok(())
-        }
-
-        Commands::ReSignEngine {
-            catalog,
-            engine_sha,
-            key,
-        } => {
-            let report = catalog_v1::re_sign_engine(&catalog, &engine_sha, key.as_deref())?;
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&report)
-                    .map_err(|e| format!("serialize re-sign report: {e}"))?
             );
             Ok(())
         }
@@ -941,90 +682,6 @@ fn run() -> Result<(), String> {
             Ok(())
         }
 
-        Commands::Build {
-            ig,
-            out,
-            packages_dir,
-            keep_narrative,
-            bench_queries,
-        } => {
-            let t_start = Instant::now();
-            let cpu_start = metrics::cpu_snapshot();
-            let pkg_dir = packages_dir.unwrap_or_else(default_packages_dir);
-            let (sqlite_path, lock_path) = resolve_out_paths(&ig, &out);
-
-            let t0 = Instant::now();
-            let catalog = catalog::load_catalog(&ig, &pkg_dir)?;
-            let catalog_ms = round2(t0.elapsed().as_secs_f64() * 1000.0);
-            let catalog_peak_rss_mib =
-                round2(metrics::peak_and_current_rss_kib().0 as f64 / 1024.0);
-
-            let t1 = Instant::now();
-            let hull = hull::compute_hull(&catalog)?;
-            let hull_ms = round2(t1.elapsed().as_secs_f64() * 1000.0);
-            let hull_peak_rss_mib =
-                round2(metrics::peak_and_current_rss_kib().0 as f64 / 1024.0);
-
-            let t2 = Instant::now();
-            let lock = sqlite_writer::write_sqlite_pack(
-                &catalog,
-                &hull,
-                &sqlite_path,
-                !keep_narrative,
-            )?;
-            let sqlite_write_ms = round2(t2.elapsed().as_secs_f64() * 1000.0);
-            let sqlite_peak_rss_mib =
-                round2(metrics::peak_and_current_rss_kib().0 as f64 / 1024.0);
-
-            let lock_json = serde_json::to_string_pretty(&lock)
-                .map_err(|e| format!("Failed serializing pack.lock: {e}"))?;
-            std::fs::write(&lock_path, lock_json)
-                .map_err(|e| format!("Failed writing {}: {e}", lock_path.display()))?;
-
-            let usage =
-                metrics::summarize_usage(t_start.elapsed().as_secs_f64() * 1000.0, cpu_start);
-
-            let query_bench = if bench_queries {
-                Some(bench::run_pack_bench(&sqlite_path, 200)?)
-            } else {
-                None
-            };
-
-            let summary = BuildSummary {
-                ig,
-                sqlite_path: sqlite_path.display().to_string(),
-                lock_path: lock_path.display().to_string(),
-                sqlite_bytes: lock.sqlite_pack.bytes,
-                sqlite_sha256: lock.sqlite_pack.sha256,
-                packages: lock.packages.len(),
-                sds: hull.hull_sd_urls.len(),
-                value_sets: lock.terminology_summary.value_sets,
-                code_systems: lock.terminology_summary.code_systems,
-                cs_concepts: lock.terminology_summary.code_system_concepts,
-                vs_members: lock.terminology_summary.value_set_members,
-                stubbed_large_resources: lock.terminology_summary.stubbed_large_resources,
-                external_systems: lock.external_terminology_ledger.len(),
-                unresolved_vs: lock.unresolved_value_sets.len(),
-                phase_ms: PhaseTimings {
-                    catalog_ms,
-                    catalog_peak_rss_mib,
-                    hull_ms,
-                    hull_peak_rss_mib,
-                    sqlite_write_ms,
-                    sqlite_peak_rss_mib,
-                },
-                resources: usage,
-                query_bench,
-            };
-
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&summary)
-                    .map_err(|e| format!("Failed printing summary: {e}"))?
-            );
-            Ok(())
-        }
-
         Commands::Stamp {
             engine,
             pack,
@@ -1052,7 +709,7 @@ fn run() -> Result<(), String> {
             Ok(())
         }
 
-        Commands::Registry {
+        Commands::Registry { tx_manifest, tx_key_env,
             catalog,
             cas,
             descriptors_dir,
@@ -1074,7 +731,7 @@ fn run() -> Result<(), String> {
                 key_env.as_deref(),
                 None,
             )?;
-            let cfg = registry::RegistryBuildConfig {
+            let cfg = registry::RegistryBuildConfig { tx_manifest, tx_key_env,
                 cas_dir: cas.unwrap_or_else(|| catalog.join("cas")),
                 descriptors_dir: descriptors_dir.unwrap_or_else(|| catalog.join("descriptors")),
                 catalog_root: catalog,
@@ -1192,25 +849,6 @@ fn run() -> Result<(), String> {
             Ok(())
         }
 
-        Commands::VerifyM1 {
-            catalog,
-            golden_locks,
-            golden_descriptors,
-            iters,
-        } => {
-            let report =
-                registry::run_m1_equivalence_gate(&catalog, &golden_locks, &golden_descriptors, iters)?;
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&report)
-                    .map_err(|e| format!("serialize M1 report: {e}"))?
-            );
-            if !report.ok {
-                return Err("M1 equivalence gate FAILED (see JSON report above)".into());
-            }
-            Ok(())
-        }
-
         Commands::Keygen => {
             let (hk, seed) = leaf::generate_ephemeral_hybrid_signing_key()?;
             let (ed_pk, ml_pk) = hk.verifying_keys();
@@ -1229,14 +867,5 @@ fn run() -> Result<(), String> {
             Ok(())
         }
 
-        Commands::Bench { pack, iters } => {
-            let report = bench::run_pack_bench(&pack, iters)?;
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&report)
-                    .map_err(|e| format!("Failed printing bench report: {e}"))?
-            );
-            Ok(())
-        }
     }
 }

@@ -426,6 +426,19 @@ impl Terminology {
         let package = package_for(rule, referrer);
         let (resource, from_server) = self.fetch("CodeSystem", system, version, package)?;
         let cs = self.read_code_system(&resource);
+        // An unversioned scoped declaration carries no concepts. Prefer the
+        // context's executable default, just as when forwarding dependencies.
+        // Never substitute another version for a pin or a negative route.
+        if package.is_some() && version.is_none() && !system.contains('|')
+            && cs.content == Some(Content::NotPresent)
+        {
+            if let Some((base, false)) = self.fetch("CodeSystem", system, None, None) {
+                let provider = self.read_code_system(&base);
+                if provider.content == Some(Content::Complete) && !provider.is_supplement() {
+                    return Some(provider);
+                }
+            }
+        }
         if from_server && !cs.from_server {
             let mut own = CodeSystem::read(&resource);
             own.from_server = true;

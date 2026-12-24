@@ -120,7 +120,7 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
         99999,
     );
 
-    let snap = RegistrySnapshot {
+    let snap = RegistrySnapshot { ambient_tx: None,
         schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
         snapshot_revision: 1,
         generated_at: 1_750_000_000,
@@ -294,7 +294,6 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
             },
         ],
         editions: vec![RegistryEditionRow {
-            compact: None,
             key: "sct-us".into(),
             system: "http://snomed.info/sct".into(),
             version: sct_desc.identity[1].clone(),
@@ -506,6 +505,20 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
         "UNSUPPORTED_VERSION_RANGE"
     );
 
+    // No ambient graph is supplied. Resolution must use the signed directory,
+    // regardless of descriptor completion order.
+    let (sha, state) = make_desc(FORMAT_PKG_LEAF, "tx.state", "1.0.0", "R4", "state", 4096);
+    let mut snap = snap;
+    snap.ambient_tx = Some(pack_trust::AmbientTx {
+        default_code_system_versions: BTreeMap::from([("urn:state".into(), "2018".into())]),
+        leaves: vec![pack_trust::AmbientLeaf {
+            desc_sha: sha.clone(),
+            identity: state.identity.clone(),
+            entries: vec![(7, "CodeSystem".into(), "urn:state".into(), Some("2018".into()), Some("complete".into()))],
+        }],
+    });
+    descs.insert(sha, state);
+
     // 3. Multi-root compose using `#latest` + `2.0.x` wildcard + `default` editions;
     //    verify byte-identical output regardless of forward vs reverse fetch completion order!
     let run_compose = |roots: Vec<String>, reverse_feed: bool| {
@@ -549,7 +562,8 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
         }
         let mut extra = vec![];
         let out = sess.finish_with_directory(|_, e| extra.push(e.rid)).unwrap();
-        assert_eq!(extra, [2, 3]);
+        assert_eq!(extra, [2, 3, 7]);
+        assert!(out.lock.policy.system_defaults.contains(&("urn:state".into(),"2018".into(),7)));
         assert!(!out.lock_json.contains("instance-only"));
         out
     };
@@ -566,7 +580,7 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
     assert_eq!(out_fwd.lock_sha, out_rev_feed.lock_sha);
     assert_eq!(out_fwd.export_envelope_json, out_rev_feed.export_envelope_json);
     // Both shared#1.0.0 AND shared#2.0.1 coexist + scoped override emitted!
-    assert_eq!(out_fwd.lock.slots.len(), 6); // core + shared#1.0.0 + shared#2.0.1 + root.b + root.a + sct-us
+    assert_eq!(out_fwd.lock.slots.len(), 7); // ambient + core + shared#1.0.0 + shared#2.0.1 + root.b + root.a + sct-us
     assert!(out_fwd.scoped_override_routes >= 1);
 
     // Reversed root order changes default scope-0 winner deterministically!
@@ -653,5 +667,5 @@ fn historical_tho_and_ballot_references_keep_real_versions() {
     assert!(out.lock.gaps.iter().any(|g| g.target.ends_with("|5.3.0-ballot")));
     input.leaves[1].graph.entries[0].content = Some("fragment".into());
     let out = resolve_core(&input).unwrap();
-    assert!(out.selected[&out.coord_to_slot[&input.leaves[1].coord]].is_empty());
+    assert!(!out.lock.routes.iter().any(|r|r.slot==out.coord_to_slot[&input.leaves[1].coord]));
 }

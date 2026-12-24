@@ -1883,7 +1883,12 @@ impl<'a> Checker<'a> {
     ) -> Outcome<Option<bool>> {
         let Some(vs) = self.vs.clone() else { return Ok(None) };
         self.process.check_canonical(&mut info.issues, &vs.meta, Some(&vs.meta))?;
-        if self.uses_expansion {
+        // A closed imported expansion proves membership independently of the
+        // version of the CodeSystem used for the separate display check.
+        let imported = self.process.contexts.len() > 1
+            && stored::covers_filter(&vs, system, instance_version)
+            && stored::problem(&self.process, &vs, self.parameters, self.options.active_only, false)?.is_none();
+        if self.uses_expansion || imported {
             let found = system.and_then(|s| find_contains(vs.contains(), s, code));
             let active_only = self.options.active_only || vs.excludes_inactive();
             if found.is_some_and(|c| c.inactive && active_only) {

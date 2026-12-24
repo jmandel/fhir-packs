@@ -347,7 +347,6 @@ pub fn generate_tiny_fixtures(out_root: &Path) -> Result<serde_json::Value, Stri
         edition_descriptors: vec![ed_desc_sha.clone()],
         leaf_overrides: std::collections::HashMap::new(),
         composer_key: comp_sk.clone(),
-        leaf_signer_key_for_merged: Some(leaf_sk.clone()),
         engine_sha: engine_sha.clone(),
         release: "R4".into(),
         channel: "spike".into(),
@@ -355,7 +354,6 @@ pub fn generate_tiny_fixtures(out_root: &Path) -> Result<serde_json::Value, Stri
         issued_at: 1_750_000_000,
         expires_at: 1_850_000_000,
         registry_epoch: "2026-12-24".into(),
-        emit_merged: Some(out_root.join("tiny-merged.sqlite")),
     };
     let comp_report = compose_pack(&compose_cfg)?;
 
@@ -373,9 +371,9 @@ pub fn generate_tiny_fixtures(out_root: &Path) -> Result<serde_json::Value, Stri
             public_key_hex: hex_encode(&leaf_ed_pk),
             ml_dsa_65_public_key_hex: Some(hex_encode(&leaf_ml_pk)),
             allowed_formats: vec![FORMAT_PKG_LEAF.into(), FORMAT_TX_EDITION.into()],
-            allowed_ids: vec!["example.*".into(), "merged.*".into()],
+            allowed_ids: vec!["example.*".into()],
             allowed_systems: vec!["http://snomed.info/sct".into()],
-            allowed_rights: vec!["test-fixture".into(), "merged-benchmark-control".into()],
+            allowed_rights: vec!["test-fixture".into()],
             not_before: 1_700_000_000,
             not_after: 1_900_000_000,
             revoked: false,

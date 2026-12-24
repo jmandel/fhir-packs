@@ -72,19 +72,16 @@ function printHelp() {
   console.error(`fhirpack v0.2.0 — Client-composed & offline-verified FHIR validation packs (M1 WASM)
 
 Usage:
-  fhirpack plan <preset|roots> [--editions none|default|sct-us,loinc,rxnorm] [--offline] [--compact] [--json]
-  fhirpack validate <preset|roots|path.fhirpack|dir> [--range|--offline] [--editions ...] [--compact]
+  fhirpack plan <preset|roots> [--editions none|default|sct-us,loinc,rxnorm] [--offline] [--json]
+  fhirpack validate <preset|roots|path.fhirpack|dir> [--range|--offline] [--editions ...]
                     [--input file.json --profile URL | --example <id> | --system URI --code CODE]
                     [--lang de-CH] [--strict] [--save-case FILE]
-                    [--privacy-mode fast|private|disconnected] [--compact-tier none|codes|displays]
-                    [--unknowables-policy strict|warn-display] [--allow-fallback]
   fhirpack replay FILE [--engine PATH] [--trust-store PATH]
   fhirpack compose <root1> [<root2> ...] --out <dir> [--editions none|sct-us,loinc,rxnorm] [--offline|--range]
   fhirpack pull <preset> --legacy [--offline] [--with-editions sct-us,loinc,rxnorm] [--full] --out <file.fhirpack>
   fhirpack verify <preset|roots|zip|dir> [--range --probe-blocks 0,1] [--tamper-test]
 
 Options: --engine <path> (or FHIR_WASM_PATH), --clock <epoch-seconds>
---privacy private --compact codes|displays selects signed clinical projections.\nLegacy catalog / Ed25519 commands (pull and bare --compact) require --legacy.
 
 Examples (--example):
   ${Object.keys(EXAMPLES).join(', ')}
@@ -97,10 +94,8 @@ async function main() {
     console.log(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version);
     return;
   }
-  if (typeof flags.compact === 'string') {
-    if (flags['compact-tier']) throw Error('Choose --compact or --compact-tier');
-    flags['compact-tier'] = flags.compact;
-    delete flags.compact;
+  for (const name of ['privacy-mode','privacy','compact-tier','compact','unknowables-policy','allow-fallback']) {
+    if (name in flags) throw Error('Unsupported option --' + name + '. Use --offline with full local artifacts.');
   }
   const cmd = pos[0];
   if (!cmd || cmd === 'help' || flags.help) {
@@ -113,10 +108,6 @@ async function main() {
     throw new Error('--clock requires nonnegative integer epoch seconds');
   const common = {
     release: flags.release,
-    privacyMode: flags['privacy-mode'] || flags.privacy || (flags.offline ? 'disconnected' : 'fast'),
-    compactTier: flags['compact-tier'],
-    unknowablesPolicy: flags['unknowables-policy'] || 'strict',
-    allowFallback: flags['allow-fallback'] === true,
     captureCase: Boolean(flags['save-case']),
     legacy: flags.legacy === true,
     clockEpoch,
@@ -144,21 +135,20 @@ async function main() {
   if (cmd === 'plan') {
     const target = pos[1];
     if (!target) {
-      throw new Error('Usage: fhirpack plan <preset|roots> [--editions ...] [--offline] [--compact] [--json]');
+      throw new Error('Usage: fhirpack plan <preset|roots> [--editions ...] [--offline] [--json]');
     }
     const report = await planPack({
       ...common,
       preset: target,
       offline: Boolean(flags.offline),
       source: flags.offline ? 'offline' : 'range',
-      compact: Boolean(flags.compact),
       editions: parseEditionsFlag(flags.editions, ['sct-us', 'loinc', 'rxnorm']),
       release: flags.release || undefined,
     });
     if (flags.json) {
       console.log(JSON.stringify(report, null, 2));
     } else {
-      console.log(`Target: ${report.preset} (${report.mode}${report.compact ? ', compact' : ''})`);
+      console.log(`Target: ${report.preset} (${report.mode})`);
       if (report.snapshotSha) console.log(`Snap:   ${report.snapshotSha}`);
       console.log(
         `Lock:   ${report.lockSha} (${report.lockBytes} B, ${report.routesCount} routes, ${report.scopedOverrideRoutes} scoped overrides, ${report.gapsCount} static gaps)`
@@ -169,7 +159,7 @@ async function main() {
       for (const s of report.slots) {
         const tag = s.required ? 'REQ' : s.enabled ? 'OPT:ON' : 'OPT:OFF';
         console.log(
-          `  [${String(s.slot).padStart(2)}] ${tag.padEnd(7)} ${s.identity[0]}#${s.identity[1]}  ${(s.bytes / 1048576).toFixed(2)} MiB  (${s.selectedRids} rids, ${s.rights})`
+          `  [${String(s.slot).padStart(2)}] ${tag.padEnd(7)} ${s.identity[0]}#${s.identity[1]}  ${(s.bytes / 1048576).toFixed(2)} MiB  (${s.rights})`
         );
       }
     }
@@ -188,7 +178,6 @@ async function main() {
       out,
       offline: Boolean(flags.offline || flags['no-network']),
       full: Boolean(flags.full),
-      compact: flags.full ? false : true,
       withEditions: flags['with-editions'] ? splitList(flags['with-editions']) : [],
     });
     console.log(JSON.stringify(rep, null, 2));
@@ -207,7 +196,6 @@ async function main() {
       ...common,
       target,
       offline: Boolean(flags.offline),
-      compact: Boolean(flags.compact),
       editions: parseEditionsFlag(flags.editions, ['sct-us', 'loinc', 'rxnorm']),
       probeBlocks,
       tamperTest: Boolean(flags['tamper-test']),
@@ -307,7 +295,6 @@ async function main() {
       path: isLocalPath ? target : undefined,
       source,
       offline: Boolean(flags.offline),
-      compact: Boolean(flags.compact),
       editions,
       language: flags.lang || 'en',
     });

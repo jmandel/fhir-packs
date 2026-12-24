@@ -91,8 +91,9 @@ fn signed_registry_and_composition() {
         ml_dsa_65_public_key_hex: Some(hex_encode(&reg_ml)),
         ..trust.composers[0].clone()
     });
-    let lock: PackLock = serde_json::from_slice(&read("composed/pack.lock")).unwrap();
+    let lock: serde_json::Value = serde_json::from_slice(&read("composed/pack.lock")).unwrap();
     let mut snap = RegistrySnapshot {
+        ambient_tx: None,
         schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
         snapshot_revision: 1,
         generated_at: 1750000000,
@@ -106,10 +107,10 @@ fn signed_registry_and_composition() {
     let mut files = Vec::new();
     let mut graphs = Vec::new();
     let mut descriptors = Vec::new();
-    for (idx, slot) in lock.slots.iter().take(2).enumerate() {
+    for (idx, slot) in lock["slots"].as_array().unwrap().iter().take(2).enumerate() {
         let mut desc = parse_strict_descriptor(&read(&format!(
             "cas/descriptors/{}.json",
-            slot.descriptor_sha
+            slot["descriptorSha"].as_str().unwrap()
         )))
         .unwrap();
         let f = &desc.file_sha;
@@ -208,7 +209,6 @@ fn signed_registry_and_composition() {
     let tree = encode_b3tree(&ed_tree.levels[0]);
     files.push(json!({"raw":String::from_utf8(raw).unwrap(),"sig":hex_encode(&sig),"tree":hex_encode(&tree),"path":ed_path}));
     snap.editions.push(RegistryEditionRow {
-        compact: None,
         key: "sct-test".into(),
         system: desc.identity[0].clone(),
         version: desc.identity[1].clone(),
@@ -401,6 +401,32 @@ fn canonical_resolution_is_local_and_respects_versions() {
     let url = "https://forms.invalid/Questionnaire/intake";
     let fetcher = crate::PackFetcher::default();
     assert!(!fetcher.resolves(&context, url, "canonical").unwrap());
+    for kind in ["uri", "url"] {
+        assert!(fetcher.resolves(&context, url, kind).unwrap());
+        assert!(
+            !fetcher
+                .resolves(
+                    &context,
+                    "http://terminology.hl7.org/NamingSystem/missing",
+                    kind
+                )
+                .unwrap()
+        );
+        assert!(
+            fetcher
+                .resolves(&context, "http://hl7.org/fhir/w5", kind)
+                .unwrap()
+        );
+        assert!(
+            !fetcher
+                .resolves(
+                    &context,
+                    "http://hl7.org/fhir/uv/example/Group/missing",
+                    kind
+                )
+                .unwrap()
+        );
+    }
     context.add_resource(fhir_validator::json::parse(
         r#"{"resourceType":"Questionnaire","id":"intake","url":"https://forms.invalid/Questionnaire/intake","version":"1.0.0","status":"active"}"#,
     ).unwrap()).unwrap();
@@ -497,9 +523,8 @@ fn canonical_kind_matrix() {
         "AnyFutureKind",
     ] {
         let url = format!("https://forms.invalid/{kind}/item");
-        for pruned in [false, true] {
+        {
             let mut index = crate::loader::Index::default();
-            index.selected_only = pruned;
             index.record(
                 2,
                 &GraphEntryRow {
@@ -515,13 +540,8 @@ fn canonical_kind_matrix() {
             let resolves = |v: &str| fetcher.resolves(&context, v, "canonical").unwrap();
             assert!(!resolves(&format!("{url}|2")));
             assert!(!resolves(&format!("{url}-typo")));
-            assert!(fetcher.0.omitted.lock().unwrap().is_empty());
-            assert_eq!(resolves(&url), !pruned);
-            assert_eq!(resolves(&format!("{url}|1")), !pruned);
-            assert_eq!(
-                *fetcher.0.omitted.lock().unwrap(),
-                if pruned { vec![(2, 7)] } else { vec![] }
-            );
+            assert_eq!(resolves(&url), true);
+            assert_eq!(resolves(&format!("{url}|1")), true);
         }
     }
 }

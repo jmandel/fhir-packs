@@ -104,28 +104,22 @@ try {
       const patient = { resourceType: 'Patient', gender: 'female' };
       const valid = pack.validate(patient);
       assert.ok(valid.valid && valid.complete);
-      const out = path.join(home, release);
-      fs.writeFileSync(path.join(home, 'pack.export.json'), JSON.stringify(pack.exportEnvelope));
-      fs.writeFileSync(path.join(home, 'pack.lock'), pack.lockJson);
-      run(['sparse', '--catalog', home, '--export', home, '--out', out]);
-      const open = () =>
-        openPack({ path: out, enginePath, trustStore, offline: true, clockEpoch: opts.clockEpoch });
-      const offline = await open();
+      const offline = await openPack(settings);
       try {
-        assert.equal(offline.completeness.selectedRids, pack.lock.slots[0].selectedRids.length);
         assert.deepEqual(offline.validate(patient).outcome, valid.outcome);
       } finally {
         await offline.close();
       }
-      const blocks = path.join(out, 'block');
-      const header = fs.readdirSync(blocks, { recursive: true }).find((x) => x.endsWith('/0'));
-      const file = path.join(blocks, header);
-      const b = fs.readFileSync(file);
-      b[0] ^= 1;
-      fs.writeFileSync(file, b);
-      await assert.rejects(open, /I\/O error|unauthenticated|proof|mismatch/i);
-      fs.unlinkSync(file);
-      await assert.rejects(open, /ENOENT/);
+      const file = path.join(home,'cas/sha256',pack.exportEnvelope.resolved[0].fileSha.slice(0,2),pack.exportEnvelope.resolved[0].fileSha);
+      const clean = fs.readFileSync(file);
+      const damaged = Buffer.from(clean);
+      damaged[0] ^= 1;
+      try {
+        fs.writeFileSync(file,damaged);
+        await assert.rejects(openPack(settings), /I\/O error|unauthenticated|proof|mismatch/i);
+        fs.unlinkSync(file);
+        await assert.rejects(openPack(settings), /missing/i);
+      } finally { fs.writeFileSync(file,clean); }
       const errors = (r) => {
         const v = pack.validate(r);
         assert.ok(!v.valid && v.complete);

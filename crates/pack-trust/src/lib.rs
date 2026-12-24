@@ -1,7 +1,6 @@
 //! Pure-Rust, `wasm32-unknown-unknown`-compatible cryptographic verification library
 //! for composable FHIR offline validation packs (`COMPOSABLE-PACK-SPEC.md` §4).
 
-pub mod compact;
 pub mod crypto;
 pub mod merkle;
 pub mod strict_json;
@@ -27,7 +26,7 @@ pub use strict_json::{
 pub use types::{
     DependencyEdge, GapEntry, LeafDescriptor, LockPolicy, MerkleInfo, PackExportEnvelope, PackLock,
     RegistryEditionRow, RegistryHeadEnvelope, RegistryHeadPayload, RegistryHeadVerifyOptions,
-    RegistryPackageRow, RegistryPreset, RegistrySnapshot, RegistryVersionRow,
+    RegistryPackageRow, RegistryPreset, AmbientLeaf, AmbientTx, RegistrySnapshot, RegistryVersionRow,
     ResolvedExportIdentity, RouteRow, SequenceRecord, SlotEntry, SlotVerifyStatus, SupplementEdge,
     TrustError, TrustStore, TrustedComposer, TrustedLeafSigner, VerifyOptions, VerifyReport,
     ED25519_PK_LEN, ED25519_SIG_LEN, FORMAT_OVERLAY, FORMAT_PKG_LEAF, FORMAT_TX_EDITION,

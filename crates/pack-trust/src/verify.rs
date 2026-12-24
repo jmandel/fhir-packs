@@ -555,7 +555,6 @@ where
 
     // 1. Verify every slot's descriptor, signature, and CAS file presence/digest.
     let mut slot_descs: BTreeMap<u32, LeafDescriptor> = BTreeMap::new();
-    let mut slot_selected: BTreeMap<u32, BTreeSet<u32>> = BTreeMap::new();
     let mut slot_reports: Vec<SlotVerifyStatus> = Vec::with_capacity(lock.slots.len());
     let mut missing_optional_slots: Vec<u32> = Vec::new();
     let mut seen_pkg_coords: BTreeMap<(String, String), String> = BTreeMap::new();
@@ -584,23 +583,6 @@ where
             ));
         }
 
-        // Verify sorted strictly-unique positive selectedRids.
-        let mut prev_rid = 0u32;
-        let mut rids_set = BTreeSet::new();
-        for &rid in &slot.selected_rids {
-            if rid == 0 || rid <= prev_rid {
-                return Err(TrustError::new(
-                    "INVALID_SELECTED_RIDS",
-                    format!(
-                        "Slot {} selectedRids must be strictly ascending positive integers (saw {rid} after {prev_rid})",
-                        slot.slot
-                    ),
-                ));
-            }
-            prev_rid = rid;
-            rids_set.insert(rid);
-        }
-
         // Always verify descriptor even for absent optional slots (§4).
         let (desc_bytes, desc_sig) = get_descriptor(&slot.descriptor_sha)?;
         let (desc, _, _) = verify_descriptor_bytes(
@@ -619,17 +601,6 @@ where
                 format!(
                     "Slot {} descriptor release '{}' != lock release '{}'",
                     slot.slot, desc.release, lock.release
-                ),
-            ));
-        }
-
-        // Non-package slots must have empty selectedRids.
-        if desc.format != FORMAT_PKG_LEAF && !slot.selected_rids.is_empty() {
-            return Err(TrustError::new(
-                "INVALID_SELECTED_RIDS",
-                format!(
-                    "Non-package slot {} ({}) must have empty selectedRids",
-                    slot.slot, desc.format
                 ),
             ));
         }
@@ -700,10 +671,8 @@ where
             required: slot.required,
             present,
             signer_key_id: slot.signer_key_id.clone(),
-            selected_rids_count: slot.selected_rids.len(),
         });
         slot_descs.insert(slot.slot, desc);
-        slot_selected.insert(slot.slot, rids_set);
     }
 
     // 2. Verify roots reference valid package slots and enforce sequence monotonicity.
@@ -814,6 +783,9 @@ where
                 ));
             }
         } else {
+            if route.rid == 0 {
+                return Err(TrustError::new("INVALID_ROUTE_TARGET", "Route has zero RID"));
+            }
             let tdesc = slot_descs.get(&route.slot).ok_or_else(|| {
                 TrustError::new(
                     "INVALID_ROUTE_TARGET",
@@ -824,15 +796,6 @@ where
                 return Err(TrustError::new(
                     "INVALID_ROUTE_TARGET",
                     format!("Route target slot {} is not a package leaf", route.slot),
-                ));
-            }
-            if !slot_selected[&route.slot].contains(&route.rid) {
-                return Err(TrustError::new(
-                    "ROUTE_RID_UNSELECTED",
-                    format!(
-                        "Route target (slot={}, rid={}) is not in slot's selectedRids",
-                        route.slot, route.rid
-                    ),
                 ));
             }
         }
@@ -856,10 +819,10 @@ where
                     format!("Supplement {label}Slot {s} is not a package leaf"),
                 ));
             }
-            if !slot_selected[&s].contains(&r) {
+            if r == 0 {
                 return Err(TrustError::new(
                     "INVALID_SUPPLEMENT",
-                    format!("Supplement {label} (slot={s}, rid={r}) not in selectedRids"),
+                    format!("Supplement {label} (slot={s}, rid={r}) has zero RID"),
                 ));
             }
         }
@@ -1266,39 +1229,4 @@ pub fn verify_registry_snapshot_bytes(
     }
 
     Ok(snap)
-}
-
-/// Compact descriptors use the same leaf signer and exact byte frame as SQLite leaves.
-pub fn verify_compact(
-    payload: &[u8],
-    sig: &[u8],
-    store: &TrustStore,
-    now: u64,
-) -> Result<crate::compact::Descriptor, TrustError> {
-    validate_trust_store(store)?;
-    let (signer, key) = find_leaf_signer(store, &hex_encode(&parse_sig_key_id(sig)?))?;
-    check_time_window(
-        "leaf_signer",
-        signer.not_before,
-        signer.not_after,
-        Some(now),
-    )?;
-    if !matches!(key, SignerKeyMaterial::HybridEd25519MlDsa65 { .. }) {
-        return Err(TrustError::new("COMPACT_KEY", "hybrid key required"));
-    }
-    key.verify_detached(ROLE_DESCRIPTOR, payload, sig)?;
-    crate::validate_strict_json(payload, crate::MAX_DESCRIPTOR_BYTES, true)?;
-    let desc: crate::compact::Descriptor = serde_json::from_slice(payload)
-        .map_err(|e| TrustError::new("COMPACT_DESCRIPTOR", e.to_string()))?;
-    if !pattern_matches(&signer.allowed_formats, FORMAT_TX_EDITION)
-        || !pattern_matches(&signer.allowed_systems, &desc.system)
-        || desc.schema != "compact-edition/v1"
-        || !is_lowercase_hex(&desc.source_file_sha, 32)
-    {
-        return Err(TrustError::new(
-            "COMPACT_SCOPE",
-            "Invalid compact source or signer scope",
-        ));
-    }
-    Ok(desc)
 }

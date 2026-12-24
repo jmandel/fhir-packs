@@ -27,6 +27,18 @@ fn first_language(list: &str) -> &str {
     split(split(list, ',')[0], ';')[0].trim()
 }
 
+/// Only a complete single-domain expansion with the same pin can replace
+/// evaluating a filter. Reject partial pages and mixed or hierarchical domains.
+pub(super) fn covers_filter(vs: &ValueSet, system: Option<&str>, version: Option<&str>) -> bool {
+    let ([include], Some(e), Some(system)) = (vs.includes(), &vs.expansion, system) else { return false };
+    let Some(pin) = include.version.as_deref() else { return false };
+    !include.filters.is_empty() && include.value_sets.is_empty() && vs.excludes().is_empty()
+        && include.system.as_deref() == Some(system) && version.is_none_or(|v| v == pin)
+        && e.offset.unwrap_or(0) == 0 && e.total == Some(e.contains.len() as i64)
+        && !e.contains.is_empty() && e.contains.iter().all(|c| c.system.as_deref() == Some(system)
+            && c.version.as_deref() == Some(pin) && c.code.is_some() && c.contains.is_empty())
+}
+
 fn count_codes(list: &[Contains]) -> i64 {
     list.iter().map(|c| c.code.is_some() as i64 + count_codes(&c.contains)).sum()
 }
@@ -209,4 +221,24 @@ pub fn is_refusal(id: Option<&str>) -> bool {
 /// The extension that marks a truncated expansion.
 pub fn is_too_costly(e: &crate::json::Node) -> bool {
     e.str_at("url") == Some(url::TOO_COSTLY)
+}
+
+#[test]
+fn imported_filter_requires_a_closed_matching_domain() {
+    let body = r#"{"resourceType":"ValueSet","url":"urn:test","status":"active",
+        "compose":{"include":[{"system":"urn:s","version":"1","filter":[{"property":"concept","op":"is-a","value":"A"}]}]},
+        "expansion":{"total":1,"contains":[{"system":"urn:s","version":"1","code":"B"}]}}"#;
+    let read = |raw: &str| ValueSet::from_node(std::sync::Arc::new(crate::json::parse(raw).unwrap()), None);
+    let set = read(body);
+    assert!(covers_filter(&set, Some("urn:s"), None));
+    assert!(covers_filter(&set, Some("urn:s"), Some("1")));
+    assert!(!covers_filter(&set, Some("urn:s"), Some("2")));
+    assert!(!covers_filter(&set, Some("urn:t"), None));
+    for changed in [
+        body.replace("\"total\":1", "\"total\":2"),
+        body.replace("\"total\":1", "\"total\":1,\"offset\":1"),
+        body.replace("\"1\",\"code\"", "\"2\",\"code\""),
+    ] {
+        assert!(!covers_filter(&read(&changed), Some("urn:s"), None));
+    }
 }

@@ -9,11 +9,10 @@ use pack_compose::{
     EditionSelection, COMPOSER_REVISION,
 };
 use pack_trust::{
-    is_lowercase_hex, parse_strict_lock, sha256_hex, sign_registry_head_envelope_hybrid,
-    verify_descriptor_bytes, verify_registry_head_bytes, verify_registry_snapshot_bytes,
-    HybridSigningKey, PackLock, RegistryEditionRow, RegistryHeadPayload,
-    RegistryHeadVerifyOptions, RegistryPackageRow, RegistryPreset, RegistrySnapshot,
-    RegistryVersionRow, TrustStore, VerifyOptions, DEFAULT_CHUNK_BYTES, FORMAT_PKG_LEAF,
+    is_lowercase_hex, sha256_hex, sign_registry_head_envelope_hybrid,
+    HybridSigningKey, RegistryEditionRow, RegistryHeadPayload,
+    RegistryPackageRow, RegistryPreset, RegistrySnapshot,
+    RegistryVersionRow, DEFAULT_CHUNK_BYTES, FORMAT_PKG_LEAF,
     FORMAT_TX_EDITION, LEAF_CHUNK_BYTES, ROLE_REGISTRY_SNAPSHOT, SCHEMA_REGISTRY_HEAD,
     SCHEMA_REGISTRY_SNAPSHOT,
 };
@@ -26,6 +25,8 @@ use std::time::Instant;
 
 #[derive(Debug, Clone)]
 pub struct RegistryBuildConfig {
+    pub tx_manifest: Option<PathBuf>,
+    pub tx_key_env: Option<String>,
     pub catalog_root: PathBuf,
     pub cas_dir: PathBuf,
     pub descriptors_dir: PathBuf,
@@ -300,6 +301,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
     let (by_sha, _by_coord) = load_cas_descriptors_from(&cfg.cas_dir, &cfg.descriptors_dir)?;
 
     // Optional base snapshot to preserve prior/quarantined versions AND existing editions!
+    let mut ambient_tx = None;
     let mut base_versions: Vec<(String, RegistryVersionRow)> = Vec::new();
     let mut base_pkg_meta: BTreeMap<String, (String, String)> = BTreeMap::new();
     let mut base_editions: Vec<RegistryEditionRow> = Vec::new();
@@ -309,6 +311,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
             .map_err(|e| format!("read base snapshot {}: {e}", base_path.display()))?;
         let base: RegistrySnapshot = serde_json::from_slice(&raw)
             .map_err(|e| format!("parse base snapshot {}: {e}", base_path.display()))?;
+        ambient_tx = base.ambient_tx.clone();
         if let Some(path) = &cfg.base_canonicals {
             let bytes = fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
             let index: Canonicals = serde_json::from_slice(&bytes)
@@ -328,7 +331,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
         base_editions = base.editions;
     }
 
-    // Collect full package leaves (exclude compact derivatives from primary registry index)
+    // Keep ambient terminology out of the selectable guide index
     let mut pkg_meta: BTreeMap<String, (String, String, BTreeSet<String>)> = BTreeMap::new();
     let mut version_map: BTreeMap<(String, String, String), RegistryVersionRow> = BTreeMap::new();
     let mut editions_map: BTreeMap<String, RegistryEditionRow> = BTreeMap::new();
@@ -357,7 +360,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
     for loaded in descs {
         let d = &loaded.desc;
         if d.format == FORMAT_PKG_LEAF {
-            if d.source_kind == "compact-subset-v1" || d.source_kind == "merged-control-v1" {
+            if matches!(d.source_kind.as_str(), "merged-control-v1" | "ambient-tree-v1") {
                 continue;
             }
             let pkg_id = d.identity[0].clone();
@@ -438,7 +441,6 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
             editions_map.insert(
                 key.clone(),
                 RegistryEditionRow {
-                    compact: None,
                     key,
                     system,
                     version,
@@ -518,36 +520,6 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
     }
 
     let mut editions: Vec<RegistryEditionRow> = editions_map.into_values().collect();
-    for row in &mut editions {
-        let dir = cfg.catalog_root.join("compact").join(&row.file_sha);
-        if !dir.join("descriptor.json").is_file() {
-            continue;
-        }
-        let raw = fs::read(dir.join("descriptor.json")).map_err(|e| e.to_string())?;
-        let sig = fs::read(dir.join("descriptor.json.sig")).map_err(|e| e.to_string())?;
-        let store: TrustStore = serde_json::from_slice(
-            &fs::read(cfg.catalog_root.join("releases/v1/trust.json"))
-                .map_err(|e| format!("compact signer trust: {e}"))?,
-        )
-        .map_err(|e| e.to_string())?;
-        let d = pack_trust::verify::verify_compact(&raw, &sig, &store, cfg.issued_at)
-            .map_err(|e| e.to_string())?;
-        if d.source_file_sha != row.file_sha
-            || d.edition_id != row.edition_id
-            || d.system != row.system
-            || d.version != row.version
-        {
-            return Err(format!("compact source mismatch for {}", row.key));
-        }
-        for sha in std::iter::once(&d.compact.codes_sha).chain(d.compact.displays_sha.iter()) {
-            if !is_lowercase_hex(sha, 32)
-                || sha256_hex(&fs::read(dir.join(sha)).map_err(|e| e.to_string())?) != *sha
-            {
-                return Err(format!("bad compact digest for {}", row.key));
-            }
-        }
-        row.compact = Some(d.compact);
-    }
     editions.sort_by(|a, b| {
         a.system
             .cmp(&b.system)
@@ -564,7 +536,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
         default_curated_presets(&available_pkg_ids)
     };
 
-    let mut snapshot = RegistrySnapshot {
+    let mut snapshot = RegistrySnapshot { ambient_tx: None,
         schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
         snapshot_revision: 1,
         generated_at: cfg.issued_at,
@@ -578,6 +550,10 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
 
     populate_version_external_systems(&mut snapshot, &by_sha, &cfg.engine_sha);
 
+    snapshot.ambient_tx = match &cfg.tx_manifest {
+        Some(path) => Some(build_ambient(cfg, path).map_err(|e|format!("building ambient terminology: {e}"))?),
+        None => ambient_tx,
+    };
     let (ready_versions, unresolvable_versions) = preflight(&mut snapshot, &cfg.engine_sha);
     let snap_bytes =
         serde_json::to_vec(&snapshot).map_err(|e| format!("serialize RegistrySnapshot: {e}"))?;
@@ -833,10 +809,8 @@ fn populate_version_external_systems(
             let Some(g) = graph_cache.get(&loaded.desc.file_sha) else {
                 continue;
             };
-            let sel: BTreeSet<u32> = s.selected_rids.iter().copied().collect();
             for e in &g.entries {
-                if sel.contains(&e.rid)
-                    && e.kind == "CodeSystem"
+                if e.kind == "CodeSystem"
                     && e.content.as_deref() == Some("complete")
                 {
                     if let Some(ref u) = e.url {
@@ -859,11 +833,7 @@ fn populate_version_external_systems(
             let Some(g) = graph_cache.get(&loaded.desc.file_sha) else {
                 continue;
             };
-            let sel: BTreeSet<u32> = s.selected_rids.iter().copied().collect();
             for ed in &g.edges {
-                if !sel.contains(&ed.rid) {
-                    continue;
-                }
                 if !matches!(ed.kind.as_str(), "system" | "fixed" | "pattern" | "supplement") {
                     continue;
                 }
@@ -878,407 +848,6 @@ fn populate_version_external_systems(
         snapshot.versions[v_idx].external_systems = systems.into_iter().collect();
     }
 }
-
-// --- M1 Equivalence Gate & Warm Compose CPU Benchmark ---
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EquivalenceCaseResult {
-    pub case_id: String,
-    pub roots: Vec<String>,
-    pub sql_vs_compose_graph_byte_identical: bool,
-    pub golden_packages_match: bool,
-    pub golden_selected_rids_match: bool,
-    pub golden_routes_match: bool,
-    pub golden_supplements_match: bool,
-    pub golden_gaps_match: bool,
-    pub new_lock_sha: String,
-    pub package_slots: usize,
-    pub selected_rids: usize,
-    pub routes_count: usize,
-    pub scoped_overrides: usize,
-    pub supplements_count: usize,
-    pub gaps_count: usize,
-    pub warm_compose_p50_ms: f64,
-    pub warm_compose_p95_ms: f64,
-    pub warm_compose_max_ms: f64,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct M1EquivalenceReport {
-    pub ok: bool,
-    pub catalog_root: String,
-    pub golden_locks_dir: String,
-    pub snapshot_sha: String,
-    pub cases: Vec<EquivalenceCaseResult>,
-    pub overall_warm_p95_ms: f64,
-}
-
-fn canonicalize_lock_semantics(
-    lock: &PackLock,
-    slot_to_coord: &BTreeMap<u32, (String, String)>,
-) -> (
-    Vec<(String, String)>,
-    BTreeMap<(String, String), Vec<u32>>,
-    BTreeSet<(Option<(String, String)>, String, String, Option<String>, Option<(String, String)>, u32)>,
-    BTreeSet<((String, String), u32, (String, String), u32)>,
-    BTreeSet<((String, String), u32, String, String, String)>,
-) {
-    let mut pkg_slots = Vec::new();
-    let mut sel_map = BTreeMap::new();
-    for s in &lock.slots {
-        if let Some(coord) = slot_to_coord.get(&s.slot) {
-            pkg_slots.push(coord.clone());
-            sel_map.insert(coord.clone(), s.selected_rids.clone());
-        }
-    }
-    let routes: BTreeSet<_> = lock
-        .routes
-        .iter()
-        .map(|r| {
-            let scope_coord = if r.scope == 0 {
-                None
-            } else {
-                slot_to_coord.get(&r.scope).cloned()
-            };
-            let target_coord = if r.slot == 0 {
-                None
-            } else {
-                slot_to_coord.get(&r.slot).cloned()
-            };
-            (
-                scope_coord,
-                r.kind.clone(),
-                r.url.clone(),
-                r.version.clone(),
-                target_coord,
-                r.rid,
-            )
-        })
-        .collect();
-    let supplements: BTreeSet<_> = lock
-        .supplements
-        .iter()
-        .map(|s| {
-            (
-                slot_to_coord[&s.base_slot].clone(),
-                s.base_rid,
-                slot_to_coord[&s.layer_slot].clone(),
-                s.layer_rid,
-            )
-        })
-        .collect();
-    let gaps: BTreeSet<_> = lock
-        .gaps
-        .iter()
-        .map(|g| {
-            (
-                slot_to_coord[&g.scope].clone(),
-                g.rid,
-                g.path.clone(),
-                g.target.clone(),
-                g.reason.clone(),
-            )
-        })
-        .collect();
-    (pkg_slots, sel_map, routes, supplements, gaps)
-}
-
-fn map_lock_pkg_slots(
-    lock: &PackLock,
-    descriptors_dir: &Path,
-) -> Result<BTreeMap<u32, (String, String)>, String> {
-    let mut out = BTreeMap::new();
-    for s in &lock.slots {
-        let p = descriptors_dir.join(format!("{}.json", s.descriptor_sha));
-        let bytes = fs::read(&p).map_err(|e| format!("read descriptor {}: {e}", p.display()))?;
-        let d = pack_trust::parse_strict_descriptor(&bytes)
-            .map_err(|e| format!("parse {}: {e}", p.display()))?;
-        if d.format == FORMAT_PKG_LEAF {
-            let [id, ver] = d.identity;
-            out.insert(s.slot, (id, ver));
-        }
-    }
-    Ok(out)
-}
-
-/// Run the full M1 equivalence gate + warm composition CPU p95 benchmark.
-pub fn run_m1_equivalence_gate(
-    catalog_root: &Path,
-    golden_locks_dir: &Path,
-    golden_descriptors_dir: &Path,
-    bench_iters: usize,
-) -> Result<M1EquivalenceReport, String> {
-    let trust_bytes = fs::read(catalog_root.join("releases/v1/trust.json"))
-        .map_err(|e| format!("read trust.json: {e}"))?;
-    let trust_store: TrustStore = serde_json::from_slice(&trust_bytes)
-        .map_err(|e| format!("parse trust.json: {e}"))?;
-
-    // 1. Verify signed registry head + snapshot via pack-trust!
-    let head_bytes = fs::read(catalog_root.join("releases/v1/registry.json"))
-        .map_err(|e| format!("read releases/v1/registry.json: {e}"))?;
-    let head = verify_registry_head_bytes(
-        &head_bytes,
-        &trust_store,
-        &RegistryHeadVerifyOptions {
-            expected_channel: None,
-            min_sequence: Some(1),
-            now_epoch: None,
-            check_engine_sha: true,
-        },
-    )
-    .map_err(|e| format!("verify registry head failed: {e}"))?;
-
-    let snap_path = catalog_root
-        .join("registry")
-        .join(format!("{}.json", head.snapshot_sha));
-    let snap_sig_path = catalog_root
-        .join("registry")
-        .join(format!("{}.json.sig", head.snapshot_sha));
-    let snap_bytes = fs::read(&snap_path).map_err(|e| format!("read snapshot: {e}"))?;
-    let snap_sig = fs::read(&snap_sig_path).map_err(|e| format!("read snapshot sig: {e}"))?;
-    let snapshot =
-        verify_registry_snapshot_bytes(&snap_bytes, &snap_sig, &head.snapshot_sha, &trust_store)
-            .map_err(|e| format!("verify registry snapshot failed: {e}"))?;
-
-    let cas_dir = catalog_root.join("cas");
-    let descriptors_dir = catalog_root.join("descriptors");
-
-    // Pre-verify descriptors & preload raw compose_graph parts in memory to measure warm CPU p95!
-    let mut verified_descs: BTreeMap<String, (pack_trust::LeafDescriptor, String)> = BTreeMap::new();
-    let mut raw_cg_parts_cache: BTreeMap<String, Vec<(u32, Vec<u8>)>> = BTreeMap::new();
-    let mut sql_graph_cache: BTreeMap<String, pack_compose::LeafGraphInput> = BTreeMap::new();
-
-    for v in &snapshot.versions {
-        if v.status != "ok" {
-            continue;
-        }
-        let dsha = v.desc_sha.as_ref().unwrap();
-        let fsha = v.file_sha.as_ref().unwrap();
-        let dp = descriptors_dir.join(format!("{dsha}.json"));
-        let sp = descriptors_dir.join(format!("{dsha}.json.sig"));
-        let (desc, _, signer_kid) = verify_descriptor_bytes(
-            &fs::read(&dp).map_err(|e| format!("read {}: {e}", dp.display()))?,
-            &fs::read(&sp).map_err(|e| format!("read {}: {e}", sp.display()))?,
-            Some(dsha),
-            None,
-            &trust_store,
-            VerifyOptions {
-                now_epoch: None,
-                check_engine_sha: true,
-            },
-        )
-        .map_err(|e| format!("verify desc {dsha}: {e}"))?;
-        verified_descs.insert(dsha.clone(), (desc, signer_kid));
-
-        let cas_path = cas_dir.join("sha256").join(&fsha[..2]).join(fsha);
-        let db = rusqlite::Connection::open_with_flags(
-            &cas_path,
-            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )
-        .map_err(|e| format!("open {}: {e}", cas_path.display()))?;
-        let mut parts = Vec::new();
-        {
-            let mut stmt = db
-                .prepare("SELECT part, raw_deflate FROM compose_graph ORDER BY part")
-                .map_err(|e| format!("prepare compose_graph: {e}"))?;
-            let mut rows = stmt.query([]).map_err(|e| format!("query compose_graph: {e}"))?;
-            while let Some(r) = rows.next().map_err(|e| format!("next: {e}"))? {
-                parts.push((r.get::<_, i64>(0).unwrap() as u32, r.get::<_, Vec<u8>>(1).unwrap()));
-            }
-        }
-        raw_cg_parts_cache.insert(fsha.clone(), parts);
-        let sql_g = load_leaf_graph_from_sqlite(&cas_path, false)?;
-        sql_graph_cache.insert(fsha.clone(), sql_g);
-    }
-    for e in &snapshot.editions {
-        let dsha = &e.desc_sha;
-        let dp = descriptors_dir.join(format!("{dsha}.json"));
-        let sp = descriptors_dir.join(format!("{dsha}.json.sig"));
-        let (desc, _, signer_kid) = verify_descriptor_bytes(
-            &fs::read(&dp).map_err(|e| format!("read {}: {e}", dp.display()))?,
-            &fs::read(&sp).map_err(|e| format!("read {}: {e}", sp.display()))?,
-            Some(dsha),
-            None,
-            &trust_store,
-            VerifyOptions {
-                now_epoch: None,
-                check_engine_sha: true,
-            },
-        )
-        .map_err(|e| format!("verify edition desc {dsha}: {e}"))?;
-        verified_descs.insert(dsha.clone(), (desc, signer_kid));
-    }
-
-    let test_cases: Vec<(&str, &str, Vec<&str>)> = vec![
-        ("us-core-8.0.1", "us-core-8.0.1", vec!["hl7.fhir.us.core#8.0.1"]),
-        ("au-core-2.0.0", "au-core-2.0.0", vec!["hl7.fhir.au.core#2.0.0"]),
-        ("ch-core-6.0.0", "ch-core-6.0.0", vec!["ch.fhir.ig.ch-core#6.0.0"]),
-        ("de-basisprofil-1.5.4", "de-basisprofil-1.5.4", vec!["de.basisprofil.r4#1.5.4"]),
-        ("ips-2.0.0", "ips-2.0.0", vec!["hl7.fhir.uv.ips#2.0.0"]),
-        ("sdc-3.0.0", "sdc-3.0.0", vec!["hl7.fhir.uv.sdc#3.0.0"]),
-        ("mcode-4.0.0", "mcode-4.0.0", vec!["hl7.fhir.us.mcode#4.0.0"]),
-        (
-            "us-core+mcode",
-            "us-core+mcode",
-            vec!["hl7.fhir.us.core#8.0.1", "hl7.fhir.us.mcode#4.0.0"],
-        ),
-        (
-            "mcode+us-core",
-            "mcode+us-core",
-            vec!["hl7.fhir.us.mcode#4.0.0", "hl7.fhir.us.core#8.0.1"],
-        ),
-    ];
-
-    let mut all_ok = true;
-    let mut results = Vec::new();
-    let mut all_timings_ms: Vec<f64> = Vec::new();
-
-    for (case_id, golden_subdir, roots) in test_cases {
-        let req = ComposeRequest {
-            roots: roots.iter().map(|s| (*s).to_string()).collect(),
-            release: "R4".into(),
-            editions: EditionSelection {
-                mode: "explicit".into(),
-                r#use: vec!["sct-us".into(), "loinc".into(), "rxnorm".into()],
-            },
-            language: "en".into(),
-            clock: ClockPolicy::Fixed { epoch: 1_750_000_000 },
-            allow_ci: false,
-        };
-
-        // Run compose via compose_graph (and time warm decode + resolve + serialize!)
-        let run_once = |use_cg: bool| -> Result<pack_compose::ComposeOutput, String> {
-            let (mut sess, mut step) = ComposerSession::begin(
-                snapshot.clone(),
-                head.snapshot_sha.clone(),
-                head.engine_sha.clone(),
-                req.clone(),
-            )
-            .map_err(|e| format!("begin {case_id}: {e}"))?;
-            while step != ComposeStep::Ready {
-                match step.clone() {
-                    ComposeStep::NeedDescriptors(shas) => {
-                        for sha in shas {
-                            let (d, kid) = verified_descs[&sha].clone();
-                            step = sess
-                                .provide_descriptor(&sha, d, kid)
-                                .map_err(|e| format!("provide_descriptor {case_id}: {e}"))?;
-                        }
-                    }
-                    ComposeStep::NeedGraphs(needs) => {
-                        for n in needs {
-                            let g = if use_cg {
-                                let parts = &raw_cg_parts_cache[&n.file_sha];
-                                let slices: Vec<(u32, &[u8])> = parts
-                                    .iter()
-                                    .map(|(p, b)| (*p, b.as_slice()))
-                                    .collect();
-                                pack_compose::decode_compose_graph_parts(&slices)
-                                    .map_err(|e| format!("decode_cg: {e}"))?
-                            } else {
-                                sql_graph_cache[&n.file_sha].clone()
-                            };
-                            step = sess
-                                .provide_graph(&n.file_sha, g)
-                                .map_err(|e| format!("provide_graph {case_id}: {e}"))?;
-                        }
-                    }
-                    ComposeStep::Ready => break,
-                }
-            }
-            sess.finish().map_err(|e| format!("finish {case_id}: {e}"))
-        };
-
-        let out_cg = run_once(true)?;
-        let out_sql = run_once(false)?;
-        let byte_identical = out_cg.lock_json == out_sql.lock_json && out_cg.lock_sha == out_sql.lock_sha;
-
-        // Warm CPU timing benchmark (includes verified compose_graph inflate+parse, resolution, and lock serialization)
-        let mut times = Vec::with_capacity(bench_iters.max(1));
-        for _ in 0..bench_iters.max(1) {
-            let t0 = Instant::now();
-            let o = run_once(true)?;
-            let dt = t0.elapsed().as_secs_f64() * 1000.0;
-            debug_assert_eq!(o.lock_sha, out_cg.lock_sha);
-            times.push(dt);
-            all_timings_ms.push(dt);
-        }
-        times.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        let p50 = (times[times.len() / 2] * 100.0).round() / 100.0;
-        let p95 = (times[((times.len() as f64 * 0.95).ceil() as usize).saturating_sub(1).min(times.len() - 1)] * 100.0).round() / 100.0;
-        let max_ms = (times[times.len() - 1] * 100.0).round() / 100.0;
-
-        // Compare against pre-M1 golden lock!
-        let golden_lock_path = golden_locks_dir.join(golden_subdir).join("pack.lock");
-        let golden_lock = parse_strict_lock(
-            &fs::read(&golden_lock_path)
-                .map_err(|e| format!("read golden {}: {e}", golden_lock_path.display()))?,
-        )
-        .map_err(|e| format!("parse golden {}: {e}", golden_lock_path.display()))?;
-
-        let new_slot_map = map_lock_pkg_slots(&out_cg.lock, &descriptors_dir)?;
-        let gold_slot_map = map_lock_pkg_slots(&golden_lock, golden_descriptors_dir)?;
-
-        let (new_pkgs, new_sel, new_routes, new_supps, new_gaps) =
-            canonicalize_lock_semantics(&out_cg.lock, &new_slot_map);
-        let (gold_pkgs, gold_sel, gold_routes, gold_supps, gold_gaps) =
-            canonicalize_lock_semantics(&golden_lock, &gold_slot_map);
-
-        let pkgs_ok = new_pkgs == gold_pkgs;
-        let sel_ok = new_sel == gold_sel;
-        let routes_ok = new_routes == gold_routes;
-        let supps_ok = new_supps == gold_supps;
-        let gaps_ok = new_gaps == gold_gaps;
-
-        if !(byte_identical && pkgs_ok && sel_ok && routes_ok && supps_ok && gaps_ok) {
-            all_ok = false;
-        }
-
-        let sel_count: usize = out_cg.lock.slots.iter().map(|s| s.selected_rids.len()).sum();
-        results.push(EquivalenceCaseResult {
-            case_id: case_id.to_string(),
-            roots: roots.into_iter().map(str::to_owned).collect(),
-            sql_vs_compose_graph_byte_identical: byte_identical,
-            golden_packages_match: pkgs_ok,
-            golden_selected_rids_match: sel_ok,
-            golden_routes_match: routes_ok,
-            golden_supplements_match: supps_ok,
-            golden_gaps_match: gaps_ok,
-            new_lock_sha: out_cg.lock_sha,
-            package_slots: new_pkgs.len(),
-            selected_rids: sel_count,
-            routes_count: out_cg.lock.routes.len(),
-            scoped_overrides: out_cg.scoped_override_routes,
-            supplements_count: out_cg.lock.supplements.len(),
-            gaps_count: out_cg.lock.gaps.len(),
-            warm_compose_p50_ms: p50,
-            warm_compose_p95_ms: p95,
-            warm_compose_max_ms: max_ms,
-        });
-    }
-
-    all_timings_ms.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let overall_p95 = if all_timings_ms.is_empty() {
-        0.0
-    } else {
-        let idx = ((all_timings_ms.len() as f64 * 0.95).ceil() as usize)
-            .saturating_sub(1)
-            .min(all_timings_ms.len() - 1);
-        (all_timings_ms[idx] * 100.0).round() / 100.0
-    };
-
-    Ok(M1EquivalenceReport {
-        ok: all_ok,
-        catalog_root: catalog_root.display().to_string(),
-        golden_locks_dir: golden_locks_dir.display().to_string(),
-        snapshot_sha: head.snapshot_sha,
-        cases: results,
-        overall_warm_p95_ms: overall_p95,
-    })
-}
-
 
 // Provider identity must survive insertions into the sorted package dictionary.
 type Providers = BTreeMap<String, BTreeSet<String>>;
@@ -1382,4 +951,120 @@ fn canonical_merge_remaps_ordinals_and_interns_lists() {
     assert_eq!(index.lists, [vec![1]]);
     assert_eq!(index.map, [0, 0]);
     assert!(index.merge("wrong", &[], &mut Providers::new()).is_err());
+}
+
+// Package only terminology. In particular, the support package's R5 dependencies
+// do not participate in the guide dependency graph.
+fn build_ambient(
+    cfg: &RegistryBuildConfig,
+    path: &Path,
+) -> Result<pack_trust::AmbientTx, Box<dyn std::error::Error>> {
+    use pack_trust::{AmbientLeaf, AmbientTx};
+    let key = crate::leaf::resolve_signing_key(None, cfg.tx_key_env.as_deref(), None)?;
+    let root = path.parent().ok_or("missing staging directory")?;
+    let manifest: Value = serde_json::from_slice(&fs::read(path)?)?;
+    let mut result = AmbientTx {
+        default_code_system_versions: serde_json::from_value(
+            manifest["default_code_system_versions"].clone(),
+        )?,
+        leaves: vec![],
+    };
+    let mut sources = Vec::new();
+    let mut state = Vec::new();
+    for r in manifest["resources"]
+        .as_array()
+        .ok_or("invalid resources")?
+    {
+        if let Some(name) = r
+            .as_str()
+            .and_then(|s| s.strip_prefix("data/state/CodeSystem-"))
+        {
+            if name.contains('/') {
+                return Err("invalid state file".into());
+            }
+            state.push(root.join(format!("state/CodeSystem-{name}")));
+        } else if matches!(r["space"].as_str(), Some("tx" | "dicom" | "ihe")) {
+            let name = Path::new(r["source"].as_str().ok_or("missing source")?)
+                .file_name()
+                .ok_or("invalid package")?;
+            let dir = root.join(name).join("package");
+            let meta: Value = serde_json::from_slice(&fs::read(dir.join("package.json"))?)?;
+            let files = fs::read_dir(dir)?
+                .map(|f| f.map(|e| e.path()))
+                .collect::<Result<Vec<_>, _>>()?;
+            sources.push((meta, files));
+        }
+    }
+    if !state.is_empty() {
+        sources.push((
+            serde_json::json!({"name":"fhir.tx.state","version":"1.0.0"}),
+            state,
+        ));
+    }
+    for (meta, files) in sources {
+        let tmp = cfg
+            .catalog_root
+            .join(format!(".ambient-{}", std::process::id()));
+        fs::create_dir(&tmp)?;
+        let build = || -> Result<_, Box<dyn std::error::Error>> {
+            let dir = tmp.join("package");
+            fs::create_dir(&dir)?;
+            fs::write(
+                dir.join("package.json"),
+                serde_json::to_vec(&serde_json::json!({
+                    "name": meta["name"],"version":meta["version"],"type":"fhir.tx.ambient",
+                    "dependencies":{},"fhirVersions":["4.0.1"]
+                }))?,
+            )?;
+            for file in files {
+                if !file.extension().is_some_and(|e| e == "json") {
+                    continue;
+                }
+                let bytes = fs::read(&file)?;
+                let res: Value = serde_json::from_slice(&bytes)?;
+                if matches!(
+                    res["resourceType"].as_str(),
+                    Some("CodeSystem" | "ValueSet")
+                ) {
+                    fs::write(dir.join(file.file_name().unwrap()), bytes)?;
+                }
+            }
+            Ok(crate::leaf::build_package_leaf_into(
+                &tmp,
+                &cfg.cas_dir,
+                &cfg.descriptors_dir,
+                &cfg.catalog_root.join("merkle"),
+                &key,
+                Some("R4"),
+                "byo-restricted",
+                true,
+                LEAF_CHUNK_BYTES,
+                false,
+            )?)
+        };
+        let report = build();
+        fs::remove_dir_all(&tmp)?;
+        let report = report?;
+        let db = rusqlite::Connection::open_with_flags(
+            report.cas_path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )?;
+        let entries = db
+            .prepare(
+                "SELECT rid,kind,url,version,content FROM entry WHERE url IS NOT NULL ORDER BY rid",
+            )?
+            .query_map([], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        if entries.is_empty() {
+            return Err("empty ambient package".into());
+        }
+        result.leaves.push(AmbientLeaf {
+            desc_sha: report.descriptor_sha,
+            identity: report.identity,
+            entries,
+        });
+    }
+    Ok(result)
 }

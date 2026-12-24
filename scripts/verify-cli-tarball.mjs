@@ -43,23 +43,6 @@ for (const args of [au, us]) {
   assert.equal(JSON.parse(r.stderr).valid, true);
   console.log('PASS', args.at(-1));
 }
-const privateArgs = (t) => ['--privacy', 'private', '--compact', t];
-{
-  const r = run([...us, ...privateArgs('codes')], 2);
-  const cov = JSON.parse(r.stderr).coverage;
-  assert.ok(
-    cov.runtimeGaps.length &&
-      cov.runtimeGaps.every((g) => g.reason === 'compact-display-unchecked')
-  );
-  console.log('PASS strict private Condition codes', cov.runtimeGaps[0].reason);
-}
-{
-  const r = run([...us, ...privateArgs('displays')], 0);
-  const meta = JSON.parse(r.stderr);
-  assert.equal(meta.valid, true);
-  assert.equal(meta.coverage.complete, true);
-  console.log('PASS strict private Condition displays complete');
-}
 const code = [
   'validate',
   'us-core',
@@ -69,7 +52,6 @@ const code = [
   'http://snomed.info/sct',
   '--code',
   '22298006',
-  ...privateArgs('codes'),
 ];
 assert.equal(JSON.parse(run(code).stdout).result, true);
 const loinc = [
@@ -84,12 +66,7 @@ const loinc = [
   '--display',
   'Hemoglobin [Mass/volume] in Blood',
 ];
-assert.equal(
-  JSON.parse(run([...loinc, ...privateArgs('codes')], 2).stdout).reason,
-  'compact-display-unchecked'
-);
-assert.equal(JSON.parse(run([...loinc, ...privateArgs('displays')]).stdout).result, true);
-console.log('PASS private SNOMED membership and LOINC display policy');
+assert.equal(JSON.parse(run(loinc).stdout).result, true);
 function corrupt(file, args, re) {
   const b = fs.readFileSync(file);
   b[0] ^= 1;
@@ -102,15 +79,6 @@ function corrupt(file, args, re) {
   }
   console.log('PASS rejected corrupted', file.split('/').at(-1));
 }
-const meta = '.fhirpack/cache/meta/compact/';
-const desc = fs
-  .readdirSync(meta, { recursive: true })
-  .find((x) => x.endsWith('descriptor.json') && read(meta + x).system === 'http://snomed.info/sct');
-corrupt(
-  meta + desc.replace('descriptor.json', read(meta + desc).compact.codesSha),
-  code,
-  /compact codes digest mismatch/
-);
 const blocks = '.fhirpack/cache/blocks/';
 const page = fs
   .readdirSync(blocks, { recursive: true })

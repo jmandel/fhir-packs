@@ -378,7 +378,6 @@ class VerifiedRangeHandle {
       this.stats.proofBytes += data.length;
       this.stats.proof206Count = (this.stats.proof206Count || 0) + 1;
     };
-    if (this.noRanges) throw Error("private-fallback-blocked: proof");
     if (asyncRead) return rangeBytes(proof.url, start, end, proof.total, this.signal).then(accept);
     accept(this.rangeClient.fetchRangeSync(proof.url, BigInt(start), BigInt(end), BigInt(proof.total)));
   }
@@ -512,7 +511,6 @@ class VerifiedRangeHandle {
     const fromDisk = this.tryLoadDiskBlock(chunkIdx);
     if (fromDisk) return fromDisk;
 
-    if (this.noRanges) throw Error("private-fallback-blocked: data");
     // 3. Synchronous HTTP 206 Range fetch via worker_threads mailbox
     const start = chunkIdx * this.chunkBytes;
     const last = scanEnd(this.scan ??= {}, chunkIdx, this.chunkBytes, this.fileBytes,
@@ -723,6 +721,9 @@ async function fetchArtifactRaw(relPath, { gcsBase, localCatalogDir, cacheDir, o
 }
 
 export function resolveTrustStore(options = {}) {
+  // Never silently downgrade a caller's network restrictions.
+  if ('privacyMode' in options || 'compactTier' in options || options.compact || options.selectedOnly)
+    throw Error('Removed pack option. Use offline:true with full local artifacts.');
   if (options.trustStoreBytes) {
     const trustBytes = Buffer.from(options.trustStoreBytes);
     return { trustStore: JSON.parse(trustBytes.toString('utf8')), trustBytes };
@@ -803,7 +804,7 @@ export async function loadRegistryArtifacts(opts = {}) {
   return { headBuf, snapshotBuf, snapshotSigBuf, snapshotSha, gcsBase, localCatalogDir };
 }
 
-function resolveLockEntryFromCatalog(catalog, { preset, lockSha, compact = false }) {
+function resolveLockEntryFromCatalog(catalog, { preset, lockSha }) {
   if (lockSha) {
     return {
       name: lockSha.slice(0, 12),
@@ -812,9 +813,6 @@ function resolveLockEntryFromCatalog(catalog, { preset, lockSha, compact = false
     };
   }
   const key = preset || 'us-core-8.0.1';
-  if (compact && catalog.compactPresets?.[key]) {
-    return catalog.compactPresets[key];
-  }
   if (catalog.presets?.[key]) {
     return catalog.presets[key];
   }
@@ -835,7 +833,6 @@ function resolveLockEntryFromCatalog(catalog, { preset, lockSha, compact = false
   };
   const mapped = shortMap[key];
   if (mapped) {
-    if (compact && catalog.compactPresets?.[mapped]) return catalog.compactPresets[mapped];
     if (catalog.presets?.[mapped]) return catalog.presets[mapped];
   }
   const norm = key.replaceAll('@', '#');
@@ -846,8 +843,8 @@ function resolveLockEntryFromCatalog(catalog, { preset, lockSha, compact = false
   if (guide) {
     return {
       name: guide.slug,
-      lockSha: compact ? guide.compactLockSha : guide.presetLockSha,
-      lockPath: compact ? guide.compactLockPath : guide.presetLockPath,
+      lockSha: guide.presetLockSha,
+      lockPath: guide.presetLockPath,
     };
   }
   throw new Error(`UNKNOWN_PRESET: '${key}' not found in catalog.json`);
@@ -952,7 +949,6 @@ function resolveComposeSpec(snapshot, options = {}) {
       language,
       clock,
       allowCI,
-      ...(options.selectedOnly === true ? { selectedOnly: true } : {}),
     },
   };
 }
@@ -1130,52 +1126,10 @@ function streamZipEntrySha256(zip, entryName) {
 // M1 Unified Client-Side WASM Composition Engine (`composePack`, `composeAndOpenPack`)
 // -----------------------------------------------------------------------------
 
-// Only caller-selected local directories can supply binary sparse extents.
-// The manifest is untrusted and never selects trust roots or executable code.
-const sparseDirectory = Symbol('sparseDirectory');
-async function openSparse(dir, options) {
-  const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'sparse.json'), 'utf8'));
-  const raw = fs.readFileSync(path.join(dir, 'pack.lock'));
-  if (manifest.schema !== 'fhir-sparse/v1' || sha256Hex(raw) !== manifest.lockSha)
-    throw Error('Sparse lock digest mismatch');
-  const capsule = { ...manifest, entries: {}, [sparseDirectory]: dir };
-  const pack = await runWasmComposition({
-    ...options, capsule, offline: true, source: 'offline', privacyMode: 'disconnected', compactTier: 'none',
-  }, { mount: true });
-  try {
-    if (!raw.equals(Buffer.from(pack.lockJson))) throw Error('Sparse lock recomposition mismatch');
-    const proof = pack.verifyCompleteness();
-    const count = pack.lock.slots.reduce((n, s) => n + s.selectedRids.length, 0);
-    if (!proof.complete || proof.selectedRids !== count) throw Error('Incomplete sparse guide');
-    return Object.assign(pack, { completeness: proof });
-  } catch (err) {
-    await pack.close();
-    throw err;
-  }
-}
-
 function caseBytes(c, key) {
-  if (c[sparseDirectory]) {
-    if (!/^[a-z0-9./_-]+$/i.test(key) || key.includes('..') || path.isAbsolute(key))
-      throw Error('Invalid sparse object key');
-    return fs.readFileSync(path.join(c[sparseDirectory], key));
-  }
   if (!Object.hasOwn(c.entries, key) || typeof c.entries[key] !== 'string')
     throw Error('OFFLINE_MISS: missing replay object ' + key);
   return Buffer.from(c.entries[key], 'base64');
-}
-function privacy(options) {
-  const mode = options.privacyMode ?? 'fast';
-  let tier = options.compactTier ?? (mode === 'private' ? 'codes' : 'none');
-  const policy = options.unknowablesPolicy ?? 'strict';
-  if (
-    !['fast', 'private', 'disconnected'].includes(mode) ||
-    !['codes', 'displays', 'none'].includes(tier) ||
-    !['strict', 'warn-display'].includes(policy)
-  )
-    throw Error('Invalid validation policy');
-  if (mode === 'private' && tier === 'none' && options.allowFallback !== true) tier = 'codes';
-  return { mode, tier, policy };
 }
 
 export async function replayCaseCapsule(input, options = {}) {
@@ -1186,9 +1140,8 @@ export async function replayCaseCapsule(input, options = {}) {
     {
       ...options,
       capsule,
-      privacyMode: 'disconnected',
-      compactTier: capsule.compactTier,
-      unknowablesPolicy: capsule.unknowablesPolicy,
+      offline: true,
+      source: 'offline',
       clockEpoch: capsule.operation.clock ?? capsule.request.clock.epoch,
     },
     { mount: true }
@@ -1208,10 +1161,9 @@ export async function replayCaseCapsule(input, options = {}) {
 async function runWasmComposition(options = {}, { mount = false } = {}) {
   const t0 = performance.now();
   const source = options.source || (options.offline ? 'offline' : 'range');
-  const {mode,tier,policy} = privacy(options);
   const capsule = options.capsule;
   const record = options.captureCase ? new Map() : null;
-  const offline = source === 'offline' || options.offline === true || mode === 'disconnected';
+  const offline = source === 'offline' || options.offline === true;
   const cacheDir = options.cacheDir ?? '.fhirpack/cache';
   const { trustStore, trustBytes } = resolveTrustStore(options);
   const engine = await resolveEngineWasm(options.enginePath, offline, trustStore.pinnedEngineSha);
@@ -1245,13 +1197,12 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
   try {
     const schedule = scheduler(options.signal);
     const budget = { left: options.budgetWarnBytes ?? 16 * 1024 * 1024 };
-    async function prepareHandle(desc, spans) {
+    async function prepareHandle(desc, spans, lazy = false) {
       const id = nextHandleId++;
       const proof = await schedule(() => bindProof(session, id, desc, fetchOpts));
       const localFp = findLocalCasOrEditionFile(desc, { localCatalogDir, editionsDir: options.editionsDir });
       let handle;
-      const projected = desc.format === 'tx-terminology/1' && tier !== 'none';
-      if (offline && !capsule && !projected) {
+      if (offline && !capsule) {
         if (!localFp) throw new TrustError('MISSING_REQUIRED_SLOT', `Offline CAS missing for ${desc.identity.join('#')}`);
         handle = new LocalExtentHandle({ slot: id, desc, fd: fs.openSync(localFp, 'r'), proofBytes: proof.bytes.length });
       } else {
@@ -1267,18 +1218,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
       handle.capture = record;
       handle.capsule = capsule;
       handles.set(id, handle);
-      if (projected) {
-        const meta = snapshot.editions.find(row=>row.fileSha===desc.fileSha)?.compact;
-        if (!meta) throw Error('private-fallback-blocked: missing signed compact projection');
-        const prefix = 'compact/'+desc.fileSha+'/';
-        const get = key => fetchArtifactBytes(prefix+key,fetchOpts);
-        if (![meta.codesSha,...(tier==='displays'?[meta.displaysSha]:[])].every(s=>/^[a-f0-9]{64}$/.test(s)))
-          throw Error('Invalid compact digest');
-        const parts = await Promise.all([get('descriptor.json'),get('descriptor.json.sig'),get(meta.codesSha),
-          tier==='displays'?get(meta.displaysSha):Buffer.alloc(0)]);
-        session.callM1('compact_mount',[...parts,trustBytes,policy]);
-        handle.noRanges=true;
-      } else if (!offline) {
+      if (!offline && !lazy) {
         if (mount && desc.bytes > 2 * 1024 * 1024 && session.exports.wasm_verify_block)
           await schedule(() => tryHot(session, handle, gcsTrim, budget, options.signal));
         await handle.prefetchSpansAsync(spans?.length ? spans : [[0, 1]], schedule);
@@ -1409,12 +1349,13 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
 
     // 3. Bind verified `.b3tree` handles for any selected `tx-terminology/1` companion editions
     const tMount = performance.now();
-    const editionSlots = (finished.lock.slots || []).filter((s) => {
+    const ambient = new Set(snapshot.ambientTx?.leaves.map(l => l.descSha));
+    const deferredSlots = (finished.lock.slots || []).filter((s) => {
       const rec = verifiedDescsBySha.get(s.descriptorSha);
-      return rec && rec.desc.format === 'tx-terminology/1';
+      return rec && (rec.desc.format === 'tx-terminology/1' || ambient.has(s.descriptorSha));
     });
 
-    await drain(editionSlots.map(s => prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc)));
+    await drain(deferredSlots.map(s => prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc, undefined, ambient.has(s.descriptorSha))));
 
     // 4. Activate locally composed lock atomically via one-time mountToken
     options.signal?.throwIfAborted();
@@ -1426,15 +1367,13 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
     if (typeof session.exports.wasm_set_clock === 'function') {
       session.exports.wasm_set_clock(BigInt(validationClockEpoch));
     }
-    if (mode==='private' && options.allowFallback!==true) for(const h of handles.values()) h.noRanges=true;
     const mountMs = performance.now() - tMount;
 
     return buildPackHandle({
       session,
       handles,
       engine,
-      privateMode: mode === 'private' && options.allowFallback !== true,
-      caseState:record && {record,request:spec.request,tier,policy,clock:validationClockEpoch},
+      caseState:record && {record,request:spec.request,clock:validationClockEpoch},
       lock: finished.lock,
       lockJson: finished.lockJson,
       lockSha: finished.lockSha,
@@ -1465,7 +1404,6 @@ export async function composeAndOpenPack(options = {}) {
 }
 
 function buildPackHandle({
-  privateMode = false,
   caseState,
   session,
   handles,
@@ -1483,28 +1421,12 @@ function buildPackHandle({
 }) {
   let closed = false;
   const { exports: exportsObj, callLegacy } = session;
-  let blocked;
   function invoke(name, args) {
     if (caseState) caseState.operation = null;
-    try {
       return callLegacy(name, args);
-    } catch (err) {
-      if (!privateMode || !err.message.startsWith('private-fallback-blocked:')) throw err;
-      blocked = { reason: 'private-fallback-blocked', witness: err.message };
-      if (name === 'validate_code_ex') return { ...blocked, coverage: 'Uncovered', result: null };
-      return { resourceType: 'OperationOutcome', issue: [
-        { severity: 'warning', code: 'incomplete', diagnostics: err.message }
-      ] };
-    }
   }
   function coverage() {
-    if (blocked) return { complete: false, runtimeGaps: [blocked], gaps: [blocked], coverageNotes: [] };
     const c = callLegacy('coverage');
-    const gap = privateMode && c.runtimeGaps?.find(g => /unsupported|edition|provider/.test(g.reason));
-    if (gap) {
-      c.runtimeGaps.push({ reason: 'private-fallback-blocked', witness: gap.witness });
-      c.gaps = c.runtimeGaps;
-    }
     return c;
   }
 
@@ -1519,21 +1441,11 @@ function buildPackHandle({
     engineSha: engine.sha256,
     timings,
 
-    verifyCompleteness(slot = 0) {
-      if (closed) throw new Error('Pack handle is closed');
-      const previous = [...handles.values()].map(h => [h, h.noRanges]);
-      for (const [h] of previous) h.noRanges = true;
-      try {
-        return callLegacy('verify_completeness', [slot]);
-      } finally {
-        for (const [h, value] of previous) h.noRanges = value;
-      }
-    },
     exportCaseCapsule() {
       if (!caseState?.operation) throw Error('Open with captureCase:true and validate first');
-      const {operation,record,request,tier,policy} = caseState;
+      const {operation,record,request} = caseState;
       return {schema:'fhir-case/v1',engineSha:engine.sha256,snapshotSha,request,lockSha,
-        compactTier:tier,unknowablesPolicy:policy,operation,
+        operation,
         entries:Object.fromEntries([...record].map(([k,b])=>[k,Buffer.from(b).toString('base64')]))};
     },
     validate(resource, valOpts = {}) {
@@ -1544,7 +1456,7 @@ function buildPackHandle({
         : (valOpts.profile || '');
       const ts = performance.now();
       const outcome = invoke('validate', [resStr, profileStr]);
-      if (caseState && !blocked) caseState.operation={type:'validate',resource:resStr,profile:profileStr,clock:caseState.clock};
+      if (caseState) caseState.operation={type:'validate',resource:resStr,profile:profileStr,clock:caseState.clock};
       const ms = +(performance.now() - ts).toFixed(2);
       const cov = coverage();
       const issues = outcome?.issue || [];
@@ -1564,7 +1476,7 @@ function buildPackHandle({
       if (req.displayLanguage) payload.displayLanguage = req.displayLanguage;
       const ts = performance.now();
       const result = invoke('validate_code_ex', [JSON.stringify(payload)]);
-      if (caseState && !blocked) caseState.operation={type:'validateCode',input:payload,clock:caseState.clock};
+      if (caseState) caseState.operation={type:'validateCode',input:payload,clock:caseState.clock};
       const ms = +(performance.now() - ts).toFixed(2);
       const cov = coverage();
       return { ...result, ms, coverageDetail: cov };
@@ -1582,7 +1494,7 @@ function buildPackHandle({
 
     stats() {
       if (closed) throw new Error('Pack handle is closed');
-      const engineStats = blocked ? null : callLegacy('stats');
+      const engineStats = callLegacy('stats');
       const ioHandles = [...handles.values()].map((h) => h.snapshot());
       const http206Count = ioHandles.reduce((a, x) => a + x.http206Count, 0);
       const httpBytes = ioHandles.reduce((a, x) => a + x.httpBytes, 0);
@@ -1622,9 +1534,7 @@ function buildPackHandle({
 // -----------------------------------------------------------------------------
 
 export async function planPack(options = {}) {
-  if (privacy(options).mode === 'disconnected') options = { ...options, offline: true, source: 'offline' };
-  // Legacy compact or explicit lockSha plan path via precomputed catalog.json
-  if (options.compact || options.lockSha) {
+  if (options.lockSha) {
     const { catalog, trustStore, gcsBase, localCatalogDir } = await loadCatalogAndTrust(options);
     const entry = resolveLockEntryFromCatalog(catalog, options);
     const lockBuf = await fetchArtifactBytes(entry.lockPath, {
@@ -1690,7 +1600,6 @@ export async function planPack(options = {}) {
         b3treeBytes: b3Bytes,
         required: s.required,
         enabled,
-        selectedRids: s.selectedRids.length,
         rights: desc.rights,
         sourceKind: desc.sourceKind,
       });
@@ -1699,7 +1608,6 @@ export async function planPack(options = {}) {
     return {
       mode: 'catalog-lock',
       preset: entry.name,
-      compact: Boolean(options.compact),
       lockSha,
       lockBytes: lockBuf.length,
       engineSha: lock.engineSha,
@@ -1752,7 +1660,6 @@ export async function planPack(options = {}) {
       b3treeBytes: b3Bytes,
       required: s.required,
       enabled: true,
-      selectedRids: s.selectedRids.length,
       rights: desc.rights,
       sourceKind: desc.sourceKind,
     });
@@ -1761,7 +1668,6 @@ export async function planPack(options = {}) {
   return {
     mode: 'wasm-composed',
     preset: composed.preset || composed.label,
-    compact: false,
     roots: request.roots,
     editions: request.editions,
     snapshotSha,
@@ -1794,11 +1700,9 @@ export async function planPack(options = {}) {
  * Download verified CAS leaves (+ optional editions) and emit a deterministic STORE `.fhirpack` ZIP64.
  */
 export async function pullPack(options = {}) {
-  if (privacy(options).mode === 'disconnected') options = { ...options, offline: true, source: 'offline' };
   if (!options.legacy) throw new Error('LEGACY_ONLY: pull requires --legacy (old Ed25519 catalog). Use compose for hybrid registry packs.');
   const outPath = options.out;
   if (!outPath) throw new Error('pullPack requires { out: "<file.fhirpack>" }');
-  const compact = options.full ? false : (options.compact ?? true);
   const offline = Boolean(options.offline);
   const { catalog, trustStore, gcsBase, localCatalogDir } = await loadCatalogAndTrust({
     ...options,
@@ -1807,7 +1711,6 @@ export async function pullPack(options = {}) {
   const entry = resolveLockEntryFromCatalog(catalog, {
     preset: options.preset,
     lockSha: options.lockSha,
-    compact,
   });
   const fetchOpts = { gcsBase, localCatalogDir, cacheDir: options.cacheDir, offline };
 
@@ -1928,7 +1831,6 @@ export async function pullPack(options = {}) {
   return {
     ok: true,
     preset: entry.name,
-    compact,
     lockSha,
     outPath: path.resolve(outPath),
     zipBytes,
@@ -1945,17 +1847,10 @@ export async function pullPack(options = {}) {
  * remote Range preset/roots (M1 WASM registry + sampled block probes + optional tamper test).
  */
 export async function verifyPack(options = {}) {
-  if (privacy(options).mode === 'disconnected') options = { ...options, offline: true, source: 'offline' };
   const target = options.target;
   const isZip = target && target.endsWith('.fhirpack') && fs.existsSync(target);
   const isDir = target && fs.existsSync(target) && fs.statSync(target).isDirectory();
 
-  if (isDir && fs.existsSync(path.join(target, 'sparse.json'))) {
-    const pack = await openSparse(target, options);
-    try {
-      return { ok: true, mode: 'verified-sparse', lockSha: pack.lockSha, ...pack.completeness };
-    } finally { await pack.close(); }
-  }
   if (isZip && !options.legacy) throw new Error('LEGACY_ONLY: ZIP verification requires --legacy');
   if (isZip) {
     const zip = openStoreZip(target);
@@ -2225,14 +2120,11 @@ export async function verifyPack(options = {}) {
  *   mounts via verified offline ZIP / CAS extent handles.
  * - Directory with `pack.export.json` (`fhir-pack-export/1`, no `.sig`):
  *   replays composition in WASM and checks exact `lockSha` match.
- * - Legacy precomputed `--compact` or explicit `lockSha`:
  *   mounts signed lock from `catalog.json`.
  */
 export async function openPack(options = {}) {
-  if (privacy(options).mode === 'disconnected') options = { ...options, offline: true, source: 'offline' };
   const target = options.path;
 
-  if (target && fs.existsSync(path.join(target, 'sparse.json'))) return openSparse(target, options);
 
   // 1. Offline local `.fhirpack` ZIP or local composed directory
   if (target) {
@@ -2263,10 +2155,7 @@ export async function openPack(options = {}) {
     return openLegacySignedPack({ ...options, source: 'offline' });
   }
 
-  if ((options.compact || options.lockSha) && privacy(options).mode === 'private')
-    throw Error('Private mode requires signed registry composition');
-  // 2. Legacy precomputed compact preset or explicit signed lockSha
-  if (options.compact || options.lockSha) {
+  if (options.lockSha) {
     return openLegacySignedPack({ ...options, source: options.source || 'range' });
   }
 
@@ -2392,7 +2281,6 @@ async function openLegacySignedPack(options = {}) {
     const entry = resolveLockEntryFromCatalog(catalog, {
       preset: options.preset,
       lockSha: options.lockSha,
-      compact: options.compact,
     });
     const cacheDir = options.cacheDir ?? '.fhirpack/cache';
     lockBuf = await fetchArtifactBytes(entry.lockPath, { gcsBase, localCatalogDir, cacheDir });

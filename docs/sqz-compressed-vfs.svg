@@ -1,0 +1,336 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1288" viewBox="0 0 1600 1288" role="img" aria-labelledby="title description" lang="en">
+<title id="title">Self-Verifying Seekable Compressed SQLite VFS (.sqz)</title>
+<desc id="description">Proposed container for FHIR packages and terminology editions. Each 32 KiB logical frame is compressed independently. A signed root authenticates the embedded frame hashes. A sample four-kibibyte read maps to frame 1543. On a cache miss only the compressed frame is read, checked and inflated. Paired bars compare six measured databases with the 450 MiB edge routing threshold.</desc>
+<defs>
+  <style>
+    text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "Liberation Sans", Arial, sans-serif; font-variant-numeric:tabular-nums; }
+    text.mono { font-family: "JetBrains Mono", "SFMono-Regular", "Liberation Mono", ui-monospace, monospace; }
+  </style>
+  <linearGradient id="flow" x2="0" y2="1"><stop stop-color="#cbd0fb"/><stop offset="1" stop-color="#a5e1d8"/></linearGradient>
+  <linearGradient id="active" x2="0" y2="1"><stop stop-color="#5554c4"/><stop offset="1" stop-color="#008677"/></linearGradient>
+  <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5 0 7Z" fill="#567087"/></marker>
+  <marker id="down" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3 0 6Z" fill="#fff"/></marker>
+</defs>
+<rect x="0" y="0" width="1600" height="1288" rx="0" fill="#fafbfc" />
+<g id="masthead">
+<rect x="60" y="27" width="19" height="5" rx="1" fill="#4545b0" />
+<rect x="60" y="35" width="12" height="5" rx="1" fill="#058776" />
+<text x="91" y="39" font-size="13" fill="#465971" font-weight="700" letter-spacing="1.4">FHIR PACKS   /   STORAGE ARCHITECTURE</text>
+<text x="1540" y="39" font-size="13" fill="#006e63" font-weight="700" text-anchor="end" letter-spacing="1.4">PROPOSED FORMAT     •     32 KiB STRIDE</text>
+<text x="58" y="89" font-size="46" fill="#0f1c31" font-weight="700" letter-spacing="-1.15">Self-Verifying Seekable Compressed SQLite VFS (.sqz)</text>
+<text x="60" y="123" font-size="19.5" fill="#465971" font-weight="400">One static file per package or terminology edition — byte-identical SQLite underneath, O(1) Range reads online, zero-inflation random access offline</text>
+</g><g id="container">
+<path d="M60 144L1540 144" stroke="#d1dce6" stroke-width="1" fill="none" />
+<text x="60" y="178" font-size="22" fill="#006e63" font-weight="700" class="mono">01</text>
+<path d="M103 160L103 181" stroke="#9aafbd" stroke-width="1.5" fill="none" />
+<text x="122" y="179" font-size="25" fill="#0f1c31" font-weight="700">Pack each frame independently</text>
+<text x="1540" y="178" font-size="16" fill="#006e63" font-weight="700" class="mono" text-anchor="end">raw DEFLATE  ·  flate2  ·  +0 KiB WASM</text>
+<text x="60" y="211" font-size="17" fill="#4545b0" font-weight="700">Unmodified logical SQLite file</text>
+<text x="369" y="211" font-size="16" fill="#465971" font-weight="400">32 KiB per frame   /   8 × 4 KiB pages</text>
+<text x="1540" y="211" font-size="16" fill="#4545b0" font-weight="700" class="mono" text-anchor="end">xFileSize → raw_size</text>
+<path d="M61 275 C61 296 621 315 621 355 H753 C753 315 279 315 279 275Z" stroke="none" stroke-width="0" fill="url(#flow)" opacity="0.8"/>
+<rect x="61" y="222" width="218" height="53" rx="4" fill="#e2e5fd" />
+<text x="170" y="244" font-size="16" fill="#4545b0" font-weight="700" text-anchor="middle">Frame 0</text>
+<rect x="72" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="96.75" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="121.5" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="146.25" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="171" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="195.75" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="220.5" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="245.25" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="621" y="355" width="132" height="54" rx="3" fill="#ceefe8" />
+<text x="687" y="377" font-size="16" fill="#006e63" font-weight="700" text-anchor="middle">F0</text>
+<text x="687" y="397" font-size="15" fill="#006e63" font-weight="400" class="mono" text-anchor="middle">11.2K</text>
+<path d="M281 275 C281 315 755 315 755 355 H870 C870 315 499 315 499 275Z" stroke="none" stroke-width="0" fill="url(#flow)" opacity="0.54"/>
+<rect x="281" y="222" width="218" height="53" rx="4" fill="#e2e5fd" />
+<text x="390" y="244" font-size="16" fill="#4545b0" font-weight="700" text-anchor="middle">Frame 1</text>
+<rect x="292" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="316.75" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="341.5" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="366.25" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="391" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="415.75" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="440.5" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="465.25" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="755" y="355" width="115" height="54" rx="3" fill="#ceefe8" />
+<text x="812.5" y="377" font-size="16" fill="#006e63" font-weight="700" text-anchor="middle">F1</text>
+<text x="812.5" y="397" font-size="15" fill="#006e63" font-weight="400" class="mono" text-anchor="middle">9.8K</text>
+<path d="M501 275 C501 315 872 315 872 355 H923 C923 315 579 315 579 275Z" stroke="none" stroke-width="0" fill="url(#flow)" opacity="0.18"/>
+<rect x="501" y="222" width="78" height="53" rx="4" fill="#eff1fa" />
+<text x="540" y="254" font-size="22" fill="#4545b0" font-weight="700" text-anchor="middle">…</text>
+<rect x="872" y="355" width="51" height="54" rx="3" fill="#eaf6f3" />
+<text x="897.5" y="387" font-size="21" fill="#006e63" font-weight="700" text-anchor="middle">…</text>
+<path d="M581 275 C581 315 925 315 925 355 H1064 C1064 315 799 315 799 275Z" stroke="none" stroke-width="0" fill="url(#flow)" opacity="0.54"/>
+<rect x="581" y="222" width="218" height="53" rx="4" fill="#e2e5fd" />
+<text x="690" y="244" font-size="16" fill="#4545b0" font-weight="700" text-anchor="middle">Frame 1542</text>
+<rect x="592" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="616.75" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="641.5" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="666.25" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="691" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="715.75" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="740.5" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="765.25" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="925" y="355" width="139" height="54" rx="3" fill="#ceefe8" />
+<text x="994.5" y="377" font-size="16" fill="#006e63" font-weight="700" text-anchor="middle">F1542</text>
+<text x="994.5" y="397" font-size="15" fill="#006e63" font-weight="400" class="mono" text-anchor="middle">11.8K</text>
+<path d="M801 275 C801 315 1066 315 1066 355 H1198 C1198 315 1019 315 1019 275Z" stroke="none" stroke-width="0" fill="url(#active)" opacity="1"/>
+<path d="M910 283 C910 311 1132 320 1132 346" stroke="#fff" stroke-width="2" fill="none" marker-end="url(#down)"/>
+<rect x="801" y="222" width="218" height="53" rx="4" fill="#4545b0" />
+<text x="910" y="244" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">Frame 1543</text>
+<rect x="812" y="253" width="22.75" height="13" rx="1.5" fill="#9899e7" />
+<rect x="836.75" y="253" width="22.75" height="13" rx="1.5" fill="#ffdc8a" />
+<rect x="861.5" y="253" width="22.75" height="13" rx="1.5" fill="#9899e7" />
+<rect x="886.25" y="253" width="22.75" height="13" rx="1.5" fill="#9899e7" />
+<rect x="911" y="253" width="22.75" height="13" rx="1.5" fill="#9899e7" />
+<rect x="935.75" y="253" width="22.75" height="13" rx="1.5" fill="#9899e7" />
+<rect x="960.5" y="253" width="22.75" height="13" rx="1.5" fill="#9899e7" />
+<rect x="985.25" y="253" width="22.75" height="13" rx="1.5" fill="#9899e7" />
+<rect x="1066" y="355" width="132" height="54" rx="3" fill="#006e63" />
+<text x="1132" y="377" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">F1543</text>
+<text x="1132" y="397" font-size="15" fill="#fff" font-weight="400" class="mono" text-anchor="middle">11.2K</text>
+<path d="M1021 275 C1021 315 1200 315 1200 355 H1347 C1347 315 1239 315 1239 275Z" stroke="none" stroke-width="0" fill="url(#flow)" opacity="0.54"/>
+<rect x="1021" y="222" width="218" height="53" rx="4" fill="#e2e5fd" />
+<text x="1130" y="244" font-size="16" fill="#4545b0" font-weight="700" text-anchor="middle">Frame 1544</text>
+<rect x="1032" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1056.75" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1081.5" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1106.25" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1131" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1155.75" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1180.5" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1205.25" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1200" y="355" width="147" height="54" rx="3" fill="#ceefe8" />
+<text x="1273.5" y="377" font-size="16" fill="#006e63" font-weight="700" text-anchor="middle">F1544</text>
+<text x="1273.5" y="397" font-size="15" fill="#006e63" font-weight="400" class="mono" text-anchor="middle">12.5K</text>
+<path d="M1241 275 C1241 315 1349 315 1349 355 H1400 C1400 315 1319 315 1319 275Z" stroke="none" stroke-width="0" fill="url(#flow)" opacity="0.18"/>
+<rect x="1241" y="222" width="78" height="53" rx="4" fill="#eff1fa" />
+<text x="1280" y="254" font-size="22" fill="#4545b0" font-weight="700" text-anchor="middle">…</text>
+<rect x="1349" y="355" width="51" height="54" rx="3" fill="#eaf6f3" />
+<text x="1374.5" y="387" font-size="21" fill="#006e63" font-weight="700" text-anchor="middle">…</text>
+<path d="M1321 275 C1321 315 1402 315 1402 355 H1539 C1539 315 1539 315 1539 275Z" stroke="none" stroke-width="0" fill="url(#flow)" opacity="0.54"/>
+<rect x="1321" y="222" width="218" height="53" rx="4" fill="#e2e5fd" />
+<text x="1430" y="244" font-size="16" fill="#4545b0" font-weight="700" text-anchor="middle">Frame N−1</text>
+<rect x="1332" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1356.75" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1381.5" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1406.25" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1431" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1455.75" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1480.5" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1505.25" y="253" width="22.75" height="13" rx="1.5" fill="#b5bdf0" />
+<rect x="1402" y="355" width="137" height="54" rx="3" fill="#ceefe8" />
+<text x="1470.5" y="377" font-size="16" fill="#006e63" font-weight="700" text-anchor="middle">FN−1</text>
+<text x="1470.5" y="397" font-size="15" fill="#006e63" font-weight="400" class="mono" text-anchor="middle">11.6K</text>
+<text x="60" y="318" font-size="18" fill="#0f1c31" font-weight="700">Single static .sqz file</text>
+<text x="60" y="341" font-size="15" fill="#465971" font-weight="400">Prefix enlarged for clarity</text>
+<rect x="61" y="355" width="120" height="54" rx="3" fill="#dae4ef" />
+<text x="121" y="377" font-size="16" fill="#0f1c31" font-weight="700" text-anchor="middle">Header</text>
+<text x="121" y="397" font-size="14.5" fill="#465971" font-weight="400" class="mono" text-anchor="middle">64 B</text>
+<rect x="183" y="355" width="138" height="54" rx="3" fill="#dae4ef" />
+<text x="252" y="377" font-size="16" fill="#0f1c31" font-weight="700" text-anchor="middle">Lengths</text>
+<text x="252" y="397" font-size="14.5" fill="#465971" font-weight="400" class="mono" text-anchor="middle">u16 × N</text>
+<rect x="323" y="355" width="159" height="54" rx="3" fill="#ffdf9e" />
+<text x="402.5" y="377" font-size="16" fill="#753c00" font-weight="700" text-anchor="middle">BLAKE3</text>
+<text x="402.5" y="397" font-size="14.5" fill="#753c00" font-weight="400" class="mono" text-anchor="middle">hashes</text>
+<rect x="484" y="355" width="135" height="54" rx="3" fill="#ffd07b" />
+<text x="551.5" y="377" font-size="16" fill="#753c00" font-weight="700" text-anchor="middle">Spine</text>
+<text x="551.5" y="397" font-size="14.5" fill="#753c00" font-weight="400" class="mono" text-anchor="middle">B-tree</text>
+</g>
+<g id="prefix">
+<text x="60" y="443" font-size="17" fill="#0f1c31" font-weight="700">Header</text>
+<text x="60" y="466" font-size="16" fill="#465971" font-weight="400">magic  ·  raw_size  ·  stride = 32 KiB</text>
+<text x="60" y="487" font-size="16" fill="#465971" font-weight="400">The hybrid-signed registry.json pins</text>
+<text x="60" y="508" font-size="16" fill="#465971" font-weight="400">the header’s blake3_root.</text>
+<path d="M390 430L390 505" stroke="#d1dce6" stroke-width="1" fill="none" />
+<text x="412" y="443" font-size="17" fill="#0f1c31" font-weight="700">Length index</text>
+<text x="412" y="466" font-size="16" fill="#465971" font-weight="400">2 B per frame. Core uses 1.9 KiB and</text>
+<text x="412" y="487" font-size="16" fill="#465971" font-weight="400">LOINC uses 59 KiB. One prefix sum</text>
+<text x="412" y="508" font-size="16" fill="#465971" font-weight="400">builds offset[] in memory.</text>
+<path d="M753 430L753 505" stroke="#d1dce6" stroke-width="1" fill="none" />
+<text x="775" y="443" font-size="17" fill="#975000" font-weight="700">BLAKE3 hashes</text>
+<text x="775" y="466" font-size="16" fill="#465971" font-weight="400">Inline hashes or a 16 KiB top tree</text>
+<text x="775" y="487" font-size="16" fill="#465971" font-weight="400">for large editions replace separate</text>
+<text x="775" y="508" font-size="16" fill="#465971" font-weight="400">merkle/ files.</text>
+<path d="M1111 430L1111 505" stroke="#d1dce6" stroke-width="1" fill="none" />
+<text x="1133" y="443" font-size="17" fill="#975000" font-weight="700">B-tree spine</text>
+<text x="1133" y="466" font-size="16" fill="#465971" font-weight="400">One initial Range GET loads the index and</text>
+<text x="1133" y="487" font-size="16" fill="#465971" font-weight="400">interior pages (0x02, 0x05 · 0.3–2.7%).</text>
+<text x="1133" y="508" font-size="16" fill="#465971" font-weight="400">A 4-RTT walk can take 1 RTT. No hot/ files.</text>
+</g><g id="page-read">
+<rect x="0" y="532" width="1600" height="380" rx="0" fill="#f0f4f8" />
+<path d="M0 532L1600 532" stroke="#d1dce6" stroke-width="1" fill="none" />
+<text x="60" y="567" font-size="22" fill="#006e63" font-weight="700" class="mono">02</text>
+<path d="M103 549L103 570" stroke="#9aafbd" stroke-width="1.5" fill="none" />
+<text x="122" y="568" font-size="25" fill="#0f1c31" font-weight="700">Read one page</text>
+<text x="366" y="568" font-size="19" fill="#4545b0" font-weight="700" class="mono">xRead(offset = 50,565,120, len = 4096)</text>
+<text x="1540" y="568" font-size="16" fill="#465971" font-weight="400" text-anchor="end">Page 12,345   /   zero-based page index   /   illustrative offsets</text>
+<circle cx="75" cy="608" r="15" fill="#4545b0"/>
+<text x="75" y="614" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">1</text>
+<text x="99" y="614" font-size="18" fill="#0f1c31" font-weight="700">Locate the frame</text>
+<path d="M268 608L302 608" stroke="#567087" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<circle cx="329" cy="608" r="15" fill="#4545b0"/>
+<text x="329" y="614" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">2</text>
+<text x="353" y="614" font-size="18" fill="#0f1c31" font-weight="700">Check the LRU</text>
+<path d="M502 608L558 608" stroke="#567087" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<path d="M292 640L292 887" stroke="#ced9e3" stroke-width="1" fill="none" />
+<circle cx="585" cy="608" r="15" fill="#006e63"/>
+<text x="585" y="614" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">3</text>
+<text x="609" y="614" font-size="18" fill="#0f1c31" font-weight="700">Find the bytes</text>
+<path d="M759 608L812 608" stroke="#567087" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<path d="M548 640L548 887" stroke="#ced9e3" stroke-width="1" fill="none" />
+<circle cx="839" cy="608" r="15" fill="#006e63"/>
+<text x="839" y="614" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">4</text>
+<text x="863" y="614" font-size="18" fill="#0f1c31" font-weight="700">Read from one source</text>
+<path d="M1070 608L1230 608" stroke="#567087" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<path d="M802 640L802 887" stroke="#ced9e3" stroke-width="1" fill="none" />
+<circle cx="1257" cy="608" r="15" fill="#975000"/>
+<text x="1257" y="614" font-size="16" fill="#fff" font-weight="700" text-anchor="middle">5</text>
+<text x="1281" y="614" font-size="18" fill="#0f1c31" font-weight="700">Verify and inflate</text>
+<path d="M1220 640L1220 887" stroke="#ced9e3" stroke-width="1" fill="none" />
+<text x="60" y="651" font-size="13" fill="#4545b0" font-weight="700" letter-spacing="1.4">FIXED STRIDE  /  O(1)</text>
+<text x="60" y="681" font-size="17" fill="#0f1c31" font-weight="400" class="mono">50,565,120 ÷ 32,768</text>
+<text x="60" y="715" font-size="18" fill="#4545b0" font-weight="700" class="mono">frame = 1543</text>
+<text x="60" y="748" font-size="16" fill="#0f1c31" font-weight="400" class="mono">in_frame = 4,096</text>
+<rect x="60" y="772" width="25" height="28" rx="2" fill="#d9def7" />
+<text x="72.5" y="791" font-size="14" fill="#4545b0" font-weight="700" class="mono" text-anchor="middle">0</text>
+<rect x="87" y="772" width="25" height="28" rx="2" fill="#ffda86" />
+<text x="99.5" y="791" font-size="14" fill="#673700" font-weight="700" class="mono" text-anchor="middle">1</text>
+<rect x="114" y="772" width="25" height="28" rx="2" fill="#d9def7" />
+<text x="126.5" y="791" font-size="14" fill="#4545b0" font-weight="700" class="mono" text-anchor="middle">2</text>
+<rect x="141" y="772" width="25" height="28" rx="2" fill="#d9def7" />
+<text x="153.5" y="791" font-size="14" fill="#4545b0" font-weight="700" class="mono" text-anchor="middle">3</text>
+<rect x="168" y="772" width="25" height="28" rx="2" fill="#d9def7" />
+<text x="180.5" y="791" font-size="14" fill="#4545b0" font-weight="700" class="mono" text-anchor="middle">4</text>
+<rect x="195" y="772" width="25" height="28" rx="2" fill="#d9def7" />
+<text x="207.5" y="791" font-size="14" fill="#4545b0" font-weight="700" class="mono" text-anchor="middle">5</text>
+<rect x="222" y="772" width="25" height="28" rx="2" fill="#d9def7" />
+<text x="234.5" y="791" font-size="14" fill="#4545b0" font-weight="700" class="mono" text-anchor="middle">6</text>
+<rect x="249" y="772" width="25" height="28" rx="2" fill="#d9def7" />
+<text x="261.5" y="791" font-size="14" fill="#4545b0" font-weight="700" class="mono" text-anchor="middle">7</text>
+<text x="60" y="838" font-size="16" fill="#465971" font-weight="400">Slot 1 of 8 is the second</text>
+<text x="60" y="861" font-size="16" fill="#465971" font-weight="400">4 KiB page in this frame.</text>
+<text x="314" y="651" font-size="13" fill="#4545b0" font-weight="700" letter-spacing="1.4">4–8 MiB  /  DECODED</text>
+<rect x="314" y="667" width="40" height="26" rx="3" fill="#d9def7" />
+<rect x="358" y="667" width="40" height="26" rx="3" fill="#4545b0" />
+<rect x="402" y="667" width="40" height="26" rx="3" fill="#d9def7" />
+<rect x="446" y="667" width="40" height="26" rx="3" fill="#d9def7" />
+<rect x="490" y="667" width="40" height="26" rx="3" fill="#d9def7" />
+<text x="378" y="685" font-size="14" fill="#fff" font-weight="700" class="mono" text-anchor="middle">1543</text>
+<text x="314" y="730" font-size="16" fill="#006e63" font-weight="700">Hit  →  return immediately</text>
+<text x="314" y="758" font-size="16" fill="#0f1c31" font-weight="400" class="mono">memcpy [4096..8192]</text>
+<text x="314" y="787" font-size="16" fill="#465971" font-weight="400">A few µs. All eight pages</text>
+<text x="314" y="809" font-size="16" fill="#465971" font-weight="400">are already in memory.</text>
+<text x="314" y="865" font-size="16" fill="#0f1c31" font-weight="700">Miss  →  look up the range</text>
+<text x="570" y="651" font-size="13" fill="#006e63" font-weight="700" letter-spacing="1.4">OFFSET LOOKUP  /  O(1)</text>
+<text x="570" y="681" font-size="16" fill="#0f1c31" font-weight="400" class="mono">start = offset[1543]</text>
+<text x="570" y="715" font-size="21" fill="#006e63" font-weight="700" class="mono">18,412,900</text>
+<text x="570" y="757" font-size="16" fill="#0f1c31" font-weight="400" class="mono">len = lengths[1543]</text>
+<text x="570" y="788" font-size="21" fill="#006e63" font-weight="700" class="mono">11,240 B</text>
+<path d="M570 813L782 813" stroke="#d1dce6" stroke-width="1" fill="none" />
+<text x="570" y="839" font-size="15" fill="#465971" font-weight="400">Last byte, inclusive</text>
+<text x="570" y="865" font-size="17" fill="#0f1c31" font-weight="700" class="mono">18,424,139</text>
+<g transform="translate(824 636)" stroke="#007267" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M5 16a4.7 4.7 0 0 1 0-9 6.8 6.8 0 0 1 13-1 5 5 0 0 1 0 10Z"/></g>
+<text x="857" y="651" font-size="16.5" fill="#006e63" font-weight="700">Online   /   Cloudflare Edge + R2</text>
+<text x="824" y="674" font-size="15" fill="#0f1c31" font-weight="400" class="mono">GET /cas/&lt;sha&gt;.sqz?edge=1</text>
+<text x="824" y="695" font-size="15" fill="#0f1c31" font-weight="400" class="mono">Range: bytes=18412900-18424139</text>
+<text x="824" y="716" font-size="15" fill="#465971" font-weight="400">Edge HIT when cached  ·  $0 R2 egress</text>
+<g transform="translate(824 730)" stroke="#007267" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M1 4C1-1 21-1 21 4V14C21 20 1 20 1 14ZM1 4C1 10 21 10 21 4M1 9C1 15 21 15 21 9"/></g>
+<text x="857" y="745" font-size="16.5" fill="#006e63" font-weight="700">Offline   /   Browser OPFS</text>
+<text x="824" y="768" font-size="15" fill="#0f1c31" font-weight="400" class="mono">syncHandle.read(buf, { at: 18412900 })</text>
+<text x="824" y="789" font-size="15" fill="#465971" font-weight="400">~80 MiB RAM in a browser worker.</text>
+<g transform="translate(824 803)" stroke="#007267" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M1 17V2H9L12 5H22V17ZM1 8H22"/></g>
+<text x="857" y="818" font-size="16.5" fill="#006e63" font-weight="700">Offline   /   Local folder or CLI</text>
+<text x="824" y="841" font-size="15" fill="#0f1c31" font-weight="400" class="mono">file.slice(18412900, 18424140)</text>
+<text x="824" y="862" font-size="15" fill="#465971" font-weight="400">showDirectoryPicker  ·  Node, Python, CLI</text>
+<text x="824" y="883" font-size="15" fill="#465971" font-weight="400">A shared folder avoids the 10 GiB OPFS budget.</text>
+<path d="M1251 654L1251 835" stroke="#a1b7c2" stroke-width="2" fill="none" />
+<circle cx="1251" cy="646" r="6" fill="#975000" stroke="#f0f4f8" stroke-width="2"/>
+<text x="1270" y="651" font-size="17" fill="#975000" font-weight="700">Check compressed bytes</text>
+<circle cx="1251" cy="746" r="6" fill="#006e63" stroke="#f0f4f8" stroke-width="2"/>
+<text x="1270" y="751" font-size="17" fill="#006e63" font-weight="700">Inflate one frame</text>
+<circle cx="1251" cy="837" r="6" fill="#4545b0" stroke="#f0f4f8" stroke-width="2"/>
+<text x="1270" y="842" font-size="17" fill="#4545b0" font-weight="700">Cache and return</text>
+<text x="1270" y="675" font-size="15" fill="#0f1c31" font-weight="400" class="mono">blake3(buf) == hash[1543]</text>
+<text x="1270" y="698" font-size="15.5" fill="#465971" font-weight="400">On mismatch, stop before</text>
+<text x="1270" y="718" font-size="15.5" fill="#465971" font-weight="400">decompression.</text>
+<text x="1270" y="780" font-size="16" fill="#006e63" font-weight="700" class="mono">11,240 B → 32 KiB</text>
+<text x="1270" y="805" font-size="15.5" fill="#465971" font-weight="400">flate2  ·  ~0.1 ms</text>
+<text x="1270" y="865" font-size="15" fill="#465971" font-weight="400">Cache 32 KiB. Return 4 KiB to SQLite.</text>
+<text x="1270" y="885" font-size="15" fill="#465971" font-weight="400">No need to unpack the whole file.</text>
+</g>
+<g id="measurements" transform="translate(0 38)">
+<text x="60" y="912" font-size="22" fill="#006e63" font-weight="700" class="mono">03</text>
+<path d="M103 894L103 915" stroke="#9aafbd" stroke-width="1.5" fill="none" />
+<text x="122" y="913" font-size="25" fill="#0f1c31" font-weight="700">Measured compression</text>
+<text x="448" y="913" font-size="17" fill="#465971" font-weight="400">32 KiB frames   /   DEFLATE level 6</text>
+<text x="1540" y="913" font-size="18" fill="#006e63" font-weight="700" text-anchor="end">6 of 6 compressed files fit below the edge cutoff.</text>
+<text x="60" y="955" font-size="13" fill="#465971" font-weight="700" letter-spacing="1.4">PACKAGE OR EDITION</text>
+<path d="M302 966L302 1195" stroke="#d7e0e8" stroke-width="1" fill="none" />
+<text x="302" y="955" font-size="14" fill="#465971" font-weight="400" class="mono" text-anchor="middle">0</text>
+<path d="M485.25 966L485.25 1195" stroke="#d7e0e8" stroke-width="1" fill="none" />
+<text x="485.25" y="955" font-size="14" fill="#465971" font-weight="400" class="mono" text-anchor="middle">250</text>
+<path d="M851.75 966L851.75 1195" stroke="#d7e0e8" stroke-width="1" fill="none" />
+<text x="851.75" y="955" font-size="14" fill="#465971" font-weight="400" class="mono" text-anchor="middle">750</text>
+<path d="M1035 966L1035 1195" stroke="#d7e0e8" stroke-width="1" fill="none" />
+<text x="1035" y="955" font-size="14" fill="#465971" font-weight="400" class="mono" text-anchor="middle">1000</text>
+<text x="631.8499999999999" y="955" font-size="16" fill="#be423a" font-weight="700" text-anchor="middle">450 MiB edge cutoff</text>
+<rect x="1066" y="944" width="12" height="10" rx="2" fill="#7f85d6" />
+<text x="1143" y="955" font-size="16" fill="#4545b0" font-weight="700" text-anchor="end">SQLite</text>
+<rect x="1170" y="944" width="12" height="10" rx="2" fill="#058776" />
+<text x="1231" y="955" font-size="16" fill="#006e63" font-weight="700" text-anchor="end">.sqz</text>
+<text x="1318" y="955" font-size="13" fill="#465971" font-weight="700" text-anchor="end" letter-spacing="1.4">RATIO</text>
+<text x="1352" y="955" font-size="13" fill="#465971" font-weight="700" letter-spacing="1.4">DETAIL</text>
+<text x="60" y="989" font-size="16" fill="#0f1c31" font-weight="400" class="mono">hl7.fhir.r4.core</text>
+<rect x="302" y="974" width="21.6968" height="8" rx="1" fill="#7f85d6" />
+<rect x="302" y="986" width="9.2358" height="8" rx="1" fill="#058776" />
+<text x="1143" y="989" font-size="17" fill="#465971" font-weight="400" class="mono" text-anchor="end">29.6</text>
+<text x="1231" y="989" font-size="17" fill="#006e63" font-weight="700" class="mono" text-anchor="end">12.6</text>
+<text x="1318" y="989" font-size="16" fill="#0f1c31" font-weight="700" class="mono" text-anchor="end">2.4×</text>
+<text x="1352" y="989" font-size="15" fill="#465971" font-weight="400">2.3% spine</text>
+<path d="M60 1003L1540 1003" stroke="#e5ebf0" stroke-width="1" fill="none" />
+<text x="60" y="1027" font-size="16" fill="#0f1c31" font-weight="400" class="mono">hl7.terminology.r4</text>
+<rect x="302" y="1012" width="32.5452" height="8" rx="1" fill="#7f85d6" />
+<rect x="302" y="1024" width="13.5605" height="8" rx="1" fill="#058776" />
+<text x="1143" y="1027" font-size="17" fill="#465971" font-weight="400" class="mono" text-anchor="end">44.4</text>
+<text x="1231" y="1027" font-size="17" fill="#006e63" font-weight="700" class="mono" text-anchor="end">18.5</text>
+<text x="1318" y="1027" font-size="16" fill="#0f1c31" font-weight="700" class="mono" text-anchor="end">2.4×</text>
+<text x="1352" y="1027" font-size="15" fill="#465971" font-weight="400">2.3% spine</text>
+<path d="M60 1041L1540 1041" stroke="#e5ebf0" stroke-width="1" fill="none" />
+<text x="60" y="1065" font-size="16" fill="#0f1c31" font-weight="400" class="mono">rxnorm-03022026.db</text>
+<rect x="302" y="1050" width="217.62769999999998" height="8" rx="1" fill="#7f85d6" />
+<rect x="302" y="1062" width="74.8393" height="8" rx="1" fill="#058776" />
+<text x="1143" y="1065" font-size="17" fill="#465971" font-weight="400" class="mono" text-anchor="end">296.9</text>
+<text x="1231" y="1065" font-size="17" fill="#006e63" font-weight="700" class="mono" text-anchor="end">102.1</text>
+<text x="1318" y="1065" font-size="16" fill="#0f1c31" font-weight="700" class="mono" text-anchor="end">2.9×</text>
+<text x="1352" y="1065" font-size="15" fill="#465971" font-weight="400">0.5% spine</text>
+<path d="M60 1079L1540 1079" stroke="#e5ebf0" stroke-width="1" fill="none" />
+<text x="60" y="1103" font-size="16" fill="#0f1c31" font-weight="400" class="mono">us.nlm.vsac</text>
+<rect x="302" y="1088" width="468.24039999999997" height="8" rx="1" fill="#7f85d6" />
+<rect x="302" y="1100" width="102.9132" height="8" rx="1" fill="#058776" />
+<text x="1143" y="1103" font-size="17" fill="#465971" font-weight="400" class="mono" text-anchor="end">638.8</text>
+<text x="1231" y="1103" font-size="17" fill="#006e63" font-weight="700" class="mono" text-anchor="end">140.4</text>
+<text x="1318" y="1103" font-size="16" fill="#0f1c31" font-weight="700" class="mono" text-anchor="end">4.5×</text>
+<text x="1352" y="1103" font-size="15" fill="#465971" font-weight="400">7.0 KiB/frame</text>
+<path d="M60 1117L1540 1117" stroke="#e5ebf0" stroke-width="1" fill="none" />
+<text x="60" y="1141" font-size="16" fill="#0f1c31" font-weight="400" class="mono">sct-intl-20260701.db</text>
+<rect x="302" y="1126" width="619.0918" height="8" rx="1" fill="#7f85d6" />
+<rect x="302" y="1138" width="217.7743" height="8" rx="1" fill="#058776" />
+<text x="1143" y="1141" font-size="17" fill="#465971" font-weight="400" class="mono" text-anchor="end">844.6</text>
+<text x="1231" y="1141" font-size="17" fill="#006e63" font-weight="700" class="mono" text-anchor="end">297.1</text>
+<text x="1318" y="1141" font-size="16" fill="#0f1c31" font-weight="700" class="mono" text-anchor="end">2.8×</text>
+<text x="1352" y="1141" font-size="15" fill="#465971" font-weight="400">1.0% spine</text>
+<path d="M60 1155L1540 1155" stroke="#e5ebf0" stroke-width="1" fill="none" />
+<text x="60" y="1179" font-size="16" fill="#0f1c31" font-weight="400" class="mono">loinc-2.83.db</text>
+<rect x="302" y="1164" width="693.7845" height="8" rx="1" fill="#7f85d6" />
+<rect x="302" y="1176" width="268.5712" height="8" rx="1" fill="#058776" />
+<text x="1143" y="1179" font-size="17" fill="#465971" font-weight="400" class="mono" text-anchor="end">946.5</text>
+<text x="1231" y="1179" font-size="17" fill="#006e63" font-weight="700" class="mono" text-anchor="end">366.4</text>
+<text x="1318" y="1179" font-size="16" fill="#0f1c31" font-weight="700" class="mono" text-anchor="end">2.6×</text>
+<text x="1352" y="1179" font-size="15" fill="#465971" font-weight="400">0.3% spine · 59 KiB index</text>
+<path d="M631.8499999999999 964L631.8499999999999 1197" stroke="#be423a" stroke-width="2" fill="none" stroke-dasharray="5 4"/>
+<path d="M60 1204L1540 1204" stroke="#d1dce6" stroke-width="1" fill="none" />
+<text x="60" y="1231" font-size="15" fill="#465971" font-weight="400">Sizes in MiB. The 450 MiB line is the Cloudflare Edge routing threshold used by FHIR Packs.</text>
+<text x="1540" y="1231" font-size="15" fill="#465971" font-weight="400" text-anchor="end">Illustrative frame sizes above use K = 1,000 bytes.</text>
+</g></svg>

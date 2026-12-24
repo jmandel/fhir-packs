@@ -69,7 +69,6 @@ if [[ -n "$CATALOG_DIR" ]]; then
   upload_immutable_dir "$CATALOG_DIR/canonicals" "canonicals" "application/json"
   upload_immutable_dir "$CATALOG_DIR/merkle" "merkle" "application/octet-stream"
   upload_immutable_dir "$CATALOG_DIR/hot" "hot" "application/octet-stream"
-  upload_immutable_dir "$CATALOG_DIR/compact" "compact" "application/octet-stream"
   if [[ -d "$CATALOG_DIR/descriptors" ]]; then
     rclone copy "$CATALOG_DIR/descriptors" "$R2_REMOTE/descriptors" \
       "${RCLONE_FLAGS[@]}" --include "*.json" --ignore-existing \

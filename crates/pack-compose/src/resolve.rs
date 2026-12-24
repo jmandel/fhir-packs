@@ -171,7 +171,6 @@ pub struct CoreResolveInput {
 pub struct CoreResolveOutput {
     pub lock: PackLock,
     pub coord_to_slot: HashMap<(String, String), u32>,
-    pub selected: BTreeMap<u32, BTreeSet<u32>>,
     pub scoped_override_routes: usize,
 }
 
@@ -810,14 +809,12 @@ fn resolve_with_directory(
 
     let mut slots: Vec<SlotEntry> = Vec::with_capacity(leaves.len() + edition_slots.len());
     for (&slot, leaf) in &leaves {
-        let rids: Vec<u32> = selected[&slot].iter().copied().collect();
         slots.push(SlotEntry {
             slot,
             descriptor_sha: leaf.input.descriptor_sha.clone(),
             signer_key_id: leaf.input.signer_key_id.clone(),
             required: true,
             master: leaf.is_core,
-            selected_rids: rids,
         });
     }
     for (slot, ed) in &edition_slots {
@@ -827,7 +824,6 @@ fn resolve_with_directory(
             signer_key_id: ed.signer_key_id.clone(),
             required: false,
             master: false,
-            selected_rids: vec![],
         });
     }
 
@@ -864,7 +860,6 @@ fn resolve_with_directory(
     Ok(CoreResolveOutput {
         lock,
         coord_to_slot,
-        selected,
         scoped_override_routes,
     })
 }
@@ -1077,16 +1072,6 @@ impl ComposerSession {
 
         // 2. Resolve selected companion editions according to EditionSelection policy.
         let planned_editions = select_editions(&snapshot, &request)?;
-        if planned_pkgs.len() + planned_editions.len() > MAX_COMPOSE_SLOTS {
-            return Err(ComposeError::new(
-                "SLOT_LIMIT_EXCEEDED",
-                format!(
-                    "Total slots {} exceed max {MAX_COMPOSE_SLOTS}",
-                    planned_pkgs.len() + planned_editions.len()
-                ),
-            ));
-        }
-
         let session = Self {
             snapshot,
             snapshot_sha,
@@ -1099,11 +1084,32 @@ impl ComposerSession {
             descriptors: BTreeMap::new(),
             graphs: BTreeMap::new(),
         };
+        if session.planned_pkgs.len() + session.planned_editions.len() + session.ambient().count()
+            > MAX_COMPOSE_SLOTS
+        {
+            return Err(ComposeError::new(
+                "SLOT_LIMIT_EXCEEDED",
+                "Too many package and edition slots",
+            ));
+        }
         let step = session.next_step();
         Ok((session, step))
     }
 
     /// Compute the next bounded batch of descriptors or graphs needed from the host.
+    fn ambient(&self) -> impl Iterator<Item = &pack_trust::types::AmbientLeaf> {
+        self.snapshot
+            .ambient_tx
+            .iter()
+            .filter(|_| self.request.release == "R4")
+            .flat_map(|tx| &tx.leaves)
+            .filter(|l| {
+                !self
+                    .planned_pkgs
+                    .contains_key(&(l.identity[0].clone(), l.identity[1].clone()))
+            })
+    }
+
     pub fn next_step(&self) -> ComposeStep {
         let mut needed_descs: BTreeSet<String> = BTreeSet::new();
         for p in self.planned_pkgs.values() {
@@ -1115,6 +1121,9 @@ impl ComposerSession {
             if !self.descriptors.contains_key(&e.row.desc_sha) {
                 needed_descs.insert(e.row.desc_sha.clone());
             }
+        }
+        for leaf in self.ambient() {
+            if !self.descriptors.contains_key(&leaf.desc_sha){needed_descs.insert(leaf.desc_sha.clone());}
         }
         if !needed_descs.is_empty() {
             return ComposeStep::NeedDescriptors(needed_descs.into_iter().collect());
@@ -1232,6 +1241,18 @@ impl ComposerSession {
                 }
             }
         }
+        if let Some(leaf) = self.ambient().find(|l| l.desc_sha == desc_sha) {
+            if desc.format != FORMAT_PKG_LEAF
+                || desc.release != "R4"
+                || desc.identity != leaf.identity
+            {
+                return Err(ComposeError::new(
+                    "DESCRIPTOR_MISMATCH",
+                    "Wrong ambient package",
+                ));
+            }
+            matched_any = true;
+        }
         if !matched_any {
             return Err(ComposeError::new(
                 "UNEXPECTED_DESCRIPTOR",
@@ -1308,6 +1329,7 @@ impl ComposerSession {
             ));
         }
 
+        let ambient: Vec<_> = self.ambient().cloned().collect();
         let mut graphs_map = self.graphs;
         let mut leaves = Vec::with_capacity(self.planned_pkgs.len());
         for p in self.planned_pkgs.values() {
@@ -1372,7 +1394,55 @@ impl ComposerSession {
             language: self.request.language.clone(),
         };
 
-        let resolved = resolve_with_directory(&core_in, visit)?;
+        let mut visit = visit;
+        let mut resolved = resolve_with_directory(&core_in, &mut visit)?;
+        for leaf in ambient {
+            let slot = resolved.lock.slots.len() as u32 + 1;
+            let (_, signer) = &self.descriptors[&leaf.desc_sha];
+            resolved.lock.slots.push(SlotEntry {
+                slot,
+                descriptor_sha: leaf.desc_sha,
+                signer_key_id: signer.clone(),
+                required: true,
+                master: false,
+            });
+            for (rid, kind, url, version, content) in leaf.entries {
+                if kind == "CodeSystem"
+                    && version.is_some()
+                    && self
+                        .snapshot
+                        .ambient_tx
+                        .as_ref()
+                        .unwrap()
+                        .default_code_system_versions
+                        .get(&url)
+                        == version.as_ref()
+                    && !resolved
+                        .lock
+                        .policy
+                        .system_defaults
+                        .iter()
+                        .any(|(s, _, _)| s == &url)
+                {
+                    resolved.lock.policy.system_defaults.push((
+                        url.clone(),
+                        version.clone().unwrap(),
+                        slot,
+                    ));
+                }
+                visit(
+                    slot,
+                    &GraphEntryRow {
+                        rid,
+                        kind,
+                        url: Some(url),
+                        version,
+                        content,
+                        supplements: None,
+                    },
+                );
+            }
+        }
         let lock_json = serde_json::to_string(&resolved.lock)
             .map_err(|e| ComposeError::new("SERIALIZE_ERROR", format!("serialize lock: {e}")))?;
         let lock_sha = sha256_hex(lock_json.as_bytes());
@@ -1459,7 +1529,15 @@ fn select_editions(
                 if e.availability != "available" || (e.release != req.release && e.release != "*") {
                     continue;
                 }
-                let Some(rank) = e.default_rank else {
+                let pinned = snap
+                    .ambient_tx
+                    .as_ref()
+                    .and_then(|t| t.default_code_system_versions.get(&e.system));
+                let Some(rank) = (if pinned == Some(&e.version) {
+                    Some(0)
+                } else {
+                    e.default_rank.map(|v| v.saturating_add(1))
+                }) else {
                     continue;
                 };
                 match best_by_sys.get(e.system.as_str()) {

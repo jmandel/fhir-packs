@@ -523,7 +523,3 @@ pub extern "C" fn wasm_trace_blocks(begin: u32) -> i32 {
         }
     })
 }
-
-pub(crate) fn check_bound(h: u32) -> bool {
-    TREES.with_borrow(|trees| trees.contains_key(&h))
-}

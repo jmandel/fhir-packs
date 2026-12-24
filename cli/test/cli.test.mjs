@@ -4,7 +4,7 @@
 //  2. Native (`pack-builder compose`) vs WASM (`composePack`) BYTE-IDENTICAL lock comparison for
 //     `us-core-8.0.1`, `au-core-2.0.0`, `us-core+mcode`, and `mcode+us-core`!
 //  3. M1 cryptographic tamper rejection (mutated registry head signature, wrong trust store)
-//  4. `fhirpack plan` (M1 WASM preset, arbitrary `#latest`/`#2.0.x`/multi-IG roots, and legacy `--compact`)
+//  4. `fhirpack plan` (M1 WASM preset, arbitrary `#latest`/`#2.0.x`/multi-IG roots, and rejection of retired options)
 //  5. `fhirpack verify us-core --range --probe-blocks 0,1 --tamper-test` (LIVE HTTP 206 vs packs.fhir.me!)
 //  6. `fhirpack validate` via M1 WASM composer (cold HTTP 206 with `composeGraphSpans` prefetch -> warm 0-HTTP disk cache,
 //     exit 1 on invalid resource, arbitrary multi-IG `#latest` roots, and `#2.0.x` semver range!)
@@ -153,7 +153,7 @@ async function run() {
     );
     console.log('  PASS: mutated registry head signature & unauthorized channel rejected inside WASM.');
 
-    console.log('=== 4. fhirpack plan (M1 WASM preset, #latest, #2.0.x, multi-IG, and --compact) ===');
+    console.log('=== 4. fhirpack plan (M1 WASM preset, #latest, #2.0.x, multi-IG, and retired flags) ===');
     const planWasmRes = runCli([
       'plan', 'us-core', '--editions', 'sct-us,loinc,rxnorm', '--offline', '--json', '--cache-dir', CACHE_DIR,
     ]);
@@ -177,16 +177,12 @@ async function run() {
     assert.equal(planRangeVerRes.status, 0, planRangeVerRes.stderr);
     assert.equal(JSON.parse(planRangeVerRes.stdout).lockSha, parityShas['au-core-2.0.0']);
 
-    const planCompactRes = runCli([
-      'plan', 'us-core-8.0.1', '--editions', 'sct-us,loinc,rxnorm', '--compact', '--offline', '--json', '--cache-dir', CACHE_DIR,
-    ]);
-    assert.equal(planCompactRes.status, 0, planCompactRes.stderr);
-    const planCompact = JSON.parse(planCompactRes.stdout);
-    assert.equal(planCompact.compact, true);
-    assert(planCompact.requiredBytes < 300 * 1024 * 1024, `expected compact <300 MiB, got ${planCompact.requiredBytes}`);
-    console.log(
-      `  PASS: WASM plan (us-core, #latest+mcode, au-core#2.0.x) & compact plan (${(planCompact.requiredBytes / 1048576).toFixed(2)} MiB) ok.`
-    );
+    for (const flag of ['--compact', '--privacy-mode']) {
+      const rejected = runCli(['plan', 'us-core-8.0.1', flag, '--offline', '--json']);
+      assert.notEqual(rejected.status, 0);
+      assert.match(rejected.stderr, /Unsupported option/);
+    }
+    console.log('  PASS: WASM plan (us-core, #latest+mcode, au-core#2.0.x) and retired flags.');
 
     console.log('=== 5. fhirpack verify us-core --range --probe-blocks 0,1 --tamper-test (LIVE HTTP 206) ===');
     const verRes = runCli([
@@ -280,7 +276,7 @@ async function run() {
     ]);
     assert.equal(offDeVal.status, 0, offDeVal.stderr);
 
-    const uscZip = path.join(TMP, 'us-core-compact.fhirpack');
+    const uscZip = path.join(TMP, 'us-core-guides.fhirpack');
     const pullUsc = runCli(['pull', 'us-core-8.0.1', '--offline', '--out', uscZip, '--cache-dir', CACHE_DIR]);
     assert.equal(pullUsc.status, 0, pullUsc.stderr);
     const pullUscRep = JSON.parse(pullUsc.stdout);
@@ -299,7 +295,7 @@ async function run() {
     ]);
     assert.equal(strictVal.status, 2, `expected exit 2 under --strict without SNOMED, got ${strictVal.status}`);
     console.log(
-      `  PASS: de.fhirpack (${(pullDeRep.zipBytes / 1048576).toFixed(2)} MiB) & us-core-compact (${(pullUscRep.zipBytes / 1048576).toFixed(2)} MiB, ram=${medMeta.memoryMiB} MiB) passed Rust pack-verify, offline validate, & --strict exit 2!`
+      `  PASS: de.fhirpack (${(pullDeRep.zipBytes / 1048576).toFixed(2)} MiB) & us-core-guides (${(pullUscRep.zipBytes / 1048576).toFixed(2)} MiB, ram=${medMeta.memoryMiB} MiB) passed Rust pack-verify, offline validate, & --strict exit 2!`
     );
 
     console.log('=== 8. fhirpack compose (pure WASM, zero pack-builder) -> pack.lock + pack.export.json + SDK openPack ===');

@@ -178,6 +178,13 @@ impl View {
                 {
                     return Some(provider);
                 }
+                // A guide's declaration can coexist with an executable ambient
+                // CodeSystem. Preserve the requested version and negative routes.
+                if kind == "CodeSystem" && routed.resource["content"] == "not-present"
+                    && let Some(cs) = self.catalog.fallback.as_ref().and_then(|f| f.get(kind,url,ver))
+                    && cs.resource["content"] == "complete" {
+                    return Some(cs);
+                }
                 // Keep metadata discoverable, without treating a declaration as
                 // a code provider (same policy as request-supplied resources).
                 if base_only && kind == "CodeSystem"

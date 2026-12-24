@@ -1,8 +1,5 @@
 #[cfg(any(test, target_arch = "wasm32"))]
 mod archive;
-mod compact;
-#[cfg(any(test, target_arch = "wasm32"))]
-mod completeness;
 #[cfg(target_arch = "wasm32")]
 mod compose;
 pub mod db;
@@ -50,7 +47,12 @@ impl fhir_validator::validator::advisor::Fetcher for PackFetcher {
         url: &str,
         kind: &str,
     ) -> fhir_validator::validator::Result<bool> {
-        Ok(kind != "canonical" || context.fetch_any(url).is_some() || self.0.contains(url))
+        Ok(self.0.contains(url)
+            || if kind == "canonical" {
+                context.fetch_any(url).is_some()
+            } else {
+                fhir_validator::validator::standalone::resolves_pack_uri(context, url, kind)
+            })
     }
 
     fn fetch_raw(&self, _: &str) -> fhir_validator::validator::Result<Vec<u8>> {
@@ -170,9 +172,7 @@ impl EngineState {
             let result = validation.validate(bytes, profile_urls);
             // Shared parsed resources live for the mount. Do not reuse answers that would
             // hide a missing provider on the next request.
-            if !self.tx_server.gaps.lock().unwrap().is_empty()
-                || !self.tx_server.compact.notes.lock().unwrap().is_empty()
-            {
+            if !self.tx_server.gaps.lock().unwrap().is_empty() {
                 let fresh = validation.terminology.borrow().apart();
                 validation.terminology.replace(fresh);
             }
@@ -184,22 +184,6 @@ impl EngineState {
                     // Every retry adds at least one previously unseen signed identity.
                     self.validation.take();
                     continue;
-                }
-                let omitted = std::mem::take(&mut *directory.composed.omitted.lock().unwrap());
-                if !omitted.is_empty() {
-                    // The attempted validation depended on missing input. Discard
-                    // speculative diagnostics and cached negative answers together.
-                    self.validation.take();
-                    let mut issues = Vec::new();
-                    for (slot, rid) in omitted {
-                        let witness = format!("pruned:{slot}/{rid}");
-                        self.tx_server.gap("pruned definition", &witness);
-                        issues.push(serde_json::json!({"severity":"warning","code":"incomplete","diagnostics":witness}));
-                    }
-                    return Ok(
-                        serde_json::json!({"resourceType":"OperationOutcome","issue":issues})
-                            .to_string(),
-                    );
                 }
             }
             return result;
