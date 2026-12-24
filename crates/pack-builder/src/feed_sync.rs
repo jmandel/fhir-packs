@@ -234,15 +234,27 @@ fn fetch_text(url_or_path: &str) -> Result<String, String> {
         return fs::read_to_string(url_or_path)
             .map_err(|e| format!("read {url_or_path}: {e}"));
     }
-    let resp = ureq::get(url_or_path)
-        .call()
-        .map_err(|e| format!("GET {url_or_path}: {e}"))?;
-    resp.into_body()
-        .read_to_string()
-        .map_err(|e| format!("read response {url_or_path}: {e}"))
+    let mut last_err = String::new();
+    for attempt in 0..3 {
+        match ureq::get(url_or_path).call() {
+            Ok(resp) => {
+                return resp
+                    .into_body()
+                    .read_to_string()
+                    .map_err(|e| format!("read response {url_or_path}: {e}"));
+            }
+            Err(e) => {
+                last_err = format!("GET {url_or_path}: {e}");
+                if attempt < 2 {
+                    std::thread::sleep(std::time::Duration::from_millis(800 * (attempt as u64 + 1)));
+                }
+            }
+        }
+    }
+    Err(last_err)
 }
 
-fn download_tgz(url: &str, dest: &Path) -> Result<u64, String> {
+fn download_tgz_once(url: &str, dest: &Path) -> Result<u64, String> {
     if let Some(p) = url.strip_prefix("file://") {
         let n = fs::copy(p, dest).map_err(|e| format!("copy {p}: {e}"))?;
         return Ok(n);
@@ -267,6 +279,33 @@ fn download_tgz(url: &str, dest: &Path) -> Result<u64, String> {
             .map_err(|e| format!("write {}: {e}", dest.display()))?;
     }
     Ok(total)
+}
+
+fn download_tgz(url: &str, pkg_id: &str, version: &str, dest: &Path) -> Result<u64, String> {
+    let mut candidates = vec![url.to_string()];
+    let p2 = format!("https://packages2.fhir.org/packages/{pkg_id}/{version}");
+    let p1 = format!("https://packages.fhir.org/{pkg_id}/{version}");
+    if !candidates.contains(&p2) {
+        candidates.push(p2);
+    }
+    if !candidates.contains(&p1) {
+        candidates.push(p1);
+    }
+    let mut last_err = String::new();
+    for cand in &candidates {
+        for attempt in 0..2 {
+            match download_tgz_once(cand, dest) {
+                Ok(n) => return Ok(n),
+                Err(e) => {
+                    last_err = e;
+                    if attempt == 0 {
+                        std::thread::sleep(std::time::Duration::from_millis(500));
+                    }
+                }
+            }
+        }
+    }
+    Err(last_err)
 }
 
 fn safe_extract_tgz(tgz_path: &Path, dst_dir: &Path) -> Result<(), String> {
@@ -343,7 +382,61 @@ pub fn run_feed_sync(cfg: &FeedSyncConfig) -> Result<FeedSyncReport, String> {
     }
 
     let body = fetch_text(&cfg.feed_url)?;
-    let discovered_items = parse_package_feed(&body);
+    let mut discovered_items = parse_package_feed(&body);
+
+    let mut published_ok: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut seen_discovered: BTreeSet<(String, String)> = discovered_items
+        .iter()
+        .map(|i| (i.pkg_id.clone(), i.version.clone()))
+        .collect();
+
+    if let Some(ref snap_path) = cfg.base_snapshot {
+        if snap_path.is_file() {
+            let raw = fs::read(snap_path)
+                .map_err(|e| format!("read base snapshot {}: {e}", snap_path.display()))?;
+            let snap: RegistrySnapshot = serde_json::from_slice(&raw)
+                .map_err(|e| format!("parse base snapshot {}: {e}", snap_path.display()))?;
+            for v in &snap.versions {
+                if v.status == "ok" {
+                    if let Some(pid) = snap.pkg_ids.get(v.id_idx as usize) {
+                        published_ok.insert((pid.clone(), v.version.clone()));
+                    }
+                }
+            }
+            // Automatically enqueue missing exact transitive dependency versions referenced by
+            // published guides in the base snapshot (so older pinned deps like us.core#7.0.0 get built!).
+            for v in &snap.versions {
+                if v.status != "ok" {
+                    continue;
+                }
+                if let Some(ref req_rel) = cfg.release {
+                    if &v.release != req_rel {
+                        continue;
+                    }
+                }
+                for [dep_id, dep_ver] in &v.deps {
+                    if dep_id.is_empty()
+                        || dep_ver.is_empty()
+                        || dep_ver == "current"
+                        || dep_ver == "latest"
+                        || dep_ver.ends_with(".x")
+                        || dep_id.contains("examples")
+                    {
+                        continue;
+                    }
+                    let key = (dep_id.clone(), dep_ver.clone());
+                    if !published_ok.contains(&key) && seen_discovered.insert(key) {
+                        discovered_items.push(FeedEntry {
+                            pkg_id: dep_id.clone(),
+                            version: dep_ver.clone(),
+                            link: format!("https://packages2.fhir.org/packages/{dep_id}/{dep_ver}"),
+                        });
+                    }
+                }
+            }
+        }
+    }
+
     let discovered = discovered_items.len();
 
     let mut matched = Vec::new();
@@ -359,23 +452,6 @@ pub fn run_feed_sync(cfg: &FeedSyncConfig) -> Result<FeedSyncReport, String> {
         matched.push(item);
     }
     let matched_filter = matched.len();
-
-    let mut published_ok: BTreeSet<(String, String)> = BTreeSet::new();
-    if let Some(ref snap_path) = cfg.base_snapshot {
-        if snap_path.is_file() {
-            let raw = fs::read(snap_path)
-                .map_err(|e| format!("read base snapshot {}: {e}", snap_path.display()))?;
-            let snap: RegistrySnapshot = serde_json::from_slice(&raw)
-                .map_err(|e| format!("parse base snapshot {}: {e}", snap_path.display()))?;
-            for v in &snap.versions {
-                if v.status == "ok" {
-                    if let Some(pid) = snap.pkg_ids.get(v.id_idx as usize) {
-                        published_ok.insert((pid.clone(), v.version.clone()));
-                    }
-                }
-            }
-        }
-    }
 
     let mut built = 0usize;
     let mut skipped = 0usize;
@@ -418,7 +494,7 @@ pub fn run_feed_sync(cfg: &FeedSyncConfig) -> Result<FeedSyncReport, String> {
         fs::create_dir_all(&unpack_dir).map_err(|e| format!("mkdir {}: {e}", unpack_dir.display()))?;
 
         let build_res = (|| -> Result<FeedItemStatus, String> {
-            download_tgz(&item.link, &tgz_path)?;
+            download_tgz(&item.link, &item.pkg_id, &item.version, &tgz_path)?;
             safe_extract_tgz(&tgz_path, &unpack_dir)?;
             let pkg_json_path = unpack_dir.join("package").join("package.json");
             if !pkg_json_path.is_file() {
