@@ -1330,7 +1330,7 @@ async function drain(tasks) {
 
 const warmSets = new Map();
 async function tryHot(world, h) {
-  const url = env.base + "/hot/" + h.fileSha + "." + h.chunk + ".pack";
+  const url = env.base + "/hot/" + h.fileSha + "." + h.chunk + ".pack?v=1";
   try {
     let ids = warmSets.get(url);
     if (!ids && metadata) ids = await (await metadata.match(url))?.json();

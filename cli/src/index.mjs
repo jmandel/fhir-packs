@@ -260,7 +260,7 @@ async function tryHot(session, h, base, budget, signal) {
       const ids = JSON.parse(fs.readFileSync(manifest, 'utf8'));
       if (ids.length && ids.every(i => Number.isSafeInteger(i) && fs.existsSync(path.join(h.blockDir, i + '.blk')))) return;
     }
-    const url = base + '/hot/' + h.fileSha + '.' + h.chunkBytes + '.pack';
+    const url = base + '/hot/' + h.fileSha + '.' + h.chunkBytes + '.pack?v=1';
     if (budget.left < MAX_HOT) return;
     budget.left -= MAX_HOT;
     let r;
