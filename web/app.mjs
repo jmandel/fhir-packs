@@ -4276,9 +4276,10 @@ async function locationInfo() {
   const use = saved?.editions || reviewLocation?.selection.editions.use || build.mask
   const settings = saved?.request || reviewLocation?.selection
   const command =
-    'npx @fhir-me/packs validate ' +
+    (folder ? 'cd ' + shellQuote('./' + folder.label) + ' && ' : '') +
+    'npx @fhir-me/packs validate --catalog-dir . --offline ' +
     shellQuote(roots) +
-    ' --cache "$folder" --offline --editions ' +
+    ' --editions ' +
     shellQuote(use.join(',') || 'none') +
     (settings
       ? ' --lang ' + shellQuote(settings.language) + ' --clock ' + Number(settings.clock.epoch)
@@ -4305,7 +4306,7 @@ async function locationInfo() {
           '</div>'
         : '') +
       (folder
-        ? '<p>Disconnecting leaves files on disk. To use this folder from the command line, set <code>folder</code> to its full path.</p><code>' +
+        ? '<p>Disconnecting leaves files on disk. Run this from the parent directory with <code>resource.json</code> in the connected folder.</p><code>' +
           esc(command) +
           '</code><button data-command>Copy CLI command</button>'
         : '')
