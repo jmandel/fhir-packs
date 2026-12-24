@@ -3,7 +3,7 @@
 const DEFAULT_BASE = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname)
   ? self.location.origin + "/catalog-v2"
   : "https://packs.fhir.me";
-const ENGINE = "e7f4d241de7b8a7fe24f9b1bc1e2f9d670363db5f5ea49df7a02a6fbbc2300db";
+const ENGINE = "d23c5f0dbecdb5bc96828f8218720d16656c6156d3fd0488a089cf823076e19f";
 const PINNED_COMPOSERS = new Map([
   [
     "7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8",
@@ -681,8 +681,10 @@ function syncPage(world, h, group) {
 }
 async function loadTree(world, h, get, saved) {
   const stem = "merkle/" + h.fileSha;
-  const top = stem + ".b3top";
-  const flat = stem + ".b3tree";
+  const verStem = stem + "." + h.chunk;
+  const top = verStem + ".b3top";
+  const flat = verStem + ".b3tree";
+  const legacyFlat = stem + ".b3tree";
   const online = !saved && (["mount", "compose"].includes(req.type) || run.restoring);
   if (
     online &&
@@ -695,16 +697,27 @@ async function loadTree(world, h, get, saved) {
       h.tree = await get(top, h);
       h.proofUrl = env.base + "/" + flat;
       h.proofScope = h.proofUrl + "/" + h.chunk + "/" + h.desc.merkle.root + "/";
+      h.header = 0; // geometry-scoped .<chunk>.b3tree is always headerless (leafCount * 32 B)
     } catch (e) {
       if (e.code !== "HTTP" || !e.message.startsWith("HTTP 404 ")) throw e;
       noTop.add(env.base + top);
     }
   }
-  h.tree ??= await get(flat, h);
+  if (!h.tree) {
+    try {
+      h.tree = await get(flat, h);
+    } catch (e) {
+      if (saved || (e.code === "HTTP" && e.message.startsWith("HTTP 404 "))) {
+        h.tree = await get(legacyFlat, h);
+      } else {
+        throw e;
+      }
+    }
+  }
   h.b3treeBytes = h.tree.length;
   bind(world, h);
   if (h.proofUrl) {
-    h.header = await treeHeader(h);
+    if (h.header == null) h.header = await treeHeader(h);
     await restorePages(world, h);
   }
 }

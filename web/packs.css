@@ -620,16 +620,11 @@ section + section {
 .gallery .mono {
   font-size: 12px;
 }
-#roots label,
 #companions label {
   display: block;
   padding: 9px 0;
   border-bottom: 1px solid var(--grid);
   color: var(--fg);
-}
-#roots small {
-  float: right;
-  font-family: var(--mono);
 }
 #plan {
   font-size: 14px;
@@ -737,12 +732,6 @@ footer {
   .editions {
     display: grid;
     gap: 13px;
-  }
-  #roots small {
-    font-size: 11px;
-    float: none;
-    display: block;
-    margin-left: 23px;
   }
   section + section {
     padding-top: 42px;
@@ -1372,34 +1361,6 @@ dialog .actions {
   display: block;
   line-height: 1.45;
 }
-.registryAdd {
-  align-items: end;
-}
-.registryAdd label {
-  min-width: 0;
-  flex: 1 1 0;
-}
-.rootRow {
-  border-bottom: 1px solid var(--line);
-  padding: 10px 0;
-}
-.rootRow strong {
-  display: block;
-  font-size: 14px;
-  margin-bottom: 6px;
-}
-.rootRow select {
-  min-width: 0;
-  flex: 1;
-}
-.rootRow button {
-  min-width: 36px;
-}
-#rootOrder {
-  max-height: 360px;
-  overflow: auto;
-  padding: 4px;
-}
 #lockDetails {
   min-width: 0;
   margin: 12px 0;
@@ -1623,12 +1584,6 @@ footer {
 #compose .packSummary {
   align-self: start;
 }
-#compose .registryAdd {
-  margin-top: 5px;
-}
-#compose #roots label {
-  padding: 6px 0;
-}
 #compose h4 {
   margin: 8px 0 0;
 }
@@ -1811,26 +1766,110 @@ footer {
   color: var(--fg);
   font-size: 15px;
 }
-#roots {
+.catalogStatus {
+  font-size: 13px;
+  color: var(--muted);
+  margin: -4px 0 18px;
+  font-variant-numeric: tabular-nums;
+}
+.guidePicker {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 15px;
+  gap: 8px;
+  container-type: inline-size;
 }
-#roots small {
-  display: none;
+#rootOrder {
+  display: grid;
+  gap: 6px;
 }
-#allPackages summary {
-  font-weight: 550;
+.rootRow {
+  display: grid;
+  align-items: center;
+  gap: 9px;
+  background: var(--bg);
+  border-left: 3px solid var(--accent);
+  border-radius: 5px;
+  padding: 10px;
 }
-#allPackages input {
+.guidePicker strong,
+.guidePicker label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.guidePicker strong,
+.guidePicker small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.guidePicker label {
+  margin-top: 5px;
+}
+.guidePicker small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.rootRow small,
+.guideResult small {
+  font: 12px/1.5 var(--mono);
+}
+.rootActions {
+  display: flex;
+  gap: 5px;
+}
+.rootActions select {
+  flex: 1;
+  padding-inline: 6px;
+}
+.rootActions button {
+  width: 37px;
+  flex: none;
+  padding-inline: 4px;
+  font-size: 16px;
+}
+@container (min-width: 475px) {
+  .rootRow {
+    grid-template-columns: minmax(0, 1fr) minmax(255px, auto);
+  }
+}
+#guideResults {
+  max-height: min(288px, 40vh);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#guideResults > small {
+  padding: 12px;
+}
+.guideResult {
   width: 100%;
-  margin: 10px 0;
+  padding: 9px 12px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
 }
-#compose #rootOrder {
-  padding-top: 0;
+.guideResult + .guideResult {
+  border-top: 1px solid var(--grid);
 }
-#rootOrder .rootRow:first-child {
-  padding-top: 0;
+.guideResult:focus-visible {
+  outline-offset: -3px;
+}
+.guideResult:hover:not(:disabled) {
+  background: var(--tint);
+}
+.guideResult span:last-child {
+  flex: none;
+  color: var(--accent);
+  font-size: 13px;
+}
+.guideResult[data-added] {
+  opacity: 1;
+  background: var(--bg);
+}
+.guideResult[data-added] span:last-child {
+  color: var(--good);
 }
 #compose .pane {
   gap: 9px;
@@ -1840,25 +1879,6 @@ footer {
 }
 #compose .pane .included p {
   font-size: 13px;
-}
-@media (min-width: 981px) {
-  #compose .rootRow {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 55%;
-    gap: 4px;
-    align-items: center;
-  }
-  #compose .rootRow strong {
-    margin: 0;
-  }
-  #compose .rootRow .row {
-    gap: 5px;
-  }
-}
-@media (max-width: 480px) {
-  #roots label {
-    font-size: 12px;
-  }
 }
 #lockInfo {
   overflow-wrap: anywhere;

@@ -602,14 +602,24 @@ pub fn run_sign_batch(
         }
 
         if let Some(ref m) = desc.merkle {
-            let b3_path = merkle_dir.join(format!("{}.b3tree", desc.file_sha));
+            let b3_ver = merkle_dir.join(format!("{}.{}.b3tree", desc.file_sha, m.chunk_bytes));
+            let b3_path = if b3_ver.is_file() {
+                b3_ver
+            } else {
+                merkle_dir.join(format!("{}.b3tree", desc.file_sha))
+            };
             let b3_bytes = fs::read(&b3_path)
                 .map_err(|e| format!("read {}: {e}", b3_path.display()))?;
             let expected_root = hex_decode_exact::<32>(&m.root)
                 .map_err(|e| format!("invalid merkle root: {e}"))?;
             decode_and_verify_b3tree(&b3_bytes, desc.bytes, m.chunk_bytes, &expected_root)
                 .map_err(|e| format!("b3tree verify failed for {}: {e}", desc.file_sha))?;
-            let b3top_path = merkle_dir.join(format!("{}.b3top", desc.file_sha));
+            let b3top_ver = merkle_dir.join(format!("{}.{}.b3top", desc.file_sha, m.chunk_bytes));
+            let b3top_path = if b3top_ver.is_file() {
+                b3top_ver
+            } else {
+                merkle_dir.join(format!("{}.b3top", desc.file_sha))
+            };
             if b3top_path.is_file() {
                 let b3top_bytes = fs::read(&b3top_path)
                     .map_err(|e| format!("read {}: {e}", b3top_path.display()))?;

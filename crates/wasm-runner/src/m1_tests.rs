@@ -163,6 +163,7 @@ fn signed_registry_and_composition() {
             file_size: Some(desc.bytes),
             compose_graph_spans: vec![],
             deps: g.deps.clone().unwrap(),
+            external_systems: vec![],
             published_at: Some(1750000000),
             failure_reason: None,
         });

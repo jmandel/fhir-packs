@@ -120,6 +120,7 @@ for idx in $(seq 0 $((TOTAL - 1))); do
   fi
   REPORT_JSON="$("$PACK_BUILDER" "${LEAF_ARGS[@]}")"
   DESC_SHA="$(printf '%s' "$REPORT_JSON" | jq -r '.descriptorSha')"
+  CHUNK_BYTES="$(printf '%s' "$REPORT_JSON" | jq -r '.chunkBytes // 32768')"
   PREFIX="${ACTUAL_SHA:0:2}"
 
   if [[ "$DIRECT" -eq 1 ]]; then
@@ -129,11 +130,15 @@ for idx in $(seq 0 $((TOTAL - 1))); do
       --header-upload "Cache-Control: public, max-age=31536000, immutable" \
       --header-upload "Content-Type: application/octet-stream" \
       --s3-no-check-bucket
-    rclone --config "$RCLONE_CONFIG" copyto "$STAGE_META/merkle/$ACTUAL_SHA.b3tree" \
-      "$R2_REMOTE/merkle/$ACTUAL_SHA.b3tree" \
-      --header-upload "Cache-Control: public, max-age=31536000, immutable" \
-      --header-upload "Content-Type: application/octet-stream" \
-      --s3-no-check-bucket
+    for ext in "$CHUNK_BYTES.b3tree" "$CHUNK_BYTES.b3top" "b3tree" "b3top"; do
+      if [[ -f "$STAGE_META/merkle/$ACTUAL_SHA.$ext" ]]; then
+        rclone --config "$RCLONE_CONFIG" copyto "$STAGE_META/merkle/$ACTUAL_SHA.$ext" \
+          "$R2_REMOTE/merkle/$ACTUAL_SHA.$ext" \
+          --header-upload "Cache-Control: public, max-age=31536000, immutable" \
+          --header-upload "Content-Type: application/octet-stream" \
+          --s3-no-check-bucket
+      fi
+    done
     rclone --config "$RCLONE_CONFIG" copyto "$STAGE_META/descriptors/$DESC_SHA.json" \
       "$R2_REMOTE/descriptors/$DESC_SHA.json" \
       --header-upload "Cache-Control: public, max-age=31536000, immutable" \
@@ -151,10 +156,14 @@ for idx in $(seq 0 $((TOTAL - 1))); do
       "$STAGE_PREFIX/cas/sha256/$PREFIX/$ACTUAL_SHA" \
       --header-upload "Content-Type: application/octet-stream" \
       --s3-no-check-bucket
-    rclone --config "$RCLONE_CONFIG" copyto "$STAGE_META/merkle/$ACTUAL_SHA.b3tree" \
-      "$STAGE_PREFIX/merkle/$ACTUAL_SHA.b3tree" \
-      --header-upload "Content-Type: application/octet-stream" \
-      --s3-no-check-bucket
+    for ext in "$CHUNK_BYTES.b3tree" "$CHUNK_BYTES.b3top" "b3tree" "b3top"; do
+      if [[ -f "$STAGE_META/merkle/$ACTUAL_SHA.$ext" ]]; then
+        rclone --config "$RCLONE_CONFIG" copyto "$STAGE_META/merkle/$ACTUAL_SHA.$ext" \
+          "$STAGE_PREFIX/merkle/$ACTUAL_SHA.$ext" \
+          --header-upload "Content-Type: application/octet-stream" \
+          --s3-no-check-bucket
+      fi
+    done
     rclone --config "$RCLONE_CONFIG" copyto "$STAGE_META/descriptors/$DESC_SHA.json" \
       "$STAGE_PREFIX/descriptors/$DESC_SHA.json" \
       --header-upload "Content-Type: application/json" \

@@ -327,6 +327,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
                 file_size: Some(d.bytes),
                 compose_graph_spans: spans,
                 deps,
+                external_systems: Vec::new(),
                 published_at: Some(cfg.issued_at),
                 failure_reason: None,
             };
@@ -438,7 +439,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
         default_curated_presets(&available_pkg_ids)
     };
 
-    let snapshot = RegistrySnapshot {
+    let mut snapshot = RegistrySnapshot {
         schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
         snapshot_revision: 1,
         generated_at: cfg.issued_at,
@@ -449,6 +450,8 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
         editions,
         presets,
     };
+
+    populate_version_external_systems(&mut snapshot, &by_sha, &cfg.engine_sha);
 
     let snap_bytes =
         serde_json::to_vec(&snapshot).map_err(|e| format!("serialize RegistrySnapshot: {e}"))?;
@@ -512,6 +515,186 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
         presets_count: snapshot.presets.len(),
         resources: usage,
     })
+}
+
+/// Precompute each package version's reachable external terminology system URIs
+/// using the exact deterministic `ComposerSession` (with `editions = none`), so
+/// clients know "Used by this guide" vocabularies synchronously in < 1 ms from
+/// `registry.json` without composing over the network.
+fn populate_version_external_systems(
+    snapshot: &mut RegistrySnapshot,
+    by_sha: &std::collections::HashMap<String, crate::compose::LoadedDescriptor>,
+    engine_sha: &str,
+) {
+    let mut graph_cache: BTreeMap<String, pack_compose::LeafGraphInput> = BTreeMap::new();
+    let mut cas_by_file_sha: BTreeMap<String, PathBuf> = BTreeMap::new();
+    for loaded in by_sha.values() {
+        if loaded.desc.format == FORMAT_PKG_LEAF {
+            cas_by_file_sha
+                .entry(loaded.desc.file_sha.clone())
+                .or_insert_with(|| loaded.cas_path.clone());
+        }
+    }
+
+    let snap_ro = snapshot.clone();
+    let zero_sha = "0".repeat(64);
+
+    for v_idx in 0..snapshot.versions.len() {
+        let v = &snapshot.versions[v_idx];
+        if v.status != "ok" || !v.external_systems.is_empty() {
+            continue;
+        }
+        let Some(ref dsha) = v.desc_sha else {
+            continue;
+        };
+        if !by_sha.contains_key(dsha) {
+            continue;
+        }
+        let Some(pid) = snapshot.pkg_ids.get(v.id_idx as usize) else {
+            continue;
+        };
+        let req = ComposeRequest {
+            roots: vec![format!("{pid}#{}", v.version)],
+            release: v.release.clone(),
+            editions: EditionSelection {
+                mode: "none".into(),
+                r#use: vec![],
+            },
+            language: "en".into(),
+            clock: ClockPolicy::Fixed {
+                epoch: 1_750_000_000,
+            },
+            allow_ci: v.channel == "ci",
+        };
+        let Ok((mut sess, mut step)) =
+            ComposerSession::begin(snap_ro.clone(), zero_sha.clone(), engine_sha.to_string(), req)
+        else {
+            continue;
+        };
+
+        let mut ok = true;
+        while step != ComposeStep::Ready {
+            match step.clone() {
+                ComposeStep::NeedDescriptors(shas) => {
+                    for sha in shas {
+                        let Some(loaded) = by_sha.get(&sha) else {
+                            ok = false;
+                            break;
+                        };
+                        match sess.provide_descriptor(&sha, loaded.desc.clone(), String::new()) {
+                            Ok(next) => step = next,
+                            Err(_) => {
+                                ok = false;
+                                break;
+                            }
+                        }
+                    }
+                    if !ok {
+                        break;
+                    }
+                }
+                ComposeStep::NeedGraphs(needs) => {
+                    for n in needs {
+                        if !graph_cache.contains_key(&n.file_sha) {
+                            let Some(cas_path) = cas_by_file_sha.get(&n.file_sha) else {
+                                ok = false;
+                                break;
+                            };
+                            match load_leaf_graph_from_sqlite(cas_path, false) {
+                                Ok(g) => {
+                                    graph_cache.insert(n.file_sha.clone(), g);
+                                }
+                                Err(_) => {
+                                    ok = false;
+                                    break;
+                                }
+                            }
+                        }
+                        let g = graph_cache[&n.file_sha].clone();
+                        match sess.provide_graph(&n.file_sha, g) {
+                            Ok(next) => step = next,
+                            Err(_) => {
+                                ok = false;
+                                break;
+                            }
+                        }
+                    }
+                    if !ok {
+                        break;
+                    }
+                }
+                ComposeStep::Ready => break,
+            }
+        }
+        if !ok {
+            continue;
+        }
+        let Ok(out) = sess.finish() else {
+            continue;
+        };
+
+        // Exclude base FHIR core slot when it is only an implicit dependency (not the requested root).
+        let base_slots: BTreeSet<u32> = out
+            .lock
+            .slots
+            .iter()
+            .filter(|s| s.master && !out.lock.roots.contains(&s.slot))
+            .map(|s| s.slot)
+            .collect();
+
+        // Build set of CodeSystem URLs that have a `complete` definition in the composed pack.
+        let mut complete_cs_urls: BTreeSet<String> = BTreeSet::new();
+        for s in &out.lock.slots {
+            let Some(loaded) = by_sha.get(&s.descriptor_sha) else {
+                continue;
+            };
+            let Some(g) = graph_cache.get(&loaded.desc.file_sha) else {
+                continue;
+            };
+            let sel: BTreeSet<u32> = s.selected_rids.iter().copied().collect();
+            for e in &g.entries {
+                if sel.contains(&e.rid)
+                    && e.kind == "CodeSystem"
+                    && e.content.as_deref() == Some("complete")
+                {
+                    if let Some(ref u) = e.url {
+                        complete_cs_urls.insert(u.clone());
+                    }
+                }
+            }
+        }
+
+        // Collect every external terminology system URI referenced by reachable resources
+        // in non-core slots (covers both unresolved gaps and `not-present` THO/core stubs).
+        let mut systems: BTreeSet<String> = BTreeSet::new();
+        for s in &out.lock.slots {
+            if base_slots.contains(&s.slot) {
+                continue;
+            }
+            let Some(loaded) = by_sha.get(&s.descriptor_sha) else {
+                continue;
+            };
+            let Some(g) = graph_cache.get(&loaded.desc.file_sha) else {
+                continue;
+            };
+            let sel: BTreeSet<u32> = s.selected_rids.iter().copied().collect();
+            for ed in &g.edges {
+                if !sel.contains(&ed.rid) {
+                    continue;
+                }
+                if !matches!(ed.kind.as_str(), "system" | "fixed" | "pattern" | "supplement") {
+                    continue;
+                }
+                let uri = ed.target.split('|').next().unwrap_or(&ed.target).trim();
+                if (uri.starts_with("http://") || uri.starts_with("https://") || uri.starts_with("urn:"))
+                    && !complete_cs_urls.contains(uri)
+                {
+                    systems.insert(uri.to_string());
+                }
+            }
+        }
+        snapshot.versions[v_idx].external_systems = systems.into_iter().collect();
+    }
 }
 
 // --- M1 Equivalence Gate & Warm Compose CPU Benchmark ---

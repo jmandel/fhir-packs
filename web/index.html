@@ -28,8 +28,8 @@
         height: auto;
       }
     </style>
-    <link rel="stylesheet" href="./packs.css?v=pq4" />
-    <script type="module" src="./app.mjs?v=pq4"></script>
+    <link rel="stylesheet" href="./packs.css?v=pq5" />
+    <script type="module" src="./app.mjs?v=pq5"></script>
   </head>
   <body>
     <header>
@@ -428,36 +428,32 @@
           Choose a guide to try a sample resource. Switch from Valid to Broken to see which rule catches the
           change.
         </p>
+        <div class="catalogStatus" data-catalog hidden></div>
         <div class="gallery" id="cards"></div>
       </section>
       <section hidden id="compose" data-view="build">
         <div class="kicker">Build</div>
         <h2>Build a validation pack</h2>
         <p>Combine implementation guides and vocabularies into one reusable setup.</p>
+        <div class="catalogStatus" data-catalog hidden></div>
         <div class="panel split">
           <div class="pane">
             <h3>1. Implementation guides</h3>
-            <div id="roots"></div>
-            <details id="allPackages">
-              <summary>Find more guides and versions</summary>
+            <div class="guidePicker">
+              <div id="rootOrder" role="list" aria-label="Selected guides" aria-live="polite"></div>
+              <small id="priorityNote" hidden
+                >When guides define the same profile, the first guide takes priority.</small
+              >
+              <label for="search">Add a guide</label>
               <input
                 type="search"
                 id="search"
-                placeholder="Search by name or version"
-                aria-label="Find a guide or version"
+                placeholder="Search by name, package ID or version"
+                autocomplete="off"
+                aria-controls="guideResults"
               />
-              <div class="row registryAdd">
-                <label class="grow">Matching packages<select id="package"></select></label>
-                <button id="addRoot" disabled>Add</button>
-              </div>
-            </details>
-            <h4>Guide order &amp; versions</h4>
-            <small
-              >If two guides define the same profile, the higher one sets the default. Choose “Latest” to use
-              the newest published version.</small
-            >
-            <div id="rootOrder"></div>
-            <label id="order" hidden><input type="checkbox" id="flip" /> mCODE first</label>
+              <div id="guideResults" role="group" aria-label="Available guides">Loading guides…</div>
+            </div>
             <h3>2. Clinical vocabularies</h3>
             <div class="included">
               <strong>✓ Included with your guides</strong>

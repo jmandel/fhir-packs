@@ -657,8 +657,10 @@ pub fn hash_file_streaming(
     hash_file_streaming_chunked(path, compute_merkle, DEFAULT_CHUNK_BYTES, compute_gzip_size)
 }
 
-/// Atomically publish `<merkle_dir>/<file_sha>.b3tree`, and when `leaf_count > B3TOP_MIN_LEAVES` (512),
-/// also emit the depth-7 upper-level Merkle proof index `<merkle_dir>/<file_sha>.b3top` right beside it.
+/// Atomically publish geometry-versioned `<merkle_dir>/<file_sha>.<chunk_bytes>.b3tree`
+/// (plus legacy `<merkle_dir>/<file_sha>.b3tree`), and when `leaf_count > B3TOP_MIN_LEAVES` (512),
+/// also emit the depth-7 upper-level Merkle proof index `<merkle_dir>/<file_sha>.<chunk_bytes>.b3top`
+/// (plus legacy `<merkle_dir>/<file_sha>.b3top`) right beside it.
 pub fn publish_b3tree_and_top(
     merkle_dir: &Path,
     file_sha_hex: &str,
@@ -666,7 +668,7 @@ pub fn publish_b3tree_and_top(
     file_bytes: u64,
     chunk_bytes: u32,
 ) -> Result<(PathBuf, Option<(PathBuf, u64)>), String> {
-    let b3tree_path = publish_b3tree(merkle_dir, file_sha_hex, b3_bytes)?;
+    let b3tree_path = publish_b3tree_chunked(merkle_dir, file_sha_hex, chunk_bytes, b3_bytes)?;
     let leaf_count = b3_bytes.len() / 32;
     if leaf_count > B3TOP_MIN_LEAVES && b3_bytes.len() % 32 == 0 {
         let mut leaves = Vec::with_capacity(leaf_count);
@@ -678,15 +680,45 @@ pub fn publish_b3tree_and_top(
         let tree = build_tree_from_leaves(leaves, file_bytes, chunk_bytes)
             .map_err(|e| format!("rebuild merkle tree for b3top: {e}"))?;
         let b3top = compute_b3top(&tree);
+        let top_ver_dest = merkle_dir.join(format!("{file_sha_hex}.{chunk_bytes}.b3top"));
+        let top_ver_tmp = merkle_dir.join(format!(".{file_sha_hex}.{chunk_bytes}.b3top.tmp"));
+        fs::write(&top_ver_tmp, &b3top)
+            .map_err(|e| format!("write {}: {e}", top_ver_tmp.display()))?;
+        fs::rename(&top_ver_tmp, &top_ver_dest)
+            .map_err(|e| format!("rename {}: {e}", top_ver_dest.display()))?;
+
         let top_dest = merkle_dir.join(format!("{file_sha_hex}.b3top"));
         let top_tmp = merkle_dir.join(format!(".{file_sha_hex}.b3top.tmp"));
         fs::write(&top_tmp, &b3top).map_err(|e| format!("write {}: {e}", top_tmp.display()))?;
         fs::rename(&top_tmp, &top_dest)
             .map_err(|e| format!("rename {}: {e}", top_dest.display()))?;
-        Ok((b3tree_path, Some((top_dest, b3top.len() as u64))))
+        Ok((b3tree_path, Some((top_ver_dest, b3top.len() as u64))))
     } else {
         Ok((b3tree_path, None))
     }
+}
+
+/// Atomically publish geometry-versioned `<merkle_dir>/<file_sha>.<chunk_bytes>.b3tree`
+/// and legacy `<merkle_dir>/<file_sha>.b3tree`.
+pub fn publish_b3tree_chunked(
+    merkle_dir: &Path,
+    file_sha_hex: &str,
+    chunk_bytes: u32,
+    b3_bytes: &[u8],
+) -> Result<PathBuf, String> {
+    fs::create_dir_all(merkle_dir)
+        .map_err(|e| format!("mkdir {}: {e}", merkle_dir.display()))?;
+    let ver_dest = merkle_dir.join(format!("{file_sha_hex}.{chunk_bytes}.b3tree"));
+    let ver_tmp = merkle_dir.join(format!(".{file_sha_hex}.{chunk_bytes}.b3tree.tmp"));
+    fs::write(&ver_tmp, b3_bytes).map_err(|e| format!("write {}: {e}", ver_tmp.display()))?;
+    fs::rename(&ver_tmp, &ver_dest).map_err(|e| format!("rename {}: {e}", ver_dest.display()))?;
+
+    let legacy_dest = merkle_dir.join(format!("{file_sha_hex}.b3tree"));
+    let legacy_tmp = merkle_dir.join(format!(".{file_sha_hex}.b3tree.tmp"));
+    fs::write(&legacy_tmp, b3_bytes).map_err(|e| format!("write {}: {e}", legacy_tmp.display()))?;
+    fs::rename(&legacy_tmp, &legacy_dest)
+        .map_err(|e| format!("rename {}: {e}", legacy_dest.display()))?;
+    Ok(ver_dest)
 }
 
 /// Atomically publish `<merkle_dir>/<file_sha>.b3tree`.

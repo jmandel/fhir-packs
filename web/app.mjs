@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq4'
+import { examples, guides, probes } from './examples.mjs?v=pq5'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -140,7 +140,8 @@ let preview,
   pinnedClock,
   sharePin,
   replayRelease
-const bySpec = (spec) => guides.findIndex((g) => g.spec === spec)
+const guideIndices = new Map(guides.map((g, i) => [g.spec, i]))
+const bySpec = (spec) => guideIndices.get(spec) ?? -1
 const specOf = (i) => guides[i].spec
 const activeClock = () => pinnedClock ?? (edited ? (pinnedClock = Math.floor(Date.now() / 1000)) : 1750000000)
 function selection(config = build, clock = 1750000000) {
@@ -158,6 +159,7 @@ function acceptRegistry(response) {
   if (r?.schema !== 'fhir-registry/1' || !digest.test(response.snapshotSha)) throw Error('Invalid registry')
   catalog = {
     ...r,
+    hasExternalSystems: r.versions.some((v) => Array.isArray(v.externalSystems)),
     engineSha: response.engineSha,
     editions: r.editions.map((e) => ({ ...e, id: e.key, bytes: e.fileSize })),
   }
@@ -170,12 +172,13 @@ function acceptRegistry(response) {
     if (bySpec(spec) < 0) {
       const index = guides.length
       const known = guides.slice(0, 7).find((g) => g.spec.startsWith(id + '#'))
+      guideIndices.set(spec, index)
       guides.push({ spec, version: v.version, roots: [index], title: known?.title || id })
     }
   }
   if (autoMask && !offline) mask = defaultMask(roots)
   exampleHint()
-  renderPackages()
+  indexPackages()
   controls()
 }
 function published(spec) {
@@ -210,7 +213,7 @@ function shareState() {
   $('share').title = message
   set('shareNote', message)
 }
-const currentEngine = 'e7f4d241de7b8a7fe24f9b1bc1e2f9d670363db5f5ea49df7a02a6fbbc2300db'
+const currentEngine = 'd23c5f0dbecdb5bc96828f8218720d16656c6156d3fd0488a089cf823076e19f'
 let routing = false,
   view = '',
   navigation = 0,
@@ -525,12 +528,27 @@ function fileLabel(label) {
   const guide = guides.find((g) => g.spec === label)
   return guide ? guide.title + ' ' + guide.version : label
 }
-// Compose without optional editions so enabling a switch never promotes it into this group.
+// Older snapshots need a lock without optional editions to distinguish guide references from user choices.
 const references = new Map(),
   checking = new Set(),
   choices = [new Map(), new Map()]
 function referenceKey(ids) {
   return JSON.stringify([ready?.snapshotSha, ids.map(specOf)])
+}
+function matchSystem(target, groups, used) {
+  if (!target) return
+  const matches = (uri) => target === uri || (target.startsWith(uri) && '|/?#'.includes(target[uri.length]))
+  for (const [uri, list] of groups) {
+    if (matches(uri) || list.some((e) => e.aliases?.some(matches))) used.add(uri)
+  }
+}
+function registrySystems(ids, groups) {
+  const used = new Set()
+  for (const i of ids) {
+    const row = versions.get(specOf(i))
+    for (const target of row?.externalSystems || []) matchSystem(target, groups, used)
+  }
+  return used
 }
 function referencedSystems(lock) {
   const inheritedRoutes = new Set(),
@@ -539,14 +557,7 @@ function referencedSystems(lock) {
   const systems = vocabularyGroups()
   function include(target, slot, route = false) {
     if (!target || (!route && base.has(slot))) return
-    for (const [uri, list] of systems) {
-      if (
-        target === uri ||
-        (target.startsWith(uri) && '|/?#'.includes(target[uri.length])) ||
-        list.some((e) => e.aliases?.includes(target))
-      )
-        (base.has(slot) ? inheritedRoutes : direct).add(uri)
-    }
+    matchSystem(target, systems, base.has(slot) ? inheritedRoutes : direct)
   }
   for (const gap of lock.gaps) include(gap.target, gap.scope)
   for (const route of lock.routes) if (route[1] === 'CodeSystem') include(route[2], route[4], true)
@@ -574,13 +585,15 @@ function renderVocabs(builder) {
   const host = $(builder ? 'companions' : 'editions'),
     ids = builder ? build.roots : roots,
     enabled = builder ? build.mask : mask
-  const key = referenceKey(ids),
-    used = references.get(key)
+  const groups = vocabularyGroups()
+  const key = referenceKey(ids)
+  const used = catalog?.hasExternalSystems ? registrySystems(ids, groups) : references.get(key)
   const sourceReady = offline
     ? offline.snapshotSha === ready?.snapshotSha && offline.roots.join() === ids.map(specOf).join()
     : navigator.onLine
   if (
     !builder &&
+    !catalog?.hasExternalSystems &&
     ready &&
     !busy &&
     sourceReady &&
@@ -597,7 +610,7 @@ function renderVocabs(builder) {
   const main = [],
     more = []
   let extra = 0
-  for (const [system, list] of vocabularyGroups()) {
+  for (const [system, list] of groups) {
     const on = list.find((e) => enabled.includes(e.id))
     const current =
       on ||
@@ -726,12 +739,9 @@ function changeRoots(ids) {
   controls()
 }
 function controls() {
-  if (catalog) $('addRoot').disabled = busy || !$('package').value
+  renderPackages()
   $('playOrder').hidden = $('scopes').hidden = !duo()
   $('reverse').checked = duo() && roots[0] === 6
-  $('order').hidden = !duo(build.roots)
-  $('flip').checked = duo(build.roots) && build.roots[0] === 6
-  all('#roots input').forEach((x, i) => (x.checked = build.roots.includes(i)))
   renderVocabs(true)
   editionBar()
   orderedRoots()
@@ -1030,7 +1040,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq4', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq5', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -1701,10 +1711,6 @@ $('reverse').onchange = () => {
   reverse()
   resolvePair()
 }
-$('flip').onchange = () => {
-  build.roots.reverse()
-  controls()
-}
 guides.forEach((g, i) => {
   const b = document.createElement('button')
   b.innerHTML = `<span class="mono">${
@@ -1726,111 +1732,114 @@ guides.forEach((g, i) => {
     showTry()
   }
   $('cards').append(b)
-  if (i === 7) return
-  $('roots').insertAdjacentHTML(
-    'beforeend',
-    `<label><input type="checkbox" value="${i}">${g.title} <small>${g.version}</small></label> `
-  )
 })
-// The version menu remembers the latest label. Requests always use its resolved coordinate.
+// Latest stays visible in the picker. Composition always receives exact versions.
 const tags = new Set()
+const packagesById = new Map()
+function indexPackages() {
+  packagesById.clear()
+  const featured = guides.slice(0, 7).map((g) => g.spec.split('#')[0])
+  const byId = new Map()
+  for (const [spec, row] of versions) {
+    if (!byId.has(row.idIdx)) byId.set(row.idIdx, [])
+    byId.get(row.idIdx).push({ version: row.version, index: bySpec(spec), row })
+  }
+  for (const p of catalog.packages) {
+    const id = catalog.pkgIds[p.idIdx],
+      rank = featured.indexOf(id)
+    const title = rank >= 0 ? guides[rank].title : p.title || id
+    const releases = byId.get(p.idIdx) || []
+    const latest = releases.find((r) => r.row === catalog.versions[p.latestIdx])
+    const search = [id, title, p.title, p.canonical, ...releases.map((r) => r.version)]
+      .join(' ')
+      .toLowerCase()
+    for (const release of releases) guides[release.index].title = title
+    packagesById.set(id, { id, title, rank: rank < 0 ? Infinity : rank, releases, latest, search })
+  }
+  const date = new Date(ready.generatedAt * 1000)
+  const updated = Number.isFinite(date.valueOf())
+    ? ' · Updated ' +
+      date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+    : ''
+  const counts = [
+    [catalog.packages.length, 'guide', 'guides'],
+    [catalog.versions.length, 'version', 'versions'],
+    [vocabularyGroups().size, 'vocabulary', 'vocabularies'],
+  ]
+  for (const node of all('[data-catalog]')) {
+    node.textContent =
+      'Catalog: ' +
+      counts.map(([n, one, many]) => n.toLocaleString() + ' ' + (n === 1 ? one : many)).join(' · ') +
+      updated
+    node.hidden = false
+  }
+}
+const packageId = (i) => specOf(i).split('#')[0]
 function renderPackages() {
   if (!catalog) return
-  const filter = $('search').value.toLowerCase()
-  const options = []
-  for (const p of catalog.packages) {
-    const id = catalog.pkgIds[p.idIdx]
-    if (
-      ![
-        id,
-        p.title,
-        p.canonical,
-        ...catalog.versions.filter((v) => v.idIdx === p.idIdx).map((v) => v.version),
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(filter)
-    )
-      continue
-    const latest = p.latestIdx == null ? null : catalog.versions[p.latestIdx]
-    if (latest && versions.has(id + '#' + latest.version))
-      options.push(
-        '<option value="' +
-          bySpec(id + '#' + latest.version) +
-          '">' +
-          esc(id) +
-          ' · latest (' +
-          esc(latest.version) +
-          ')</option>'
-      )
-  }
-  html('package', options.join('') || '<option value="">No matching packages</option>')
-  $('addRoot').disabled = !options.length || busy
+  const query = $('search').value.trim().toLowerCase()
+  const selected = new Set(build.roots.map(packageId))
+  const rows = [...packagesById.values()]
+    .filter((p) => p.search.includes(query))
+    .sort((a, b) => a.rank - b.rank || a.title.localeCompare(b.title))
+  const result = $('guideResults')
+  const markup = rows
+    .map(({ id, title, releases, latest }) => {
+      const added = selected.has(id)
+      const match = query && releases.find((r) => r.version === query)
+      const choice = match || latest || releases[0]
+      const state = added ? '✓ Added' : choice ? '+ Add' : 'Unavailable'
+      return `<button class="guideResult" data-add="${choice?.index ?? ''}" ${
+        added || busy || !choice ? 'disabled' : ''
+      } ${added ? 'data-added' : ''} ${!match && latest ? 'data-latest' : ''}>
+    <span><strong>${esc(title)}</strong>${
+        title === id ? '' : '<small>' + esc(id) + '</small>'
+      }</span><span>${state}</span></button>`
+    })
+    .join('')
+  result.innerHTML = markup || '<small>No guides match your search.</small>'
 }
 function orderedRoots() {
   if (!catalog) return
+  const count = build.roots.length
+  $('priorityNote').hidden = count < 2
   html(
     'rootOrder',
     build.roots
       .map((i, n) => {
-        const g = guides[i],
-          v = versions.get(g.spec)
-        if (!v) return '<p>Release unavailable · ' + esc(g.spec) + '</p>'
-        const id = catalog.pkgIds[v.idIdx],
-          latest = catalog.versions[catalog.packages.find((p) => p.idIdx === v.idIdx).latestIdx]
-        const choices = [...versions].filter(([, row]) => row.idIdx === v.idIdx)
-        return (
-          '<div class="rootRow"><strong>' +
-          (n + 1) +
-          '. ' +
-          esc(g.title) +
-          '</strong><div class="row"><select aria-label="Version of ' +
-          esc(id) +
-          '" data-version="' +
-          n +
-          '">' +
-          (latest
-            ? '<option value="latest" ' +
-              (tags.has(i) ? 'selected' : '') +
-              '>Latest · ' +
-              esc(latest.version) +
-              '</option>'
-            : '') +
-          choices
-            .map(
-              ([spec, row]) =>
-                '<option value="' +
-                bySpec(spec) +
-                '" ' +
-                (spec === g.spec && !tags.has(i) ? 'selected' : '') +
-                '>' +
-                esc(row.version) +
-                '</option>'
-            )
-            .join('') +
-          '</select>' +
-          ['↑', '↓', '×']
-            .map(
-              (symbol, k) =>
-                '<button data-at="' +
-                n +
-                '" data-action="' +
-                k +
-                '" aria-label="' +
-                ['Move up', 'Move down', 'Remove'][k] +
-                ' ' +
-                esc(id) +
-                '" ' +
-                ((k === 0 && !n) || (k === 1 && n === build.roots.length - 1) || busy ? 'disabled' : '') +
-                '>' +
-                symbol +
-                '</button>'
-            )
-            .join('') +
-          '</div></div>'
-        )
+        const id = packageId(i),
+          p = packagesById.get(id)
+        const title = p?.title || guides[i].title
+        const options = (p?.releases || [])
+          .map(
+            (r) =>
+              `<option value="${r.index}" ${r.index === i && !tags.has(i) ? 'selected' : ''}>${esc(
+                r.version
+              )}</option>`
+          )
+          .join('')
+        const latest = p?.latest
+          ? `<option value="latest" ${tags.has(i) ? 'selected' : ''}>Latest · ${esc(
+              p.latest.version
+            )}</option>`
+          : ''
+        const moves = ['↑', '↓', '×']
+          .map((symbol, k) => {
+            if (k < 2 && count < 2) return ''
+            const disabled = busy || (k === 0 && n === 0) || (k === 1 && n === count - 1)
+            return `<button data-at="${n}" data-action="${k}" aria-label="${
+              ['Move up', 'Move down', 'Remove'][k]
+            } ${esc(title)}" ${disabled ? 'disabled' : ''}>${symbol}</button>`
+          })
+          .join('')
+        return `<div role="listitem" class="rootRow">
+      <div><strong>${count > 1 ? n + 1 + '. ' : ''}${esc(title)}</strong><small>${esc(id)}</small></div>
+      <div class="rootActions"><select aria-label="Version of ${esc(id)}" data-version="${n}" ${
+          busy || !options ? 'disabled' : ''
+        }>${latest}${options || '<option>Unavailable</option>'}</select>${moves}</div>
+    </div>`
       })
-      .join('')
+      .join('') || '<small>Choose a guide below to get started.</small>'
   )
 }
 function editRoots(next) {
@@ -1842,11 +1851,15 @@ function editRoots(next) {
   build.roots = next
   controls()
 }
-click('addRoot', () => {
-  const i = +$('package').value
-  if (!build.roots.includes(i)) tags.add(i)
+$('guideResults').onclick = (e) => {
+  const button = e.target.closest('button[data-add]')
+  if (!button || button.disabled) return
+  const i = +button.dataset.add
+  if (build.roots.some((other) => packageId(other) === packageId(i))) return
+  if (button.hasAttribute('data-latest')) tags.add(i)
   editRoots([...build.roots, i])
-})
+  $('rootOrder').lastElementChild?.querySelector('select')?.focus({ preventScroll: true })
+}
 $('rootOrder').onclick = (e) => {
   const { at, action } = e.target.dataset
   if (at == null) return
@@ -1856,26 +1869,32 @@ $('rootOrder').onclick = (e) => {
   if (action !== '2') ids.splice(n + (action === '0' ? -1 : 1), 0, moved)
   else tags.delete(moved)
   editRoots(ids)
+  const index = action === '2' ? Math.min(n, ids.length - 1) : ids.indexOf(moved)
+  const row = $('rootOrder').children[index]
+  const target =
+    row?.querySelector('button[data-action="' + action + '"]:enabled') ||
+    row?.querySelector('select') ||
+    $('search')
+  target.focus({ preventScroll: true })
 }
 $('rootOrder').onchange = (e) => {
   const ids = [...build.roots],
     n = +e.target.dataset.version,
     old = ids[n]
-  const v = versions.get(specOf(old))
-  const latest = catalog.versions[catalog.packages.find((p) => p.idIdx === v.idIdx).latestIdx]
   const relative = e.target.value === 'latest'
-  ids[n] = relative ? bySpec(catalog.pkgIds[v.idIdx] + '#' + latest.version) : +e.target.value
+  ids[n] = relative ? packagesById.get(packageId(old)).latest.index : +e.target.value
   if (new Set(ids).size === ids.length) {
     tags.delete(old)
     if (relative) tags.add(ids[n])
   }
   editRoots(ids)
+  $('rootOrder')
+    .querySelector('[data-version="' + n + '"]')
+    ?.focus({ preventScroll: true })
 }
-$('search').oninput = renderPackages
-$('roots').onchange = (e) => {
-  const i = +e.target.value
-  tags.delete(i)
-  editRoots(e.target.checked ? [...build.roots, i] : build.roots.filter((x) => x !== i))
+$('search').oninput = () => {
+  renderPackages()
+  $('guideResults').scrollTop = 0
 }
 function selectedExample(ids = build.roots) {
   if (duo(ids)) return examples.find((e) => e.guide === 7)
@@ -1980,13 +1999,13 @@ function plan() {
       }, 260)
     return
   }
-  const refKey = referenceKey(build.roots)
-  if (references.get(refKey) === null && !build.mask.length) references.delete(refKey)
-  if (!references.has(refKey) && !checking.has(refKey)) {
-    if (build.mask.length) checkReferences(build.roots, refKey)
-    else {
-      references.set(refKey, referencedSystems(preview.lock))
-      renderVocabs(true)
+  if (!catalog.hasExternalSystems) {
+    const refKey = referenceKey(build.roots)
+    if (!references.get(refKey) && !checking.has(refKey)) {
+      if (!build.mask.length) {
+        references.set(refKey, referencedSystems(preview.lock))
+        renderVocabs(true)
+      } else if (!references.has(refKey)) checkReferences(build.roots, refKey)
     }
   }
   const packages = preview.slots.filter((s) => s.format !== 'tx-terminology/1')
@@ -2137,7 +2156,7 @@ function recipes() {
   const options = selection()
   const browser = `// Console on https://packs.fhir.me/
 {
-  const w = new Worker('/worker.mjs?v=pq4', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq5', {type:'module'})
   const sample = ${JSON.stringify(sample)}
   let request, id = 1
   const send = args => w.postMessage(request = {...args, id:++id})
@@ -3165,6 +3184,7 @@ async function route() {
     if (next === 'build' || next === 'learn') plan()
   } catch (e) {
     if (ticket !== navigation) return
+    if (!catalog) set('guideResults', 'Couldn’t load the catalog. Reload to try again.')
     set('plan', e.message)
     status('! ' + e.message, 'error')
     toast(e.message)

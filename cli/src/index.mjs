@@ -1009,7 +1009,17 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
             const rec = verifiedDescsBySha.get(need.descSha);
             if (!rec) throw new Error(`Missing verified descriptor ${need.descSha} for graph ${need.fileSha}`);
             const desc = rec.desc;
-            const b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.b3tree`, fetchOpts);
+            const chunk = desc.merkle?.chunkBytes;
+            let b3Buf;
+            if (chunk) {
+              try {
+                b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.${chunk}.b3tree`, fetchOpts);
+              } catch {
+                b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.b3tree`, fetchOpts);
+              }
+            } else {
+              b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.b3tree`, fetchOpts);
+            }
             const handleId = nextHandleId++;
             const localFp = findLocalCasOrEditionFile(desc, {
               localCatalogDir,
@@ -1110,7 +1120,17 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
       editionSlots.map(async (s) => {
         const rec = verifiedDescsBySha.get(s.descriptorSha);
         const desc = rec.desc;
-        const b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.b3tree`, fetchOpts);
+        const chunk = desc.merkle?.chunkBytes;
+        let b3Buf;
+        if (chunk) {
+          try {
+            b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.${chunk}.b3tree`, fetchOpts);
+          } catch {
+            b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.b3tree`, fetchOpts);
+          }
+        } else {
+          b3Buf = await fetchArtifactBytes(`merkle/${desc.fileSha}.b3tree`, fetchOpts);
+        }
         const handleId = nextHandleId++;
         const localFp = findLocalCasOrEditionFile(desc, {
           localCatalogDir,

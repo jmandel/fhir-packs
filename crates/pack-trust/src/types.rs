@@ -421,6 +421,8 @@ pub struct RegistryVersionRow {
     pub file_size: Option<u64>,
     pub compose_graph_spans: Vec<[u64; 2]>,
     pub deps: Vec<[String; 2]>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub external_systems: Vec<String>,
     pub published_at: Option<u64>,
     pub failure_reason: Option<String>,
 }
