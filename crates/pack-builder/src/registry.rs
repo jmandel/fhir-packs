@@ -62,21 +62,61 @@ pub struct RegistryBuildReport {
 }
 
 fn classify_edition_meta(system: &str, version: &str) -> (String, String, Option<u32>, Vec<String>) {
+    let ver_tail = version.rsplit('/').next().unwrap_or(version);
     if system == "http://snomed.info/sct" {
-        if version.contains("731000124108") {
-            return (
-                "sct-us".into(),
-                "731000124108".into(),
-                Some(1),
-                vec!["sct".into(), "snomed-us".into()],
-            );
-        }
-        if version.contains("900000000000207008") && version.contains("20250909") {
+        if version.contains("/xsct/") || (version.contains("900000000000207008") && version.contains("20250909")) {
             return (
                 "sct-test".into(),
-                "900000000000207008-test".into(),
+                format!("test-{ver_tail}"),
                 None,
                 vec!["snomed-test".into()],
+            );
+        }
+        if version.contains("731000124108") {
+            if ver_tail == "20250901" {
+                return (
+                    "sct-us".into(),
+                    "731000124108".into(),
+                    Some(2),
+                    vec!["sct".into(), "snomed-us".into(), "sct-us-20250901".into()],
+                );
+            }
+            let rank = if ver_tail >= "20260901" { Some(1) } else { Some(4) };
+            return (
+                format!("sct-us-{ver_tail}"),
+                format!("731000124108-{ver_tail}"),
+                rank,
+                vec![format!("snomed-us-{ver_tail}")],
+            );
+        }
+        if version.contains("900000000000207008") {
+            let rank = if ver_tail >= "20260701" { Some(3) } else { Some(5) };
+            let aliases = if ver_tail >= "20260701" {
+                vec!["sct-intl".into(), "snomed-intl".into()]
+            } else {
+                vec![]
+            };
+            return (
+                format!("sct-intl-{ver_tail}"),
+                format!("900000000000207008-{ver_tail}"),
+                rank,
+                aliases,
+            );
+        }
+        if version.contains("999000041000000102") || version.contains("83821000000107") {
+            return (
+                format!("sct-uk-{ver_tail}"),
+                format!("uk-{ver_tail}"),
+                Some(6),
+                vec!["sct-uk".into()],
+            );
+        }
+        if version.contains("11000146104") {
+            return (
+                format!("sct-nl-{ver_tail}"),
+                format!("nl-{ver_tail}"),
+                Some(7),
+                vec!["sct-nl".into()],
             );
         }
         let ed_id = version
@@ -85,14 +125,27 @@ fn classify_edition_meta(system: &str, version: &str) -> (String, String, Option
             .and_then(|s| s.split('/').next())
             .unwrap_or("sct")
             .to_string();
-        return (format!("sct-{ed_id}"), ed_id, Some(2), vec![]);
+        return (
+            format!("sct-{ed_id}-{ver_tail}"),
+            format!("{ed_id}-{ver_tail}"),
+            Some(8),
+            vec![],
+        );
     }
     if system == "http://loinc.org" {
+        if version == "2.83" {
+            return (
+                "loinc".into(),
+                format!("loinc-{version}"),
+                Some(1),
+                vec!["loinc-2.83".into()],
+            );
+        }
         return (
-            "loinc".into(),
             format!("loinc-{version}"),
-            Some(1),
-            vec!["loinc-2.83".into()],
+            format!("loinc-{version}"),
+            Some(2),
+            vec![],
         );
     }
     if system == "http://www.nlm.nih.gov/research/umls/rxnorm" {
@@ -103,12 +156,33 @@ fn classify_edition_meta(system: &str, version: &str) -> (String, String, Option
             vec!["rxnorm-us".into()],
         );
     }
+    if system == "http://hl7.org/fhir/sid/ndc" {
+        return ("ndc".into(), format!("ndc-{version}"), Some(1), vec!["ndc-us".into()]);
+    }
+    if system == "http://id.who.int/icd/release/11/mms" {
+        return ("icd11-mms".into(), format!("icd11-mms-{version}"), Some(1), vec![]);
+    }
+    if system == "http://id.who.int/icd/release/11/icf" {
+        return ("icd11-icf".into(), format!("icd11-icf-{version}"), Some(1), vec![]);
+    }
+    if system == "http://id.who.int/icd/entity" {
+        return ("icd11-foundation".into(), format!("icd11-foundation-{version}"), Some(1), vec![]);
+    }
+    if system == "http://fdasis.nlm.nih.gov" {
+        return ("unii".into(), format!("unii-{version}"), Some(1), vec![]);
+    }
+    if system == "https://fhir-terminology.ohdsi.org" {
+        return ("omop".into(), format!("omop-{version}"), Some(1), vec![]);
+    }
+    if system == "http://www.ama-assn.org/go/cpt" {
+        return ("cpt".into(), format!("cpt-{version}"), Some(1), vec![]);
+    }
     let slug = system
         .rsplit('/')
         .next()
         .unwrap_or("edition")
         .to_lowercase();
-    (slug.clone(), format!("{slug}-{version}"), None, vec![])
+    (format!("{slug}-{ver_tail}"), format!("{slug}-{version}"), None, vec![])
 }
 
 fn default_curated_presets(available_pkg_ids: &BTreeSet<String>) -> Vec<RegistryPreset> {
@@ -222,9 +296,10 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
 
     let (by_sha, _by_coord) = load_cas_descriptors_from(&cfg.cas_dir, &cfg.descriptors_dir)?;
 
-    // Optional base snapshot to preserve prior/quarantined versions
+    // Optional base snapshot to preserve prior/quarantined versions AND existing editions!
     let mut base_versions: Vec<(String, RegistryVersionRow)> = Vec::new();
     let mut base_pkg_meta: BTreeMap<String, (String, String)> = BTreeMap::new();
+    let mut base_editions: Vec<RegistryEditionRow> = Vec::new();
     if let Some(ref base_path) = cfg.base_snapshot {
         let raw = fs::read(base_path)
             .map_err(|e| format!("read base snapshot {}: {e}", base_path.display()))?;
@@ -240,6 +315,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
                 base_versions.push((pid.clone(), v));
             }
         }
+        base_editions = base.editions;
     }
 
     // Collect full package leaves (exclude compact derivatives from primary registry index)
@@ -247,7 +323,10 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
     let mut version_map: BTreeMap<(String, String, String), RegistryVersionRow> = BTreeMap::new();
     let mut editions_map: BTreeMap<String, RegistryEditionRow> = BTreeMap::new();
 
-    // Seed from base snapshot first
+    // Seed from base snapshot first (both package versions and terminology editions!)
+    for ed in base_editions {
+        editions_map.insert(ed.key.clone(), ed);
+    }
     for (pid, v) in base_versions {
         let key = (pid.clone(), v.version.clone(), v.release.clone());
         let (title, canonical) = base_pkg_meta
@@ -547,9 +626,9 @@ fn populate_version_external_systems(
         let Some(ref dsha) = v.desc_sha else {
             continue;
         };
-        if !by_sha.contains_key(dsha) {
+        let Some(root_loaded) = by_sha.get(dsha) else {
             continue;
-        }
+        };
         let Some(pid) = snapshot.pkg_ids.get(v.id_idx as usize) else {
             continue;
         };
@@ -566,70 +645,118 @@ fn populate_version_external_systems(
             },
             allow_ci: v.channel == "ci",
         };
-        let Ok((mut sess, mut step)) =
+        let mut composed_out = None;
+        if let Ok((mut sess, mut step)) =
             ComposerSession::begin(snap_ro.clone(), zero_sha.clone(), engine_sha.to_string(), req)
-        else {
-            continue;
-        };
-
-        let mut ok = true;
-        while step != ComposeStep::Ready {
-            match step.clone() {
-                ComposeStep::NeedDescriptors(shas) => {
-                    for sha in shas {
-                        let Some(loaded) = by_sha.get(&sha) else {
-                            ok = false;
-                            break;
-                        };
-                        match sess.provide_descriptor(&sha, loaded.desc.clone(), String::new()) {
-                            Ok(next) => step = next,
-                            Err(_) => {
-                                ok = false;
-                                break;
-                            }
-                        }
-                    }
-                    if !ok {
-                        break;
-                    }
-                }
-                ComposeStep::NeedGraphs(needs) => {
-                    for n in needs {
-                        if !graph_cache.contains_key(&n.file_sha) {
-                            let Some(cas_path) = cas_by_file_sha.get(&n.file_sha) else {
+        {
+            let mut ok = true;
+            while step != ComposeStep::Ready {
+                match step.clone() {
+                    ComposeStep::NeedDescriptors(shas) => {
+                        for sha in shas {
+                            let Some(loaded) = by_sha.get(&sha) else {
                                 ok = false;
                                 break;
                             };
-                            match load_leaf_graph_from_sqlite(cas_path, false) {
-                                Ok(g) => {
-                                    graph_cache.insert(n.file_sha.clone(), g);
-                                }
+                            match sess.provide_descriptor(&sha, loaded.desc.clone(), String::new()) {
+                                Ok(next) => step = next,
                                 Err(_) => {
                                     ok = false;
                                     break;
                                 }
                             }
                         }
-                        let g = graph_cache[&n.file_sha].clone();
-                        match sess.provide_graph(&n.file_sha, g) {
-                            Ok(next) => step = next,
-                            Err(_) => {
-                                ok = false;
-                                break;
-                            }
+                        if !ok {
+                            break;
                         }
                     }
-                    if !ok {
-                        break;
+                    ComposeStep::NeedGraphs(needs) => {
+                        for n in needs {
+                            if !graph_cache.contains_key(&n.file_sha) {
+                                let Some(cas_path) = cas_by_file_sha.get(&n.file_sha) else {
+                                    ok = false;
+                                    break;
+                                };
+                                match load_leaf_graph_from_sqlite(cas_path, false) {
+                                    Ok(g) => {
+                                        graph_cache.insert(n.file_sha.clone(), g);
+                                    }
+                                    Err(_) => {
+                                        ok = false;
+                                        break;
+                                    }
+                                }
+                            }
+                            let g = graph_cache[&n.file_sha].clone();
+                            match sess.provide_graph(&n.file_sha, g) {
+                                Ok(next) => step = next,
+                                Err(_) => {
+                                    ok = false;
+                                    break;
+                                }
+                            }
+                        }
+                        if !ok {
+                            break;
+                        }
                     }
+                    ComposeStep::Ready => break,
                 }
-                ComposeStep::Ready => break,
+            }
+            if ok {
+                composed_out = sess.finish().ok();
             }
         }
-        if !ok {
-            continue;
-        }
-        let Ok(out) = sess.finish() else {
+
+        let Some(out) = composed_out else {
+            // Incremental CI fallback: when dependencies live in R2 (not local `by_sha`),
+            // extract direct external system references from the leaf's own graph plus
+            // already-precomputed `external_systems` of its non-core dependencies in `snap_ro`.
+            let root_fsha = &root_loaded.desc.file_sha;
+            if !graph_cache.contains_key(root_fsha) {
+                if let Ok(g) = load_leaf_graph_from_sqlite(&root_loaded.cas_path, false) {
+                    graph_cache.insert(root_fsha.clone(), g);
+                }
+            }
+            let mut systems: BTreeSet<String> = BTreeSet::new();
+            if let Some(g) = graph_cache.get(root_fsha) {
+                let complete_cs: BTreeSet<&str> = g
+                    .entries
+                    .iter()
+                    .filter(|e| e.kind == "CodeSystem" && e.content.as_deref() == Some("complete"))
+                    .filter_map(|e| e.url.as_deref())
+                    .collect();
+                for ed in &g.edges {
+                    if !matches!(ed.kind.as_str(), "system" | "fixed" | "pattern" | "supplement") {
+                        continue;
+                    }
+                    let uri = ed.target.split('|').next().unwrap_or(&ed.target).trim();
+                    if (uri.starts_with("http://") || uri.starts_with("https://") || uri.starts_with("urn:"))
+                        && !complete_cs.contains(uri)
+                        && !uri.starts_with("http://hl7.org/fhir/ValueSet/")
+                    {
+                        systems.insert(uri.to_string());
+                    }
+                }
+            }
+            // Merge precomputed external_systems from direct non-core dependencies already in base snapshot
+            for [dep_id, dep_ver] in &v.deps {
+                if dep_id == "hl7.fhir.r4.core"
+                    || dep_id == "hl7.terminology.r4"
+                    || dep_id.starts_with("hl7.fhir.uv.extensions")
+                {
+                    continue;
+                }
+                if let Some(dep_row) = snap_ro.versions.iter().find(|r| {
+                    snap_ro.pkg_ids.get(r.id_idx as usize).map(String::as_str) == Some(dep_id.as_str())
+                        && r.version == *dep_ver
+                }) {
+                    for s in &dep_row.external_systems {
+                        systems.insert(s.clone());
+                    }
+                }
+            }
+            snapshot.versions[v_idx].external_systems = systems.into_iter().collect();
             continue;
         };
 

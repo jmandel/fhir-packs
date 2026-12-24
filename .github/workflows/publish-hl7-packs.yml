@@ -86,7 +86,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 8
       matrix:
         shard: ${{ fromJson(needs.plan.outputs.shards) }}
     steps:
@@ -187,16 +187,19 @@ jobs:
           PACK_REGISTRY_SIGN_KEY_HEX: ${{ secrets.PACK_REGISTRY_SIGN_KEY_HEX }}
           R2_BUCKET: ${{ secrets.R2_BUCKET || 'fhir-packs' }}
         run: |
+          set -euo pipefail
           mkdir -p merged/cas/sha256 merged/descriptors merged/merkle merged/registry merged/releases/v1 prev
 
           # Pull current signed head + snapshot from packs.fhir.me
           PREV_SEQ=0
           ENGINE_SHA=""
+          TRUST_EPOCH=""
           if curl -fsSL "$PACKS_BASE_URL/releases/v1/registry.json" -o prev/head.json; then
             PAYLOAD="$(jq -r '.payloadB64' prev/head.json | base64 -d)"
             SNAP_SHA="$(printf '%s' "$PAYLOAD" | jq -r '.snapshotSha // empty')"
             PREV_SEQ="$(printf '%s' "$PAYLOAD" | jq -r '.sequence // 0')"
             ENGINE_SHA="$(printf '%s' "$PAYLOAD" | jq -r '.engineSha // empty')"
+            TRUST_EPOCH="$(printf '%s' "$PAYLOAD" | jq -r '.trustEpoch // empty')"
             if [[ -n "$SNAP_SHA" ]]; then
               curl -fsSL "$PACKS_BASE_URL/registry/${SNAP_SHA}.json" -o prev/snapshot.json
             fi
@@ -230,6 +233,7 @@ jobs:
           fi
 
           # Sign all verified unsigned descriptors (if any staged drafts exist)
+          SIGNED_ANY=0
           if compgen -G "merged/staging/*.unsigned.json" >/dev/null; then
             ./crates/pack-builder/target/release/pack-builder sign-batch \
               --staging merged/staging \
@@ -237,6 +241,11 @@ jobs:
               --merkle-dir merged/merkle \
               --descriptors-dir merged/descriptors \
               --key-env PACK_LEAF_SIGN_KEY_HEX
+            SIGNED_ANY=1
+          fi
+          if [[ "$SIGNED_ANY" -eq 0 ]] && ! compgen -G "merged/descriptors/*.json" >/dev/null; then
+            echo "[publish] No new or updated descriptors to promote — skipping registry head bump."
+            exit 0
           fi
 
           # Build & sign updated fhir-registry/1 snapshot + releases/v1/registry.json
@@ -251,6 +260,7 @@ jobs:
             --sequence "$NEXT_SEQ"
             --issued-at "$NOW_EPOCH"
             --expires-at "$EXP_EPOCH"
+            --trust-epoch "${TRUST_EPOCH:-2026-12-24-pq1}"
             --engine-sha "${ENGINE_SHA:-d23c5f0dbecdb5bc96828f8218720d16656c6156d3fd0488a089cf823076e19f}"
             --key-env PACK_REGISTRY_SIGN_KEY_HEX
           )
