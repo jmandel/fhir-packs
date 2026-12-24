@@ -585,3 +585,57 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
         .unwrap_err();
     assert_eq!(err.code, "MANIFEST_DEPS_MISMATCH");
 }
+
+#[test]
+fn historical_tho_and_ballot_references_keep_real_versions() {
+    use pack_compose::{resolve_core, CoreLeafInput, CoreResolveInput};
+    let cs = "http://terminology.hl7.org/CodeSystem/example";
+    let sd = "http://hl7.org/fhir/StructureDefinition/example";
+    let entry = |rid, kind: &str, url: &str, version: &str| GraphEntryRow {
+        rid,
+        kind: kind.into(),
+        url: Some(url.into()),
+        version: Some(version.into()),
+        supplements: None,
+        content: (kind == "CodeSystem").then(|| "complete".into()),
+    };
+    let edge = |seq, kind: &str, target: String| GraphEdgeRow {
+        rid: 1, seq, kind: kind.into(), target, path: "test".into(), flags: 0,
+    };
+    let leaf = |id: &str, ver: &str, root, entries, edges| {
+        let (descriptor_sha, desc) = make_desc(FORMAT_PKG_LEAF, id, ver, "R4", id, 4096);
+        CoreLeafInput {
+            coord: (id.into(), ver.into()), descriptor_sha,
+            signer_key_id: "1".repeat(64), desc, is_root: root, depth: 1,
+            graph: LeafGraphInput { entries, edges, deps: None, is_examples: false },
+        }
+    };
+    let core = leaf("hl7.fhir.r4.core", "4.0.1", false,
+        vec![entry(1, "CodeSystem", cs, "2.9")], vec![]);
+    let tho = leaf("hl7.terminology.r4", "6.2.0", false,
+        vec![entry(1, "CodeSystem", cs, "5.0.0")], vec![]);
+    let ext = leaf("hl7.fhir.uv.extensions.r4", "5.2.0", false,
+        vec![entry(1, "StructureDefinition", sd, "5.2.0")], vec![]);
+    let root = leaf("example.ig", "1.0.0", true,
+        vec![entry(1, "StructureDefinition", "urn:example", "1.0.0")],
+        vec![edge(1, "system", cs.into()), edge(2, "system", format!("{cs}|2.9")),
+             edge(3, "type", format!("{sd}|5.2.0-ballot")), edge(4, "type", format!("{sd}|5.3.0-ballot"))]);
+    let mut input = CoreResolveInput {
+        ordered_root_coords: vec![root.coord.clone()],
+        raw_dep_edges: vec![(root.coord.clone(), "hl7.fhir.r4.core#4.0.1".into(), core.coord.clone())],
+        leaves: vec![core, tho, ext, root], editions: vec![], engine_sha: "2".repeat(64),
+        release: "R4".into(), channel: "stable".into(), sequence: 1, issued_at: 1, expires_at: 2,
+        registry_epoch: "test".into(), language: "en".into(),
+    };
+    let out = resolve_core(&input).unwrap();
+    let route = |url: &str, v: Option<&str>| out.lock.routes.iter().find(|r|
+        r.scope == 0 && r.url == url && r.version.as_deref() == v).map(|r| r.slot);
+    assert_eq!(route(cs, None), Some(out.coord_to_slot[&input.leaves[1].coord]));
+    assert_eq!(route(cs, Some("2.9")), Some(out.coord_to_slot[&input.leaves[0].coord]));
+    assert!(route(sd, Some("5.2.0")).is_some());
+    assert!(route(sd, Some("5.2.0-ballot")).is_none());
+    assert!(out.lock.gaps.iter().any(|g| g.target.ends_with("|5.3.0-ballot")));
+    input.leaves[1].graph.entries[0].content = Some("fragment".into());
+    let out = resolve_core(&input).unwrap();
+    assert!(out.selected[&out.coord_to_slot[&input.leaves[1].coord]].is_empty());
+}

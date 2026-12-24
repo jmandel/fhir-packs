@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq17'
+import { examples, guides, probes } from './examples.mjs?v=pq18'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -232,7 +232,7 @@ function shareState() {
   $('share').title = message
   set('shareNote', message)
 }
-const currentEngine = '68e455e4736f15b6e3afa14a47db9b728570b1153ab0ef3512b530c3572c128e'
+const currentEngine = '1768bf9583e7a604bb7ed82c6cbcca161538a04e779a342b5fd77d6299715e2c'
 let routing = false,
   view = '',
   navigation = 0,
@@ -1803,7 +1803,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq17', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq18', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -3652,7 +3652,7 @@ function recipes() {
 {
   const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
   if (!resource) throw Error('Load your resource in Try first.')
-  const w = new Worker('/worker.mjs?v=pq17', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq18', {type:'module'})
   let request, id = 0
   const send = args => w.postMessage(request = {...args, id:++id})
   w.onmessage = ({data:d}) => {

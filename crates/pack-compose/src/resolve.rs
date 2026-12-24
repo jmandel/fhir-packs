@@ -464,12 +464,28 @@ fn resolve_with_directory(
                           url: &str,
                           req_ver: Option<&str>|
      -> Option<(u32, u32)> {
-        if scope == 0 {
-            resolve_in_order(&default_order, kind, url, req_ver)
-        } else {
-            resolve_in_order(&scope_order[&scope], kind, url, req_ver)
-                .or_else(|| resolve_in_order(&default_order, kind, url, req_ver))
+        let local = scope_order.get(&scope).map(Vec::as_slice).unwrap_or(&[]);
+        let winner = resolve_in_order(local, kind, url, req_ver)
+            .or_else(|| resolve_in_order(&default_order, kind, url, req_ver))?;
+        // Only replace R4's legacy copy of a THO-owned system. A pin,
+        // root override, supplement or incomplete THO stub cannot redirect it.
+        let leaf = &leaves[&winner.0];
+        if kind == "CodeSystem" && req_ver.is_none()
+            && url.starts_with("http://terminology.hl7.org/CodeSystem/")
+            && leaf.input.coord.0 == "hl7.fhir.r4.core" && !leaf.input.is_root
+        {
+            for slot in local.iter().chain(&default_order) {
+                let candidate = &leaves[slot];
+                if candidate.input.coord.0 == "hl7.terminology.r4" {
+                    if let Some(rows) = candidate.by_url.get(&(kind, url)) {
+                        if let Some((rid, _, _)) = rows.iter().find(|r| r.2 == Some("complete")) {
+                            return Some((*slot, *rid));
+                        }
+                    }
+                }
+            }
         }
+        Some(winner)
     };
 
     // 4. Scoped fixed-point worklist traversal (Resolution Algorithm rev 1 steps 5–6).
@@ -601,6 +617,19 @@ fn resolve_with_directory(
                     supplements_set.insert((w_slot, w_rid, cur_slot, cur_rid));
                 }
             } else {
+                // The validator's registry resolves a prerelease via its
+                // published version. Retain the row and its dependencies, but
+                // never manufacture a route claiming it has the requested pin.
+                if target_kind == "StructureDefinition" {
+                    let stable = req_ver.as_deref()
+                        .and_then(|v| v.split_once('-'))
+                        .filter(|(base, suffix)| !suffix.is_empty() && crate::semver::is_valid_semver_stable(base))
+                        .and_then(|(base, _)| resolve_scoped(cur_slot, target_kind, &url, Some(base)));
+                    if let Some((slot, rid)) = stable {
+                        enqueue(slot, rid, &mut selected, &mut worklist);
+                        continue;
+                    }
+                }
                 let is_covered_system = target_kind == "CodeSystem"
                     && (grammar_system_label(&url).is_some() || edition_systems.contains(&url));
                 if !is_covered_system {
@@ -647,10 +676,20 @@ fn resolve_with_directory(
         }
     }
 
+    // An explicit pin may have selected the historical copy too. Project
+    // the same unversioned winner that the worklist saw, if it is selected.
+    let unversioned = |scope, order: &[u32], kind: &str, url: &str| {
+        if kind == "CodeSystem" && url.starts_with("http://terminology.hl7.org/CodeSystem/") {
+            if let Some(winner) = resolve_scoped(scope, kind, url, None)
+                .filter(|(slot, rid)| selected[slot].contains(rid))
+            {
+                return Some(winner);
+            }
+        }
+        resolve_selected_in_order(&leaves, &selected, order, kind, url, None)
+    };
     for &(kind, url) in selected_unversioned_counts.keys() {
-        if let Some((w_slot, w_rid)) =
-            resolve_selected_in_order(&leaves, &selected, &default_order, kind, url, None)
-        {
+        if let Some((w_slot, w_rid)) = unversioned(0, &default_order, kind, url) {
             routes_map.insert((0, kind.to_string(), url.to_string(), None), (w_slot, w_rid));
         }
     }
@@ -696,9 +735,7 @@ fn resolve_with_directory(
             continue;
         }
         for &(kind, url) in &colliding_unversioned {
-            if let Some((w_slot, w_rid)) =
-                resolve_selected_in_order(&leaves, &selected, order, kind, url, None)
-            {
+            if let Some((w_slot, w_rid)) = unversioned(scope, order, kind, url) {
                 let def = routes_map
                     .get(&(0, kind.to_string(), url.to_string(), None))
                     .copied();
@@ -713,16 +750,29 @@ fn resolve_with_directory(
         }
     }
 
-    // Instance-only terminology is not part of the selected hull. Reuse the
-    // exact unscoped candidate order without changing lock bytes or coverage.
+    // Preserve order within each group. Defer only historical THO copies
+    // for ad-hoc lookups. Explicit scoped and pinned routes still win.
+    let mut historical = Vec::new();
     for &slot in &default_order {
-        for e in &leaves[&slot].input.graph.entries {
-            if matches!(e.kind.as_str(), "ValueSet" | "CodeSystem")
-                && !selected[&slot].contains(&e.rid)
+        let leaf = &leaves[&slot];
+        for e in &leaf.input.graph.entries {
+            if !matches!(e.kind.as_str(), "ValueSet" | "CodeSystem")
+                || selected[&slot].contains(&e.rid)
             {
+                continue;
+            }
+            if !leaf.input.is_root && leaf.input.coord.0 == "hl7.fhir.r4.core"
+                && e.kind == "CodeSystem"
+                && e.url.as_deref().is_some_and(|u| u.starts_with("http://terminology.hl7.org/CodeSystem/"))
+            {
+                historical.push((slot, e));
+            } else {
                 visit(slot, e);
             }
         }
+    }
+    for (slot, e) in historical {
+        visit(slot, e);
     }
 
     let routes: Vec<RouteRow> = routes_map
@@ -945,7 +995,21 @@ impl ComposerSession {
         let mut planned_pkgs: BTreeMap<(String, String), PlannedPkg> = BTreeMap::new();
         let mut raw_dep_edges: Vec<((String, String), String, (String, String))> = Vec::new();
 
-        while let Some((id, ver, is_root, depth)) = queue.pop_front() {
+        // Java loads THO 6.2.0 for R4. Only add this non-root fallback
+        // after draining the explicit closure (including duplicate edges).
+        // Never invent a manifest edge or consult another snapshot.
+        let mut ambient_checked = false;
+        while let Some((id, ver, is_root, depth)) = queue.pop_front().or_else(|| {
+            if std::mem::replace(&mut ambient_checked, true)
+                || request.release != "R4"
+                || !planned_pkgs.contains_key(&("hl7.fhir.r4.core".into(), "4.0.1".into()))
+                || planned_pkgs.keys().any(|(pkg, _)| pkg == "hl7.terminology.r4")
+            {
+                return None;
+            }
+            resolve_tag_in_snapshot(&snapshot, "hl7.terminology.r4", "6.2.0", "R4", false).ok()?;
+            Some(("hl7.terminology.r4".into(), "6.2.0".into(), false, 1))
+        }) {
             let key = (id.clone(), ver.clone());
             if let Some(existing) = planned_pkgs.get_mut(&key) {
                 if is_root {

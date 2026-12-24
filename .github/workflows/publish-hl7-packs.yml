@@ -306,7 +306,7 @@ jobs:
             --issued-at "$NOW_EPOCH"
             --expires-at "$EXP_EPOCH"
             --trust-epoch "${TRUST_EPOCH:-2026-12-24-pq1}"
-            --engine-sha "${ENGINE_SHA:-68e455e4736f15b6e3afa14a47db9b728570b1153ab0ef3512b530c3572c128e}"
+            --engine-sha "${ENGINE_SHA:-1768bf9583e7a604bb7ed82c6cbcca161538a04e779a342b5fd77d6299715e2c}"
             --key-env PACK_REGISTRY_SIGN_KEY_HEX
           )
           REG_ARGS+=(--base-snapshot prev/snapshot.json)
