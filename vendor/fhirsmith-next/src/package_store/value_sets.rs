@@ -385,9 +385,20 @@ impl ValueSets {
                     .map(|&rid| super::listed::Listed::load(&store, id, rid))
                     .transpose()?
                     .flatten();
+                let defined = row.defined;
                 let mut idx =
                     crate::Indexed::stored_value_set_row(row, &store, id, Path::new(&file), None)
                         .map_err(error)?;
+                // A paged expansion is not evidence of absence. When the full
+                // logical definition is available, let normal composition resolve
+                // its imports and version pins, without loading the partial page.
+                let partial = defined && listed.as_ref().is_some_and(|set| {
+                    set.clauses.iter().any(|c| c.origin == 2
+                        && set.expansion["total"].as_u64().is_some_and(|n| n > c.count))
+                });
+                if partial {
+                    return Ok((id, idx));
+                }
                 idx.listed = listed;
                 if let Some(at) = at {
                     let read = read.clone();

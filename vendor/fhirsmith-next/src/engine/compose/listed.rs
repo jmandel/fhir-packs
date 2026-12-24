@@ -11,7 +11,7 @@ fn gap(reason: &str) -> TxError {
     TxError::new(422, "not-supported", reason.to_owned())
 }
 
-fn point(
+pub(super) fn point(
     set: &Listed,
     sys: &str,
     pin: Option<&str>,

@@ -34,8 +34,7 @@ impl Compact {
     pub fn provider(&self, sys: &str) -> Option<&Projection> {
         self.editions.get(sys).map(AsRef::as_ref)
     }
-    fn error(&self, reason: &str, witness: &str) -> TxError {
-        self.note(reason, witness, false);
+    fn error(&self, reason: &str, _witness: &str) -> TxError {
         TxError::new(422, "not-supported", reason)
     }
     fn note(&self, reason: &str, witness: &str, warn: bool) {
@@ -74,12 +73,10 @@ impl Compact {
         } else {
             "compact-display-unchecked"
         };
-        if self.warn {
-            self.note(why, sys, true);
-            Ok(true)
-        } else {
-            Err(self.error(why, sys))
-        }
+        // Missing display evidence is not a negative code verdict. Check
+        // membership independently, while strict coverage stays incomplete.
+        self.note(why, sys, self.warn);
+        Ok(true)
     }
     pub fn inspect(&self, v: &mut Value, lang: Option<&str>) -> Result<(), TxError> {
         match v {

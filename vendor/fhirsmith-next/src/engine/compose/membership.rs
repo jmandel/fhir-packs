@@ -465,7 +465,23 @@ impl Node {
         if let Some(hit) = memo.get(self.id, &k.version) {
             return Ok(hit.accepted());
         }
-        let hit = self.membership(k, written, memo)?;
+        // An imported, detached expansion needs the same point evidence as
+        // direct validation. Mixed compose sets can have an index on just
+        // one large explicit list alongside other systems and filters. The
+        // full compiled compose remains authoritative for those sets.
+        let detached = self.definition.resource()
+            .and_then(|r| r.listed.as_deref())
+            .filter(|set| set.clauses.iter().all(|c| c.origin == 2));
+        let hit = if let Some(set) = detached {
+            let (hits, _) = super::listed::point(set, &k.system, ver(&k.version), &k.code)?;
+            if hits.is_empty() {
+                Membership::Absent
+            } else {
+                Membership::Stored
+            }
+        } else {
+            self.membership(k, written, memo)?
+        };
         memo.nodes
             .entry(self.id)
             .or_default()
@@ -498,9 +514,18 @@ impl Node {
         }
         let mut active = None;
         let mut first = None;
+        // Union is existential. Defer unsupported predicates until every
+        // alternative failed. Exclusions below still require proof.
+        let mut undecided = None;
         for (index, clause) in self.includes.iter().enumerate() {
-            if !clause.accepts_written_memo(&self.view, k, written, memo)? {
-                continue;
+            match clause.accepts_written_memo(&self.view, k, written, memo) {
+                Ok(true) => {}
+                Ok(false) => continue,
+                Err(e) if e.code == "not-supported" => {
+                    undecided.get_or_insert(e);
+                    continue;
+                }
+                Err(e) => return Err(e),
             }
             // Display lookup has always used the first matching clause, even
             // if an inactive code then needs a system-less import to pass.
@@ -525,7 +550,7 @@ impl Node {
                 Membership::Member(winner)
             });
         }
-        Ok(Membership::Absent)
+        undecided.map_or(Ok(Membership::Absent), Err)
     }
 }
 impl Clause {

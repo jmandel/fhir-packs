@@ -756,7 +756,7 @@ fn resolve_with_directory(
     for &slot in &default_order {
         let leaf = &leaves[&slot];
         for e in &leaf.input.graph.entries {
-            if !matches!(e.kind.as_str(), "ValueSet" | "CodeSystem")
+            if e.url.is_none()
                 || selected[&slot].contains(&e.rid)
             {
                 continue;

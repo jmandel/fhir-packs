@@ -383,10 +383,18 @@ pub extern "C" fn wasm_compose_finish() -> i32 {
         let token = trust::hex_encode(&random);
         let state = COMPOSE.take().ok_or("no session")?;
         let mut directory = crate::loader::Directory::default();
+        directory
+            .known_systems
+            .extend(state.editions.iter().map(|e| e.system.clone()));
+        let index = std::sync::Arc::get_mut(&mut directory.composed).unwrap();
+        index.selected_only = state.selected_only;
         let out = state.session.finish_with_directory(|slot, e| {
-            if !state.selected_only {
-                directory.record(slot, e)
+            if e.kind == "CodeSystem"
+                && let Some(url) = &e.url
+            {
+                directory.known_systems.insert(url.clone());
             }
+            index.record(slot, e)
         })?;
         let export_envelope = serde_json::from_str(&out.export_envelope_json)?;
         PENDING_MOUNT.set(Some(Pending {

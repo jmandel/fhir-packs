@@ -1,6 +1,7 @@
 #[path="../../sqlite_subset.rs"]
 mod subset;
 use subset::verify_pages;
+#[cfg(target_arch = "wasm32")]
 use pack_compose::sparse::Result;
 #[cfg(test)] use pack_compose::sparse::prove;
 #[cfg(target_arch = "wasm32")]

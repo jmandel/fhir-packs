@@ -952,6 +952,7 @@ function resolveComposeSpec(snapshot, options = {}) {
       language,
       clock,
       allowCI,
+      ...(options.selectedOnly === true ? { selectedOnly: true } : {}),
     },
   };
 }

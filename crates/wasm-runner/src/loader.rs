@@ -17,6 +17,8 @@ use std::{
 };
 
 struct Store {
+    #[cfg(target_arch = "wasm32")]
+    info: PackageInfo,
     db: Arc<SharedDb>,
     path: PathBuf,
     vs: OnceLock<Result<Arc<ValueSets>, String>>,
@@ -152,7 +154,10 @@ impl Leaf {
     }
     // The validator also indexes ids, derivation and business identifiers. These
     // are not lock fields. Only resource validation needs that package index.
-    pub fn package(&self) -> Result<(Arc<Package>, HashMap<u32, usize>), String> {
+    pub fn package(
+        &self,
+        extra: &HashMap<u32, Entry>,
+    ) -> Result<(Arc<Package>, HashMap<u32, usize>), String> {
         let mut files = HashMap::new();
         let mut sizes = HashMap::new();
         let mut ord = HashMap::new();
@@ -162,6 +167,7 @@ impl Leaf {
         let ids: rusqlite::vtab::array::Array = std::rc::Rc::new(
             self.entries
                 .keys()
+                .chain(extra.keys())
                 .map(|&i| Value::Integer(i.into()))
                 .collect(),
         );
@@ -179,7 +185,11 @@ impl Leaf {
             .map_err(|e| e.to_string())?;
         for row in rows {
             let (rid, e, aux, len) = row.map_err(|e| e.to_string())?;
-            let key = &self.entries[&rid];
+            let key = self
+                .entries
+                .get(&rid)
+                .or_else(|| extra.get(&rid))
+                .ok_or("unexpected entry")?;
             if key.resource_type != e.resource_type
                 || key.url != e.url
                 || key.version.is_some() && key.version != e.version
@@ -203,7 +213,7 @@ impl Leaf {
                 main.push(e)
             }
         }
-        if files.len() != self.entries.len() {
+        if files.len() != self.entries.len() + extra.len() {
             return Err("missing selected resource".into());
         }
         let backing = Arc::new(SqlitePackageBacking {
@@ -261,6 +271,8 @@ pub fn load(
     }
     drop(conn);
     let store = Arc::new(Store {
+        #[cfg(target_arch = "wasm32")]
+        info: info.clone(),
         db,
         path: path.into(),
         vs: OnceLock::new(),
@@ -295,6 +307,67 @@ pub fn load(
     })
 }
 
+// One index for existence, lazy definitions and executable TX fallbacks.
+// A declaration is sufficient for existence, never for code absence.
+struct Candidate {
+    slot: u32,
+    rid: u32,
+    version: Option<String>,
+    executable: bool,
+    loaded: OnceLock<Option<Arc<Indexed>>>,
+}
+#[derive(Default)]
+pub(crate) struct Index {
+    entries: HashMap<String, HashMap<String, Vec<Candidate>>>,
+    pub selected_only: bool,
+    pub omitted: std::sync::Mutex<Vec<(u32, u32)>>,
+}
+impl Index {
+    fn find(&self, kind: &str, url: &str, v: Option<&str>, tx: bool) -> Option<&Candidate> {
+        self.entries
+            .get(kind)?
+            .get(url)?
+            .iter()
+            .find(|c| (!tx || c.executable) && v.is_none_or(|v| c.version.as_deref() == Some(v)))
+    }
+    pub fn record(&mut self, slot: u32, e: &pack_compose::GraphEntryRow) {
+        let Some(url) = &e.url else { return };
+        let executable = e.kind != "CodeSystem"
+            || (e.content.as_deref() == Some("complete") && e.supplements.is_none());
+        self.entries
+            .entry(e.kind.clone())
+            .or_default()
+            .entry(url.clone())
+            .or_insert_with(|| Vec::with_capacity(1))
+            .push(Candidate {
+                slot,
+                rid: e.rid,
+                version: e.version.clone(),
+                executable,
+                loaded: OnceLock::new(),
+            });
+    }
+    fn accessible(&self, c: &Candidate) -> bool {
+        if !self.selected_only {
+            return true;
+        }
+        let mut missing = self.omitted.lock().unwrap();
+        if !missing.contains(&(c.slot, c.rid)) {
+            missing.push((c.slot, c.rid))
+        }
+        false
+    }
+    pub fn contains(&self, reference: &str) -> bool {
+        let (url, v) = reference
+            .split_once('|')
+            .map_or((reference, None), |(url, v)| (url, Some(v)));
+        self.entries
+            .keys()
+            .find_map(|k| self.find(k, url, v, false))
+            .is_some_and(|c| self.accessible(c))
+    }
+}
+
 // Only graph metadata is retained. No database probes on a canonical miss,
 // and no claim that these additional rows belong to a sparse download.
 #[cfg(target_arch = "wasm32")]
@@ -303,47 +376,6 @@ pub use directory::Directory;
 #[cfg(target_arch = "wasm32")]
 mod directory {
     use super::*;
-
-    struct Candidate {
-        slot: u32,
-        rid: u32,
-        version: Option<String>,
-        loaded: OnceLock<Option<Arc<Indexed>>>,
-    }
-
-    #[derive(Default)]
-    struct Index(HashMap<String, HashMap<String, Vec<Candidate>>>);
-
-    impl Index {
-        fn find(&self, kind: &str, url: &str, version: Option<&str>) -> Option<&Candidate> {
-            self.0
-                .get(kind)?
-                .get(url)?
-                .iter()
-                .find(|c| version.is_none_or(|v| c.version.as_deref() == Some(v)))
-        }
-        fn record(&mut self, slot: u32, e: &pack_compose::GraphEntryRow) {
-            if e.kind != "ValueSet"
-                && !(e.kind == "CodeSystem"
-                    && e.content.as_deref() == Some("complete")
-                    && e.supplements.is_none())
-            {
-                return;
-            }
-            let Some(url) = &e.url else { return };
-            self.0
-                .entry(e.kind.clone())
-                .or_default()
-                .entry(url.clone())
-                .or_default()
-                .push(Candidate {
-                    slot,
-                    rid: e.rid,
-                    version: e.version.clone(),
-                    loaded: OnceLock::new(),
-                });
-        }
-    }
 
     struct Source {
         legacy_index: OnceLock<Option<Index>>,
@@ -381,14 +413,58 @@ mod directory {
 
     #[derive(Default)]
     pub struct Directory {
-        composed: Index,
+        pub(crate) composed: Arc<Index>,
+        pub known_systems: HashSet<String>,
+        // Retain only exact hits across requests. A new hit invalidates the
+        // derived validator index once, never the verified package stores.
+        pub demanded: std::sync::Mutex<HashMap<u32, HashMap<u32, Entry>>>,
+        dirty: AtomicBool,
+
         legacy_order: Vec<u32>,
         sources: HashMap<u32, Source>,
         failed: AtomicBool,
     }
     impl Directory {
-        pub fn record(&mut self, slot: u32, e: &pack_compose::GraphEntryRow) {
-            self.composed.record(slot, e);
+        pub fn changed(&self) -> bool {
+            self.dirty.swap(false, Ordering::Relaxed)
+        }
+        pub fn definition(&self, kind: &str, url: &str, v: Option<&str>) -> Option<(u32, u32)> {
+            if !matches!(kind, "StructureDefinition" | "Questionnaire") {
+                return None;
+            }
+            let c = self.composed.find(kind, url, v, false)?;
+            if !self.composed.accessible(c) {
+                return None;
+            }
+            self.demanded
+                .lock()
+                .unwrap()
+                .entry(c.slot)
+                .or_default()
+                .entry(c.rid)
+                .or_insert_with(|| {
+                    let mut key = Entry::default();
+                    key.resource_type = kind.into();
+                    key.url = Some(url.into());
+                    key.version = c.version.clone();
+                    self.dirty.store(true, Ordering::Relaxed);
+                    key
+                });
+            Some((self.sources.get(&c.slot)?.handle, c.rid))
+        }
+        pub fn definitions_only(&self, slot: u32) -> Result<Leaf, String> {
+            let src = self.sources.get(&slot).ok_or("missing definition source")?;
+            let store = src
+                .store
+                .get_or_init(|| src.open())
+                .clone()
+                .ok_or("cannot open definition source")?;
+            Ok(Leaf {
+                info: store.info.clone(),
+                store,
+                entries: HashMap::new(),
+                resources: vec![],
+            })
         }
         // A legacy mount has no composition session. Read each package's
         // graph at most once, only as far as the first matching slot.
@@ -419,11 +495,14 @@ mod directory {
                     self.failed.store(true, Ordering::Relaxed);
                     return None;
                 };
-                if let Some(row) = index.find(kind, url, version) {
+                if let Some(row) = index.find(kind, url, version, true) {
                     return Some(row);
                 }
             }
-            self.composed.find(kind, url, version)
+            if self.composed.selected_only {
+                return None;
+            }
+            self.composed.find(kind, url, version, true)
         }
         pub fn bind(
             &mut self,
@@ -452,6 +531,12 @@ mod directory {
         }
         pub fn failed(&self) -> bool {
             self.failed.load(Ordering::Relaxed)
+                || self.sources.values().any(|s| {
+                    s.store
+                        .get()
+                        .and_then(Option::as_ref)
+                        .is_some_and(|store| store.failed.load(Ordering::Relaxed))
+                })
         }
     }
 

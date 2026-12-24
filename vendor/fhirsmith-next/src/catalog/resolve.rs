@@ -166,10 +166,26 @@ impl View {
                 key.0 = 0;
                 routes.get(&key)
             }) {
-                return target
-                    .as_ref()
-                    .and_then(Indexed::hydrated)
-                    .filter(|r| !base_only || r.resource["supplements"].is_null());
+                let routed = target.as_ref()?.hydrated()?;
+                // The factory precedence from install_finite_providers still applies
+                // to routed packages. A metadata stub cannot supply concepts. Never
+                // substitute a different release for a pin or bypass a negative route.
+                if kind == "CodeSystem"
+                    && (crate::finite::provider_wins(url) || routed.resource["content"] == "not-present")
+                    && let Some(provider) = BUILTINS.iter().find(|b| {
+                        b.resource["url"] == url && ver.is_none_or(|v| b.resource["version"] == v)
+                    })
+                {
+                    return Some(provider);
+                }
+                // Keep metadata discoverable, without treating a declaration as
+                // a code provider (same policy as request-supplied resources).
+                if base_only && kind == "CodeSystem"
+                    && matches!(routed.resource["content"].as_str(), Some("not-present" | "example"))
+                {
+                    return None;
+                }
+                return (!base_only || routed.resource["supplements"].is_null()).then_some(routed);
             }
         }
         let mut chosen: Option<&Arc<Indexed>> = None;

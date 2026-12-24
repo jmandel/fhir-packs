@@ -39,7 +39,29 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
+/// Canonicals are resolvable against mounted definitions. Ordinary external
+/// URLs remain opaque, and a resource can never trigger host network access.
+#[derive(Default)]
+struct PackFetcher(Arc<loader::Index>);
+impl fhir_validator::validator::advisor::Fetcher for PackFetcher {
+    fn resolves(
+        &self,
+        context: &Context,
+        url: &str,
+        kind: &str,
+    ) -> fhir_validator::validator::Result<bool> {
+        Ok(kind != "canonical" || context.fetch_any(url).is_some() || self.0.contains(url))
+    }
+
+    fn fetch_raw(&self, _: &str) -> fhir_validator::validator::Result<Vec<u8>> {
+        Err(fhir_validator::validator::Failure::Exception(
+            "External content unavailable offline".into(),
+        ))
+    }
+}
+
 struct Validation {
+    canonicals: Arc<loader::Index>,
     context: Arc<Context>,
     terminology: RefCell<Terminology>,
     packages: Vec<String>,
@@ -48,6 +70,7 @@ struct Validation {
 impl Validation {
     #[cfg(target_arch = "wasm32")]
     fn new(
+        canonicals: Arc<loader::Index>,
         packs: Vec<(Arc<fhir_validator::package::Package>, bool)>,
         tx_server: Arc<TxServer>,
         language: &str,
@@ -72,6 +95,7 @@ impl Validation {
         let terminology = Terminology::new(context.clone(), server, shared.clone(), params);
 
         Ok(Self {
+            canonicals,
             context,
             terminology: RefCell::new(terminology),
             packages,
@@ -104,7 +128,7 @@ impl Validation {
             self.terminology.borrow().again(),
             settings,
             advisor,
-            None,
+            Some(Box::new(PackFetcher(self.canonicals.clone()))),
         );
 
         let mut profiles = Vec::with_capacity(profile_urls.len());
@@ -130,6 +154,58 @@ struct EngineState {
     mounted: mount::Mounted,
 }
 impl EngineState {
+    fn validate(&mut self, bytes: &[u8], profile_urls: &[&str]) -> Result<String, String> {
+        self.check()?;
+        loop {
+            self.tx_server.reset();
+            #[cfg(target_arch = "wasm32")]
+            self.validation
+                .get_or_init(|| self.mounted.validator(self.tx_server.clone()));
+            let validation = self
+                .validation
+                .get()
+                .ok_or("no package mounted")?
+                .as_ref()
+                .map_err(Clone::clone)?;
+            let result = validation.validate(bytes, profile_urls);
+            // Shared parsed resources live for the mount. Do not reuse answers that would
+            // hide a missing provider on the next request.
+            if !self.tx_server.gaps.lock().unwrap().is_empty()
+                || !self.tx_server.compact.notes.lock().unwrap().is_empty()
+            {
+                let fresh = validation.terminology.borrow().apart();
+                validation.terminology.replace(fresh);
+            }
+            self.check()?;
+            #[cfg(target_arch = "wasm32")]
+            {
+                let directory = &self.mounted.directory;
+                if directory.changed() {
+                    // Every retry adds at least one previously unseen signed identity.
+                    self.validation.take();
+                    continue;
+                }
+                let omitted = std::mem::take(&mut *directory.composed.omitted.lock().unwrap());
+                if !omitted.is_empty() {
+                    // The attempted validation depended on missing input. Discard
+                    // speculative diagnostics and cached negative answers together.
+                    self.validation.take();
+                    let mut issues = Vec::new();
+                    for (slot, rid) in omitted {
+                        let witness = format!("pruned:{slot}/{rid}");
+                        self.tx_server.gap("pruned definition", &witness);
+                        issues.push(serde_json::json!({"severity":"warning","code":"incomplete","diagnostics":witness}));
+                    }
+                    return Ok(
+                        serde_json::json!({"resourceType":"OperationOutcome","issue":issues})
+                            .to_string(),
+                    );
+                }
+            }
+            return result;
+        }
+    }
+
     fn check(&self) -> Result<(), String> {
         #[cfg(target_arch = "wasm32")]
         self.mounted.check()?;
@@ -259,34 +335,11 @@ pub extern "C" fn wasm_validate(
         .collect();
 
     let result = ENGINE.with(|cell| {
-        let guard = cell.borrow();
-        let Some(state) = guard.as_ref() else {
+        let mut guard = cell.borrow_mut();
+        let Some(state) = guard.as_mut() else {
             return Err("engine not initialized: commit a mount first".to_string());
         };
-        state.check()?;
-        state.tx_server.reset();
-        #[cfg(target_arch = "wasm32")]
-        state
-            .validation
-            .get_or_init(|| state.mounted.validator(state.tx_server.clone()));
-        let validation = state
-            .validation
-            .get()
-            .ok_or("no package mounted")?
-            .as_ref()
-            .map_err(Clone::clone)?;
-        let result = validation.validate(bytes, &profile_urls);
-        // Shared parsed resources live for the mount. Do not reuse answers that would
-        // hide a missing provider on the next request.
-        if !state.tx_server.gaps.lock().unwrap().is_empty()
-            || !state.tx_server.compact.notes.lock().unwrap().is_empty()
-        {
-            let fresh = validation.terminology.borrow().apart();
-            validation.terminology.replace(fresh);
-        }
-        let out = result?;
-        state.check()?;
-        Ok(out)
+        state.validate(bytes, &profile_urls)
     });
 
     match result {

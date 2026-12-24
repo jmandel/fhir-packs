@@ -1206,7 +1206,7 @@ impl Terminology {
         };
         let server = self.choose(&systems, vs, false, language_of(options))?;
         let systems: Vec<String> = systems.iter().map(str::to_string).collect();
-        let reply = self.server.ask(&Request {
+        let reply = self.server.ask_validation(&Request {
             server: &server,
             operation,
             parameters: &batch.to_node(),
@@ -1216,7 +1216,14 @@ impl Terminology {
         });
         let fatal = |e| Err(TerminologyError::Fatal(e));
         let reply = match reply {
-            Ok(r) => r,
+            Ok(Some(r)) => r,
+            Ok(None) => {
+                // Separate undecided batch members from decisive siblings.
+                for &i in open {
+                    results[i] = Some(self.validate_code(options, &codes[i], vs)?);
+                }
+                return Ok(());
+            }
             Err(ServerError::NotRecorded(what)) => return Err(TerminologyError::NotRecorded(what)),
             Err(ServerError::Failed { message, .. }) => return fatal(message),
         };
@@ -1302,7 +1309,7 @@ impl Terminology {
         let failed = |message| ServerError::Failed { message, status: None, outcome: None };
         let parameters = self.validation_parameters(vs, parameters, options, systems, server).map_err(failed)?;
         let systems: Vec<String> = systems.iter().map(str::to_string).collect();
-        let reply = self.server.ask(&Request {
+        let Some(reply) = self.server.ask_validation(&Request {
             server,
             operation: match vs {
                 Some(_) => Operation::ValidateCodeInValueSet,
@@ -1312,7 +1319,9 @@ impl Terminology {
             value_set: vs.map(|v| v.versioned_url()),
             systems: &systems,
             token: Some(token),
-        })?;
+        })? else {
+            return Ok(ValidationResult::error(Severity::Warning, "Offline terminology evidence incomplete", Some(ErrorClass::NoService), Vec::new()));
+        };
         read_validation(&reply.body, vs.map(|v| v.url()), &reply.address).map_err(failed)
     }
 

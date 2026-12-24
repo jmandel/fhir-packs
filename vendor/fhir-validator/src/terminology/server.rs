@@ -159,6 +159,12 @@ pub trait Server: Send + Sync {
 
     fn ask(&self, request: &Request) -> Result<Reply, ServerError>;
 
+    /// None means the offline provider recorded insufficient evidence. Never
+    /// manufacture a negative Parameters result or a transport exception.
+    fn ask_validation(&self, request: &Request) -> Result<Option<Reply>, ServerError> {
+        self.ask(request).map(Some)
+    }
+
     /// Looks for a value set or code system by `url` or `url|version`.
     fn find(&self, resource_type: &str, canonical: &str) -> Result<Lookup, ServerError>;
 }

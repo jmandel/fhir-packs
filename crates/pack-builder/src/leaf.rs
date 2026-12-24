@@ -198,9 +198,9 @@ const REST_COLUMNS: [&str; 9] = [
     "date",
 ];
 
-/// Pinned deterministic builder digest for reproducible builds (v3: hot-before-cold + narrative-free p_header + compose_graph).
+/// Pinned deterministic builder digest for reproducible builds (v4: include canonical example Questionnaires).
 pub fn builder_sha_hex() -> String {
-    sha256_hex(b"pack-builder/fhir-pkg-leaf-v1/cs11/vs4/sqlite-page4096/hotcold-v3-composegraph")
+    sha256_hex(b"pack-builder/fhir-pkg-leaf-v1/cs11/vs4/sqlite-page4096/hotcold-v4-composegraph-questionnaires")
 }
 
 /// Resolve a NIST Post-Quantum Hybrid `Ed25519 + ML-DSA-65` signing key (128-hex 64-byte seed)
@@ -978,6 +978,15 @@ pub fn build_package_leaf_into_opt(
         collect_package_json_files(&other_dir, "other/", 1, &mut files)?;
     }
     files.sort_by(|a, b| hot_file_rank(&a.0).cmp(&hot_file_rank(&b.0)));
+    // Referenced example Questionnaires are executable definitions. Never
+    // let them shadow the main package or feed clinical examples into TX.
+    let example = pkg_sub.join("example");
+    if example.is_dir() {
+        let start = files.len();
+        collect_package_json_files(&example, "example/", 1, &mut files)?;
+        files[start..].sort_by(|a, b| a.0.cmp(&b.0));
+    }
+    let mut questionnaires = std::collections::HashSet::new();
 
     // 4. Create temp SQLite DB in `<cas>/.tmp/`
     let tmp_dir = cas_dir.join(".tmp");
@@ -1085,6 +1094,15 @@ pub fn build_package_leaf_into_opt(
                     continue;
                 }
 
+                let example = rel_file.starts_with("example/");
+                if rt == "Questionnaire" && url.is_some() {
+                    let key = (url.clone(), non_empty_str(val.get("version")));
+                    if !questionnaires.insert(key) && example {
+                        continue;
+                    }
+                } else if example {
+                    continue;
+                }
                 next_rid += 1;
                 let rid = next_rid;
                 entry_count += 1;
@@ -3192,4 +3210,41 @@ fn insert_package_code_system(
         .map_err(|e| format!("insert p_complete: {e}"))?;
 
     Ok(flat.len())
+}
+
+#[test]
+fn questionnaire_example_is_addressable_without_shadowing_the_package() {
+    let root = std::env::temp_dir().join(format!("questionnaire-test-{}", std::process::id()));
+    let dir = root.join("package");
+    fs::create_dir_all(dir.join("example")).unwrap();
+    fs::write(
+        dir.join("package.json"),
+        r#"{"name":"example.form","version":"1.0.0","fhirVersions":["4.0.1"]}"#,
+    )
+    .unwrap();
+    for (name, kind, url) in [
+        ("main", "Questionnaire", "urn:main"),
+        ("example/duplicate", "Questionnaire", "urn:main"),
+        ("example/form", "Questionnaire", "urn:form"),
+        ("example/patient", "Patient", "urn:patient"),
+    ] {
+        fs::write(
+            dir.join(format!("{name}.json")),
+            format!(r#"{{"resourceType":"{kind}","url":"{url}","status":"active"}}"#),
+        )
+        .unwrap();
+    }
+    let (key, _) = generate_ephemeral_hybrid_signing_key().unwrap();
+    let report =
+        build_package_leaf(&root, &root.join("cas"), &key, None, "test", false, false).unwrap();
+    let db = rusqlite::Connection::open(report.cas_path).unwrap();
+    let entries: String = db
+        .query_row(
+            "SELECT group_concat(file,',') FROM (SELECT file FROM entry ORDER BY rid)",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(entries, "main.json,example/form.json");
+    fs::remove_dir_all(root).unwrap();
 }

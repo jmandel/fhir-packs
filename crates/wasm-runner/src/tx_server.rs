@@ -17,6 +17,7 @@ pub struct TxServer {
     pub origins: HashMap<(String, Option<String>), u32>,
     pub kept: HashSet<String>,
     pub defaults: HashMap<String, String>,
+    pub known_systems: HashSet<String>,
     pub missing: HashSet<(String, String)>,
     pub static_gaps: Vec<Value>,
     pub gaps: Mutex<Vec<Value>>,
@@ -333,7 +334,13 @@ impl Server for TxServer {
         let view = self.catalog.view(vec![], &Value::Null);
         let versions = view.presented_versions(s);
         let complete = view.can_decide_code_absence(s, v);
-        if !complete && versions.is_empty() {
+        // A listed version may be a metadata-only declaration. Match the
+        // TerminologyCapabilities rule for non-executable package resources.
+        if !complete
+            && !view
+                .resolve("CodeSystem", s, v)
+                .is_some_and(|cs| cs["content"] == "fragment")
+        {
             return None;
         }
         Some(Declaration {
@@ -358,37 +365,132 @@ impl Server for TxServer {
             .transpose()
     }
     fn ask(&self, r: &Request) -> Result<Reply, ServerError> {
+        self.answer(r, false)?
+            .ok_or_else(|| failed("incomplete terminology evidence".into()))
+    }
+    fn ask_validation(&self, r: &Request) -> Result<Option<Reply>, ServerError> {
+        self.answer(r, true)
+    }
+}
+
+impl TxServer {
+    fn known(&self, system: &str) -> bool {
+        let (url, version) = split(system);
+        self.known_systems.contains(url)
+            || include_str!("support-systems.txt")
+                .lines()
+                .any(|s| s == url)
+            || self.absent(url, version)
+            || self.defaults.contains_key(url)
+    }
+    fn answer(&self, r: &Request, validation: bool) -> Result<Option<Reply>, ServerError> {
         let (kind, op) = operation(r.operation);
-        for s in r.systems {
-            let (u, v) = split(s);
-            if kind == "CodeSystem" && self.absent(u, v) {
-                self.gap("missing edition", s);
-                return Err(failed(format!("Missing edition {s}")));
-            }
-        }
-        let params =
+        let params: Value =
             serde_json::from_str(&r.parameters.to_string()).map_err(|e| failed(e.to_string()))?;
         let witness = r.value_set.clone().unwrap_or_else(|| r.systems.join(","));
-        let answer = self.run(kind, op, params).map_err(|e| {
-            self.gap(&e.message, &witness);
-            ServerError::Failed {
-                status: Some(e.status),
-                outcome: node(&e.outcome()).ok(),
-                message: e.message,
+        let mut result = self.run(kind, op, params.clone());
+        // A CodeableConcept needs just one member. Only retry an unsupported
+        // union, never reinterpret a proven negative or a transport failure.
+        if validation && result.as_ref().is_err_and(|e| e.code == "not-supported") {
+            if let Some(codings) = field(&params, "codeableConcept")
+                .and_then(|c| c["coding"].as_array())
+                .filter(|a| a.len() > 1)
+            {
+                for coding in codings {
+                    let mut single = params.clone();
+                    let Some(p) = single["parameter"]
+                        .as_array_mut()
+                        .and_then(|a| a.iter_mut().find(|p| p["name"] == "codeableConcept"))
+                    else {
+                        break;
+                    };
+                    p["valueCodeableConcept"]["coding"] = json!([coding]);
+                    if let Ok(answer) = self.run(kind, op, single) {
+                        if field(&answer, "result") == Some(&Value::Bool(true)) {
+                            result = Ok(answer);
+                            break;
+                        }
+                    }
+                }
             }
-        })?;
-        if incomplete(&answer) {
-            self.gap("incomplete terminology evidence", &witness)
         }
-        Ok(Reply {
+        let answer = match result {
+            Ok(answer) => answer,
+            Err(e) => {
+                self.gap(&e.message, &witness);
+                if validation
+                    && (e.code == "not-supported"
+                        || e.code == "not-found" && r.systems.iter().any(|s| self.known(s)))
+                {
+                    return Ok(None);
+                }
+                return Err(ServerError::Failed {
+                    status: Some(e.status),
+                    outcome: node(&e.outcome()).ok(),
+                    message: e.message,
+                });
+            }
+        };
+        if validation
+            && field(&answer, "listedMembership").is_none()
+            && self.unavailable_codings(&params)
+        {
+            self.gap("no complete provider", &witness);
+            return Ok(None);
+        }
+        if incomplete(&answer) {
+            self.gap("incomplete terminology evidence", &witness);
+            if validation && (op == "batch-validate-code" || self.missing_provider(&answer)) {
+                return Ok(None);
+            }
+        }
+        Ok(Some(Reply {
             address: self.address().into(),
             body: node(&answer)?,
+        }))
+    }
+    fn unavailable_codings(&self, p: &Value) -> bool {
+        let codings = field(p, "codeableConcept").and_then(|c| c["coding"].as_array());
+        let mut inputs = field(p, "coding")
+            .into_iter()
+            .chain(codings.into_iter().flatten())
+            .peekable();
+        if inputs.peek().is_none() {
+            return false;
+        }
+        let view = self.catalog.view(vec![], &Value::Null);
+        inputs.all(|c| {
+            let (Some(s), Some(code)) = (c["system"].as_str(), c["code"].as_str()) else {
+                return false;
+            };
+            let version = c["version"].as_str();
+            self.known(s)
+                && !view.can_decide_code_absence(s, version)
+                && view.lookup(s, version, code).is_ok_and(|f| f.is_none())
         })
+    }
+    fn missing_provider(&self, answer: &Value) -> bool {
+        if field(answer, "result") == Some(&Value::Bool(true)) {
+            return false;
+        }
+        answer["parameter"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|p| {
+                matches!(
+                    p["name"].as_str(),
+                    Some("x-unknown-system" | "x-caused-by-unknown-system")
+                ) && p["valueCanonical"].as_str().is_some_and(|s| self.known(s))
+            })
     }
 }
 
 #[cfg(test)]
 mod tests {
+    mod matrix {
+        include!("matrix.rs");
+    }
     #[test]
     fn compact_parity() {
         use crate::compact::Compact;
@@ -417,7 +519,12 @@ mod tests {
         let mut batch = json!({"parameter":[{"name":"validation","resource":{"parameter":[
             {"name":"url","valueUri":LOINC},{"name":"code","valueCode":"718-7"},{"name":"display","valueString":"X"}
         ]}}]});
-        assert!(tx.check_parameters("CodeSystem", &mut batch, None).is_err());
+        assert!(tx.check_parameters("CodeSystem", &mut batch, None).is_ok());
+        assert_eq!(tx.coverage()["complete"], false);
+        assert_eq!(
+            tx.coverage()["runtimeGaps"][0]["reason"],
+            "compact-display-unchecked"
+        );
         tx.reset();
         for (prop, url) in [("CLASSTYPE", "urn:class"), ("unsupported", "urn:bad")] {
             resources.push(json!({"resourceType":"ValueSet","url":url,"status":"active","compose":{"include":[{"system":LOINC,"filter":[{"property":prop,"op":"=","value":"2"}]}]}}));
@@ -471,6 +578,7 @@ mod tests {
             origins: Default::default(),
             kept: Default::default(),
             defaults: Default::default(),
+            known_systems: Default::default(),
             missing: Default::default(),
             static_gaps: vec![],
             gaps: Default::default(),
@@ -478,6 +586,38 @@ mod tests {
             lookups: Default::default(),
         }
     }
+    #[test]
+    fn package_metadata_does_not_shadow_factories_or_advertise_fragments() {
+        let mut tx = server(vec![]);
+        for (system, content, expected) in [
+            ("https://www.usps.com/", "not-present", Some("complete")),
+            ("urn:iso:std:iso:3166", "not-present", Some("complete")),
+            ("urn:unavailable", "not-present", None),
+            ("urn:fragment", "fragment", Some("fragment")),
+        ] {
+            let base = Catalog::load(vec![], vec![]).unwrap();
+            let cs = base.index(&json!({"resourceType":"CodeSystem","url":system,"version":"1.0.0","content":content,"status":"active"}));
+            let key = |v| (0, "CodeSystem".into(), system.to_string(), v);
+            tx.catalog = Arc::new(base.bind_resources(vec![cs.clone()]).with_pack_routes(
+                HashMap::from([
+                    (key(None), Some(cs.clone())),
+                    (key(Some("1.0.0".into())), Some(cs)),
+                ]),
+            ));
+            assert_eq!(
+                tx.declaration(system).and_then(|d| d.content).as_deref(),
+                expected
+            );
+            assert_eq!(
+                tx.catalog
+                    .view(vec![], &Value::Null)
+                    .resolve("CodeSystem", system, Some("1.0.0"))
+                    .unwrap()["content"],
+                content
+            );
+        }
+    }
+
     #[test]
     fn instance_lookup_and_subsumes_respect_explicit_routes() {
         use fhirsmith_next::{Indexed, PackFallback};

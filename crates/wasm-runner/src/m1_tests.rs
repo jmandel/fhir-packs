@@ -57,7 +57,9 @@ fn signed_registry_and_composition() {
     } else if std::path::Path::new("../../../fhir-wasm-spike/fixtures/composable/tiny").is_dir() {
         "../../../fhir-wasm-spike"
     } else {
-        eprintln!("skipping signed_registry_and_composition: tiny fixtures not present in checkout");
+        eprintln!(
+            "skipping signed_registry_and_composition: tiny fixtures not present in checkout"
+        );
         let _ = fs::remove_dir_all(&dir);
         return;
     };
@@ -206,7 +208,7 @@ fn signed_registry_and_composition() {
     let tree = encode_b3tree(&ed_tree.levels[0]);
     files.push(json!({"raw":String::from_utf8(raw).unwrap(),"sig":hex_encode(&sig),"tree":hex_encode(&tree),"path":ed_path}));
     snap.editions.push(RegistryEditionRow {
-            compact: None,
+        compact: None,
         key: "sct-test".into(),
         system: desc.identity[0].clone(),
         version: desc.identity[1].clone(),
@@ -388,4 +390,138 @@ fn archival_snapshot_requires_authentic_pinned_bytes_and_exact_roots() {
         .revoked_key_ids
         .push(store.composers[0].key_id.clone());
     assert!(verify_registry_snapshot_bytes(&payload, &sig, &digest, &store).is_err());
+}
+
+#[test]
+fn canonical_resolution_is_local_and_respects_versions() {
+    use fhir_validator::{context::Context, package::Package, validator::advisor::Fetcher};
+    let mut core = Package::default();
+    core.info.version = "4.0.1".into();
+    let mut context = Context::new(std::sync::Arc::new(core));
+    let url = "https://forms.invalid/Questionnaire/intake";
+    let fetcher = crate::PackFetcher::default();
+    assert!(!fetcher.resolves(&context, url, "canonical").unwrap());
+    context.add_resource(fhir_validator::json::parse(
+        r#"{"resourceType":"Questionnaire","id":"intake","url":"https://forms.invalid/Questionnaire/intake","version":"1.0.0","status":"active"}"#,
+    ).unwrap()).unwrap();
+    assert!(fetcher.resolves(&context, url, "canonical").unwrap());
+    assert!(
+        !fetcher
+            .resolves(&context, &format!("{url}|2.0.0"), "canonical")
+            .unwrap()
+    );
+    assert!(fetcher.fetch_raw(url).is_err());
+}
+
+#[test]
+fn partial_page_does_not_replace_a_stored_compose() {
+    use fhirsmith_next::package_store::ValueSets;
+    use std::collections::{HashMap, HashSet};
+    let dir = std::env::temp_dir().join(format!("listed-page-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let path = dir.join("test.sqlite");
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(
+        r#"
+        CREATE TABLE meta(key,value);
+        INSERT INTO meta VALUES('vs_importer',4);
+        CREATE TABLE value_set(row,file,defined,costly,contains_at,summary,extra,imports,
+          include_systems,id,url,version,name,title,status,description,publisher,date);
+        CREATE TABLE value_set_body(row,metadata,definition);
+        CREATE TABLE edge(rid,seq,kind,target,path);
+    "#,
+    )
+    .unwrap();
+    for (id, defined, total) in [(1, true, 2), (2, false, 2), (3, true, 1)] {
+        let meta = json!({"resourceType":"ValueSet","url":"urn:set","expansion":{"total":total}});
+        db.execute("INSERT INTO value_set(row,file,defined,costly,contains_at,summary) VALUES(?,'set',?,0,0,0)", (id,defined)).unwrap();
+        db.execute("INSERT INTO value_set_body VALUES(?,?,?)", (id,meta.to_string(),r#"{"resourceType":"ValueSet","url":"urn:set","compose":{"include":[{"system":"urn:codes"}]}}"#)).unwrap();
+        db.execute(
+            "INSERT INTO edge VALUES(?,0,'listedClause',?,'expansion.contains')",
+            (id, r#"{"origin":2,"clause":0,"count":1,"skeleton":{}}"#),
+        )
+        .unwrap();
+    }
+    drop(db);
+    let rows = ValueSets::open_leaf(
+        &path,
+        &HashSet::from([1, 2, 3]),
+        &HashMap::from([(1, 1), (2, 2), (3, 3)]),
+        |_| panic!("unexpected expansion read"),
+    )
+    .unwrap();
+    assert_eq!(
+        rows.iter()
+            .map(|(_, idx)| idx.listed_header().is_some())
+            .collect::<Vec<_>>(),
+        [false, true, true]
+    );
+    assert_eq!(
+        rows[0].1.resource_with_concepts()["compose"]["include"][0]["system"],
+        "urn:codes"
+    );
+    drop(rows);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn canonical_kind_matrix() {
+    use fhir_validator::{context::Context, package::Package, validator::advisor::Fetcher};
+    use std::sync::Arc;
+    let mut core = Package::default();
+    core.info.version = "4.0.1".into();
+    let context = Context::new(Arc::new(core));
+    for kind in [
+        "ActivityDefinition",
+        "CapabilityStatement",
+        "ChargeItemDefinition",
+        "CodeSystem",
+        "CompartmentDefinition",
+        "ConceptMap",
+        "GraphDefinition",
+        "ImplementationGuide",
+        "Library",
+        "Measure",
+        "MessageDefinition",
+        "OperationDefinition",
+        "PlanDefinition",
+        "Questionnaire",
+        "SearchParameter",
+        "StructureDefinition",
+        "StructureMap",
+        "TerminologyCapabilities",
+        "TestScript",
+        "ValueSet",
+        "ViewDefinition",
+        "NamingSystem",
+        "AnyFutureKind",
+    ] {
+        let url = format!("https://forms.invalid/{kind}/item");
+        for pruned in [false, true] {
+            let mut index = crate::loader::Index::default();
+            index.selected_only = pruned;
+            index.record(
+                2,
+                &GraphEntryRow {
+                    rid: 7,
+                    kind: kind.into(),
+                    url: Some(url.clone()),
+                    version: Some("1".into()),
+                    content: None,
+                    supplements: None,
+                },
+            );
+            let fetcher = crate::PackFetcher(Arc::new(index));
+            let resolves = |v: &str| fetcher.resolves(&context, v, "canonical").unwrap();
+            assert!(!resolves(&format!("{url}|2")));
+            assert!(!resolves(&format!("{url}-typo")));
+            assert!(fetcher.0.omitted.lock().unwrap().is_empty());
+            assert_eq!(resolves(&url), !pruned);
+            assert_eq!(resolves(&format!("{url}|1")), !pruned);
+            assert_eq!(
+                *fetcher.0.omitted.lock().unwrap(),
+                if pruned { vec![(2, 7)] } else { vec![] }
+            );
+        }
+    }
 }

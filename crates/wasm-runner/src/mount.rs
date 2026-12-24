@@ -82,7 +82,7 @@ thread_local! {static STAGE:RefCell<Option<Stage>>=const{RefCell::new(None)};}
 type Plan = (u32, bool, Option<Arc<fhir_validator::package::Package>>);
 pub struct Mounted {
     selected: HashMap<u32, Vec<u32>>,
-    directory: Arc<loader::Directory>,
+    pub directory: Arc<loader::Directory>,
     plans: Vec<Plan>,
     scopes: Arc<HashMap<String, u32>>,
     language: String,
@@ -95,11 +95,22 @@ impl Mounted {
     pub fn validator(&self, server: Arc<TxServer>) -> Result<Validation, String> {
         let mut indexes = HashMap::new();
         let mut packs = vec![];
+        let none = HashMap::new();
+        let demanded = self.directory.demanded.lock().unwrap();
         for (slot, master, empty) in &self.plans {
+            let extra = demanded.get(slot).unwrap_or(&none);
             let package = if let Some(p) = empty {
-                p.clone()
+                if extra.is_empty() {
+                    p.clone()
+                } else {
+                    let (p, ordinals) = self.directory.definitions_only(*slot)?.package(extra)?;
+                    for (rid, at) in ordinals {
+                        indexes.insert((self.files[slot].lease.0, rid), (packs.len(), at));
+                    }
+                    p
+                }
             } else {
-                let (p, ordinals) = self.leaves[slot].package()?;
+                let (p, ordinals) = self.leaves[slot].package(extra)?;
                 for (rid, at) in ordinals {
                     indexes.insert((self.files[slot].lease.0, rid), (packs.len(), at));
                 }
@@ -107,23 +118,30 @@ impl Mounted {
             };
             packs.push((package, *master))
         }
+        drop(demanded);
+        let directory = self.directory.clone();
         let lookup = self.routes.clone();
         let scopes = self.scopes.clone();
         Validation::new(
+            self.directory.composed.clone(),
             packs,
             server,
             &self.language,
             move |kind, url, v, source| {
                 let scope = source.and_then(|s| scopes.get(s)).copied().unwrap_or(0);
                 let mut key = (scope, kind.to_owned(), url.to_owned(), v.map(str::to_owned));
-                let target = lookup.get(&key).or_else(|| {
-                    key.0 = 0;
-                    lookup.get(&key)
-                })?;
+                let target = lookup
+                    .get(&key)
+                    .or_else(|| {
+                        key.0 = 0;
+                        lookup.get(&key)
+                    })
+                    .copied()
+                    .or_else(|| directory.definition(kind, url, v))?;
                 if target.0 == 0 {
                     Some(None)
                 } else {
-                    indexes.get(target).copied().map(Some)
+                    indexes.get(&target).copied().map(Some)
                 }
             },
         )
@@ -514,6 +532,9 @@ impl Stage {
                 {
                     return Err(format!("route mismatch {url}"));
                 }
+                if kind == "CodeSystem" {
+                    directory.known_systems.insert(url.clone());
+                }
                 (files[&slot].lease.0, rid)
             };
             if matches!(
@@ -626,6 +647,7 @@ impl Stage {
                 );
             }
         }
+        let known_systems = std::mem::take(&mut directory.known_systems);
         let directory = Arc::new(directory);
         let compact = Arc::new(compact);
         let base = Catalog::load(paths, vec![]).map_err(|e| e.message)?;
@@ -651,6 +673,7 @@ impl Stage {
             kept,
             origins,
             defaults,
+            known_systems,
             missing,
             static_gaps: lock.gaps,
             gaps: Default::default(),

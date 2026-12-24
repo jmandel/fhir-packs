@@ -342,6 +342,18 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
             is_examples: false,
         },
     );
+    // These are mentioned by instances only and must not widen the static lock.
+    let core = graphs.get_mut(&core_desc.file_sha).unwrap();
+    for (rid, kind) in [(2, "StructureDefinition"), (3, "Questionnaire")] {
+        core.entries.push(GraphEntryRow {
+            rid,
+            kind: kind.into(),
+            url: Some(format!("http://example.org/{kind}/instance-only")),
+            version: Some("4.0.1".into()),
+            supplements: None,
+            content: None,
+        });
+    }
     // Both shared#1.0.0 and shared#2.0.1 define the same canonical URL with different versions!
     graphs.insert(
         dep1_desc.file_sha.clone(),
@@ -535,7 +547,11 @@ fn composer_session_tags_scoped_collision_fetch_order_invariance_and_negatives()
                 ComposeStep::Ready => break,
             }
         }
-        sess.finish().unwrap()
+        let mut extra = vec![];
+        let out = sess.finish_with_directory(|_, e| extra.push(e.rid)).unwrap();
+        assert_eq!(extra, [2, 3]);
+        assert!(!out.lock_json.contains("instance-only"));
+        out
     };
 
     let out_fwd = run_compose(
