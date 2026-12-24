@@ -34,6 +34,7 @@ struct Registry {
 }
 // A separate selection keeps the live rollback watermark intact during replay.
 struct Selection {
+    releases: Vec<String>,
     snapshot_sha: String,
     engine_sha: Option<String>,
     trust_sha: String,
@@ -174,6 +175,7 @@ pub extern "C" fn wasm_verify_registry_snapshot(
         if snapshot.composer_revision != COMPOSER_REVISION {
             return Err("unsupported snapshot composer revision".into());
         }
+        let releases = trust::verify::snapshot_release_scope(&store, bytes(s, sn))?;
         let trust_sha = sha256_hex(raw);
         let (archival, engine_sha, now) = REGISTRY.with_borrow(|live| -> Result<_> {
             if let Some(r) = live {
@@ -195,6 +197,7 @@ pub extern "C" fn wasm_verify_registry_snapshot(
             ))
         })?;
         SELECTION.set(Some(Selection {
+            releases,
             snapshot_sha: digest.into(),
             engine_sha,
             trust_sha,
@@ -237,6 +240,11 @@ pub extern "C" fn wasm_compose_begin(
         let req = bytes(q, qn);
         trust::validate_strict_json(req, 1 << 20, true)?;
         let req: ComposeRequest = serde_json::from_slice(req)?;
+        SELECTION.with_borrow(|r| -> Result<()> {
+            let selected = r.as_ref().ok_or("unverified registry")?;
+            trust::verify::check_release_scope(&selected.releases, &req.release)?;
+            Ok(())
+        })?;
         let registry = trust::parse_strict_registry_snapshot(raw)?;
         let editions = registry.editions.clone();
         let (session, step) = if archival {

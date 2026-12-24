@@ -135,7 +135,7 @@ impl PackageStore {
             .take()?
             .prepare_cached("SELECT json FROM p_source WHERE cs_idx=?")
             .map_err(error)?
-            .query_row([self.cs_idx], |r| r.get(0))
+            .query_row([self.cs_idx], |r| super::cold_text(r, 0))
             .map_err(error)
     }
     /// Codes, ordinals and hierarchy, as the importer's `Indexed` had them.

@@ -229,8 +229,8 @@ impl ValueSets {
                 fields.extend(extra);
                 Value::Object(fields)
             } else {
-                let text = row.get_ref(18).map_err(error)?.as_str().map_err(error)?;
-                serde_json::from_str(text).map_err(error)?
+                let text = super::cold_text(row, 18).map_err(error)?;
+                serde_json::from_str(&text).map_err(error)?
             };
             out.push((
                 row.get(0).map_err(error)?,
@@ -341,7 +341,7 @@ impl ValueSets {
             .take()?
             .prepare_cached("SELECT metadata FROM value_set_body WHERE row=?")
             .map_err(error)?
-            .query_row([row], |r| r.get(0))
+            .query_row([row], |r| super::cold_text(r, 0))
             .map_err(error)?;
         serde_json::from_str(&text).map_err(error)
     }
@@ -351,7 +351,7 @@ impl ValueSets {
             .take()?
             .prepare_cached("SELECT definition FROM value_set_body WHERE row=?")
             .map_err(error)?
-            .query_row([row], |r| r.get(0))
+            .query_row([row], |r| super::cold_text(r, 0))
             .map_err(error)
     }
 }

@@ -1129,7 +1129,36 @@ function streamZipEntrySha256(zip, entryName) {
 // M1 Unified Client-Side WASM Composition Engine (`composePack`, `composeAndOpenPack`)
 // -----------------------------------------------------------------------------
 
+// Only caller-selected local directories can supply binary sparse extents.
+// The manifest is untrusted and never selects trust roots or executable code.
+const sparseDirectory = Symbol('sparseDirectory');
+async function openSparse(dir, options) {
+  const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'sparse.json'), 'utf8'));
+  const raw = fs.readFileSync(path.join(dir, 'pack.lock'));
+  if (manifest.schema !== 'fhir-sparse/v1' || sha256Hex(raw) !== manifest.lockSha)
+    throw Error('Sparse lock digest mismatch');
+  const capsule = { ...manifest, entries: {}, [sparseDirectory]: dir };
+  const pack = await runWasmComposition({
+    ...options, capsule, offline: true, source: 'offline', privacyMode: 'disconnected', compactTier: 'none',
+  }, { mount: true });
+  try {
+    if (!raw.equals(Buffer.from(pack.lockJson))) throw Error('Sparse lock recomposition mismatch');
+    const proof = pack.verifyCompleteness();
+    const count = pack.lock.slots.reduce((n, s) => n + s.selectedRids.length, 0);
+    if (!proof.complete || proof.selectedRids !== count) throw Error('Incomplete sparse guide');
+    return Object.assign(pack, { completeness: proof });
+  } catch (err) {
+    await pack.close();
+    throw err;
+  }
+}
+
 function caseBytes(c, key) {
+  if (c[sparseDirectory]) {
+    if (!/^[a-z0-9./_-]+$/i.test(key) || key.includes('..') || path.isAbsolute(key))
+      throw Error('Invalid sparse object key');
+    return fs.readFileSync(path.join(c[sparseDirectory], key));
+  }
   if (!Object.hasOwn(c.entries, key) || typeof c.entries[key] !== 'string')
     throw Error('OFFLINE_MISS: missing replay object ' + key);
   return Buffer.from(c.entries[key], 'base64');
@@ -1920,6 +1949,12 @@ export async function verifyPack(options = {}) {
   const isZip = target && target.endsWith('.fhirpack') && fs.existsSync(target);
   const isDir = target && fs.existsSync(target) && fs.statSync(target).isDirectory();
 
+  if (isDir && fs.existsSync(path.join(target, 'sparse.json'))) {
+    const pack = await openSparse(target, options);
+    try {
+      return { ok: true, mode: 'verified-sparse', lockSha: pack.lockSha, ...pack.completeness };
+    } finally { await pack.close(); }
+  }
   if (isZip && !options.legacy) throw new Error('LEGACY_ONLY: ZIP verification requires --legacy');
   if (isZip) {
     const zip = openStoreZip(target);
@@ -2195,6 +2230,8 @@ export async function verifyPack(options = {}) {
 export async function openPack(options = {}) {
   if (privacy(options).mode === 'disconnected') options = { ...options, offline: true, source: 'offline' };
   const target = options.path;
+
+  if (target && fs.existsSync(path.join(target, 'sparse.json'))) return openSparse(target, options);
 
   // 1. Offline local `.fhirpack` ZIP or local composed directory
   if (target) {

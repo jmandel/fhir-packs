@@ -452,6 +452,36 @@ fn member_of_regex() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r#"memberOf\s*\(\s*['"]([^'"]+)['"]\s*\)"#).unwrap())
 }
 
+// Preserve TEXT affinity for small values. FPZ1 blobs carry the original byte
+// count followed by raw DEFLATE. The prefix and length count towards savings.
+fn cold(text: String) -> Result<rusqlite::types::Value, String> {
+    if (1024..=256*1024*1024).contains(&text.len()) {
+        let data = deflate_raw(text.as_bytes())?;
+        if data.len()+8 < text.len() {
+            let mut blob = b"FPZ1".to_vec();
+            blob.extend_from_slice(&(text.len() as u32).to_le_bytes());
+            blob.extend_from_slice(&data);
+            return Ok(blob.into());
+        }
+    }
+    Ok(text.into())
+}
+
+#[test]
+fn fpz1_threshold_and_roundtrip() {
+    use rusqlite::types::Value as Sql;
+    use std::io::Read;
+    assert_eq!(cold("x".repeat(1023)).unwrap(), Sql::Text("x".repeat(1023)));
+    let text = "ä".repeat(512);
+    let Sql::Blob(blob) = cold(text.clone()).unwrap() else { panic!("missing FPZ1") };
+    assert_eq!(&blob[..4], b"FPZ1");
+    assert_eq!(u32::from_le_bytes(blob[4..8].try_into().unwrap()), 1024);
+    assert!(blob.len() < text.len());
+    let mut decoded = String::new();
+    flate2::read::DeflateDecoder::new(&blob[8..]).read_to_string(&mut decoded).unwrap();
+    assert_eq!(decoded, text);
+}
+
 pub fn deflate_raw(data: &[u8]) -> Result<Vec<u8>, String> {
     let mut enc = DeflateEncoder::new(Vec::with_capacity(data.len() / 4 + 64), Compression::new(6));
     enc.write_all(data)
@@ -1222,6 +1252,7 @@ pub fn build_package_leaf_into_opt(
         format!("cs-importer/{CS_IMPORTER_REV}"),
         format!("vs-importer/{VS_IMPORTER_REV}"),
         "compose-graph/1".to_string(),
+        "cold-fpz1/1".to_string(),
     ];
     if merkle.is_some() {
         capabilities.push("blake3-tree-v1".to_string());
@@ -1234,7 +1265,7 @@ pub fn build_package_leaf_into_opt(
         release,
         source_kind: "tree-v1".into(),
         source_sha: source_sha_hex.clone(),
-        builder_sha: builder_sha_hex(),
+        builder_sha: sha256_hex(b"pack-builder/fhir-pkg-leaf-v1/cs11/vs4/sqlite-page4096/hotcold-v4-fpz1"),
         file_sha: file_sha_hex.clone(),
         bytes,
         page_bytes: LEAF_PAGE_SIZE,
@@ -1641,7 +1672,7 @@ pub fn build_compact_derivative_leaf(
                         },
                     )?;
                     ins_p_complete.execute(params![&file])?;
-                    let sj: String = src
+                    let sj: rusqlite::types::Value = src
                         .query_row("SELECT json FROM p_source WHERE cs_idx=?1", [oci], |r| r.get(0))?;
                     ins_p_source.execute(params![nci, sj])?;
                     {
@@ -1737,7 +1768,7 @@ pub fn build_compact_derivative_leaf(
                             Ok(())
                         },
                     )?;
-                    let (vm, vd): (String, Option<String>) = src.query_row(
+                    let (vm, vd): (rusqlite::types::Value, rusqlite::types::Value) = src.query_row(
                         "SELECT metadata, definition FROM value_set_body WHERE row=?1",
                         [ovr],
                         |r| Ok((r.get(0)?, r.get(1)?)),
@@ -2609,8 +2640,9 @@ fn insert_package_value_set(
         .transpose()
         .map_err(|e| format!("serialize vs include_systems: {e}"))?;
 
+    let defined = definition.is_some();
     stmt_vs_body
-        .execute(params![vs_row, metadata.to_string(), definition])
+        .execute(params![vs_row, cold(metadata.to_string())?, definition.map(cold).transpose()?])
         .map_err(|e| format!("insert value_set_body {file}: {e}"))?;
 
     stmt_vs
@@ -2626,7 +2658,7 @@ fn insert_package_value_set(
             columns[6],
             columns[7],
             columns[8],
-            definition.is_some(),
+            defined,
             costly,
             contains_at,
             extra.is_some(),
@@ -2871,7 +2903,7 @@ fn insert_package_code_system(
 ) -> Result<usize, String> {
     tx.prepare_cached("INSERT INTO p_source VALUES(?1,?2)")
         .map_err(|e| format!("prepare p_source: {e}"))?
-        .execute(params![cs_idx, source.to_string()])
+        .execute(params![cs_idx, cold(source.to_string())?])
         .map_err(|e| format!("insert p_source: {e}"))?;
 
     let mut flat: Vec<FlatConcept<'_>> = Vec::new();

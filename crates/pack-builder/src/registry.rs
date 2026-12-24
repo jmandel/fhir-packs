@@ -1339,7 +1339,7 @@ fn preflight(snapshot: &mut RegistrySnapshot, engine_sha: &str) -> (usize, usize
     for v in &mut snapshot.versions {
         v.ready = None;
         v.unresolvable_reason = None;
-        if v.release != "R4" || v.status != "ok" {
+        if !matches!(v.release.as_str(), "R4" | "R4B" | "R5") || v.status != "ok" {
             continue;
         }
         let request = ComposeRequest {

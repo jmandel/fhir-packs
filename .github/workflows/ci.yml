@@ -10,6 +10,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_BUILD_JOBS: "4"
 
 jobs:
   rust-tests:
@@ -43,6 +44,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y brotli
       - name: Build fhir-validator.wasm and verify ABI 2
         run: bash scripts/build-wasm.sh dist/engine
+      - name: Certify R4B and R5 with pinned official packages
+        run: bash scripts/certify-releases.sh dist/engine/*/fhir-validator.wasm
 
   cli-check:
     name: CLI & SDK syntax / unit checks
@@ -62,3 +65,14 @@ jobs:
           node --check cli/bin/fhirpack.mjs
       - name: Verify CLI help
         run: node cli/bin/fhirpack.mjs --help
+
+  cli-tarball:
+    name: Isolated npm tarball against live registry
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: bash scripts/verify-cli-tarball.sh

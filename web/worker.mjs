@@ -3,7 +3,7 @@
 const DEFAULT_BASE = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname)
   ? self.location.origin + "/catalog-v2"
   : "https://packs.fhir.me";
-const ENGINE = "325d69d8a9fdb7a339adcf39812b3616a4de56a992d77764a1b48ceed17d7a06";
+const ENGINE = "c41fedea30f814320bc9309c142b6828bba2a14ae25872111e0d890fc7046352";
 const PINNED_COMPOSERS = new Map([
   [
     "7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8",

@@ -904,6 +904,20 @@ where
     })
 }
 
+/// A signed snapshot may catalogue several releases. Restrict composition to
+/// the scope of the key that authenticated this particular snapshot.
+pub fn snapshot_release_scope(store: &TrustStore, signature: &[u8]) -> Result<Vec<String>, TrustError> {
+    let id = hex_encode(&parse_sig_key_id(signature)?);
+    Ok(find_registry_signer(store, &id)?.0.allowed_releases.clone())
+}
+
+pub fn check_release_scope(scope: &[String], release: &str) -> Result<(), TrustError> {
+    if !pattern_matches(scope, release) {
+        return Err(TrustError::new("REGISTRY_RELEASE", format!("Registry signer does not authorize {release}")));
+    }
+    Ok(())
+}
+
 fn registry_signer_pool(store: &TrustStore) -> &[TrustedComposer] {
     if !store.registry_signers.is_empty() {
         &store.registry_signers

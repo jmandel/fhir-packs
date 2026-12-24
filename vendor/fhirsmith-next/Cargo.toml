@@ -9,6 +9,7 @@ members = [".", "crates/ecl-compile", "crates/tx-import", "crates/tx-fuzz"]
 default-members = [".", "crates/ecl-compile", "crates/tx-import", "crates/tx-fuzz"]
 
 [dependencies]
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 ecl-compile = { path = "crates/ecl-compile" }
 
 form_urlencoded = "1"

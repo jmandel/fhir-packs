@@ -84,7 +84,7 @@ Usage:
   fhirpack verify <preset|roots|zip|dir> [--range --probe-blocks 0,1] [--tamper-test]
 
 Options: --engine <path> (or FHIR_WASM_PATH), --clock <epoch-seconds>
-Legacy catalog / Ed25519 commands (pull and --compact) require --legacy.
+--privacy private --compact codes|displays selects signed clinical projections.\nLegacy catalog / Ed25519 commands (pull and bare --compact) require --legacy.
 
 Examples (--example):
   ${Object.keys(EXAMPLES).join(', ')}
@@ -93,6 +93,15 @@ Examples (--example):
 
 async function main() {
   const { pos, flags } = parseArgs(process.argv.slice(2));
+  if (flags.version === true) {
+    console.log(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version);
+    return;
+  }
+  if (typeof flags.compact === 'string') {
+    if (flags['compact-tier']) throw Error('Choose --compact or --compact-tier');
+    flags['compact-tier'] = flags.compact;
+    delete flags.compact;
+  }
   const cmd = pos[0];
   if (!cmd || cmd === 'help' || flags.help) {
     printHelp();
@@ -103,6 +112,7 @@ async function main() {
   if (clockEpoch !== undefined && (flags.clock === true || !Number.isSafeInteger(clockEpoch) || clockEpoch < 0))
     throw new Error('--clock requires nonnegative integer epoch seconds');
   const common = {
+    release: flags.release,
     privacyMode: flags['privacy-mode'] || flags.privacy || (flags.offline ? 'disconnected' : 'fast'),
     compactTier: flags['compact-tier'],
     unknowablesPolicy: flags['unknowables-policy'] || 'strict',

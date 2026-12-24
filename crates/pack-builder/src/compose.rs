@@ -860,7 +860,7 @@ fn emit_matched_merged_db(
                             },
                         )?;
                         ins_p_complete.execute(params![&unique_file])?;
-                        let src_json: String = src
+                        let src_json: rusqlite::types::Value = src
                             .query_row("SELECT json FROM p_source WHERE cs_idx=?1", [oci], |r| {
                                 r.get(0)
                             })?;
@@ -1021,7 +1021,7 @@ fn emit_matched_merged_db(
                                 Ok(())
                             },
                         )?;
-                        let (vmeta, vdef): (String, Option<String>) = src.query_row(
+                        let (vmeta, vdef): (rusqlite::types::Value, rusqlite::types::Value) = src.query_row(
                             "SELECT metadata, definition FROM value_set_body WHERE row=?1",
                             [ovr],
                             |r| Ok((r.get(0)?, r.get(1)?)),

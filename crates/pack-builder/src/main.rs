@@ -14,6 +14,7 @@ mod leaf;
 mod lockfile;
 mod metrics;
 mod registry;
+mod sparse;
 mod sqlite_writer;
 mod tiny_fixtures;
 mod wasm_stamp;
@@ -38,6 +39,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Materialize signed chunks for all selected resources in a CLI compose export.
+    Sparse {
+        #[arg(long)] catalog: PathBuf,
+        #[arg(long)] export: PathBuf,
+        #[arg(long)] out: PathBuf,
+    },
     /// Build and exhaustively verify signed codes and preferred displays.
     CompactEdition {
         #[arg(long,alias="edition")] file: PathBuf,
@@ -685,6 +692,10 @@ fn verify_dir_command(
 fn run() -> Result<(), String> {
     let cli = Cli::parse();
     match cli.command {
+        Commands::Sparse { catalog, export, out } => {
+            println!("{}", sparse::build(&catalog, &export, &out).map_err(|e|e.to_string())?);
+            Ok(())
+        }
         Commands::CompactEdition { file,out,key_env,edition_id,system,version,source_file_sha } => compact_edition::build(&file,&out,leaf::resolve_signing_key(None,Some(&key_env),None)?,[edition_id,system,version,source_file_sha]).map_err(|e|e.to_string()),
         Commands::HotBundle {
             file,
