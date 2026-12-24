@@ -420,6 +420,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
                 .as_ref()
                 .map(|m| m.chunk_bytes)
                 .unwrap_or(DEFAULT_CHUNK_BYTES);
+            editions_map.retain(|_, existing| existing.file_sha != d.file_sha);
             editions_map.insert(
                 key.clone(),
                 RegistryEditionRow {
