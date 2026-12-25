@@ -398,7 +398,7 @@ export const probes = [
 // browser save. Cache just the public, static UI for disconnected reloads.
 // The validator worker owns all pack files, trust checks and block caching.
 if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWorkerGlobalScope) {
-  const cacheName = 'fhir-packs-ui-pq23'
+  const cacheName = 'fhir-packs-ui-pq24'
   const urls = [
     './',
     './packs.css',
@@ -408,7 +408,7 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
     './cache-store.mjs',
     './sha256.mjs',
     './config.js',
-  ].map((name) => new URL(name === './' ? name : name + '?v=pq23', self.location.href).href)
+  ].map((name) => new URL(name === './' ? name : name + '?v=pq24', self.location.href).href)
   self.addEventListener('install', (event) => {
     event.waitUntil(
       (async () => {
@@ -447,6 +447,7 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
             'fhir-packs-ui-pq20',
             'fhir-packs-ui-pq21',
             'fhir-packs-ui-pq22',
+            'fhir-packs-ui-pq23',
           ].map((name) => caches.delete(name))
         )
       })()
@@ -455,8 +456,8 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
   self.addEventListener('fetch', (event) => {
     // The offline shell is identical for every view. Never store a fragment in a cache key.
     const target = new URL(event.request.url)
-    if (target.pathname.endsWith('/worker.mjs') && target.searchParams.get('v') === 'pq23')
-      target.search = '?v=pq23'
+    if (target.pathname.endsWith('/worker.mjs') && target.searchParams.get('v') === 'pq24')
+      target.search = '?v=pq24'
     if (target.pathname === new URL('./', self.location.href).pathname) target.search = ''
     const url = target.href.split('#')[0]
     if (event.request.method !== 'GET' || !urls.includes(url)) return

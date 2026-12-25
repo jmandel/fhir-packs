@@ -103,7 +103,7 @@ fi
 
 if [[ -n "$WEB_DIR" && -d "$WEB_DIR" ]]; then
   rclone copy "$WEB_DIR" "$R2_REMOTE" "${RCLONE_FLAGS[@]}" \
-    --include '*.{html,css,mjs,js,sh,txt,pdf,svg,png,ico,woff2}' --header-upload "Cache-Control: no-cache"
+    --include '*.{html,css,mjs,js,sh,txt,pdf,svg,png,ico,woff2}' --header-upload "Cache-Control: public, max-age=0, must-revalidate"
 fi
 if [[ -n "$CATALOG_DIR" && -f "$CATALOG_DIR/cli/fhir-packs.tgz" ]]; then
   rclone copyto "$CATALOG_DIR/cli/fhir-packs.tgz" "$R2_REMOTE/cli/fhir-packs.tgz" "${RCLONE_FLAGS[@]}" \

@@ -1,10 +1,10 @@
-import { openRangeCache, openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq23";
+import { openRangeCache, openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq24";
 import {
   base as DEFAULT_BASE,
   engineSha as releaseEngine,
   snapshotSha as SNAPSHOT,
-} from "./config.js?v=pq23";
-import { sha256 } from "./sha256.mjs?v=pq23";
+} from "./config.js?v=pq24";
+import { sha256 } from "./sha256.mjs?v=pq24";
 const PINNED_COMPOSERS = new Map([
   [
     "7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8",
@@ -293,7 +293,7 @@ async function readRegistry(w, saved, pin, downloaded) {
   if (!archival && !saved && metadata) {
     const pins = await caches.open("fhir-registry-stable-production");
     const rememberHead = async () => {
-      const url = base + "/registry/stable.watermark";
+      const url = base + "/registry/stable." + payload.trustEpoch + ".watermark";
       const last = await (await pins.match(url))?.json();
       const hash = await sha(head);
       requireOk(
@@ -341,7 +341,7 @@ async function init(m) {
     DEFAULT_BASE.startsWith(location.origin + "/") && m.baseUrl?.startsWith(location.origin + "/")
       ? m.baseUrl
       : DEFAULT_BASE;
-  metadata = await caches.open("fhir-packs-meta-pq23").catch(() => null);
+  metadata = await caches.open("fhir-packs-meta-pq24").catch(() => null);
   const engine = { wireBytes: 0, encoding: "identity", cached: true };
   const pin = saved?.snapshotSha || m.snapshotSha || SNAPSHOT;
   requireOk(!m.engineSha || m.engineSha === ENGINE, "This validator version is unavailable.");
