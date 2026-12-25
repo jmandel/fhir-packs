@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq26'
+import { examples, guides, probes } from './examples.mjs?v=pq27'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -91,14 +91,14 @@ click('theme', () => {
 })
 scheme.onchange = theme
 theme()
-import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq26'
+import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq27'
 import {
   openOpfsStore,
   connectLocalFolder,
   restoreSavedFolder,
   disconnectLocalFolder,
   supportsLocalFolder,
-} from './cache-store.mjs?v=pq26'
+} from './cache-store.mjs?v=pq27'
 const digest = /^[0-9a-f]{64}$/
 // The builder is a draft. Saving it never changes the active validation session.
 const build = { roots: [0], mask: [] }
@@ -1590,9 +1590,10 @@ const familiarTypes = new Map(
   ].map((type) => [type.toLowerCase(), type])
 )
 function inspectText(text) {
-  const result = { type: '', profile: '', systems: new Set() }
+  const result = { type: '', profile: '', profiles: [], systems: new Set() }
   try {
-    let type, profile
+    let type
+    let rawProfiles = []
     if (/^\s*</.test(text)) {
       if (/<!DOCTYPE|<!ENTITY/i.test(text)) return result
       const doc = new DOMParser().parseFromString(text, 'application/xml')
@@ -1604,17 +1605,21 @@ function inspectText(text) {
       const root = doc.documentElement
       type = root.localName
       const meta = [...root.children].find((el) => el.localName === 'meta')
-      profile = meta && [...meta.children].find((el) => el.localName === 'profile')?.getAttribute('value')
+      if (meta)
+        rawProfiles = [...meta.children]
+          .filter((el) => el.localName === 'profile')
+          .map((el) => el.getAttribute('value'))
     } else {
       const data = JSON.parse(text, (key, value) => {
         if (key === 'system' && typeof value === 'string') result.systems.add(value)
         return value
       })
       type = data?.resourceType
-      if (Array.isArray(data?.meta?.profile)) profile = data.meta.profile[0]
+      if (Array.isArray(data?.meta?.profile)) rawProfiles = data.meta.profile
     }
     if (typeof type === 'string' && /^[A-Z][A-Za-z0-9]*$/.test(type)) result.type = type
-    if (typeof profile === 'string' && !/\s/.test(profile)) result.profile = profile
+    result.profiles = rawProfiles.filter((p) => typeof p === 'string' && p && !/\s/.test(p))
+    result.profile = result.profiles[0] || ''
   } catch {
     /* Partial drafts are expected while typing. */
   }
@@ -1661,12 +1666,13 @@ function checkProfile(info = inspectText(editorText()), refresh = false) {
       $('profileConflict').hidden = true
     }
   }
-  suggestGuide(declared)
+  suggestGuide(info.profiles)
 }
-async function suggestGuide(profile) {
+async function suggestGuide(profiles) {
+  const list = Array.isArray(profiles) ? profiles : profiles ? [profiles] : []
   const ticket = ++suggestionTicket
   $('guideSuggestion').hidden = true
-  if (!profile || !ready || !edited || !canLoadExamples()) return
+  if (!list.length || !ready || !edited || !canLoadExamples()) return
   const sha = ready.snapshotSha
   if (!canonicalIndexes.has(sha)) {
     const task = readOptionalJSON(base + '/canonicals/' + sha + '.json')
@@ -1685,28 +1691,31 @@ async function suggestGuide(profile) {
   }
   const index = await canonicalIndexes.get(sha)
   if (ticket !== suggestionTicket || ready?.snapshotSha !== sha || !canLoadExamples() || busy) return
-  const [url, version] = profile.split('|')
-  const owners = index?.get(url)
-  if (!Array.isArray(owners)) return
-  const ids = owners.filter(Number.isInteger).map((i) => catalog.pkgIds[i])
-  if (roots.some((i) => ids.includes(packageId(i)) && (!version || guides[i].version === version))) return
-  const candidates = ids
-    .flatMap((id) => {
-      const pkg = packagesById.get(id)
-      if (!pkg) return []
-      return pkg.releases
-        .filter((r) => r.row.ready !== false && published(specOf(r.index)))
-        .map((r) => ({
-          index: r.index,
-          rank: version === r.version ? 0 : showcase.has(String(r.index)) ? 1 : pkg.latest === r ? 2 : 3,
-        }))
-    })
-    .sort((a, b) => a.rank - b.rank)
-  if (!candidates.length) return
-  const i = candidates[0].index
-  set('suggestionText', 'A guide for this profile is ' + fileLabel(specOf(i)) + '.')
-  $('switchGuide').onclick = () => pickGuide(String(i))
-  $('guideSuggestion').hidden = false
+  for (const profile of list) {
+    const [url, version] = profile.split('|')
+    const owners = index?.get(url)
+    if (!Array.isArray(owners)) continue
+    const ids = owners.filter(Number.isInteger).map((i) => catalog.pkgIds[i])
+    if (roots.some((i) => ids.includes(packageId(i)) && (!version || guides[i].version === version))) continue
+    const candidates = ids
+      .flatMap((id) => {
+        const pkg = packagesById.get(id)
+        if (!pkg) return []
+        return pkg.releases
+          .filter((r) => r.row.ready !== false && published(specOf(r.index)))
+          .map((r) => ({
+            index: r.index,
+            rank: version === r.version ? 0 : showcase.has(String(r.index)) ? 1 : pkg.latest === r ? 2 : 3,
+          }))
+      })
+      .sort((a, b) => a.rank - b.rank)
+    if (!candidates.length) continue
+    const i = candidates[0].index
+    set('suggestionText', 'A guide for this profile is ' + fileLabel(specOf(i)) + '.')
+    $('switchGuide').onclick = () => pickGuide(String(i))
+    $('guideSuggestion').hidden = false
+    return
+  }
 }
 function updateDraft(info, refresh = false) {
   resetPin()
@@ -1749,7 +1758,6 @@ editor.oninput = (event) => {
       segment('syntax', syntax)
     }
   }
-  if (!explicitProfile && fixture === custom) $('profile').value = info.profile
   updateDraft(info, whole)
 }
 $('profile').oninput = () => {
@@ -1761,7 +1769,10 @@ function selectProfile(value) {
   $('profile').value = value
   $('profile').oninput()
 }
-click('useDeclared', () => selectProfile(inspectText(editorText()).profile))
+click('useDeclared', () => {
+  const { profiles } = inspectText(editorText())
+  selectProfile(profiles.length > 1 ? '' : profiles[0] || '')
+})
 click('useBase', () => selectProfile(''))
 $('lang').onchange = () => {
   resetPin()
@@ -1923,7 +1934,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq26', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq27', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -2359,10 +2370,10 @@ click('attack', tamper)
 click('tamper', tamper)
 
 function clearResults() {
+  $('comparisonActions').hidden = true
   $('runSummary').hidden = true
   $('handoff').hidden = true
   previous = baseline = probeRun = null
-  issueLocations = []
   stale = false
   syncResultActions()
   $('editDelta').hidden = true
@@ -2379,7 +2390,7 @@ function clearResults() {
       fixture === custom ? 'Validate your resource' : 'Validate this ' + fixture.valid.resourceType,
       'Check required fields and codes against the selected profile.',
     ],
-    ['Review the results', 'Select an issue to jump to its line in the editor.'],
+    ['Review the results', 'Select a line number to find the issue in the editor.'],
     ['Compare code checks', 'Change the selected vocabularies, then run the same check again.'],
   ]
   html(
@@ -2464,8 +2475,15 @@ function sourceLocator(text) {
     ranges.clear()
   } // Syntax diagnostics may only provide a line.
   return (path, hint) => {
-    let key = normalPath(path)
-    if (key && root && key !== root && !key.startsWith(root + '.')) key = root + '.' + key
+    // Choice elements use a typed field name in JSON and XML, e.g. onsetDateTime.
+    const qualify = (key) =>
+      key && root && key !== root && !key.startsWith(root + '.') ? root + '.' + key : key
+    let key = qualify(normalPath(path))
+    if (!ranges.has(key) && path.includes('.ofType(')) {
+      const typed = path.replace(/\.ofType\((\w)(\w*)\)/g, (_, initial, rest) => initial.toUpperCase() + rest)
+      const candidate = qualify(normalPath(typed))
+      if (ranges.has(candidate)) key = candidate
+    }
     let approximate = false
     while (key && !ranges.has(key)) {
       approximate = true
@@ -2486,29 +2504,123 @@ function sourceLocator(text) {
     return { ...range, line, approximate }
   }
 }
-let issueLocations = [],
-  issueCursor = -1
-function jump(index) {
-  if (stale || !issueLocations.length) return
-  issueCursor = (index + issueLocations.length) % issueLocations.length
-  const { start, end, line } = issueLocations[issueCursor]
-  const buttons = all('#outcome [data-line]')
-  buttons.forEach((b, n) => b.closest('.issue').classList.toggle('currentIssue', n === issueCursor))
-  const row = buttons[issueCursor].closest('.issue')
-  $('outcome').scrollTop += row.getBoundingClientRect().top - $('outcome').getBoundingClientRect().top - 8
-  set('issueCount', issueCursor + 1 + ' / ' + buttons.length)
-  editor.focus({ preventScroll: true })
-  editor.setSelectionRange(start, end)
-  editor.scrollTop = Math.max(0, (line - 1) * parseFloat(getComputedStyle(editor).lineHeight) - 48)
-  const col = start - editor.value.lastIndexOf('\n', start - 1) - 1
-  editor.scrollLeft = Math.max(
-    0,
-    col * parseFloat(getComputedStyle(editor).fontSize) * 0.6 - editor.clientWidth / 2
-  )
-  if (!inViewport(editor)) editor.scrollIntoView({ block: 'center' })
+const issueLimit = 10
+let issueFilter = 'All',
+  expanded = false
+function reveal(target) {
+  target.focus({ preventScroll: true })
+  target.scrollIntoView({
+    block: 'center',
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+  })
 }
-click('prevIssue', () => jump(issueCursor < 0 ? -1 : issueCursor - 1))
-click('nextIssue', () => jump(issueCursor + 1))
+function jump(button, { start, line }) {
+  if (stale) return
+  $('outcome').querySelector('.currentIssue')?.classList.remove('currentIssue')
+  button.closest('.issue').classList.add('currentIssue')
+  const stacked = matchMedia('(max-width: 820px)').matches
+  $('backToIssue').hidden = !stacked
+  if (stacked) reveal(editor)
+  else editor.focus({ preventScroll: true })
+  const text = editor.value
+  const first = start ? text.lastIndexOf('\n', start - 1) + 1 : 0
+  const last = text.indexOf('\n', start)
+  editor.setSelectionRange(first, last < 0 ? text.length : last, 'backward')
+  const style = getComputedStyle(editor)
+  editor.scrollTop = Math.max(0, (line - 1) * parseFloat(style.lineHeight) - 48)
+  editor.scrollLeft = Math.max(0, (start - first) * parseFloat(style.fontSize) * 0.6 - editor.clientWidth / 2)
+}
+click('backToIssue', () => {
+  const target = $('outcome').querySelector('.currentIssue [data-line]')
+  $('backToIssue').hidden = true
+  if (target) reveal(target)
+})
+function renderIssues(issues, replay) {
+  const groups = { All: issues, Errors: [], Warnings: [], Notes: [] }
+  for (const i of issues) {
+    if (['error', 'fatal'].includes(i.severity)) groups.Errors.push(i)
+    else if (i.severity === 'warning') groups.Warnings.push(i)
+    else groups.Notes.push(i)
+  }
+  if (!replay || !groups[issueFilter].length) {
+    issueFilter = 'All'
+    expanded = false
+  }
+  $('backToIssue').hidden = true
+  if (!issues.length) return
+  const locate = sourceLocator(editor.value)
+  const list = $('issueList')
+  const extra = $('extraIssues')
+  const controls = all('#outcome [data-expand]')
+  if (issues.length > 1) {
+    html(
+      'issueFilters',
+      Object.entries(groups)
+        .filter(([, rows]) => rows.length)
+        .map(
+          ([name, rows]) =>
+            `<button data-filter="${name}" aria-controls="issueList extraIssues">${name} (${rows.length})</button>`
+        )
+        .join('')
+    )
+  }
+  const chips = all('#issueFilters button')
+  function renderRows(host, rows) {
+    const locations = []
+    host.innerHTML = rows
+      .map((i) => {
+        const ext = (s) => i.extension?.find((x) => x.url.endsWith(s))
+        const path = issuePath(i)
+        const location = locate(path, ext('issue-line')?.valueInteger || i.line)
+        const message = i.details?.text || i.diagnostics || i.code
+        const approximate = location.approximate || /minimum required\s*=.*only found\s+0\b/i.test(message)
+        locations.push(location)
+        const source =
+          ext('issue-source')?.valueString || ext('issue-source')?.valueCode || i.source || i.code
+        return `<article class="issue">
+        <div class="issueMeta"><span class="pill ${esc(i.severity)}">${esc(i.severity)}</span>
+          <small>${esc(source)}</small>
+          <button data-line="${location.line}" aria-label="Go to ${approximate ? 'approximate ' : ''}line ${
+          location.line
+        } in the editor">${approximate ? 'near ' : ''}line ${location.line} ↗</button>
+        </div>
+        <code>${esc(path || 'Resource')}</code>
+        <div>${esc(message)}</div></article>`
+      })
+      .join('')
+    host.querySelectorAll('[data-line]').forEach((button, i) => {
+      button.onclick = () => jump(button, locations[i])
+    })
+  }
+  function update() {
+    $('backToIssue').hidden = true
+    const rows = groups[issueFilter]
+    const long = rows.length > issueLimit
+    for (const chip of chips) chip.setAttribute('aria-pressed', String(chip.dataset.filter === issueFilter))
+    for (const button of controls) {
+      button.hidden = !long
+      button.setAttribute('aria-expanded', String(expanded))
+      button.textContent = expanded ? 'Show fewer' : `Show all ${rows.length} issues`
+    }
+    $('issueRange').hidden = !long
+    set('issueRange', expanded ? `All ${rows.length} issues` : `First ${issueLimit} of ${rows.length}`)
+    renderRows(list, rows.slice(0, issueLimit))
+    renderRows(extra, expanded ? rows.slice(issueLimit) : [])
+  }
+  for (const chip of chips)
+    chip.onclick = () => {
+      if (issueFilter === chip.dataset.filter) return
+      issueFilter = chip.dataset.filter
+      expanded = false
+      update()
+    }
+  for (const button of controls)
+    button.onclick = () => {
+      expanded = !expanded
+      update()
+    }
+  update()
+}
 function issueKeys(d) {
   return (d.outcome.issue || [])
     .map((i) => {
@@ -2555,8 +2667,7 @@ function syncResultActions() {
   const active = !!previous && !stale
   $('save').disabled = !active
   $('clearCheck').disabled = !previous
-  $('issueNav').hidden = issueLocations.length < 2
-  $('prevIssue').disabled = $('nextIssue').disabled = !active
+  if (!active) $('backToIssue').hidden = true
   $('outcome').classList.toggle('stale', stale)
   $('outcome').inert = stale
 }
@@ -2578,7 +2689,7 @@ function retainResult() {
   status('Stale · edited since last run', 'staleStatus')
 }
 click('clearCheck', clearResults)
-function outcome(d) {
+function outcome(d, replay) {
   const issues = d.outcome.issue || []
   const { errors, warnings, complete, notes } = verdictFor(d)
   const summary =
@@ -2586,39 +2697,23 @@ function outcome(d) {
       errors === 1 ? '' : 's'
     } · ${warnings} warning${warnings === 1 ? '' : 's'}` +
     (notes ? ` · ${notes} note${notes === 1 ? '' : 's'}` : '')
-  const locate = sourceLocator(editor.value)
-  issueLocations = []
-  issueCursor = -1
-  set('issueCount', '– / ' + issues.length)
   html(
     'outcome',
-    `<p>Profile language · ${esc(d.effectiveLanguage || mounted.lock.policy?.language)}<br>Code checks · ${
+    `<div class="resultContext"><span>Profile language · ${esc(
+      d.effectiveLanguage || mounted.lock.policy?.language
+    )}</span>
+    <span>Code checks · ${
       complete === true ? 'Complete' : complete === false ? '△ Some codes couldn’t be checked' : 'Unreported'
-    }</p>` +
-      issues
-        .map((i) => {
-          const ext = (s) => i.extension?.find((x) => x.url.endsWith(s))
-          const path = issuePath(i)
-          const location = locate(path, ext('issue-line')?.valueInteger || i.line)
-          // Cardinality errors can point directly at the containing element.
-          if (/minimum required\s*=.*only found\s+0\b/i.test(i.details?.text || i.diagnostics || ''))
-            location.approximate = true
-          const line = location.line
-          const source =
-            ext('issue-source')?.valueString || ext('issue-source')?.valueCode || i.source || i.code
-          issueLocations.push(location)
-          return `<div class="issue"><span class="pill ${esc(i.severity)}">${
-            i.severity === 'information' ? 'ⓘ' : '!'
-          } ${esc(i.severity)}</span> <small>${esc(source)}</small>
-        <button class="link" data-line="${issueLocations.length - 1}">${esc(
-            path || 'Resource'
-          )}${` · line ${line}${location.approximate ? ' (approx.)' : ''}`} ↗</button>
-        <div>${esc(i.details?.text || i.diagnostics || i.code)}</div></div>`
-        })
-        .join('')
+    }</span></div>
+    <div id="issueFilters" role="group" aria-label="Filter issues by severity"></div>
+    <div class="issuePreview"><small id="issueRange" role="status" hidden></small>
+      <button data-expand aria-controls="extraIssues" hidden></button></div>
+    <div id="issueList"></div>
+    <button data-expand aria-controls="extraIssues" hidden></button>
+    <div id="extraIssues"></div>`
   )
+  renderIssues(issues, replay)
   coverageNotes(d, 'outcome')
-  all('#outcome [data-line]').forEach((b) => (b.onclick = () => jump(Number(b.dataset.line))))
   html(
     'raw',
     raw('OperationOutcome JSON', 'ooJson', d.outcome) + raw('Code coverage JSON', 'coverageJson', d.coverage)
@@ -2965,7 +3060,7 @@ function execute(replay = false, probe = null) {
       const delta = stale && previous ? issueDelta(issueKeys(previous.d), issueKeys(d)) : null
       const changedProfile = delta && previous.args.profile !== args.profile
       const changedEditions = delta && json(previous.mask) !== json(current.mask)
-      current.summary = outcome(d)
+      current.summary = outcome(d, replay)
       previous = current
       stale = false
       $('editDelta').hidden = !delta
@@ -3039,6 +3134,7 @@ function execute(replay = false, probe = null) {
       $('restore').hidden = true
     }
     $('replay').disabled = false
+    $('comparisonActions').hidden = false
     renderTime = performance.now() - paint
     inspect(
       control
@@ -3054,8 +3150,8 @@ function execute(replay = false, probe = null) {
     )
     if (duo()) await resolveScopes(false)
     reportRun(current, code, performance.now() - start, priorMount !== mounted, setup)
-    if (code) go('answer')
-    else if (!replay && matchMedia('(max-width:820px)').matches) go('status')
+    if (code && !replay) go('answer')
+    else if (!code && !replay && matchMedia('(max-width:820px)').matches) go('validate')
   }
 }
 click('validate', () => execute())
@@ -3696,7 +3792,7 @@ function recipes() {
 {
   const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
   if (!resource) throw Error('Load your resource in Try first.')
-  const w = new Worker('/worker.mjs?v=pq26', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq27', {type:'module'})
   let id = 0
   const send = args => w.postMessage({...args, id:++id})
   w.onmessage = ({data:d}) => {

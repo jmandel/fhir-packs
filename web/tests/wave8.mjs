@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createPublicKey, createHash } from 'node:crypto'
 import { createSecureServer } from 'node:http2'
 import { createRequire } from 'node:module'
-import { createReadStream } from 'node:fs'
+import { createReadStream, existsSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -11,8 +11,10 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { resolve, join } from 'node:path'
 const { chromium } = createRequire(import.meta.url)('playwright')
+const resultsDir = process.env.RESULTS_DIR
 const web = fileURLToPath(new URL('../', import.meta.url))
 const dir = resolve(process.env.GUIDE_CATALOG || join(web, '../.fhirpack/wave8b-catalog'))
+const stageTrust = existsSync(join(dir, 'stage-trust.json'))
 const read = async (path) => JSON.parse(await readFile(join(dir, path)))
 const head = JSON.parse(Buffer.from((await read('releases/v1/registry.json')).payloadB64, 'base64'))
 const registry = await read('registry/' + head.snapshotSha + '.json')
@@ -57,7 +59,7 @@ const server = createSecureServer({ key: pem, cert: pem }, async (req, res) => {
   const allowed = /^(?:sqz|samples|registry|engine|canonicals|ui|releases)\//.test(key)
   if (!allowed && !/^[a-z0-9.-]+\.(?:mjs|js|html|css|ico)$/.test(path)) return res.writeHead(404).end()
   const file = allowed
-    ? join(dir, key === 'releases/v1/trust.json' ? 'stage-trust.json' : key)
+    ? join(dir, stageTrust && key === 'releases/v1/trust.json' ? 'stage-trust.json' : key)
     : join(web, path)
   const range = req.headers.range
   requests.push({ key, range, protocol: req.httpVersion, query: url.search })
@@ -106,8 +108,8 @@ const browser = await chromium.launch({
 const url = 'https://127.0.0.1:' + server.address().port + '/'
 async function exercise(width) {
   const page = await browser.newPage({
-    viewport: { width, height: width === 360 ? 800 : 900 },
-    colorScheme: width === 360 ? 'dark' : 'light',
+    viewport: { width, height: width === 360 ? 800 : width === 390 ? 844 : 900 },
+    colorScheme: width < 640 ? 'dark' : 'light',
   })
   page.setDefaultTimeout(45000)
   page.on('pageerror', (e) => {
@@ -222,6 +224,7 @@ async function exercise(width) {
     await page.goto(url + '#try')
     if (process.env.TRACE) console.log('loaded', await page.title())
     await ready()
+    if (resultsDir) return await checkResults(page, width)
     rtt = Number(process.env.RTT ?? 80)
     const cold = await validate('cold')
     rtt = 0
@@ -262,7 +265,8 @@ async function exercise(width) {
   }
 }
 try {
-  for (const width of process.env.WIDTH ? [+process.env.WIDTH] : [1280, 360]) await exercise(width)
+  for (const width of process.env.WIDTH ? [+process.env.WIDTH] : [1280, resultsDir ? 390 : 360])
+    await exercise(width)
   assert.deepEqual(errors, [])
   assert.deepEqual(
     budgets.filter(([, , ms, cap]) => !(ms > 0 && ms < cap)),
@@ -278,7 +282,7 @@ async function more({ page, width, layout, ready, validate }) {
     const file = [...artifacts].find(([, d]) => d.identity[0] === 'hl7.fhir.r4.core')[0]
     await page.goto(url + '?corrupt')
     await page.evaluate(async (file) => {
-      const store = await (await import('./cache-store.mjs?v=pq26')).openOpfsStore()
+      const store = await (await import('./cache-store.mjs?v=pq27')).openOpfsStore()
       const path = 'tmp-ranges/' + file + '.cache'
       const data = await store.readBytes(path)
       data[0] ^= 1
@@ -373,7 +377,7 @@ async function more({ page, width, layout, ready, validate }) {
     await page.waitForSelector('#finish')
     assert.match(await page.innerText('#finishText'), /Ready offline/)
     const files = await page.evaluate(async () => {
-      const { store } = await (await import('./cache-store.mjs?v=pq26')).restoreSavedFolder()
+      const { store } = await (await import('./cache-store.mjs?v=pq27')).restoreSavedFolder()
       return (await store.list()).map((f) => f.path)
     })
     assert(files.includes('fhirpack.mjs') && files.some((f) => f.endsWith('.sqz')))
@@ -421,7 +425,7 @@ async function testEviction(page) {
           '(' +
             code.toString() +
             ')(' +
-            JSON.stringify(location.origin + '/cache-store.mjs?v=pq26') +
+            JSON.stringify(location.origin + '/cache-store.mjs?v=pq27') +
             ').catch(e=>postMessage(e.message))',
         ],
         { type: 'text/javascript' }
@@ -440,4 +444,103 @@ async function testEviction(page) {
   })
   assert.deepEqual(result, [true, true, false, true, 0])
   console.log('128 MiB eviction passed')
+}
+
+// Set RESULTS_DIR to exercise long lists and save the two results screenshots.
+async function checkResults(page, width) {
+  const mobile = width < 820
+  const top = () => page.evaluate(() => scrollY)
+  const stable = async (selector) => {
+    const before = await top()
+    await page.click(selector)
+    await page.waitForTimeout(150)
+    assert.equal(await top(), before, selector)
+  }
+  const center = (selector) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  async function check(button = '#validate') {
+    const n = await page.evaluate(() => log.length)
+    await page.click(button)
+    await page.waitForFunction(
+      (n) => log.length > n && log.at(-1).type === 'validated' && document.querySelector('#cancel').disabled,
+      n
+    )
+    return page.evaluate(() => log.at(-1).outcome.issue)
+  }
+  await page.click('#variant button:last-child')
+  assert((await check()).length > 0)
+  const resource = JSON.parse(await page.inputValue('#resource'))
+  delete resource.subject
+  resource.onsetDateTime = '2024-14-31'
+  resource.note = Array.from({ length: 12 }, (_, i) => ({ authorString: 'Example ' + (i + 1) }))
+  await page.fill('#resource', JSON.stringify(resource, null, 2))
+  const issues = await check()
+  const total = issues.length
+  console.log('Results', width, total, await page.innerText('#issueFilters'))
+  assert(total > 10 && issues.some((i) => i.severity === 'warning'))
+  assert.equal(await page.locator('#outcome').evaluate((el) => getComputedStyle(el).overflowY), 'visible')
+  assert.equal(await page.locator('.issue').count(), 10)
+  assert.equal(await page.locator('#issueNav').count(), 0)
+  await page.locator('.resultHead').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await stable('[data-filter=Warnings]')
+  assert.equal(await page.locator('.issue').count(), issues.filter((i) => i.severity === 'warning').length)
+  await stable('[data-filter=All]')
+  await stable('.issuePreview button')
+  assert.equal(await page.locator('.issue').count(), total)
+  await stable('.issuePreview button')
+  assert.equal(await page.locator('.issue').count(), 10)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+  const typedLine = await page
+    .locator('.issue')
+    .filter({ hasText: 'onset.ofType(dateTime)' })
+    .locator('[data-line]')
+    .getAttribute('data-line')
+  assert.match((await page.inputValue('#resource')).split('\n')[typedLine - 1], /onsetDateTime/)
+  await page.locator('#resource').evaluate((el, line) => (el.scrollTop = (line - 8) * 21), Number(typedLine))
+  await page.mouse.move(0, 0)
+  await page.screenshot({
+    path: join(resultsDir, 'results-redesign-' + (mobile ? 'mobile' : 'desktop') + '.png'),
+  })
+  const target = page.locator('.issue [data-line]:not([data-line="1"])').first()
+  const line = Number(await target.getAttribute('data-line'))
+  await target.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  const y = await top()
+  await target.click()
+  await page.waitForTimeout(800)
+  assert(
+    await page
+      .locator('#resource')
+      .evaluate(
+        (el, line) =>
+          document.activeElement === el &&
+          el.value.slice(el.selectionStart, el.selectionEnd) === el.value.split('\n')[line - 1],
+        line
+      )
+  )
+  if (mobile) {
+    assert((await top()) < y)
+    await page.click('#backToIssue')
+    await page.waitForTimeout(850)
+    assert(await page.locator('.currentIssue [data-line]').evaluate((el) => el === document.activeElement))
+  } else assert.equal(await top(), y)
+  const toggle = '#outcome > [data-expand]'
+  await center(toggle)
+  await stable(toggle)
+  assert.equal(await page.locator('.issue').count(), total)
+  await stable(toggle)
+  await stable(toggle)
+  await center('#replay')
+  const before = await top()
+  await check('#replay')
+  await page.waitForTimeout(200)
+  assert.equal(await top(), before, 'replay')
+  assert.equal(await page.locator('.issue').count(), total)
+  assert.deepEqual(JSON.parse(await page.textContent('#ooJson')).issue, issues)
+  const download = page.waitForEvent('download')
+  await page.click('#save')
+  assert.equal((await download).suggestedFilename(), 'OperationOutcome.json')
+  console.log('PASS', width, 'filters, expansion, line selection, replay, JSON and download')
 }

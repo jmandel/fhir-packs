@@ -479,22 +479,12 @@ textarea {
 .step strong {
   font-size: 14px;
 }
-#outcome {
-  max-height: 490px;
-  overflow: auto;
-}
-.issue,
 details[open] > summary,
 #answer:not(:empty),
 #diff:not(:empty),
 #network:not(:empty),
 .metrics {
   margin: 12px 0;
-}
-.issue {
-  font-size: 14px;
-  border-bottom: 1px solid var(--grid);
-  padding-bottom: 12px;
 }
 .error,
 .fatal {
@@ -2527,7 +2517,7 @@ footer {
   }
 }
 
-/* Debugging tools share a fixed header so issue navigation never moves the editor. */
+/* Validation results */
 .resultHead {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2538,31 +2528,26 @@ footer {
   margin: 0;
   line-height: 34px;
 }
-.resultActions,
-#issueNav {
+.resultActions {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.resultActions {
-  grid-column: 1/-1;
-}
+
 .resultHead button,
 #save {
   padding: 6px 10px;
   white-space: nowrap;
   font-size: 13px;
 }
-#issueNav button {
-  width: 32px;
-  height: 32px;
-}
-#issueCount {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
 #clearCheck {
   margin-left: auto;
+}
+#outcome .coverageNote {
+  margin: 0 0 10px;
+}
+#diff:empty {
+  display: none;
 }
 #outcome.stale {
   opacity: 0.55;
@@ -2574,8 +2559,110 @@ footer {
   box-shadow: inset 3px 0 var(--accent);
   background: var(--tint);
 }
-#outcome .issue {
-  padding-inline: 9px;
+#outcome {
+  overflow-wrap: anywhere;
+}
+.resultContext,
+#issueFilters,
+.issuePreview,
+.issueMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.resultContext {
+  gap: 2px 16px;
+  color: var(--muted);
+  font-size: 13px;
+  margin-block: 8px;
+}
+#issueFilters:not(:empty) {
+  margin: 14px 0 8px;
+}
+#issueFilters button {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  padding: 7px 11px;
+  border-radius: 20px;
+}
+#issueFilters [aria-pressed='true'] {
+  color: var(--surface);
+  background: var(--fg);
+  border-color: var(--fg);
+}
+.issuePreview {
+  justify-content: space-between;
+}
+.issuePreview button,
+.issueMeta button {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  padding: 8px 3px;
+  font-size: 13px;
+}
+.issuePreview button:hover,
+.issueMeta button:hover {
+  text-decoration: underline;
+}
+#outcome > [data-expand] {
+  width: 100%;
+  margin-block: 12px;
+  color: var(--accent);
+}
+.issue {
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  padding: 9px 4px 16px;
+}
+.issueMeta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.issueMeta .pill {
+  line-height: 1.5;
+}
+.issueMeta :is(.error, .fatal) {
+  background: color-mix(in srgb, var(--bad) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--bad) 34%, var(--surface));
+}
+.issueMeta .warning {
+  border-color: color-mix(in srgb, var(--read) 60%, var(--surface));
+}
+.issueMeta .information {
+  color: var(--accent);
+  background: var(--tint);
+}
+.issue code {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 3px 0 6px;
+  white-space: normal;
+}
+@media (min-width: 821px) {
+  #desk .pane:first-child {
+    position: sticky;
+    top: min(70px, 100vh - 700px);
+  }
+  #backToIssue {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  #issueFilters {
+    gap: 5px;
+  }
+  #issueFilters button {
+    padding: 9px 8px;
+    font-size: 12px;
+  }
+  .issueMeta button,
+  .issuePreview button {
+    padding-block: 11px;
+  }
 }
 #editDelta {
   font-size: 13px;
@@ -2646,15 +2733,6 @@ footer {
   #save {
     font-size: 12px;
     padding: 7px 8px;
-  }
-  #issueNav {
-    gap: 3px;
-  }
-  #issueNav button {
-    width: 29px;
-  }
-  #issueCount {
-    font-size: 11px;
   }
   #upgradeInputs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2826,11 +2904,6 @@ footer {
   width: 145px;
   justify-content: end;
   text-align: right;
-}
-@media (max-width: 820px) {
-  #desk .checkBody {
-    min-height: 40rem;
-  }
 }
 #cost {
   min-height: 88px;
