@@ -1,0 +1,55 @@
+{
+  "resourceType": "Parameters",
+  "parameter": [
+    {
+      "name": "valueSet",
+      "resource": {
+        "resourceType": "ValueSet",
+        "status": "active",
+        "compose": {
+          "include": [
+            {
+              "system": "urn:bench"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "tx-resource",
+      "resource": {
+        "resourceType": "CodeSystem",
+        "url": "urn:bench",
+        "status": "active",
+        "content": "complete",
+        "caseSensitive": true,
+        "concept": [
+          {
+            "code": "0",
+            "display": "Item 0"
+          },
+          {
+            "code": "1",
+            "display": "Item 1"
+          }
+        ]
+      }
+    },
+    {
+      "name": "codeableConcept",
+      "valueCodeableConcept": {
+        "coding": [
+          {
+            "system": "urn:bench",
+            "code": "1"
+          },
+          {
+            "system": "urn:bench",
+            "code": "0",
+            "version": "unknown"
+          }
+        ]
+      }
+    }
+  ]
+}

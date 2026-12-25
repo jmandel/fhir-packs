@@ -1,0 +1,13 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "url",
+   "valueUri": "http://hl7.org/fhir/ValueSet/administrative-gender"
+  },
+  {
+   "name": "force-system-version",
+   "valueCanonical": "http://loinc.org"
+  }
+ ]
+}

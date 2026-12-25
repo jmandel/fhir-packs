@@ -1,0 +1,20 @@
+{
+ "resourceType": "ValueSet",
+ "url": "http://example.org/vs/demo",
+ "status": "active",
+ "expansion": {
+  "timestamp": "2026-12-02T21:05:15.631Z",
+  "identifier": "urn:uuid:986f0940-3e17-4398-afc3-e4f99e65c7df",
+  "parameter": [
+   {
+    "name": "count",
+    "valueInteger": 3
+   },
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+   }
+  ],
+  "total": 0
+ }
+}

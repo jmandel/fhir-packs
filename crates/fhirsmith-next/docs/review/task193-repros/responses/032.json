@@ -1,0 +1,47 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "result",
+   "valueBoolean": true
+  },
+  {
+   "name": "system",
+   "valueUri": "http://example.org/cs/demo"
+  },
+  {
+   "name": "code",
+   "valueCode": "NOPE"
+  },
+  {
+   "name": "issues",
+   "resource": {
+    "resourceType": "OperationOutcome",
+    "issue": [
+     {
+      "severity": "warning",
+      "code": "code-invalid",
+      "details": {
+       "text": "Unknown Code 'NOPE' in the CodeSystem 'http://example.org/cs/demo' version 'null' - note that the code system is labeled as a fragment, so the code may be valid in some other fragment",
+       "coding": [
+        {
+         "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+         "code": "invalid-code"
+        }
+       ]
+      },
+      "expression": [
+       "code"
+      ],
+      "extension": [
+       {
+        "url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+        "valueString": "UNKNOWN_CODE_IN_FRAGMENT"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

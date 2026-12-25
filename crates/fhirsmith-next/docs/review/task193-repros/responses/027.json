@@ -1,0 +1,18 @@
+{
+ "resourceType": "OperationOutcome",
+ "issue": [
+  {
+   "severity": "error",
+   "code": "not found",
+   "details": {
+    "text": "CodeSystem/no-such-id not found",
+    "coding": [
+     {
+      "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+      "code": "invalid-data"
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -9,7 +9,7 @@ fi
 catalog=${1:?usage: tx-r2-sync.sh CATALOG TX_STAGE [BASE_SNAPSHOT]}
 stage=${2:?missing TX_STAGE}
 base=${3:-}
-builder=${PACK_BUILDER_BIN:-crates/pack-builder/target/release/pack-builder}
+builder=${PACK_BUILDER_BIN:-target/release/pack-builder}
 host=${TX_HOST:-fhirsmith-next.exe.xyz}
 mkdir -p "$catalog/sqz" "$stage/state"
 manifest="$stage/tx-manifest.json"

@@ -1,0 +1,42 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "name",
+   "valueString": ""
+  },
+  {
+   "name": "code",
+   "valueCode": "A1"
+  },
+  {
+   "name": "system",
+   "valueUri": "http://example.org/cs/demo"
+  },
+  {
+   "name": "version",
+   "valueString": "1.0"
+  },
+  {
+   "name": "display",
+   "valueString": "Alpha one"
+  },
+  {
+   "name": "property",
+   "part": [
+    {
+     "name": "code",
+     "valueCode": "localNote"
+    },
+    {
+     "name": "value",
+     "valueString": "note from supplement"
+    }
+   ]
+  },
+  {
+   "name": "used-supplement",
+   "valueCanonical": "http://example.org/cs/supp|1.0"
+  }
+ ]
+}

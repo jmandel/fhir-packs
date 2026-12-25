@@ -20,13 +20,13 @@ LLM / multi-language embedding guide: **[https://packs.fhir.me/llms.txt](https:/
 
 ```
 crates/
+  fhirsmith-next/ # Terminology engine, tx.fhir.me server, ecl-compile, tx-import and tx-fuzz
   pack-trust/     # Pure-Rust wasm32-clean Ed25519, SHA-256, BLAKE3 Merkle & registry/lock verifier
   pack-compose/   # Pure-Rust wasm32-clean deterministic multi-IG composer (shared by WASM & CLI)
   pack-builder/   # Pure-Rust leaf compiler, composer, registry generator, HL7 feed-sync & signer
   wasm-runner/    # Generic SHA-256-pinned fhir-validator.wasm (ABI 2, zero WASI)
 vendor/
   fhir-validator/ # WASM-adapted FHIR validator core
-  fhirsmith-next/ # WASM-adapted FHIR terminology engine
 web/              # Static web app hosted at https://packs.fhir.me/ (including llms.txt)
 cli/              # Zero-dependency Node 22+ @fhir-me/packs SDK & fhirpack CLI
 scripts/          # build-wasm.sh, sync-r2.sh, tx-r2-sync.sh
@@ -43,14 +43,40 @@ node cli/bin/fhirpack.mjs validate au-core --range --example au-core-patient
 node cli/bin/fhirpack.mjs pull ips --offline --out ips.fhirpack
 ```
 
-### Build Rust crates & generic WASM engine
+### Monorepo architecture and build commands
+
+All nine Rust packages share the root `Cargo.lock` and `target/`. The native
+server and pack tools use bundled SQLite. The WASM runner uses the same rusqlite
+version with the wasm32 backend. Build it separately to keep native features out
+of the browser engine.
+
+From the repository root, use stable Rust with edition 2024 support, a C toolchain,
+Clang with wasm-ld, Node.js 22+ and Brotli.
 
 ```bash
-cargo test --manifest-path crates/pack-trust/Cargo.toml
-cargo test --manifest-path crates/pack-compose/Cargo.toml
-cargo test --manifest-path crates/pack-builder/Cargo.toml
+export PATH="$HOME/.cargo/bin:$PATH" CARGO_BUILD_JOBS=4
+rustup target add wasm32-unknown-unknown
+cargo build --locked --release -p fhirsmith-next --bin fhirsmith-next
+cargo build --locked --release -p pack-builder
+cargo build --locked --release -p pack-trust --bin pack-verify
+cargo build --locked --release -p tx-import -p tx-fuzz
 bash scripts/build-wasm.sh dist/engine
+cargo test --locked -p pack-trust -p pack-compose -p pack-builder -p fhir-wasm-sqlite-runner -p ecl-compile
+cargo test --locked -p fhirsmith-next --lib
+cargo test --locked -p fhir-validator --lib
 ```
+
+Native executables land in `target/release/`. The engine and its Brotli copy land in
+`dist/engine/<sha256>/`. To replace the temporary `vendor/fhir-validator` member,
+put the upstream package in `crates/fhir-validator`, change the root member, the
+runner's path dependency and the Docker build context, then refresh the root
+lockfile. Keep profiles at the workspace root and the runner's validator default
+features disabled.
+
+Root commands default to the eight packages under `crates/`. The vendored
+validator includes its library tests but lacks the CLI test helpers under
+`tests/support/`. Use the explicit validator library test above until the
+full upstream test tree is restored.
 
 ### GitHub Actions Secrets (`production-publish` environment)
 

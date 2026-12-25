@@ -1,0 +1,18 @@
+{
+ "resourceType": "ValueSet",
+ "status": "draft",
+ "compose": {
+  "include": [
+   {
+    "filter": [
+     {
+      "property": "concept",
+      "op": "is-a",
+      "value": "male"
+     }
+    ]
+   }
+  ]
+ },
+ "url": "cid:2113827976"
+}

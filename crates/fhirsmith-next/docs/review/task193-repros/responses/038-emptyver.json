@@ -1,0 +1,56 @@
+{
+ "resourceType": "ValueSet",
+ "meta": {
+  "lastUpdated": "2019-11-01T09:29:23.356+11:00",
+  "profile": [
+   "http://hl7.org/fhir/StructureDefinition/shareablevalueset"
+  ]
+ },
+ "url": "http://hl7.org/fhir/ValueSet/administrative-gender",
+ "identifier": [
+  {
+   "system": "urn:ietf:rfc:3986",
+   "value": "urn:oid:2.16.840.1.113883.4.642.3.1"
+  }
+ ],
+ "version": "4.0.1",
+ "name": "AdministrativeGender",
+ "title": "AdministrativeGender",
+ "status": "active",
+ "experimental": false,
+ "date": "2019-11-01T09:29:23+11:00",
+ "immutable": true,
+ "expansion": {
+  "timestamp": "2026-12-02T21:05:15.668Z",
+  "identifier": "urn:uuid:86387af7-6c98-407d-9e3b-08c61baed613",
+  "parameter": [
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://hl7.org/fhir/administrative-gender|4.0.1"
+   }
+  ],
+  "total": 4,
+  "contains": [
+   {
+    "system": "http://hl7.org/fhir/administrative-gender",
+    "code": "male",
+    "display": "Male"
+   },
+   {
+    "system": "http://hl7.org/fhir/administrative-gender",
+    "code": "female",
+    "display": "Female"
+   },
+   {
+    "system": "http://hl7.org/fhir/administrative-gender",
+    "code": "other",
+    "display": "Other"
+   },
+   {
+    "system": "http://hl7.org/fhir/administrative-gender",
+    "code": "unknown",
+    "display": "Unknown"
+   }
+  ]
+ }
+}

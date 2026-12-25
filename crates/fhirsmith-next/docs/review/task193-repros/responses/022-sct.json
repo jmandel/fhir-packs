@@ -1,0 +1,29 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "name",
+   "valueString": "SNOMED CT International Edition"
+  },
+  {
+   "name": "code",
+   "valueCode": "22298006"
+  },
+  {
+   "name": "system",
+   "valueUri": "http://snomed.info/sct"
+  },
+  {
+   "name": "version",
+   "valueString": "http://snomed.info/sct/900000000000207008/version/20260701"
+  },
+  {
+   "name": "display",
+   "valueString": "Myocardial infarction"
+  },
+  {
+   "name": "used-supplement",
+   "valueCanonical": "http://example.org/cs/supp|1.0"
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+  "resourceType": "Parameters",
+  "parameter": [
+    {"name": "tx-resource", "resource": {
+      "resourceType": "CodeSystem", "url": "urn:example:letters", "version": "1",
+      "status": "active", "content": "complete", "caseSensitive": true,
+      "concept": [{"code": "a", "display": "Alpha"}, {"code": "b", "display": "Bravo"}]
+    }},
+    {"name": "valueSet", "resource": {
+      "resourceType": "ValueSet", "status": "active",
+      "compose": {"include": [{"system": "urn:example:letters", "version": "1"}]}
+    }},
+    {"name": "excludeNested", "valueBoolean": true}
+  ]
+}

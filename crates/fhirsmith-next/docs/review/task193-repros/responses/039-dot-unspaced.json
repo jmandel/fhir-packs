@@ -1,0 +1,24 @@
+{
+ "resourceType": "OperationOutcome",
+ "issue": [
+  {
+   "severity": "error",
+   "code": "invalid",
+   "details": {
+    "text": "Invalid ECL expression: '<<125605004.363698007': (Parser error at token 1: Expected concept reference or wildcard. Current token: DECIMAL(125605004.363698007))",
+    "coding": [
+     {
+      "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+      "code": "vs-invalid"
+     }
+    ]
+   },
+   "extension": [
+    {
+     "url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+     "valueString": "INVALID_ECL"
+    }
+   ]
+  }
+ ]
+}

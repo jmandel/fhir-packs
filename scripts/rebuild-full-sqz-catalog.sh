@@ -8,7 +8,7 @@ stage=${TX_STAGE:-/tmp/tx-ambient-stage}
 manifest=$stage/tx-manifest.json
 p=$root/private
 bucket=${PACKS_R2_REMOTE:-cf-r2:fhir-packs}
-export PACK_BUILDER_BIN=${PACK_BUILDER_BIN:-$PWD/crates/pack-builder/target/release/pack-builder}
+export PACK_BUILDER_BIN=${PACK_BUILDER_BIN:-$PWD/target/release/pack-builder}
 r2(){ rclone --config "${PACKS_RCLONE_CONFIG:-$HOME/.config/cloudflare/rclone-r2.conf}" --s3-no-check-bucket "$@"; }
 case ${1:---dry-run} in --build|--dry-run) ;; *) echo 'Expected --dry-run or --build' >&2; exit 2;; esac
 mkdir -p "$p"
@@ -58,5 +58,5 @@ node --input-type=module -e 'import {DEFAULT_TRUST_STORE as t} from "./cli/src/t
     --key-env PACK_REGISTRY_SIGN_KEY_HEX
 )
 node scripts/sqz-catalog.mjs verify "$root" "$p/snap" "$manifest"
-"${PACK_VERIFY_BIN:-crates/pack-trust/target/debug/pack-verify}" --dir "$root" --trust-store "$root/releases/v1/trust.json"
+"${PACK_VERIFY_BIN:-target/release/pack-verify}" --dir "$root" --trust-store "$root/releases/v1/trust.json"
 du -sh "$root" "$root/sqz"

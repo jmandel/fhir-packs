@@ -12,7 +12,7 @@ const root = "../catalog-v2/",
   obj = (p) => JSON.parse(read(p));
 const cat = obj("releases/v1/catalog.json"),
   trust = obj("releases/v1/trust.json");
-const engine = fs.readFileSync("target/wasm32-unknown-unknown/release/fhir-validator.wasm");
+const engine = fs.readFileSync("../../target/wasm32-unknown-unknown/wasm-small/fhir_wasm_sqlite_runner.wasm");
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 const gcs = "https://storage.googleapis.com/fhir-packs-poc";
 const files = new Map(),
@@ -48,12 +48,12 @@ put("releases/v1/trust.json", trust);
 put("engine/" + cat.engineSha + "/fhir-validator.wasm", engine);
 let requests = 0;
 const traces = {};
-const dir = fs.mkdtempSync("target/worker-");
+const dir = fs.mkdtempSync("../../target/worker-");
 const server = createServer((req, res) => {
   const path = req.url;
   requests++;
   if (path.startsWith("/engine/") && files.has(path)) {
-    const b = fs.readFileSync("target/wasm-small.wasm.br");
+    const b = fs.readFileSync("../../target/wasm-small.wasm.br");
     res.writeHead(200, { "Content-Length": b.length, "Content-Encoding": "br" });
     return res.end(b);
   }
@@ -283,7 +283,7 @@ try {
         observed[(compact ? "compact:" : "") + preset] = Object.fromEntries(
           Object.entries(traces).map(([k, v]) => [k, [...v]])
         );
-        fs.writeFileSync("target/observed.json", JSON.stringify(observed));
+        fs.writeFileSync("../../target/observed.json", JSON.stringify(observed));
       }
     }
   } else {
@@ -309,7 +309,7 @@ try {
           assert.equal(d.errors, 0);
           if (!remote && !live)
             fs.writeFileSync(
-              "target/condition.json",
+              "../../target/condition.json",
               JSON.stringify(traces, (_, v) => (v instanceof Set ? [...v] : v))
             );
         } else assert(d.errors > 0);
@@ -344,7 +344,7 @@ try {
       await ask("downloadCompact", { lockSha: meta.lockSha });
       fs.writeFileSync(dir + "/trust.json", JSON.stringify(trust));
       execFileSync(
-        "../pack-trust/target/release/pack-verify",
+        "../../target/release/pack-verify",
         ["--trust-store", dir + "/trust.json", "--zip", dir + "/pack.zip"],
         { stdio: ["ignore", "ignore", "pipe"] }
       );
@@ -359,7 +359,7 @@ try {
 } finally {
   if (!remote && !live)
     fs.writeFileSync(
-      "target/trace.json",
+      "../../target/trace.json",
       JSON.stringify(traces, (_, v) => (v instanceof Set ? [...v] : v))
     );
   clearTimeout(timeout);

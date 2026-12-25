@@ -1,0 +1,59 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "result",
+   "valueBoolean": true
+  },
+  {
+   "name": "system",
+   "valueUri": "http://snomed.info/sct"
+  },
+  {
+   "name": "normalized-code",
+   "valueCode": "64572001:{363698007=39057004}"
+  },
+  {
+   "name": "code",
+   "valueCode": "64572001|Disease|:{363698007|Finding site|=39057004}"
+  },
+  {
+   "name": "version",
+   "valueString": "http://snomed.info/sct/900000000000207008/version/20260701"
+  },
+  {
+   "name": "display",
+   "valueString": "64572001|Disease|:{363698007|Finding site|=39057004|Pulmonary valve structure|}"
+  },
+  {
+   "name": "issues",
+   "resource": {
+    "resourceType": "OperationOutcome",
+    "issue": [
+     {
+      "severity": "information",
+      "code": "business-rule",
+      "details": {
+       "text": "The code '64572001|Disease|:{363698007|Finding site|=39057004}' is valid, but it is not the normal form for the code system 'http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701'; the normal form is '64572001:{363698007=39057004}'",
+       "coding": [
+        {
+         "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+         "code": "code-rule"
+        }
+       ]
+      },
+      "expression": [
+       "code"
+      ],
+      "extension": [
+       {
+        "url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+        "valueString": "CODE_NOT_IN_NORMAL_FORM"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

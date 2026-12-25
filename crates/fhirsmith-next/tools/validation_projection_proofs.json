@@ -1,0 +1,1148 @@
+{
+  "dk.ehealth.sundhed.fhir.ig.core@11.0.2~fut-infrastructure#89": [
+    "batch-inactive",
+    "ea27a0256d8782dcd229284f46f36dc192c1abbd83de2bcfcb7093f4f30870be"
+  ],
+  "dk.ehealth.sundhed.fhir.ig.core@11.0.2~fut-infrastructure#91": [
+    "batch-inactive",
+    "b54f4facbc42d1439c10e5d3b56e16d69bd09e60284d65cf21b9ee19a7198300"
+  ],
+  "hl7.fhir.nl.gf@bulk-export~minvws#60": [
+    "selected-cbs",
+    "75333a3f54526b05e1d5d140d128160bc2493a4d335dc63b2696aebf940b710d"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#198": [
+    "loinc",
+    "c73d4d25e704fbd070a587000e74735f9a6ff1d133894c7073775732aab1456e"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#201": [
+    "loinc",
+    "0a19aca63785da99dd92d7e45e1d8a0719a418f8ff8210f7a5f849312c8626e1"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#204": [
+    "unlisted-cap",
+    "0d2c2538450e23e4c9eefc72283ab8d586d3b6787535ef0cb12cafe58d0cf9ce"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#205": [
+    "unlisted-cap",
+    "9d722052db6469195bbeb9bd55f256e8933c51def2337ca16e805487632f117c"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#206": [
+    "unlisted-cap",
+    "180a8c53f3fee05244571ca7194f2ba0d4f014219259695522fede5cd7d93d4a"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#207": [
+    "listed-cap",
+    "c65655fd685c5c6a94db6b5b6b44099f6847364319881f11943c9f15696b855b"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#208": [
+    "listed-cap",
+    "3ee69b2b74a5e0772c46f3cd7c4eed1c2662fe0fa1a74d1d8ae8c91d4104d688"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#29": [
+    "snomed",
+    "4fd9579bf596dc2198fbc6572f776f400f14b0ee2bd88dbf96022576482f8ce4"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#43": [
+    "snomed",
+    "852277e843ae713c2e0787bf1d34674a82edc1a9b2e9de08661013f47cebea68"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#44": [
+    "unlisted-cap",
+    "ac087967f7a40c81d709d22767e638e04cd741a5a194c37f6657b26348fb86ae"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#46": [
+    "listed-cap",
+    "c65655fd685c5c6a94db6b5b6b44099f6847364319881f11943c9f15696b855b"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#55": [
+    "snomed",
+    "901f5ec3de1e0f6159cba9366d5bbd0bd876d5c2d72c5976f7726d234b5fd47b"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#56": [
+    "unlisted-cap",
+    "0d2c2538450e23e4c9eefc72283ab8d586d3b6787535ef0cb12cafe58d0cf9ce"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#57": [
+    "snomed",
+    "a871a88b85a9fec97ac7c959ee9846311c3db86587b83539e208dca7cbe01894"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#58": [
+    "snomed",
+    "73b110434f3563861c60216c2a2f63e83717ad15967db6562d76184d612eb63f"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#87": [
+    "listed-cap",
+    "5fbc31e0dfa428ae31a5994e8c06d0ce1db60abc08aca3b5849bdc7407607882"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#95": [
+    "unlisted-cap",
+    "91abd6fc94bc0ee01cb49b7cda6478ada4f6cb589f111a737ed486ae3d10e653"
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#31": [
+    "batch-inactive",
+    "64a9f6a6f9d36c61fc219afbb8d70ab872c56f2818fe1e7d85e92992a149d7d8"
+  ],
+  "nl.generiekefuncties.csd@spee-redige~minvws#51": [
+    "selected-cbs",
+    "ecd0115337dc9577cbff7b65edcffea6fd65fd591c4e37cc60a90b48378cd54e"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#50": [
+    "order-unknown",
+    "777c39102164ef9b0ff0a13d1c5b0d26f19a76878507ba6a3d78125403ad7bcb"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#51": [
+    "order-unknown",
+    "ef61baaf625ca60207a09a8b4e74b0bb1dadb913a565d98d7adcc440140856fb"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#57": [
+    "order-unknown",
+    "a5f15992331897f0d7ffd8f3d91c0f69c0852375503de7c960ccde1eb95d065e"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#58": [
+    "order-unknown",
+    "967f87125349a05cb4b9ef5650194f71a8b30b772f0460d4b09f8e4ae624acc3"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#59": [
+    "order-unknown",
+    "fcf821ce8669e3d54ad56ce4eeb54ac5a36d27b581f57b78ccb4553db28ad084"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#60": [
+    "order-unknown",
+    "ee00c432b587b5201bd9132b11de09aca20f30b2392b77410ff1af6b7594fb15"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#61": [
+    "order-unknown",
+    "28abc01110612134b79c7e6f4a9a475c25098239ccaa488c2021138d7092a12e"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#62": [
+    "order-unknown",
+    "9176f16b157c96588c75ac0ea78dbfcb61309cc8a94583caa24e0559cd711a8c"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#63": [
+    "order-unknown",
+    "22a3f70b6bec3c65ee4b9d0e2871045aea7e2c8d272ea6f6ac3eb003ce967d75"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#64": [
+    "order-unknown",
+    "6de3d64cd5c1677843ebd7411a35bcc12bc5246262474378fe64ab4fa92da78c"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#65": [
+    "order-unknown",
+    "d33a8139381308810883a045e65a01dd2e8ef809ff63509c3828d0040e06a28c"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#66": [
+    "order-unknown",
+    "951e9e1e627fcb7dada11048c4c1fc8804c9f2bc5d043b7128a1b5fd4c97f162"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#67": [
+    "order-unknown",
+    "69f055d81c20603725e854cdd1e148dd35962d2f6408a0657bac528d6dc56563"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#68": [
+    "order-unknown",
+    "0be4f8d99d2027b698d885689872d447bb8a261e60fafde30ed19955bd1baab5"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#69": [
+    "order-unknown",
+    "79cdd39f05cf24c30b01d2f97b4031ccf901987838b5be1a7f6ae4012da0aadf"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#70": [
+    "order-unknown",
+    "a44e689e3bb16a68acdc3c1e75cad5bfaef124654ffe49089dd8cdfc13f94dfe"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#71": [
+    "order-unknown",
+    "bdcbf29d8d241e5cab09eb5a9ff302a4dc954b8ca1dff65d5665d0b3d40fe7de"
+  ],
+  "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse#72": [
+    "order-unknown",
+    "3978d874730b063586282a1968bef8aa57131ac99d1636c5579cedf2a6211464"
+  ],
+  "dk.ehealth.sundhed.fhir.ig.core@11.0.2~fut-infrastructure#565": [
+    "unrelated-definition",
+    "64c73d56bc56f3097487ba15f7f0986236403f1611d2878a840d832534671ebd"
+  ],
+  "hl7.fhir.eu.health-data-api@eu-health-data-api-ballot-recon-auth~euridice-org#37": [
+    "order-unknown",
+    "6c56bd28f3c3a7ad3d0e66cd873b73244e6ee4189fb2e44c6577c11dc24797d2"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#60": [
+    "unlisted-cap-single",
+    "a6a7987134a15c76a2da72bcf1e92ddf06aa07e45113602bd8d4968e0a9eca3d",
+    "5584de2003a2b595bcdf8f14e2784253cc48cd8a9a5659d3355e28fee1f3cc89"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#64": [
+    "unlisted-cap-single",
+    "87474245ebcb0f69997985c16462a1b1142197410c8ea731f0cc42313a612831",
+    "7e476482e0eac74921c844b5c2f598369873ddd63f0990ec8bc65b829299db06"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#68": [
+    "unlisted-cap-single",
+    "310770b136f0fd0dca5711c02cd35d703371a451c8a5279567c82829c626623d",
+    "f33891221c82a6d5deaf962bbaeb39c36284aedf82b09bdd7b46024144923737"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#72": [
+    "unlisted-cap-single",
+    "3af84a08b82705dec2a18988d126cf4843738ac80cbf5662c1c72655980eafdc",
+    "0a69a670e49aa63fc4c76b2e3a87b8cfb6e6e121fbbdca86fd03b32033adcf47"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#76": [
+    "unlisted-cap-single",
+    "1e5a0ac99f1d6d1b8340cdb41beeeecb1a1391754bd899484e48f5ed9a040214",
+    "6ff1dba6253ccd14822df7b940180c90a00986fdc72adc8317a5df88809d0e35"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#80": [
+    "unlisted-cap-single",
+    "1605c03c4c22a84390db6855b97a5ef2c0c379e5e06c03589f1b3b3f738e8db8",
+    "fd04d5c2993655aa3c212135d1aa8bb5db36a6cb3cd3e3262b240b9c568cf26d"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#84": [
+    "unlisted-cap-single",
+    "6182694be838e6435fdd0788d7b0fdb94f2e7733d7a889851fd0d8c78dd3a007",
+    "80fcae0ff5bc319cbfcc505c841e1beb6ff76cd342308bf4b8dd5513bdada35d"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#92": [
+    "listed-cap-single",
+    "c732beec325ed634dec6883cde5f016d2fea0129c0a1b950d9a221223f2fc57e"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#118": [
+    "unlisted-cap-single",
+    "7482b4e5c60cc7e015e415cdd70b349e7bba24fe8761f04bc4d5baea24e90370",
+    "9f6cb80df037df345c5552186b0952956f701d18cb129b0d376019d326c7a7a8"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#121": [
+    "listed-cap-single",
+    "ad6b67cafbbcbb2c732e6db52b130303436a398aafb65e31025071e4d97396c0"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#124": [
+    "unlisted-cap-single",
+    "46db4444b5cb5c9041cca872458c2f92be34162c44279492574c644f18b6ed72",
+    "0654dd2a7aab3d4e7f88cb35db651c52f85203b5774aed77566e2149620c7b1c"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#135": [
+    "unlisted-cap-single",
+    "82ec167a35fdd98a54254cf3f1d7d8096d48490c55c630b3d1cfa7334b4f4498",
+    "890fbdd2fe9887f6af9aa881b70c22796ff3cdacc5ccfda3aa2affb1916bd589"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#138": [
+    "unlisted-cap-single",
+    "af767958015a4ff7750ce21514dfed03ad84a743d168918eb1190038193a3ef0",
+    "b482d487604997925235d88f57089bcf070ecba53bd43f9d9b25bc46c160b41b"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#141": [
+    "unlisted-cap-single",
+    "d1278b4427caa025e85cf91a474fccd01bdb9a404f16761a75cc1fa43ff6f16f",
+    "496aa6acbd86498f61acafaf627d51946efe99ad73e099afd1b018ab8804c31b"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#152": [
+    "unlisted-cap-single",
+    "e40522faa360f2cb78547caf2006a8822afa38e5a63fb373ef043ccbf72d843d",
+    "42078851a73b839c7b76c69669dcb55951b55d0ec6904e3f602e7fa09b36b1d8"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#160": [
+    "listed-cap-single",
+    "8bcc3b73aba0c0e747ee23abb8336311111e7e6aef58c2cb3c1f3ad97d6db739"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#163": [
+    "unlisted-cap-single",
+    "65c2e14297fa3408826c16514c0939ead7bd0ede550531c2f23c32c236345dc4",
+    "42f6fcf29fd08f25e169e4b8b06fc115414bc7c92882dde0bf5712af6017235d"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#178": [
+    "unlisted-cap-single",
+    "6ad96fa15f76b6c3ae75badfcd2ce19e58b4fe7edc9c2c755ad64a38c9146c3b",
+    "313e0d1a44985066d952f89c7a3eed01930fe3f963888ccc7a4219a1c32ec77b"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#181": [
+    "listed-cap-single",
+    "9f2cd1c98e6236901227916351a0395422060120d7e898b8c9e1255e5e49ea99"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#186": [
+    "unlisted-cap-single",
+    "f12f208feefface66a2eee44439f6dcf427b45bdfe301b561beec48113e50597",
+    "efd6afd74b8bc7f4e400a3f7215d244dee4d94d03897d59df8bcd2d9e20f66c4"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#200": [
+    "listed-cap-single",
+    "94fce7020587268a7379931abeba6b3367f14950188ea48c05e1671d73be7165"
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#85": [
+    "undefined-version",
+    "72f1638611e8da03115d716a93b8815edbc6aea44f2c44bb7dd74b04ed83a693"
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#97": [
+    "version-summary",
+    "9c9b8100f7648a8e890471dfeac695d3f2dc6833df689fd2cc2b695516ae2b9c"
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#106": [
+    "version-summary",
+    "70d8cd802ecaf711d5de57b46e7e9a57b6b4a850b68e53e987d0dc709d79ce94"
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#51": [
+    [
+      "paired-display",
+      "03d627c038c463eb11f74907b2a50faa7e2982e7b542cb1db9e8454f483a557a"
+    ],
+    [
+      "paired-editions",
+      "fa50fce8c5da6b9bbf58e9eb3b08823ab26db319ceea1c092372a173f4f012a2"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#53": [
+    [
+      "paired-display",
+      "527407357fbf007a01ed6d093285cd947bb22dfa8bad33b0e1d43bfed2b8259f"
+    ],
+    [
+      "paired-editions",
+      "8dc1bac66f685f6547d6b94bef641e657dc8eb77150f45c17ac602e36182e9d0"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#55": [
+    [
+      "paired-display",
+      "1e99de91c455fc7ac9a0421300ed86b60ff55e69b5ed80f1602beefc157c5673"
+    ],
+    [
+      "paired-editions",
+      "0274c01f82e2b173750f2724539bf08cc33933a980e5f20435daaea3eb75015d"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#58": [
+    [
+      "paired-display",
+      "8b017160bd8baee29324e196c86b9287e4053f65630e9dd70ea56d6a06113c65"
+    ],
+    [
+      "paired-editions",
+      "57ebd81027afcd317e8eccd7001c6e778517f47a4c82f91cbbdd0d20df269272"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#59": [
+    [
+      "paired-display",
+      "e48b0ba7c3416e994014522559079a0cc74762269d837d335eb682965c290760"
+    ],
+    [
+      "paired-editions",
+      "1999239f05e28e6ea4038533c38d0fe26065b0862da3cc5ffdc76c711c436110"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#62": [
+    [
+      "paired-display",
+      "474ca218e6455706f61133e901297aaf8026d8bfaea215aaf46d1b9970ef54c8"
+    ],
+    [
+      "paired-editions",
+      "e7fa93a0377cbf26e53f5b30f2e6fa8ccbb809574d989a147f4ccfb81fd0a7da"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#63": [
+    [
+      "paired-display",
+      "05f32369acee11f915f318cfbfe4f5e15233131f194ae653b3304d493f34fb6a"
+    ],
+    [
+      "paired-editions",
+      "587587ae2a489bf72cf69a61cd6a67daf778129ca75515345f6bf577eb346284"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#73": [
+    [
+      "paired-display",
+      "3e743b31c0be1fe451be9f4167a53ee5bdcbbaddc2a8c5132655c0adf01cd7de"
+    ],
+    [
+      "paired-editions",
+      "b8d5c8353f800117f7190990fea049897b1777d6d04a34e0446ea38b5715d77e"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#75": [
+    [
+      "paired-display",
+      "cb4b555dc71418e3f95dae54e37373d45c4c607ae96ce1927e1d6749566623f1"
+    ],
+    [
+      "paired-editions",
+      "e9967affe87d9864a407e0ee71f69c0ecb586c4e7422aef78cba2b06bbd62c19"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#76": [
+    [
+      "paired-display",
+      "a385a86fe9d4b40d90aef1b91252f25e0007b860a4888adeeecabba32050ddd7"
+    ],
+    [
+      "paired-editions",
+      "896dd5ff06748e10e7061e2fb499f24d0ed6e39a71e081d6c6493d1f742e508a"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#77": [
+    [
+      "paired-display",
+      "8acd5baab45f8a940b5a5e0da675748cf01784e733c91d7a7bb5036decbdb807"
+    ],
+    [
+      "paired-editions",
+      "eb04732adbc8a59f6430efb20e9a5ec5378836adf749169ca7f65faa3f4db094"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#92": [
+    [
+      "paired-display",
+      "918d17bcafcec3f235cc3d1974e791fdb442914cbeb003d3ac2f06e9cb198515"
+    ],
+    [
+      "paired-editions",
+      "a5ee251c260dd6d0d14a412a3852e59e1bc9b955e3c26c4d4613e3e58ba9ee86"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#94": [
+    [
+      "paired-display",
+      "b149c20731f81a8b16081fc9d56b67377a10fbd85397acdd8149e4a4c7324674"
+    ],
+    [
+      "paired-editions",
+      "d5535e94a20254e40e66568572487ec4662156087183455ce854e8ba4e5b5e99"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#101": [
+    [
+      "paired-display",
+      "58f34a2142be98a2ee0fff0b4ecf3864525be980b4afbec16b4c3b251ed4c275"
+    ],
+    [
+      "paired-editions",
+      "a1dd9f3ce47108e25c669b6a5e072e09dfab0f621f61e8321862a7c170656104"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#102": [
+    [
+      "paired-display",
+      "194d3738e9e1128e158185f223d0629c5d2df216867ef3b7f0fff0c966c51b50"
+    ],
+    [
+      "paired-editions",
+      "c823796880b953dd86a39c9350d493b1c4d34b1a8f3cf2949db49479be8be642"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#103": [
+    [
+      "paired-display",
+      "14f532c6ea4d8a78414527aa9a9c9995d8aed4df5c1e88ec35623313ecaca03e"
+    ],
+    [
+      "paired-editions",
+      "9bd7707d7fa59cba2453826ebd5ff5fbc5b54f2a72f17b31ba33f364da0acc44"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#104": [
+    [
+      "paired-display",
+      "0da9c8cb37cb3ee17281dd880cb25e525c2c5b998e99e22b0638989ab0d06e86"
+    ],
+    [
+      "paired-editions",
+      "164a0a0705ad805168f430d7eead3ada147721036cb4110d436b68e7b30b585e"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#105": [
+    [
+      "paired-display",
+      "3fff2d763baf4a6b3429993ba831981cfd00d7a4cc6a60f5aed5e353b9e1c7d2"
+    ],
+    [
+      "paired-editions",
+      "f04af17e41a0c14a7961570a6117b856d287c5af77ccbdff2fcdecd7073dc9ff"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#106": [
+    [
+      "paired-display",
+      "c185ea90fdbbd153387e9e4346712a92901dad5ca2615c190a13fdf3a16ad174"
+    ],
+    [
+      "paired-editions",
+      "3e170bdc8aecd8efdae061bfeb03a2b1b7c5d2d9fc16c6153cdf7def1ca26cab"
+    ]
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#107": [
+    [
+      "paired-display",
+      "51f62ba5f4c7b6ca5ac045be25090b4b10f9bb58c54e047168ff8a7341cf2670"
+    ],
+    [
+      "paired-editions",
+      "45b47b7a52cd4971b64792d5d56c8db31cd35b44e2b2fe6fffaa229b9b338f95"
+    ]
+  ],
+  "hl7.fhir.eu.health-data-api@eu-health-data-api-ballot-recon-auth~euridice-org#14": [
+    "paired-editions",
+    "62760af1fa4339c55f84d7f5d2aa40d66877f0658651039d1c46d2da81007766"
+  ],
+  "ch.fhir.ig.ch-core@issue451_ch_addr_2_country_prefix~hl7ch#60": [
+    [
+      "paired-display",
+      "fdcc301271bdfa71693643c901e605483e6cb35f6c470a02fe47dde8199a772f"
+    ],
+    [
+      "paired-editions",
+      "fd59e44cdff202c9e43a05543bea6d1cc4b69069d8068129237143bf8965dd59"
+    ]
+  ],
+  "ch.fhir.ig.ch-core@issue451_ch_addr_2_country_prefix~hl7ch#61": [
+    [
+      "paired-display-and-edition",
+      "a4b02d8be224fbe0c5cb82fefb5e4944cce1eef253e6fdabd62be31334081a59"
+    ],
+    [
+      "paired-editions",
+      "6c63aa548a6aa9b53869598a387f731d612939788a223646bd7d43cfe18f4515"
+    ]
+  ],
+  "ch.fhir.ig.ch-core@issue451_ch_addr_2_country_prefix~hl7ch#88": [
+    [
+      "paired-display",
+      "6ef21beadf3384dae56316fadccbd30ae1111943e9a4a8b3386c1c8c8cf3bf97"
+    ],
+    [
+      "paired-editions",
+      "2e8c242124a909318644b13b7380ae1441cf121481c5037078a7eba96663a633"
+    ]
+  ],
+  "ch.fhir.ig.ch-core@issue451_ch_addr_2_country_prefix~hl7ch#89": [
+    [
+      "paired-display",
+      "467c508bf65839e6601bca8561796ff20df0d8fef0190b8bffb8968df9017afc"
+    ],
+    [
+      "paired-editions",
+      "4c8d806b27407131cabcd02e80867139d7e5815ab2f84998a0265bc1118ab0de"
+    ]
+  ],
+  "ch.fhir.ig.ch-core@issue451_ch_addr_2_country_prefix~hl7ch#95": [
+    [
+      "paired-display",
+      "bbe9ee621bc41fed3583799b57d42f20cc73d21cd75eb559b3ba80381498bd72"
+    ],
+    [
+      "paired-editions",
+      "ee6092106bd373446a3958edb57b1b3f2572216f5ac502c805e54ec673692214"
+    ]
+  ],
+  "hl7.fhir.us.cancer-reporting@master#18": [
+    "march-display",
+    "9c697e60020f0a85845d9b33ecd25225ebaa6d7028ce1c8a04e03a0a7ab2152b"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#19": [
+    "paired-editions-with-historical-trace",
+    "580279f9c2ffa79dfcf37d3dfdc2a764f1c9ce3e5d2441d435e52790997dfb4b"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#22": [
+    "march-trace",
+    "865b2e103aa5306301b62970cd8b9c2a00db19bc8512ec1b4f95d0ed564ec30f"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#25": [
+    "march-display",
+    "cd983eb52c67d972c37a9ac2c44fa412f0f28b6333e6d24ddbc2e968d2462d1f"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#26": [
+    [
+      "march-old-projection",
+      "dc661527e760662c77240a7bf73e83eb746a59a9c00991d8c3f066888a6194ea"
+    ],
+    [
+      "march-display",
+      "9e5841497317565aa55f5ebb3ede4df2af3b1c4da92a25895ed6371d9b5da3f7"
+    ]
+  ],
+  "hl7.fhir.us.cancer-reporting@master#27": [
+    [
+      "march-old-projection",
+      "e078379eea9bbd8e7b8a49c089d0a7c8cfb878ed951db37da91897394241572f"
+    ],
+    [
+      "march-display",
+      "3fe88cfadd0cddd12dc00fdf6879d1e585b34f4d9365283a89aeac9d89c09d1f"
+    ]
+  ],
+  "hl7.fhir.us.cancer-reporting@master#28": [
+    "paired-editions-with-historical-trace",
+    "34ebda6346fc0e44141e53dbb35ba57b27aedfca743dc3ed9635862704ad4022"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#32": [
+    "march-clause-version",
+    "6b419f5285f81a1b0970235f1805ea9731d4402ad89f67b2772636d8b5c9a213"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#33": [
+    "march-trace",
+    "6eb8d491a5551d8df50d6317f87e1015516d7e6304177ceccd936c98d75758f1"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#34": [
+    "march-display",
+    "c5c6fb070f65f566dc2176baac7256db32e5c7f4a4b6feace08e8b419f38a500"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#35": [
+    "march-display",
+    "1d6a38890fb015ec9c7973463925ef274f375bd13c9f3c510aa26565788b226d"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#36": [
+    "march-trace",
+    "c12d0470853e1a92b5338ebc51e504527e07ad981f1ba62da2b28714f1e17a6e"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#37": [
+    "paired-editions-with-historical-trace",
+    "7e9fc4e740b2cba80f094afab749ef6f4d4c92dad2df54c2f3baa216d0a33bf0"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#38": [
+    "paired-editions-with-historical-trace",
+    "e19051bae50d75b54b689dec203ce05f1ee6935060ea6d00b6c06bbdd2f7697c"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#195": [
+    "paired-editions-with-historical-trace",
+    "e090ba4f33fcc9c5279745c7058a406e54eeb24c618a8833ec5f8595b71625d1"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#196": [
+    [
+      "old-loinc-projection",
+      "98257ff10609a3668708896b9ad339d8e9b831257b2722bb9b7a3234302d5159"
+    ],
+    [
+      "paired-editions-with-historical-trace",
+      "59ae51876c147b855f4390890565f8b2ecac9ec9df14c4dc24c8e012ace4603a"
+    ]
+  ],
+  "hl7.fhir.us.cancer-reporting@master#197": [
+    [
+      "old-loinc-projection",
+      "13ef01681aeb08b242ec6f98802462890cb0920fe6d5d71f3f13c7e74f443ac2"
+    ],
+    [
+      "paired-editions-with-historical-trace",
+      "e2644630413985d114ad369517d75f731f6fa000ba133a1eb8d37f302dc72832"
+    ]
+  ],
+  "hl7.fhir.us.cancer-reporting@master#203": [
+    "paired-editions-with-historical-trace",
+    "31ea28227a4fd2d418a2167ee28e6c15f8c263d10aebf45d2071dd3440f50dbb"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#209": [
+    "march-trace",
+    "447201f7f782adf05b67526ee79c4f3b0e3eda7e23549e8ca077656d490c9cfb"
+  ],
+  "hl7.fhir.us.cancer-reporting@master#210": [
+    "march-display",
+    "4bdcb958bce098fb929f276dead210f3386562afcc2f7cadcf793f23182267da"
+  ],
+  "hl7.fhir.nl.gf@bulk-export~minvws#28": [
+    "paired-editions",
+    "e70c713da8a39d4949bd81ee9bb0255f487df05deae8b6314b3930c74c41b11c"
+  ],
+  "hl7.fhir.nl.gf@bulk-export~minvws#44": [
+    [
+      "paired-display",
+      "13175c3d36090c850ba93490a791432b44690654cc8650c16c7c3e8b5498d97c"
+    ],
+    [
+      "paired-editions",
+      "f9d51e94f2577855def221a0735a59860fc86c390f495e792edf0ada988443ca"
+    ]
+  ],
+  "hl7.fhir.nl.gf@bulk-export~minvws#45": [
+    [
+      "paired-display",
+      "69e5056e53df823635b64c6a110094ecdf266df174874819380613b6c394e3c2"
+    ],
+    [
+      "paired-editions",
+      "ee87ee6d704b8053537e6f1ed8f3866b1992b9689ab229e6804d305d1b7057fd"
+    ]
+  ],
+  "hl7.fhir.nl.gf@bulk-export~minvws#46": [
+    [
+      "paired-display",
+      "12d0094e22fab1c6a5797aecd8e8b47862de0f8f8aa0f0774b6961f362364cb8"
+    ],
+    [
+      "paired-editions",
+      "05c6e9c6c98799bd6c1668e2e8e3e7d7d3ea0fc8f7b62a179f250290ddcc74bc"
+    ]
+  ],
+  "hl7.fhir.nl.gf@bulk-export~minvws#47": [
+    [
+      "paired-display",
+      "9f90fed651f5a87ee3198c5a51952b8c817bc3dc08b9503d3f74a2e5c2c12139"
+    ],
+    [
+      "paired-editions",
+      "21c3013c887245c48efede3b326327aca13987e4ddbc85f7f394adecce8ef0f6"
+    ]
+  ],
+  "hl7.fhir.nl.gf@bulk-export~minvws#48": [
+    [
+      "paired-display",
+      "6a858080a34d2f4cbda391e28e2b8e7b1545350c87f5b67e34a0bac3bb3bf44d"
+    ],
+    [
+      "paired-editions",
+      "4788d29c6bec8bdebcbf079705e11fa37444d552f58b3afc192435b041e4c0a6"
+    ]
+  ],
+  "hl7.fhir.nl.gf@bulk-export~minvws#49": [
+    [
+      "paired-display",
+      "19da5aff84f9c56b7af2dd330a2d23d1d0cad6c3d5f0142da715a51651ff8eb7"
+    ],
+    [
+      "paired-editions",
+      "c1280ceaef918b788e8449bf3ebb60d1385336d4b12f342785f7bdc0a22f89f1"
+    ]
+  ],
+  "hl7.fhir.nl.gf@bulk-export~minvws#56": [
+    [
+      "paired-display",
+      "d837a7c087c941a4fcea4e9de0378b2640813667f28d0da75862d62947820a80"
+    ],
+    [
+      "paired-editions",
+      "fc0c9a1d109b77503f30048d3970b0aa5c0956475abc928412e6d488da4da3d2"
+    ]
+  ],
+  "hl7.fhir.nl.gf@bulk-export~minvws#57": [
+    [
+      "paired-display",
+      "036f7425b2812c0ade37205ab3369e114b3f46f5e756206ad1b846c0e1667ac4"
+    ],
+    [
+      "paired-editions",
+      "210a7fd82deab69270300f3d46823d505e8044b5deb7a14e4fb34c7eb44c578f"
+    ]
+  ],
+  "hl7.fhir.nl.gf@bulk-export~minvws#58": [
+    [
+      "paired-display",
+      "c2877224252b73816f68fea873e427bf388b6ed053844282ea0c055467912ef1"
+    ],
+    [
+      "paired-editions",
+      "98d2efdb61694cd163c9ae333afaf774d3e33cbd5bc8eb6b7019dbb8ee014489"
+    ]
+  ],
+  "nl.generiekefuncties.csd@spee-redige~minvws#19": [
+    "paired-editions",
+    "e70c713da8a39d4949bd81ee9bb0255f487df05deae8b6314b3930c74c41b11c"
+  ],
+  "nl.generiekefuncties.csd@spee-redige~minvws#35": [
+    [
+      "paired-display",
+      "4eafd700e6778b239f38df5e518d31cd7c9209b8c4719de05f3bf466a0bb0668"
+    ],
+    [
+      "paired-editions",
+      "d85fcc0532d4f70fd6da7d0d67b6952109c440eab159cbe6d872c5b43f964f37"
+    ]
+  ],
+  "nl.generiekefuncties.csd@spee-redige~minvws#36": [
+    [
+      "paired-display",
+      "69e5056e53df823635b64c6a110094ecdf266df174874819380613b6c394e3c2"
+    ],
+    [
+      "paired-editions",
+      "ee87ee6d704b8053537e6f1ed8f3866b1992b9689ab229e6804d305d1b7057fd"
+    ]
+  ],
+  "nl.generiekefuncties.csd@spee-redige~minvws#37": [
+    [
+      "paired-display",
+      "5e3dc306a33077153d7247fa0a266ef4ef60660761eab86466e4a7ac5e518ae6"
+    ],
+    [
+      "paired-editions",
+      "4aaa06070993542f7adf523a804f6d64bc6e5c6bda5861da1d0a719cdef43875"
+    ]
+  ],
+  "nl.generiekefuncties.csd@spee-redige~minvws#38": [
+    [
+      "paired-display",
+      "f4b7be6bd75902053ae81d6594d56024e6f0ad296b5a8a3c2f2de4ffd406f765"
+    ],
+    [
+      "paired-editions",
+      "b5781b9e6c0a09e9c844208b2055ab7d336d59544cc9942f348b30004ce4c0b2"
+    ]
+  ],
+  "nl.generiekefuncties.csd@spee-redige~minvws#39": [
+    [
+      "paired-display",
+      "6a858080a34d2f4cbda391e28e2b8e7b1545350c87f5b67e34a0bac3bb3bf44d"
+    ],
+    [
+      "paired-editions",
+      "4788d29c6bec8bdebcbf079705e11fa37444d552f58b3afc192435b041e4c0a6"
+    ]
+  ],
+  "nl.generiekefuncties.csd@spee-redige~minvws#40": [
+    [
+      "paired-display",
+      "457f4ef72ac9c517e87be3d3ed8238ade7ae03d07821834713f6f15c7a40c176"
+    ],
+    [
+      "paired-editions",
+      "a0260af0dce0ee53c1e7af9ea471a43061d544639dcae6f56c3490181c9a07be"
+    ]
+  ],
+  "nl.generiekefuncties.csd@spee-redige~minvws#47": [
+    [
+      "paired-display",
+      "76af0dde7376fd1db906de2717224b56ef5d07f7c2b9056f4af604153639ab0f"
+    ],
+    [
+      "paired-editions",
+      "36c0b18dc96c161ff26c3871f5f112258026a7b06f619f5a1f086331e8fa6a4c"
+    ]
+  ],
+  "nl.generiekefuncties.csd@spee-redige~minvws#48": [
+    [
+      "paired-display",
+      "036f7425b2812c0ade37205ab3369e114b3f46f5e756206ad1b846c0e1667ac4"
+    ],
+    [
+      "paired-editions",
+      "210a7fd82deab69270300f3d46823d505e8044b5deb7a14e4fb34c7eb44c578f"
+    ]
+  ],
+  "nl.generiekefuncties.csd@spee-redige~minvws#49": [
+    [
+      "paired-display",
+      "09d4de7f97a4b25c9ecd8a0e5c2d8b840ba9ca9fda8cc30616fe8a6aa2c1975a"
+    ],
+    [
+      "paired-editions",
+      "0796b96ed5046d70c17ce4a1adc13baa98a0ba53e0fa420cc0a709277aed2892"
+    ]
+  ],
+  "ch.fhir.ig.ch-vacd@410_433-export-document-operation-no-patient-identified~hl7ch#157": [
+    [
+      "paired-display",
+      "774653362ddfa2f3f4c9a3e7d28d61d9647d607e0c53f441435a52fdbb38bf0a"
+    ],
+    [
+      "paired-editions",
+      "2327f76253d4d33381704c37f505ad7118facec9092bed5597927faaf48f4c9d"
+    ]
+  ],
+  "ch.fhir.ig.ch-vacd@410_433-export-document-operation-no-patient-identified~hl7ch#215": [
+    [
+      "paired-regional-labels",
+      "6e4106396495c174af162eb838f0e8576fbbc8713768d2908e0e075b6b3aa669"
+    ],
+    [
+      "paired-editions",
+      "cde3a5d306516252a0f2c011c92e85c89b77c7076eb2a9f8f9a2568d7afc4183"
+    ]
+  ],
+  "ch.fhir.ig.ch-vacd@410_433-export-document-operation-no-patient-identified~hl7ch#224": [
+    [
+      "paired-regional-labels",
+      "b1982cbbe8b8c74cec31e456b67faae3c6ab248de3e42e73f9fe3e0475f89f0d"
+    ],
+    [
+      "paired-editions",
+      "4abe3dec154042d65145a6f9330a9f5d66579af1ae33f1717fcb0777d24474ff"
+    ]
+  ],
+  "nictiz.nl.gbb@_generated_main~Nictiz#98": [
+    [
+      "paired-fallback-note",
+      "2a54d798a7b26ffef577fd22754110bd2d754c0c17ed476c25b6a8eaa0dfe423"
+    ],
+    [
+      "paired-editions",
+      "c6aa96408111608679ac6d12cc3d0afbf49fb379de551c9a4e409e940ee9a159"
+    ]
+  ],
+  "nictiz.nl.gbb@_generated_main~Nictiz#99": [
+    [
+      "paired-fallback-note",
+      "280ece18c41a9bcd1c60270e8fedb85cb8106421caae214f09e299e0c8116170"
+    ],
+    [
+      "paired-editions",
+      "1f3f60d02743604d65b4d0e383d7ff448e066d6cec075c59f8a1e42c836bd59d"
+    ]
+  ],
+  "nictiz.nl.gbb@_generated_main~Nictiz#102": [
+    [
+      "paired-fallback-note",
+      "275f3dba24748ae4bf12345aa43453eafda093c5c4f740b11404b36b6e5453e0"
+    ],
+    [
+      "paired-editions",
+      "b72534010c9557784bbe3705df13621a66ed92b82a72955b4da40a349bb3e795"
+    ]
+  ],
+  "johnmoehrke.testbinary.example@main~JohnMoehrke#4": [
+    "paired-editions",
+    "490eb889c07287348cb6cf72184ce64911392302665c6617dbc1c2c871920124"
+  ],
+  "johnmoehrke.testbinary.example@main~JohnMoehrke#33": [
+    "paired-editions",
+    "814fd2ea665f0bd5fdefe00d9cb1af98d9bbde3c88b39adceede813488ff57e5"
+  ],
+  "johnmoehrke.testbinary.example@main~JohnMoehrke#34": [
+    "paired-editions",
+    "ab6dab56634b337d6c85ea5c792be36b700f4f2bece2086d963fd7634b0a1a45"
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#53": [
+    "paired-inactive-diagnostic",
+    "848c96bd8ff6305617405c3b4f07302071e8b09be6ee51e39f7f8e0b803115a4"
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#54": [
+    "paired-inactive-diagnostic",
+    "a8bd66afb944a032d9e5457a4fe97668ea2667d98f2ed67216af151185e5cdc6"
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#56": [
+    "paired-inactive-diagnostic",
+    "9976d4bbab7354ff30e2a1b78650a66187a776e659d6c47a5c087f83de79c6d2"
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#69": [
+    "paired-inactive-diagnostic",
+    "6e381e811b32ed9ccd5ba9f77a6ec007d3b287f9100ba7e0af386e2520911214"
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#74": [
+    [
+      "paired-display",
+      "e2fad482ff8f5872589bc6cdb19bb09cee1a24dae1b977d470a6598a616c4ff2"
+    ],
+    [
+      "paired-editions",
+      "288c0edb0f2afa7826cf8a48796effbf37b404e723f3b8d8edab971d73077334"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#75": [
+    [
+      "paired-display",
+      "ce9853d75b2ebb8f05d5760e34dc47ec6a8303b297b3a77cb96ca1f218ca3f46"
+    ],
+    [
+      "paired-editions",
+      "d1ae4ef90eb90cdcfd125354d85ea3fb19efa191c3f1fc5ae373abaf5e6622a5"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#76": [
+    [
+      "paired-display",
+      "0e7c0bb3ab4bd9b4094732d0fb9a91eba486a373d49511ec97bfc2cba37f5302"
+    ],
+    [
+      "paired-editions",
+      "c6d818b0edae133fd344057ef7cfb65171c027b1bd69fdeab72471a3b95351e7"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#77": [
+    [
+      "paired-display",
+      "5c1db0066b0c55cc37ece03c936d98afe8123da50578ebd3de51b55821abe3f1"
+    ],
+    [
+      "paired-editions",
+      "d9cd75936b750cfafee0b8a9a554bbca3aa141f45f4527ad7ca65ac3a26996ae"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#78": [
+    [
+      "paired-display",
+      "37d3c0f6c20386ff623cab03464ef072dde78d960a3c4b529ffdd3db0fb9df33"
+    ],
+    [
+      "paired-editions",
+      "5661a4649a043841700a9f4c437afeb78579d8dac3d0b84f681a58d824d65f81"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#79": [
+    [
+      "paired-display",
+      "3d78aa69224bc7f4a388f644503ec3e3d79fb6ff4450514924f67d370b27531a"
+    ],
+    [
+      "paired-editions",
+      "fa83d2226b6786705f9ba891703bff5ea306363b92b55f59c536392c97cab98f"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#80": [
+    [
+      "paired-display",
+      "b4d92cfc8e1e6cdc237b9b72925cabd59818e726b4af032b9cc11f93ffd9877c"
+    ],
+    [
+      "paired-editions",
+      "bb4b5607c9c168fac275737f8b75fecf86fde039aaa45e61ad2df86d0c209227"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#81": [
+    "paired-inactive-diagnostic",
+    "97d545f8948e463a34160c1c456bb50557aa1e57b70b23265e2de57d3f94a94b"
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#82": [
+    [
+      "paired-display",
+      "1362007f7f8dc4e1d8de26f75b98f3c107d5fbcf5b72a52af490fc3432ce73cf"
+    ],
+    [
+      "paired-editions",
+      "033f256446e14c16a803b5564ff82535627acf2658cf735965421baad92dbc37"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#112": [
+    [
+      "paired-display",
+      "b8a44fb4ec981d5d9116b22d53410dc053828b659a60f0a018444735f67c2485"
+    ],
+    [
+      "paired-editions",
+      "bb21ed4af73e83ddf81eb2406594f09a3288e6abee3134abc4c00b7c391fa811"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#118": [
+    [
+      "paired-display",
+      "bb5246da03a63bc705c8af0ff80d843f208aaf557bbce3ce192a09bc80546e2a"
+    ],
+    [
+      "paired-editions",
+      "a13538aa076f92506a56af2dd7d4d1a75333b26435ff1848a1ff85d6772349a3"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#120": [
+    [
+      "paired-display",
+      "b8f447ad5bc8cf7dbf810da2128f0149cc779dfb23fbf87eb6d10791f83b158e"
+    ],
+    [
+      "paired-editions",
+      "9f49d0020cac18b3e5b49da6832ed1b4820aa929b56f4526452e591b2715d146"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#123": [
+    [
+      "paired-display",
+      "33dce2ac50299cd78bae80854d505165410bd7d6faaff2560e36682caddb1c9e"
+    ],
+    [
+      "paired-editions",
+      "8752923023182ec4c62360a0b6f825e12ae5ad04e19d6e057d133c7ff7c61631"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#126": [
+    [
+      "paired-display",
+      "9f48793f11c30b82c25fbd3da4a667be0b51bdebf16008f4c33618d565a60989"
+    ],
+    [
+      "paired-editions",
+      "9e09e9f56edbf286562ba63d96d2f1eb465ee70e3ecfc2fa4eb3355c0770a9f9"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#128": [
+    [
+      "paired-display",
+      "f8270b7ed2da60c2cfa1635e366c7ada78d17a8c330ecf1672622cd61fe9c675"
+    ],
+    [
+      "paired-editions",
+      "57fa869cf93067c2973d1b6e6d156bc218f59444d79ad731a1364e00691575d6"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#139": [
+    [
+      "paired-display",
+      "32915ff7f230e4ab9f45e5c4289ed1495373aca81404790014b09c3addcb2582"
+    ],
+    [
+      "paired-editions",
+      "de99e481215840c57d7ae4d09ad5d22cee3469bed489f18a12f8f01771162e73"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#140": [
+    [
+      "paired-display",
+      "32862f6b8718613fe4e0b8f7d76c7b716b8efa7278be64605646e53f8e2b44e4"
+    ],
+    [
+      "paired-editions",
+      "c443f56aa60bb4787bc287c134f49a82b7f0101eb2b81ba28b33e8c11fff7b2c"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#141": [
+    [
+      "paired-display",
+      "4899e8d2a34586e740bdee917f5f955d0f49bb6067419b5cc505e9a3822c9792"
+    ],
+    [
+      "paired-editions",
+      "69a75d569a4d277735916f7de1a5d5a089cfe0a4f2039ed620520e2eb2a97579"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#145": [
+    [
+      "paired-display",
+      "d31efbb1d61f45256c4ffc6e6d0468bf146a7da6aa7b69aa6e656245ebbc55c5"
+    ],
+    [
+      "paired-editions",
+      "7ef74889a367299111a071757a6b0822a2dd401b0f1b610937d62be63271e734"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#146": [
+    [
+      "paired-display",
+      "3c41674875752e7a2462cccc7dca600b2b82c187ab16e6dd79610a8a0c5fa1e8"
+    ],
+    [
+      "paired-editions",
+      "3cf8ac221e7e2c097e32603a5588bc6b955939f93313623169a338780ebc8111"
+    ]
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#147": [
+    [
+      "paired-display",
+      "a1e08452c62165fac35961859fb15c9bf7b24328d472c60b39a5b853a771d532"
+    ],
+    [
+      "paired-editions",
+      "5b7c15c14ec9be807ab344a0e764cd3837f66180f77c6ae525e0a3924258394c"
+    ]
+  ],
+  "hl7.fhir.eu.health-data-api@eu-health-data-api-ballot-recon-auth~euridice-org#33": [
+    "paired-editions",
+    "0b3ac0cabbb610e1ff97e8df45c095c2ba1750152f279927d0caf3b4a6807684"
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#31": [
+    "paired-edition-batch",
+    "d2d1d87c8409f35499371c5c4f3fc01646e57d463fdc63f266dab27063d80318"
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#33": [
+    "paired-edition-batch",
+    "78b2f832b45bd32c0590ca45180f5c2964ea2cd46ed6485691408c00d5abf173"
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#44": [
+    "paired-edition-batch",
+    "544151ede9a626f799963b15839bdd7589e8306ba03d8d2762b5e871aa5c8a94"
+  ],
+  "inami.fhir.be.ereferral@release-3.0.0~hl7-be#45": [
+    "paired-edition-batch",
+    "8c4e843b46074caec616ae549dd1adf063eff48189780f21ec7af5efc240da34"
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#13": [
+    "paired-edition-batch",
+    "4ebba4b74bbcdb44ab0fff669915d06305339f8abf0c3130b5627aeaf0aa845e"
+  ],
+  "iknl.fhir.r4.pzp@questionnaire-update~IKNL#24": [
+    "paired-edition-batch",
+    "78da000c831d2e58a09757d9ea3aec74d02a9343cb72edcf1836ae090673579a"
+  ]
+}

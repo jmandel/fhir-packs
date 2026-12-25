@@ -1,0 +1,24 @@
+{
+ "resourceType": "OperationOutcome",
+ "issue": [
+  {
+   "severity": "error",
+   "code": "not-supported",
+   "details": {
+    "text": "The filter \"concept generalizes A1\" is not understood or supported",
+    "coding": [
+     {
+      "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+      "code": "vs-invalid"
+     }
+    ]
+   },
+   "extension": [
+    {
+     "url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+     "valueString": "FILTER_NOT_UNDERSTOOD"
+    }
+   ]
+  }
+ ]
+}

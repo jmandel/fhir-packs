@@ -64,7 +64,7 @@ if (mode === 'inventory') {
   console.log({ ready: ready.size, editions: s.editions.length, artifacts: Object.keys(s.artifacts).length });
 } else {
   assert(['plan', 'build'].includes(mode));
-  const builder = process.env.PACK_BUILDER_BIN || 'crates/pack-builder/target/release/pack-builder';
+  const builder = process.env.PACK_BUILDER_BIN || 'target/release/pack-builder';
   const source = process.env.FHIR_PACKAGES_DIR || process.env.HOME + '/.fhir/packages';
   const tasks = new Map(versions.map((v) => [tag(base, v), v]));
   for (const id of cores) if (!tasks.has(id)) tasks.set(id, {});

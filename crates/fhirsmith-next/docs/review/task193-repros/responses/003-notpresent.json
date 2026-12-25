@@ -1,0 +1,24 @@
+{
+ "resourceType": "OperationOutcome",
+ "issue": [
+  {
+   "severity": "error",
+   "code": "not-found",
+   "details": {
+    "text": "A definition for CodeSystem 'http://example.org/cs/demo' version '2026-01' could not be found, so the value set cannot be expanded. Valid versions: 2026-01",
+    "coding": [
+     {
+      "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+      "code": "not-found"
+     }
+    ]
+   },
+   "extension": [
+    {
+     "url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+     "valueString": "UNKNOWN_CODESYSTEM_VERSION_EXP"
+    }
+   ]
+  }
+ ]
+}

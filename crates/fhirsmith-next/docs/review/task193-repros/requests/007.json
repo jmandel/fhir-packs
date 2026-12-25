@@ -1,0 +1,29 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "valueSet",
+   "resource": {
+    "resourceType": "ValueSet",
+    "url": "http://example.org/vs/demo",
+    "status": "active",
+    "compose": {
+     "include": [
+      {
+       "system": "https://fhir-terminology.ohdsi.org",
+       "concept": [
+        {
+         "code": "3000483"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "property",
+   "valueCode": "*"
+  }
+ ]
+}

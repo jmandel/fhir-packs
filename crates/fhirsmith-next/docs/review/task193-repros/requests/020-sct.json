@@ -1,0 +1,27 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "valueSet",
+   "resource": {
+    "resourceType": "ValueSet",
+    "url": "http://example.org/vs/demo",
+    "status": "active",
+    "compose": {
+     "include": [
+      {
+       "system": "http://snomed.info/sct",
+       "filter": [
+        {
+         "property": "inactive",
+         "op": "=",
+         "value": "maybe"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

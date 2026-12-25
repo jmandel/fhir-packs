@@ -1,11 +1,11 @@
-// Run from wasm-sqlite-runner after cargo build --release --target wasm32-unknown-unknown.
+// Run from crates/wasm-runner after the root scripts/build-wasm.sh build.
 // Fixtures are trusted local inputs. No production signature verification here.
 import fs from 'node:fs';
 import {createHash,randomFillSync} from 'node:crypto';
 import {gzipSync,deflateRawSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-const wasm=fs.readFileSync(process.argv[2]??'target/wasm32-unknown-unknown/release/fhir_wasm_sqlite_runner.wasm');
+const wasm=fs.readFileSync(process.argv[2]??new URL('../../../target/wasm32-unknown-unknown/wasm-small/fhir_wasm_sqlite_runner.wasm', import.meta.url));
 const m=new WebAssembly.Module(wasm);
 const imports=WebAssembly.Module.imports(m).map(x=>x.module+'.'+x.name);
 console.log({raw:wasm.length,gzip:process.env.SIZE?gzipSync(wasm,{level:9}).length:undefined,imports});

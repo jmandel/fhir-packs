@@ -1,0 +1,49 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "url",
+   "valueUri": "http://example.org/cm/mod"
+  },
+  {
+   "name": "system",
+   "valueUri": "http://example.org/src"
+  },
+  {
+   "name": "code",
+   "valueCode": "A1"
+  },
+  {
+   "name": "tx-resource",
+   "resource": {
+    "resourceType": "ConceptMap",
+    "url": "http://example.org/cm/mod",
+    "version": "1.0",
+    "status": "active",
+    "modifierExtension": [
+     {
+      "url": "http://example.org/ext/unknown-modifier",
+      "valueBoolean": true
+     }
+    ],
+    "group": [
+     {
+      "source": "http://example.org/src",
+      "target": "http://example.org/tgt",
+      "element": [
+       {
+        "code": "A1",
+        "target": [
+         {
+          "code": "B1",
+          "equivalence": "equivalent"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

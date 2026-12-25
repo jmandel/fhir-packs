@@ -1,0 +1,27 @@
+{
+ "resourceType": "ConceptMap",
+ "version": "1",
+ "title": "Closure table repro-034-nolang",
+ "status": "active",
+ "experimental": true,
+ "date": "2026-12-02T21:07:06.556Z",
+ "group": [
+  {
+   "source": "http://example.org/cs/demo",
+   "target": "http://example.org/cs/demo",
+   "element": [
+    {
+     "code": "A1",
+     "display": "Alpha one",
+     "target": [
+      {
+       "code": "A",
+       "display": "Alpha",
+       "equivalence": "subsumes"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -65,7 +65,24 @@ struct Dependency {
     from_slot: u32,
     to_slot: u32,
 }
+// Derived from full native edition opens. Only an exact descriptor hit
+// (including identity, page size and authenticated SQZ root) may skip SQL.
+// Missing entries use the regular identity check and catalog loader.
+fn edition_opening(hash: &[u8]) -> Option<&'static [u8]> {
+    let mut data: &[u8] = include_bytes!("loader/editions.bin");
+    while !data.is_empty() {
+        let (header, tail) = data.split_at(36);
+        let n = u32::from_le_bytes(header[32..].try_into().unwrap()) as usize;
+        let (entry, next) = tail.split_at(n);
+        if hash == &header[..32] {
+            return Some(entry);
+        }
+        data = next;
+    }
+    None
+}
 struct File {
+    opening: Option<&'static [u8]>,
     db: Option<Arc<SharedDb>>,
     desc: Desc,
     lease: Lease,
@@ -291,7 +308,8 @@ impl Stage {
             .find(|s| s.slot == slot)
             .ok_or("unknown slot")?;
 
-        if format!("{:x}", Sha256::digest(raw)) != spec.descriptor_sha {
+        let digest = Sha256::digest(raw);
+        if format!("{digest:x}") != spec.descriptor_sha {
             return Err("descriptor digest mismatch".into());
         }
         let desc: Desc = serde_json::from_slice(raw).map_err(|e| e.to_string())?;
@@ -314,18 +332,25 @@ impl Stage {
         {
             return Err("invalid descriptor".into());
         }
-        if desc.format == "fhir-pkg-leaf/v1"
-            && !stage.lock.routes.iter().any(|r| r.4 == slot)
-            && !stage
-                .lock
-                .supplements
-                .iter()
-                .any(|e| e.layer_slot == slot || e.base_slot == slot)
-            && !cfg!(feature = "bench-eager")
+        let opening = if desc.format == "tx-terminology/1" && !cfg!(feature = "bench-eager") {
+            edition_opening(&digest)
+        } else {
+            None
+        };
+        if opening.is_some()
+            || desc.format == "fhir-pkg-leaf/v1"
+                && !stage.lock.routes.iter().any(|r| r.4 == slot)
+                && !stage
+                    .lock
+                    .supplements
+                    .iter()
+                    .any(|e| e.layer_slot == slot || e.base_slot == slot)
+                && !cfg!(feature = "bench-eager")
         {
             stage.files.insert(
                 slot,
                 File {
+                    opening,
                     db: None,
                     desc,
                     lease,
@@ -361,6 +386,7 @@ impl Stage {
         stage.files.insert(
             slot,
             File {
+                opening: None,
                 db: Some(db),
                 desc,
                 lease,
@@ -417,9 +443,18 @@ impl Stage {
             };
             let path = std::path::PathBuf::from(format!("pack-{:08x}.sqlite", f.lease.0));
             if f.desc.format == "tx-terminology/1" {
-                if f.db.is_some() {
-                    paths.push(path);
-                }
+                let prepared = f
+                    .opening
+                    .map(|bytes| {
+                        use std::io::Read;
+                        let mut out = Vec::new();
+                        flate2::read::DeflateDecoder::new(bytes)
+                            .read_to_end(&mut out)
+                            .map_err(|e| e.to_string())?;
+                        Ok::<_, String>(out)
+                    })
+                    .transpose()?;
+                paths.push((path, prepared));
                 providers.push(json!(f.desc.identity));
                 continue;
             }
@@ -654,7 +689,7 @@ impl Stage {
         }
         let known_systems = std::mem::take(&mut directory.known_systems);
         let directory = Arc::new(directory);
-        let base = Catalog::load(paths, vec![]).map_err(|e| e.message)?;
+        let base = Catalog::load_pack(paths).map_err(|e| e.message)?;
         let catalog = Arc::new(
             base.bind_resources(installed)
                 .with_pack_routes(tx_routes)

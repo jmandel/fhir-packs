@@ -1,0 +1,23 @@
+{
+  "resourceType": "Parameters",
+  "parameter": [
+    {"name": "valueSet", "resource": {
+      "resourceType": "ValueSet", "status": "active",
+      "compose": {
+        "include": [
+          {"system": "http://loinc.org", "concept": [{"code": "72287-6"}, {"code": "100150-2"}]},
+          {"system": "http://unitsofmeasure.org", "concept": [{"code": "mg"}, {"code": "g"}, {"code": "kg"}]},
+          {"system": "urn:ietf:bcp:47", "concept": [{"code": "en-US"}]},
+          {"system": "urn:ietf:bcp:13", "concept": [{"code": "text/plain"}]},
+          {"system": "http://hl7.org/fhir/sid/icf", "concept": [{"code": "d450.12"}]},
+          {"system": "http://www.nlm.nih.gov/research/umls/rxnorm", "concept": [{"code": "44"}]},
+          {"system": "http://unitsofmeasure.org", "concept": [{"code": "mg"}]}
+        ],
+        "exclude": [{"system": "http://unitsofmeasure.org", "concept": [{"code": "g"}]}]
+      }
+    }},
+    {"name": "excludeNested", "valueBoolean": true},
+    {"name": "offset", "valueInteger": 1},
+    {"name": "count", "valueInteger": 4}
+  ]
+}

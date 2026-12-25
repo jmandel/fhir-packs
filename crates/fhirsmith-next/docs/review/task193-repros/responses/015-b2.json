@@ -1,0 +1,33 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "validation",
+   "resource": {
+    "resourceType": "Parameters",
+    "parameter": [
+     {
+      "name": "result",
+      "valueBoolean": true
+     },
+     {
+      "name": "system",
+      "valueUri": "http://example.org/cs/demo"
+     },
+     {
+      "name": "code",
+      "valueCode": "A1"
+     },
+     {
+      "name": "version",
+      "valueString": "1.0"
+     },
+     {
+      "name": "display",
+      "valueString": "Alpha one"
+     }
+    ]
+   }
+  }
+ ]
+}

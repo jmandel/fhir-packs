@@ -1,0 +1,163 @@
+{
+  "bugs/cpt-100": [
+    "source-order",
+    "6a386067523afe8e2c69e9c6c4cba0230a02624ce5003db4b4e4556fab52f084"
+  ],
+  "bugs/cpt-1000": [
+    "runner-extension-removal",
+    "dba702b9fc84fa81b42d4ec0f3248d76ace96a79a65d73deddc14a68bcb960d7"
+  ],
+  "bugs/sct-display-1": [
+    "snomed-default-release",
+    "d5876e9ab4ac11154eb47a08f29c3d7943a3eb0cc20fe13fb97a6f486f9d9d8e"
+  ],
+  "bugs/sct-display-2": [
+    "snomed-default-release",
+    "d5876e9ab4ac11154eb47a08f29c3d7943a3eb0cc20fe13fb97a6f486f9d9d8e"
+  ],
+  "bugs/sct-msg-4": [
+    "snomed-default-release",
+    "bdb55f0e582aa9789edb5fbab30814f1394c41305586342ad9d80d84c77acfa7"
+  ],
+  "bugs/sct-parse": [
+    "snomed-default-release",
+    "f4547c48542aff68bef7c147488e51a992eff9ba39bafc9288cc0370e66226e3"
+  ],
+  "bugs/sct-parse-pc": [
+    "snomed-default-release",
+    "d5876e9ab4ac11154eb47a08f29c3d7943a3eb0cc20fe13fb97a6f486f9d9d8e"
+  ],
+  "bugs/sct-ver": [
+    "version-inventory",
+    "b39d79ba53237bd33a158f56805084a2a67e25bc1d9b6753d14ced69ecbaeb9a",
+    "c806294bef00a343f89609f9c561ac091b3084145d4fe8994d88f643ac27912c"
+  ],
+  "bugs/undefined": [
+    "cdcrec-release",
+    "d066feb6a92078ee642e0ca5b33e9da6e6f9e2de0084935ee02d2709be3c83ea"
+  ],
+  "loinc/loinc-expand-enum-bad": [
+    "runner-alternative-response",
+    "0580e6836107c406c3b3a0cac1d8b48bc16b5e41599889bf5350ceeae81ba214"
+  ],
+  "loinc/loinc-expand-enum-invalid": [
+    "runner-alternative-response",
+    "0580e6836107c406c3b3a0cac1d8b48bc16b5e41599889bf5350ceeae81ba214"
+  ],
+  "loinc/loinc-expand-enum-invalid-check-digit": [
+    "runner-alternative-response",
+    "0580e6836107c406c3b3a0cac1d8b48bc16b5e41599889bf5350ceeae81ba214"
+  ],
+  "loinc/loinc-expand-isa-invalid": [
+    "runner-alternative-response",
+    "0580e6836107c406c3b3a0cac1d8b48bc16b5e41599889bf5350ceeae81ba214"
+  ],
+  "loinc/loinc-expand-isa-invalid-check-digit": [
+    "runner-alternative-response",
+    "0580e6836107c406c3b3a0cac1d8b48bc16b5e41599889bf5350ceeae81ba214"
+  ],
+  "overload/expand-enum-bad": [
+    "runner-alternative-response",
+    "0580e6836107c406c3b3a0cac1d8b48bc16b5e41599889bf5350ceeae81ba214"
+  ],
+  "simple-cases/simple-expand-enum-bad": [
+    "runner-alternative-response",
+    "f1de8ad4cbc58c78af773175ac6d42cfd575678a5e77b59c1a70262c335e76d4"
+  ],
+  "simple-cases/simple-expand-enum-invalid": [
+    "runner-alternative-response",
+    "f1de8ad4cbc58c78af773175ac6d42cfd575678a5e77b59c1a70262c335e76d4"
+  ],
+  "simple-cases/simple-expand-isa-invalid": [
+    "runner-alternative-response",
+    "f1de8ad4cbc58c78af773175ac6d42cfd575678a5e77b59c1a70262c335e76d4"
+  ],
+  "snomed/snomed-expand-enum-invalid": [
+    "runner-alternative-response",
+    "0580e6836107c406c3b3a0cac1d8b48bc16b5e41599889bf5350ceeae81ba214"
+  ],
+  "snomed/snomed-expand-enum-invalid-check-digit": [
+    "runner-alternative-response",
+    "0580e6836107c406c3b3a0cac1d8b48bc16b5e41599889bf5350ceeae81ba214"
+  ],
+  "snomed/snomed-expand-isa-invalid": [
+    "runner-alternative-response",
+    "0580e6836107c406c3b3a0cac1d8b48bc16b5e41599889bf5350ceeae81ba214"
+  ],
+  "snomed/snomed-expand-isa-invalid-check-digit": [
+    "runner-alternative-response",
+    "0580e6836107c406c3b3a0cac1d8b48bc16b5e41599889bf5350ceeae81ba214"
+  ],
+  "tx.fhir.org/hgvs-expand-all": [
+    "provider-unavailable",
+    "af275d9cad15bc98bb3bcade148b474a262330ad8a7e235fd38c45b3f0581a96"
+  ],
+  "tx.fhir.org/snomed-expand-active": [
+    "snomed-default-release",
+    "6fc51e1e1dedcb36ba9e6af25e7e34e61c2cb120c765e31901300e5d7c634cb3"
+  ],
+  "tx.fhir.org/snomed-expand-inactive": [
+    "snomed-default-release",
+    "c55ae495ab9e40e0b865cf085d8806cd62255927cab9d5b3979469e3b6c127cc"
+  ],
+  "tx.fhir.org/snomed-expand-moduleid-1": [
+    "snomed-default-release",
+    "ecbec7320f57a650f976aedbb7e8af9cfac828281c7c0093b7885c042b9a6966"
+  ],
+  "tx.fhir.org/snomed-expand-moduleid-2": [
+    "snomed-default-release",
+    "7f6af41e79a6be10440c7fa26db80de29534ac71c21a8e58240d82cb7cea3efe"
+  ],
+  "tx.fhir.org/snomed-expand-moduleid-3": [
+    "snomed-default-release",
+    "8c439152e99e3dade19e62964a896b1b4e42987859e920cc584494a708f74174"
+  ],
+  "tx.fhir.org/snomed-expand-moduleid-4": [
+    "snomed-default-release",
+    "6dcdcb4dfbf38de05a6dc14356c0378a82fb0248abdf85a68ad67a51a9ffe768"
+  ],
+  "tx.fhir.org/snomed-expand-property-1": [
+    "snomed-default-release",
+    "a2a0ca103f18614b9ad58ba9f76fde5b826d5e02da05c34f320bdd5481f98616"
+  ],
+  "tx.fhir.org/snomed-expand-property-2": [
+    "snomed-default-release",
+    "3c77208e77ed92da6d59f6edf25bd897d95bfca45ce7ddff91d8fb8c8bbe7abc"
+  ],
+  "tx.fhir.org/snomed-validate-active-bad": [
+    "snomed-default-release",
+    "d71a4f6ffc16f452ad6236ae7100752451a5c02cec20818d5a55e5d0ad689ec0"
+  ],
+  "tx.fhir.org/snomed-validate-active-good": [
+    "snomed-default-release",
+    "5fb92c20ca27db5095941e7b499c1c0d6b3bfa482c3be13cff8fea8d31a026b7"
+  ],
+  "tx.fhir.org/snomed-validate-inactive-bad": [
+    "snomed-default-release",
+    "4fd86680a90530c38d4f11d7d51d4ef12a54301d7db9ad70f667d4fe695f5d36"
+  ],
+  "tx.fhir.org/snomed-validate-inactive-good": [
+    "snomed-default-release",
+    "d15eddef71ca2d3621b8b52d397e2d41e44e1bea5a4e5a9a9dcc9d707cdd8a6a"
+  ],
+  "tx.fhir.org/snomed-validate-moduleid-bad": [
+    "snomed-default-release",
+    "9afa42fe0926545861eee7c7e7f6042f0be9d91a9d8b84e066599dbeb6c3a538"
+  ],
+  "tx.fhir.org/snomed-validate-moduleid-good": [
+    "snomed-default-release",
+    "306c1c3a02288189d14fd8a6c49e29e8535049d53a18a77594dd75b31bd0ace1"
+  ],
+  "tx.fhir.org/snomed-validate-property-bad": [
+    "snomed-default-release",
+    "dc547c494450a345f494d32b828bcf8db536ac167b3f8292c352bb8f98fc9243"
+  ],
+  "tx.fhir.org/snomed-validate-property-good": [
+    "snomed-default-release",
+    "03f8d24601ef2313e62a0abaa4474c4f67852c50168b28ccb3508d713d4cdeb8"
+  ],
+  "tx.fhir.org/snomed-validation-1": [
+    "snomed-default-release",
+    "53cee4c1e896544a5bdad401348e7bda71340b75db877dffd13caa13c438f185"
+  ]
+}

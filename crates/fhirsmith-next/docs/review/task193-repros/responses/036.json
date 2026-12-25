@@ -1,0 +1,44 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "match",
+   "part": [
+    {
+     "name": "concept",
+     "valueCoding": {
+      "system": "http://example.org/tgt",
+      "code": "B1"
+     }
+    },
+    {
+     "name": "note",
+     "valueString": "The code system http://example.org/tgt is not known, and the code 'B1' has not been validated"
+    },
+    {
+     "name": "sourceConcept",
+     "valueCoding": {
+      "system": "http://example.org/src",
+      "code": "A1"
+     }
+    },
+    {
+     "name": "equivalence",
+     "valueCode": "equivalent"
+    },
+    {
+     "name": "originMap",
+     "valueCanonical": "http://example.org/cm/mod|1.0"
+    },
+    {
+     "name": "source",
+     "valueCanonical": "http://example.org/cm/mod|1.0"
+    }
+   ]
+  },
+  {
+   "name": "result",
+   "valueBoolean": true
+  }
+ ]
+}

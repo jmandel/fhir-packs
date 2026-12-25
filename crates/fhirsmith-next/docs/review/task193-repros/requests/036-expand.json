@@ -1,0 +1,26 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "valueSet",
+   "resource": {
+    "resourceType": "ValueSet",
+    "url": "http://example.org/vs/demo",
+    "status": "active",
+    "compose": {
+     "include": [
+      {
+       "system": "http://hl7.org/fhir/administrative-gender"
+      }
+     ]
+    },
+    "modifierExtension": [
+     {
+      "url": "http://example.org/ext/unknown-modifier",
+      "valueBoolean": true
+     }
+    ]
+   }
+  }
+ ]
+}

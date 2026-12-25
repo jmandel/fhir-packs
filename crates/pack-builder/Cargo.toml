@@ -11,7 +11,7 @@ libc = "0.2"
 pack-compose = { path = "../pack-compose" }
 pack-trust = { path = "../pack-trust", default-features = false }
 regex = "1"
-rusqlite = { version = "0.32", features = ["modern_sqlite"] }
+rusqlite = { workspace = true, features = ["bundled", "modern_sqlite", "cache"] }
 rust-stemmers = "1.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
@@ -20,9 +20,3 @@ roaring = "0.12"
 tar = "0.4"
 unicode-normalization = "0.1"
 ureq = "3"
-
-[profile.release]
-opt-level = 3
-lto = "thin"
-codegen-units = 4
-strip = false

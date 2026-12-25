@@ -1,0 +1,38 @@
+{
+ "resourceType": "ValueSet",
+ "url": "http://example.org/vs/demo",
+ "status": "active",
+ "expansion": {
+  "timestamp": "2026-12-02T21:05:16.607Z",
+  "identifier": "urn:uuid:2d937122-6cf1-4abe-9a16-f198d9a0ac3e",
+  "parameter": [
+   {
+    "name": "count",
+    "valueInteger": 5
+   },
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+   }
+  ],
+  "extension": [
+   {
+    "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+    "valueBoolean": true
+   }
+  ],
+  "total": 2,
+  "contains": [
+   {
+    "system": "http://snomed.info/sct",
+    "code": "251061000",
+    "display": "Myocardial necrosis"
+   },
+   {
+    "system": "http://snomed.info/sct",
+    "code": "414545008",
+    "display": "Ischemic heart disease"
+   }
+  ]
+ }
+}

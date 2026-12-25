@@ -1,0 +1,19 @@
+{
+ "resourceType": "OperationOutcome",
+ "issue": [
+  {
+   "severity": "error",
+   "code": "exception",
+   "details": {
+    "text": "Invalid registered filter 'maybe': the value must be true or false",
+    "coding": [
+     {
+      "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+      "code": "invalid-data"
+     }
+    ]
+   },
+   "diagnostics": "Invalid registered filter 'maybe': the value must be true or false"
+  }
+ ]
+}

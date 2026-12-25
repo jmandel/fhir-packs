@@ -1,0 +1,57 @@
+[workspace]
+resolver = "2"
+# The temporary validator checkout lacks its CLI test fixtures. Its library
+# remains a runner dependency and is tested explicitly in CI.
+default-members = ["crates/*", "crates/fhirsmith-next/crates/*"]
+members = [
+    "crates/fhirsmith-next",
+    "crates/fhirsmith-next/crates/ecl-compile",
+    "crates/fhirsmith-next/crates/tx-import",
+    "crates/fhirsmith-next/crates/tx-fuzz",
+    "crates/pack-trust",
+    "crates/pack-compose",
+    "crates/pack-builder",
+    "crates/wasm-runner",
+    # Temporary vendored slot; swap in upstream fhir-validator-rs -> crates/fhir-validator when ready
+    "vendor/fhir-validator",
+]
+
+[workspace.dependencies]
+rusqlite = { version = "=0.44.0", default-features = false }
+
+[profile.dev.package.fhir-validator]
+opt-level = 1
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+
+[profile.release.package.fhir-validator]
+debug = "line-tables-only"
+
+[profile.quick]
+inherits = "release"
+incremental = true
+codegen-units = 256
+debug = false
+
+[profile.dist]
+inherits = "release"
+debug = false
+strip = "symbols"
+
+[profile.conformance]
+inherits = "release"
+debug-assertions = true
+
+[profile.wasm-size]
+inherits = "release"
+opt-level = "z"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+
+[profile.wasm-small]
+inherits = "wasm-size"
+opt-level = "s"

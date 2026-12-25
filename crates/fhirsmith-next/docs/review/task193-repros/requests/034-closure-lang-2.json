@@ -1,0 +1,23 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "name",
+   "valueString": "repro-034-lang"
+  },
+  {
+   "name": "concept",
+   "valueCoding": {
+    "system": "http://example.org/cs/demo",
+    "code": "A"
+   }
+  },
+  {
+   "name": "concept",
+   "valueCoding": {
+    "system": "http://example.org/cs/demo",
+    "code": "A1"
+   }
+  }
+ ]
+}

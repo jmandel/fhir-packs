@@ -1,5 +1,5 @@
 //! Native oracle plus an opt-in round trip through the actual stripped WASM.
-//! M1_WASM=target/wasm32-unknown-unknown/wasm-small/fhir-validator.wasm cargo test --lib m1 -- --nocapture
+//! M1_WASM="$PWD/target/wasm32-unknown-unknown/wasm-small/fhir_wasm_sqlite_runner.wasm" cargo test -p fhir-wasm-sqlite-runner --lib m1 -- --nocapture
 use crate::graph;
 use pack_compose::*;
 use pack_trust::*;
@@ -56,7 +56,7 @@ fn projection_or_legacy_only() {
 
 #[test]
 fn signed_registry_and_composition() {
-    let dir = format!("target/m1-test-{}", std::process::id());
+    let dir = format!("../../target/m1-test-{}", std::process::id());
     fs::create_dir_all(&dir).unwrap();
     let spike_root = if std::path::Path::new("../fixtures/composable/tiny").is_dir() {
         ".."

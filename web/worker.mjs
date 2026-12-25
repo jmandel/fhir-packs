@@ -1,10 +1,10 @@
-import { openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq20";
+import { openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq21";
 import {
   base as DEFAULT_BASE,
   engineSha as releaseEngine,
   snapshotSha as SNAPSHOT,
-} from "./config.js?v=pq20";
-import { sha256 } from "./sha256.mjs?v=pq20";
+} from "./config.js?v=pq21";
+import { sha256 } from "./sha256.mjs?v=pq21";
 const PINNED_COMPOSERS = new Map([
   [
     "7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8",
@@ -78,7 +78,6 @@ const sum = (rows) => rows.reduce((a, b) => a + b.totalBytes, 0);
 const cache = new Map();
 let cacheBytes = 0;
 const cacheLimit = 48 * 1024 * 1024;
-const smallFileLimit = 512 * 1024;
 const sqzUrl = (path, size) => env.base + "/" + path + (size < 450 * 1024 * 1024 ? "?edge=1" : "");
 // The byte budget is global. Each path also has a sorted index so a remount can
 // reuse any part of a previous range, even when a read spans two cached chunks.
@@ -97,26 +96,22 @@ function lowerBound(list, off) {
   }
   return lo;
 }
-function remember(path, off, bytes, full = false) {
-  const key = path + (full ? "/full" : "/" + off + "-" + bytes.length);
+function remember(path, off, bytes) {
+  const key = path + "/" + off + "-" + bytes.length;
   if (cache.has(key) || bytes.length > cacheLimit) return;
   while (cacheBytes + bytes.length > cacheLimit) {
     const first = cache.values().next().value;
     cacheBytes -= first.bytes.length;
     cache.delete(first.key);
-    if (!first.full) {
-      const list = ranges.get(first.path);
-      list.splice(list.indexOf(first), 1);
-      if (!list.length) ranges.delete(first.path);
-    }
+    const list = ranges.get(first.path);
+    list.splice(list.indexOf(first), 1);
+    if (!list.length) ranges.delete(first.path);
   }
-  const entry = { key, path, off, end: off + bytes.length, bytes, full };
+  const entry = { key, path, off, end: off + bytes.length, bytes };
   cache.set(key, entry);
-  if (!full) {
-    const list = ranges.get(path) || [];
-    list.splice(lowerBound(list, off), 0, entry);
-    ranges.set(path, list);
-  }
+  const list = ranges.get(path) || [];
+  list.splice(lowerBound(list, off), 0, entry);
+  ranges.set(path, list);
   cacheBytes += bytes.length;
 }
 function networkFetch(...args) {
@@ -186,7 +181,7 @@ const TRUST = "releases/v1/trust.json";
 function useStagedPins() {
   if (
     DEFAULT_BASE.startsWith(location.origin + "/") &&
-    ENGINE === "9cacb6977c739f1d42949611b931241df3eb5f8fdfaa1fe534ee29f76237c376"
+    ENGINE === "ea23ae73701ff04f850fb8fe89caa8e4a0f4357348bb3acfd812dd3bf9d73cc7"
   ) {
     PINNED_COMPOSERS.set(
       "725689659ce70364390368d76056b94512b04f075890c493ebfe158c71d60411",
@@ -318,7 +313,7 @@ async function init(m) {
     DEFAULT_BASE.startsWith(location.origin + "/") && m.baseUrl?.startsWith(location.origin + "/")
       ? m.baseUrl
       : DEFAULT_BASE;
-  metadata = await caches.open("fhir-packs-meta-pq20").catch(() => null);
+  metadata = await caches.open("fhir-packs-meta-pq21").catch(() => null);
   const engine = { wireBytes: 0, encoding: "identity", cached: true };
   const wasm = saved
     ? await savedBytes(saved, enginePath)
@@ -428,7 +423,7 @@ function selection(m, registry) {
   const clock = input.clock ?? 1750000000;
   return {
     roots,
-    release: input.release || "R4",
+    release: input.release || preset?.release || "R4",
     editions: Array.isArray(editions)
       ? { mode: editions.length ? "explicit" : "none", use: editions }
       : editions,
@@ -474,13 +469,10 @@ function fetchRange(h, off, n) {
 // sequential scan, never a random read, and never download a cached suffix.
 function readRemote(h, off, dst) {
   const end = off + dst.length;
-  // Cached directory lookups can occur between adjacent frame reads.
+  // Proof pages between adjacent encoded frames do not break a scan.
   const frame = off >= h.frames;
-  if (frame && end !== h.next) {
-    h.streak = off === h.next ? h.streak + 1 : 1;
-    h.next = end;
-  }
-  const extra = frame && h.streak >= 4 ? 16384 : 0;
+  const adjacent = frame && off === h.next;
+  const extra = adjacent ? (h.streak >= 4 ? 192 : 64) * 1024 : 0;
   for (let pos = off; pos < end;) {
     const list = ranges.get(h.path);
     const next = list?.[lowerBound(list, pos)];
@@ -498,16 +490,16 @@ function readRemote(h, off, dst) {
       pos = stop;
     }
   }
+  if (frame) {
+    h.streak = adjacent ? h.streak + 1 : 1;
+    h.next = end;
+  }
 }
 function readAt(world, h, off, dst) {
   const n = dst.length;
   requireOk(h && Number.isSafeInteger(off) && off >= 0 && off + n <= h.signedBytes, "Invalid file range");
   const key = h.path + "/" + off + "-" + n;
-  let data = world.caseData?.get(key);
-  if (!data && !world.saved && !h.local) {
-    const full = cache.get(h.path + "/full");
-    if (full) data = full.bytes.subarray(off, off + n);
-  }
+  const data = world.caseData?.get(key);
   if (data) {
     requireOk(data.length === n, "Invalid cached range");
     dst.set(data);
@@ -564,10 +556,13 @@ async function bind(world, id, lazy) {
   }
   requireOk(!world.saved, "Missing offline file: " + h.label);
   if (lazy) return;
-  const full = h.signedBytes <= smallFileLimit;
-  const length = full ? h.signedBytes : n;
-  const key = h.path + (full ? "/full" : "/0-" + n);
-  if (cache.has(key)) return;
+  // Only active graphs need a cold window. A cached prefix is enough to
+  // leave any missing suffix to readRemote, including after partial eviction.
+  const first = ranges.get(h.path)?.[0];
+  if (first?.off === 0) return;
+  const { rawBytes, frameBytes } = h.desc.sqz;
+  const grouped = Math.ceil(rawBytes / frameBytes) > 4096;
+  const length = Math.min(h.signedBytes, n + (grouped ? 4096 : 24576), first?.off ?? h.signedBytes);
 
   // Count overlapping preloads once, through receipt of the last response body.
   // Synchronous WASM reads run only after the bind pool has drained.
@@ -580,7 +575,7 @@ async function bind(world, id, lazy) {
     });
     requireOk(r.status === 206, "Range request failed for " + h.label);
     const data = extent(h, 0, length, r.status, r.headers.get("Content-Range"), await r.arrayBuffer());
-    remember(h.path, 0, data, full);
+    remember(h.path, 0, data);
   } finally {
     if (--world.pendingReads === 0) run.networkMs += now() - world.readStart;
   }
@@ -603,10 +598,13 @@ async function prepare(m, mount = false) {
     }
     requireOk(!m.snapshotSha || snapshotSha === m.snapshotSha, "Catalog changed. Reload to continue.");
     const request = selection(saved?.request ?? m, registry);
-    const ambient = new Set(registry.ambientTx?.leaves.map((l) => l.descSha));
     const byId = (world.byId = new Map());
-    // Pass the signed snapshot intact, including ambientTx.defaultCodeSystemVersions.
-    let step = world.call("compose_begin", raw, snapshotSha, ENGINE, JSON.stringify(request));
+    // Both paths above verified this snapshot in this instance. The verified
+    // export consumes it once. Never retry a failed verification or composition.
+    const requestJson = JSON.stringify(request);
+    let step = typeof world.w.wasm_compose_begin_verified === "function"
+      ? world.call("compose_begin_verified", snapshotSha, ENGINE, requestJson)
+      : world.call("compose_begin", raw, snapshotSha, ENGINE, requestJson);
     while (step.step !== "ready") {
       if (step.step === "needDescriptors") {
         for (const id of step.items) {
@@ -666,7 +664,9 @@ async function prepare(m, mount = false) {
       },
     });
     if (mount) {
-      await pool(all, (h) => bind(world, h.s.descriptorSha, ambient.has(h.s.descriptorSha)));
+      // needGraphs already bound the active handles. Register every other slot
+      // without a prefix GET, including clinical editions and ambient leaves.
+      await pool(all, (h) => bind(world, h.s.descriptorSha, true));
       world.call("init_local_composed", mountToken, lockJson, request.language);
       world.w.wasm_set_clock(BigInt(request.clock.epoch));
       world.stages.open = now() - t - world.stages.compose;

@@ -1,0 +1,40 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "valueSet",
+   "resource": {
+    "resourceType": "ValueSet",
+    "url": "http://example.org/vs/demo",
+    "status": "active",
+    "compose": {
+     "include": [
+      {
+       "system": "http://snomed.info/sct",
+       "version": "http://snomed.info/sct/900000000000207008/version/20260701",
+       "concept": [
+        {
+         "code": "22298006"
+        }
+       ]
+      },
+      {
+       "system": "http://snomed.info/sct",
+       "version": "http://snomed.info/sct/731000124108/version/20250901",
+       "concept": [
+        {
+         "code": "73211009"
+        }
+       ]
+      },
+      {
+       "valueSet": [
+        "http://hl7.org/fhir/ValueSet/administrative-gender"
+       ]
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

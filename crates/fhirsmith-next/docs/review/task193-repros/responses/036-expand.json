@@ -1,0 +1,27 @@
+{
+ "resourceType": "OperationOutcome",
+ "issue": [
+  {
+   "severity": "error",
+   "code": "business-rule",
+   "details": {
+    "text": "The value set http://example.org/vs/demo can't be processed: ValueSet has a modifier extension that isn't understood (http://example.org/ext/unknown-modifier)",
+    "coding": [
+     {
+      "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+      "code": "vs-invalid"
+     }
+    ]
+   },
+   "expression": [
+    "ValueSet"
+   ],
+   "extension": [
+    {
+     "url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+     "valueString": "VALUESET_MODIFIER_EXTENSION_UNKNOWN"
+    }
+   ]
+  }
+ ]
+}

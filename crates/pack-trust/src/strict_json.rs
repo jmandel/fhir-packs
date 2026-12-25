@@ -11,7 +11,7 @@ use crate::types::{
     TrustError, MAX_DESCRIPTOR_BYTES, MAX_JS_SAFE_INT, MAX_LOCK_BYTES, MAX_REGISTRY_HEAD_BYTES,
     MAX_REGISTRY_SNAPSHOT_BYTES,
 };
-use std::collections::BTreeSet;
+use std::{borrow::Cow, collections::BTreeSet};
 
 const MAX_DEPTH: usize = 64;
 
@@ -168,7 +168,7 @@ impl<'a> JsonScanner<'a> {
             self.pos += 1;
             return Ok(());
         }
-        let mut seen_keys: BTreeSet<String> = BTreeSet::new();
+        let mut seen_keys: BTreeSet<Cow<'a, str>> = BTreeSet::new();
         loop {
             self.skip_ws();
             if self.peek() != Some(b'"') {
@@ -240,7 +240,7 @@ impl<'a> JsonScanner<'a> {
         }
     }
 
-    fn parse_string(&mut self) -> Result<String, TrustError> {
+    fn parse_string(&mut self) -> Result<Cow<'a, str>, TrustError> {
         let start = self.pos;
         self.pos += 1; // opening '"'
         let mut has_escape = false;
@@ -253,9 +253,9 @@ impl<'a> JsonScanner<'a> {
                     if !has_escape {
                         let s = std::str::from_utf8(&self.bytes[start + 1..end])
                             .map_err(|e| TrustError::new("INVALID_UTF8", format!("{e}")))?;
-                        return Ok(s.to_owned());
+                        return Ok(Cow::Borrowed(s));
                     }
-                    return serde_json::from_slice::<String>(&self.bytes[start..=end]).map_err(
+                    return serde_json::from_slice::<String>(&self.bytes[start..=end]).map(Cow::Owned).map_err(
                         |e| TrustError::new("INVALID_STRING", format!("Invalid JSON string: {e}")),
                     );
                 }

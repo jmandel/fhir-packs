@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq20'
+import { examples, guides, probes } from './examples.mjs?v=pq21'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -91,14 +91,14 @@ click('theme', () => {
 })
 scheme.onchange = theme
 theme()
-import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq20'
+import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq21'
 import {
   openOpfsStore,
   connectLocalFolder,
   restoreSavedFolder,
   disconnectLocalFolder,
   supportsLocalFolder,
-} from './cache-store.mjs?v=pq20'
+} from './cache-store.mjs?v=pq21'
 const digest = /^[0-9a-f]{64}$/
 // The builder is a draft. Saving it never changes the active validation session.
 const build = { roots: [0], mask: [] }
@@ -542,7 +542,7 @@ function editions() {
   return (catalog?.editions || []).filter(
     (e) =>
       e.availability === 'available' &&
-      e.release === 'R4' &&
+      ['R4', 'R4B', 'R5'].includes(e.release) &&
       digest.test(e.descSha) &&
       e.version &&
       !/(?:^|[#/])(latest|current|[\d.]+\.x)$/i.test(e.version) &&
@@ -961,8 +961,10 @@ function exampleHint() {
     : fixture.official
     ? fixture.note
     : ''
-  set('sampleInfo', caption)
-  $('sampleInfo').hidden = !caption
+  const pendingSample =
+    exampleScope?.loading && (fixture === exampleScope.starter || exampleScope.preferSample)
+  set('sampleInfo', caption || (pendingSample ? 'Loading guide examples…' : ''))
+  $('sampleInfo').hidden = !caption && !pendingSample
   const enabled = new Set(
     editions()
       .filter((e) => mask.includes(e.id))
@@ -1477,7 +1479,7 @@ async function loadGuideExamples() {
   const scope = exampleScope
   if (!scope || !canLoadExamples() || scope.loading || scope.loaded) return
   scope.loading = true
-  if (fixture === scope.starter) exampleHint()
+  if (fixture === scope.starter || scope.preferSample) exampleHint()
   await loadIndex()
   const ids = scope.ids.filter((i) => versions.has(specOf(i)) && sampleTypes.has(specOf(i)))
   const groups =
@@ -1931,7 +1933,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq20', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq21', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -2047,7 +2049,7 @@ async function run(job, host = $('status')) {
   $('inspector').classList.add('checking')
   $('cancel').disabled = false
   if (!ready && !progressHost) showProgress('Preparing validator…', host)
-  const locked = all('main button,main select,main input,textarea').filter(
+  const locked = all('[data-view]:not([hidden]) :is(button,select,input,textarea)').filter(
     (x) => !x.disabled && x.id !== 'cancel' && !x.dataset.copy
   )
   locked.forEach((x) => (x.disabled = true))
@@ -2237,6 +2239,14 @@ function reportRun(current, code, elapsed, openedPack, setup) {
 }
 function inspect(d) {
   const { handles, totals: t, memory: m, stagesMs } = d.telemetry
+  // The manifest is immutable for this lock and can be much larger than the
+  // counters. Keep its DOM (and its disclosure state) during repeat checks.
+  if (lastReport?.lockSha !== mounted.lockSha || !$('readCounters')) {
+    html(
+      'reads',
+      '<div id="readCounters"></div>' + raw('Pack manifest and coverage gaps', 'mountedLock', mounted.lock)
+    )
+  }
   lastReport = { fixture: fixture.id, lockSha: mounted.lockSha, telemetry: d.telemetry }
   $('export').disabled = false
   const tr = d.trust || mounted.trust
@@ -2244,7 +2254,7 @@ function inspect(d) {
   const bar = (n, total) =>
     `<progress value="${Number(n)}" max="${Number(total) || 1}" aria-label="Share of total"></progress>`
   html(
-    'reads',
+    'readCounters',
     `<div class="metrics">Since this pack opened · <b>${size(t.uniqueVerifiedBytes)}</b> verified of ${size(
       t.totalSignedBytes
     )} · ${size(t.wireBytes)} downloaded · ${t.http206Count} range requests · ${
@@ -2277,8 +2287,7 @@ function inspect(d) {
           h.wireBytes,
           h.faults,
         ])
-      ) +
-      raw('Pack manifest and coverage gaps', 'mountedLock', mounted.lock)
+      )
   )
   const stages = { init: initTime, compile: ready.compileMs, ...stagesMs, render: renderTime }
   html(
@@ -2341,6 +2350,8 @@ function tamper() {
         ? '✓ The validator detected the changed byte and rejected the data before using it.'
         : 'The validator accepted the changed data.'
     )
+    // An integrity check leaves the preceding validation summary in place.
+    if (progressHost === $('status')) endProgress()
     status($('integrityResult').textContent, r.blocked ? '' : 'error')
   })
 }
@@ -2918,11 +2929,18 @@ function execute(replay = false, probe = null) {
     ) {
       const sample = broken ? fixture.broken : fixture.valid
       const coding = (sample.code || sample.medicationCodeableConcept).coding[0]
-      control = await send('validateCode', { ...coding, displayLanguage: args.displayLanguage }, true)
+      control = { ...coding, displayLanguage: args.displayLanguage }
     }
-    const d = capsule
-      ? await replayCase(capsule, args)
-      : await send(code ? 'validateCode' : 'validate', args, true)
+    // The worker serializes messages. Queue both checks together on a warm
+    // replay so the second needn't wait for a browser paint between replies.
+    const validate = () => send(code ? 'validateCode' : 'validate', args)
+    let d
+    if (control && replay && priorMount === mounted) {
+      ;[control, d] = await Promise.all([send('validateCode', control), validate()])
+    } else {
+      if (control) control = await send('validateCode', control)
+      d = capsule ? await replayCase(capsule, args) : await validate()
+    }
     if (control) d.control = control
     const paint = performance.now()
     const current = { args, d, mask: [...mask] }
@@ -3687,7 +3705,7 @@ function recipes() {
 {
   const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
   if (!resource) throw Error('Load your resource in Try first.')
-  const w = new Worker('/worker.mjs?v=pq20', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq21', {type:'module'})
   let id = 0
   const send = args => w.postMessage({...args, id:++id})
   w.onmessage = ({data:d}) => {

@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 env:
   CARGO_BUILD_JOBS: '4'
-  PACK_BUILDER_BIN: crates/pack-builder/target/release/pack-builder
+  PACK_BUILDER_BIN: target/release/pack-builder
   MODE: ${{ github.event_name == 'repository_dispatch' && 'tx-sync' || inputs.mode || 'incremental' }}
 
 jobs:
@@ -38,9 +38,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: crates/pack-builder -> target
-      - run: cargo build --manifest-path crates/pack-builder/Cargo.toml --locked --release
+      - run: cargo build -p pack-builder --locked --release
       - name: Compile packages without publisher credentials
         env:
           ALLOW: ${{ inputs.packages }}
@@ -94,7 +92,7 @@ jobs:
       - name: Build trusted publisher separately
         run: |
           sudo apt-get update && sudo apt-get install -y rclone
-          cargo build --manifest-path crates/pack-builder/Cargo.toml --locked --release
+          cargo build -p pack-builder --locked --release
       - name: Read authoritative current generation
         env: &r2
           RCLONE_CONFIG_R2_TYPE: s3

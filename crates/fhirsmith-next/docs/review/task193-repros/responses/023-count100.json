@@ -1,0 +1,74 @@
+{
+ "resourceType": "ValueSet",
+ "url": "http://example.org/vs/demo",
+ "status": "active",
+ "expansion": {
+  "timestamp": "2026-12-02T21:05:15.597Z",
+  "identifier": "urn:uuid:281e2551-d44a-4242-81c9-955220eaf9c0",
+  "parameter": [
+   {
+    "name": "count",
+    "valueInteger": 100
+   },
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://example.org/cs/demo|1.0"
+   }
+  ],
+  "total": 4,
+  "contains": [
+   {
+    "system": "http://example.org/cs/demo",
+    "code": "A1",
+    "display": "Alpha one"
+   },
+   {
+    "system": "http://example.org/cs/demo",
+    "code": "A2",
+    "inactive": true,
+    "display": "Alpha two",
+    "extension": [
+     {
+      "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-ValueSet.expansion.contains.property",
+      "extension": [
+       {
+        "url": "code",
+        "valueCode": "status"
+       },
+       {
+        "url": "value",
+        "valueCode": "inactive"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "system": "http://example.org/cs/demo",
+    "code": "A",
+    "abstract": true,
+    "display": "Alpha"
+   },
+   {
+    "system": "http://example.org/cs/demo",
+    "code": "B",
+    "display": "Beta"
+   }
+  ],
+  "extension": [
+   {
+    "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-ValueSet.expansion.property",
+    "extension": [
+     {
+      "url": "code",
+      "valueCode": "status"
+     },
+     {
+      "url": "uri",
+      "valueUri": "http://hl7.org/fhir/concept-properties#status"
+     }
+    ]
+   }
+  ]
+ }
+}

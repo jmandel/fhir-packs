@@ -1,0 +1,53 @@
+{
+ "resourceType": "ValueSet",
+ "url": "http://example.org/vs/demo",
+ "status": "active",
+ "expansion": {
+  "timestamp": "2026-12-02T21:05:16.729Z",
+  "identifier": "urn:uuid:97dbcf66-be44-42be-b642-c890c2cc1cab",
+  "parameter": [
+   {
+    "name": "count",
+    "valueInteger": 5
+   },
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+   }
+  ],
+  "extension": [
+   {
+    "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+    "valueBoolean": true
+   }
+  ],
+  "total": 2664,
+  "contains": [
+   {
+    "system": "http://snomed.info/sct",
+    "code": "125605004",
+    "display": "Fracture of bone"
+   },
+   {
+    "system": "http://snomed.info/sct",
+    "code": "357009",
+    "display": "Closed fracture of trapezoidal bone of wrist"
+   },
+   {
+    "system": "http://snomed.info/sct",
+    "code": "649002",
+    "display": "Open fracture of distal end of ulna"
+   },
+   {
+    "system": "http://snomed.info/sct",
+    "code": "1261007",
+    "display": "Fracture of multiple ribs"
+   },
+   {
+    "system": "http://snomed.info/sct",
+    "code": "1370007",
+    "display": "Open fracture of metacarpal bone"
+   }
+  ]
+ }
+}

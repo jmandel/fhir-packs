@@ -1,0 +1,55 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "issues",
+   "resource": {
+    "resourceType": "OperationOutcome",
+    "issue": [
+     {
+      "severity": "error",
+      "code": "not-found",
+      "details": {
+       "text": "A definition for CodeSystem 'http://example.org/cs/demo' could not be found, so the code cannot be validated",
+       "coding": [
+        {
+         "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+         "code": "not-found"
+        }
+       ]
+      },
+      "expression": [
+       "system"
+      ],
+      "extension": [
+       {
+        "url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+        "valueString": "UNKNOWN_CODESYSTEM"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "result",
+   "valueBoolean": false
+  },
+  {
+   "name": "message",
+   "valueString": "A definition for CodeSystem 'http://example.org/cs/demo' could not be found, so the code cannot be validated"
+  },
+  {
+   "name": "system",
+   "valueUri": "http://example.org/cs/demo"
+  },
+  {
+   "name": "code",
+   "valueCode": "A1"
+  },
+  {
+   "name": "x-caused-by-unknown-system",
+   "valueCanonical": "http://example.org/cs/demo"
+  }
+ ]
+}

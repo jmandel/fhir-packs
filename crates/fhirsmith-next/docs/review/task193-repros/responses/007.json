@@ -1,0 +1,133 @@
+{
+ "resourceType": "ValueSet",
+ "url": "http://example.org/vs/demo",
+ "status": "active",
+ "expansion": {
+  "timestamp": "2026-12-02T21:06:28.402Z",
+  "identifier": "urn:uuid:94f8c730-389c-4c4f-87d3-5673f228cf46",
+  "parameter": [
+   {
+    "name": "used-codesystem",
+    "valueUri": "https://fhir-terminology.ohdsi.org|20240716"
+   }
+  ],
+  "property": [
+   {
+    "code": "domain-id"
+   },
+   {
+    "code": "concept-class-id"
+   },
+   {
+    "code": "standard-concept"
+   },
+   {
+    "code": "vocabulary-id"
+   },
+   {
+    "code": "concept-class-concept-id"
+   },
+   {
+    "code": "domain-concept-id"
+   },
+   {
+    "code": "valid-start-date"
+   },
+   {
+    "code": "valid-end-date"
+   },
+   {
+    "code": "source-concept-code"
+   },
+   {
+    "code": "vocabulary-concept-id"
+   },
+   {
+    "code": "Mapped from"
+   },
+   {
+    "code": "Maps to"
+   },
+   {
+    "code": "Has component"
+   }
+  ],
+  "total": 1,
+  "contains": [
+   {
+    "system": "https://fhir-terminology.ohdsi.org",
+    "code": "3000483",
+    "display": "Glucose [Mass/volume] in Blood",
+    "property": [
+     {
+      "code": "domain-id",
+      "valueCode": "Measurement"
+     },
+     {
+      "code": "concept-class-id",
+      "valueCode": "Lab Test"
+     },
+     {
+      "code": "standard-concept",
+      "valueCode": "S"
+     },
+     {
+      "code": "vocabulary-id",
+      "valueString": "LOINC"
+     },
+     {
+      "code": "concept-class-concept-id",
+      "valueCode": "45754678"
+     },
+     {
+      "code": "domain-concept-id",
+      "valueCode": "21"
+     },
+     {
+      "code": "valid-start-date",
+      "valueDate": "1970-01-01"
+     },
+     {
+      "code": "valid-end-date",
+      "valueDate": "2099-12-31"
+     },
+     {
+      "code": "source-concept-code",
+      "valueCoding": {
+       "system": "http://loinc.org",
+       "code": "2339-0"
+      }
+     },
+     {
+      "code": "vocabulary-concept-id",
+      "valueCode": "44819102"
+     },
+     {
+      "code": "Mapped from",
+      "valueCoding": {
+       "system": "https://fhir-terminology.ohdsi.org",
+       "code": "3000483",
+       "display": "Glucose [Mass/volume] in Blood"
+      }
+     },
+     {
+      "code": "Maps to",
+      "valueCoding": {
+       "system": "https://fhir-terminology.ohdsi.org",
+       "code": "3000483",
+       "display": "Glucose [Mass/volume] in Blood"
+      }
+     },
+     {
+      "code": "Has component",
+      "valueCoding": {
+       "system": "https://fhir-terminology.ohdsi.org",
+       "code": "40795740",
+       "display": "Glucose"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

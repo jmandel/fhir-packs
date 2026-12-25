@@ -9,11 +9,22 @@ import { join, dirname, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { execFileSync, spawnSync } from 'node:child_process'
 const { chromium } = createRequire(import.meta.url)('playwright')
-// GUIDE_CATALOG points to the full signed Wave 4 static mirror.
+// Serve the signed mirror, optionally pairing a staged signed head with its trust store.
 const mirror = resolve(
   process.env.GUIDE_CATALOG || fileURLToPath(new URL('../cli/.sqz-stage', import.meta.url))
 )
-const sha = JSON.parse(await readFile(mirror + '/releases/v1/trust.json')).pinnedEngineSha
+const trustPath = process.env.GUIDE_TRUST || join(mirror, 'releases/v1/trust.json')
+const headPath = process.env.GUIDE_HEAD || join(mirror, 'releases/v1/registry.json')
+const sha = JSON.parse(await readFile(trustPath)).pinnedEngineSha
+// A candidate can be exercised against a pinned signed snapshot before its
+// stable head is published. Never fall back when a head fails verification.
+const pin = process.env.GUIDE_SNAPSHOT
+if (pin) {
+  assert(process.env.PERF_ONLY && /^[a-f0-9]{64}$/.test(pin))
+}
+const head = pin ? null : JSON.parse(Buffer.from(JSON.parse(await readFile(headPath)).payloadB64, 'base64'))
+if (head) assert.equal(head.engineSha, sha)
+const registry = JSON.parse(await readFile(join(mirror, 'registry', (pin || head.snapshotSha) + '.json')))
 const web = fileURLToPath(new URL('../web', import.meta.url))
 const requests = [],
   errors = []
@@ -24,7 +35,13 @@ const server = createServer(async (req, res) => {
   let file = web + (path === '/' ? '/index.html' : path)
   if (path.startsWith('/catalog-v2/')) {
     requests.push({ key, range: req.headers.range, query: url.search })
-    file = mirror + '/' + key
+    if (pin && key === 'releases/v1/registry.json') return res.writeHead(404).end()
+    file =
+      key === 'releases/v1/trust.json'
+        ? trustPath
+        : key === 'releases/v1/registry.json'
+        ? headPath
+        : join(mirror, key)
   }
   if (path.startsWith('/samples/')) file = mirror + path
   try {
@@ -98,7 +115,7 @@ try {
             ])
       }).observe({ type: 'layout-shift', buffered: true })
     })
-    const url = 'http://127.0.0.1:' + server.address().port + '/?engineSha=' + sha
+    const url = 'http://127.0.0.1:' + server.address().port + '/' + (pin ? '?snapshotSha=' + pin : '')
     try {
       await page.goto(url + '#try')
       await page.waitForFunction(
@@ -116,6 +133,7 @@ try {
         continue
       }
       await checkTransfers(page, width)
+      await checkReleases(page, width)
       if (process.env.PERF_ONLY) {
         await page.close()
         continue
@@ -235,7 +253,7 @@ try {
         assert.match(await page.locator('#finishText').innerText(), /cancelled/)
         assert.deepEqual(
           await page.evaluate(async () =>
-            (await (await import('./cache-store.mjs?v=pq20')).restoreSavedFolder()).store.list()
+            (await (await import('./cache-store.mjs?v=pq21')).restoreSavedFolder()).store.list()
           ),
           []
         )
@@ -250,7 +268,7 @@ try {
       await page.waitForFunction(() => !document.getElementById('finish').hidden, {}, { timeout: 60000 })
       assert.match(await page.locator('#finishText').innerText(), /Ready offline/)
       const paths = await page.evaluate(async () =>
-        (await (await import('./cache-store.mjs?v=pq20')).restoreSavedFolder()).store.list()
+        (await (await import('./cache-store.mjs?v=pq21')).restoreSavedFolder()).store.list()
       )
       assert(paths.some((f) => /^sqz\/[a-f0-9]{64}\.sqz$/.test(f.path)))
       assert(paths.some((f) => f.path === 'fhirpack.mjs' && f.size > 0))
@@ -281,7 +299,7 @@ try {
                 async (path) =>
                   (
                     await (
-                      await (await import('./cache-store.mjs?v=pq20')).restoreSavedFolder()
+                      await (await import('./cache-store.mjs?v=pq21')).restoreSavedFolder()
                     ).store.readBytes(path)
                   ).toBase64(),
                 path
@@ -495,6 +513,11 @@ async function checkTransfers(page, width) {
     console.log(width, button, result.summary, result.bytes, 'bytes', result.ranges.length, 'ranges')
     return result
   }
+  // Explicitly include two unused editions. Testing a pack that excludes them
+  // would not catch an eager prefix read.
+  if (await page.isVisible('#vocabToggle[aria-expanded=false]')) await page.click('#vocabToggle')
+  for (const key of ['loinc', 'rxnorm']) await page.locator('#editions input[value="' + key + '"]').check()
+  const coldStart = requests.length
   const cold = await check('#validate')
   const [mount, control, validation] = cold.replies
   assert.deepEqual(
@@ -507,10 +530,45 @@ async function checkTransfers(page, width) {
     validation.telemetry.handles.map((h) => [h.label, h.xReadCalls, h.wireBytes])
   )
   assert.notDeepEqual(control.telemetry.handles, validation.telemetry.handles)
-  const smart = validation.telemetry.handles.find((h) => h.label.startsWith('hl7.fhir.uv.smart-app-launch#'))
-  assert.equal(smart.http206Count, 1)
-  assert.equal(smart.wireBytes, smart.signedBytes)
+  for (const key of ['loinc', 'rxnorm']) {
+    const edition = registry.editions.find((e) => e.key === key)
+    const file = registry.artifacts[edition.descSha].sqz.sha256
+    const handle = validation.telemetry.handles.find((h) => h.fileSha === file)
+    assert(handle?.handle > 0)
+    assert.equal(handle.wireBytes, 0)
+    assert.equal(handle.readBytes, 0)
+    assert.equal(requests.slice(coldStart).filter((r) => r.key === 'sqz/' + file + '.sqz').length, 0)
+    console.log(key, 'registered, 0 GETs, 0 bytes')
+  }
+  const ambient = new Set(registry.ambientTx.leaves.map((l) => l.descSha))
+  const graphs = new Map(
+    Object.entries(registry.artifacts)
+      .filter(([id, a]) => a.format === 'fhir-pkg-leaf/v1' && !ambient.has(id))
+      .map(([, a]) => [a.sqz.sha256, a.sqz])
+  )
+  const active = mount.telemetry.handles.filter((h) => graphs.has(h.fileSha))
+  assert(active.length)
+  for (const h of active) {
+    const { prefixBytes, rawBytes, frameBytes, sqzBytes } = graphs.get(h.fileSha)
+    const end = Math.min(sqzBytes, prefixBytes + (Math.ceil(rawBytes / frameBytes) > 4096 ? 4096 : 24576))
+    const first = cold.ranges.find((r) => r.key === 'sqz/' + h.fileSha + '.sqz')
+    assert.equal(first?.range, 'bytes=0-' + (end - 1))
+  }
+  // A cold window, frame or proof may share a boundary, never a byte.
+  const byPath = new Map()
+  for (const { key, range } of cold.ranges) {
+    const [, start, end] = range.match(/^bytes=(\d+)-(\d+)$/).map(Number)
+    if (!byPath.has(key)) byPath.set(key, [])
+    byPath.get(key).push({ start, end })
+  }
+  for (const [path, ranges] of byPath) {
+    ranges.sort((a, b) => a.start - b.start)
+    for (let i = 1; i < ranges.length; i++)
+      assert(ranges[i - 1].end < ranges[i].start, 'Duplicate download for ' + path)
+  }
+  const beforeWarm = requests.length
   const warm = await check('#replay')
+  assert.equal(requests.length, beforeWarm)
   assert.equal(warm.bytes, 0)
   assert.equal(warm.ranges.length, 0)
   assert.equal(warm.summary.Setup, '0 ms')
@@ -536,7 +594,7 @@ async function checkTransfers(page, width) {
   await page.waitForTimeout(120)
   assert.deepEqual(await page.evaluate(() => shifts), [])
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
-  await page.screenshot({ path: '/tmp/wave5-warm-' + width + '.png' })
+  await page.screenshot({ path: '/tmp/wave6-warm-' + width + '.png' })
   if (width === 1280) {
     // UK SNOMED exceeds the edge cache limit. Check the actual Range requests.
     await page.locator('#editions select[aria-label*="SNOMED"]').selectOption('sct-uk-20261021')
@@ -545,4 +603,36 @@ async function checkTransfers(page, width) {
     const reads = uk.ranges.filter((r) => r.key.includes(large.fileSha))
     assert(reads.length > 0 && reads.every((r) => !r.query))
   }
+}
+
+async function checkReleases(page, width) {
+  for (const [release, version] of [
+    ['R4B', '4.3.0'],
+    ['R5', '5.0.0'],
+  ]) {
+    const pkg = 'hl7.fhir.' + release.toLowerCase() + '.core'
+    await page.click('#browseGuides')
+    await page.fill('#guideSearch', pkg + '#' + version)
+    await page.locator('.browseGuide summary').first().click()
+    const action = release === 'R5' ? 'build' : 'try'
+    if (action === 'build') page.once('dialog', (d) => d.accept())
+    await page.click('[data-version="' + version + '"] [data-guide-action="' + action + '"]')
+    if (action === 'build') {
+      await page.waitForSelector('#here:enabled')
+      assert.match(await page.innerText('#rootOrder'), /hl7.fhir.r5.core/)
+      await page.click('#here')
+    }
+    assert.equal(JSON.parse(await page.inputValue('#resource')).resourceType, 'Patient')
+    await page.click('#validate')
+    await page.waitForFunction(
+      () => !document.querySelector('#runSummary').hidden || document.querySelector('#status.error')
+    )
+    assert.match(await page.innerText('#status'), /Valid · 0 errors/)
+    assert.match(await page.innerText('#outcome'), /Code checks · Complete/)
+    assert((await page.textContent('#reads')).includes(pkg + '#' + version))
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    console.log(release, 'Patient passed', width)
+  }
+  await page.waitForTimeout(150)
+  assert.deepEqual(await page.evaluate(() => shifts), [])
 }

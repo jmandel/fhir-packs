@@ -4,7 +4,7 @@ import { examples } from "../../web-packs/examples.mjs";
 import { createWasmHost, TEST_RESOURCES } from "../bench_composable.mjs";
 // Compare verified demand reads: node src/wire.mjs v1 pre-v2 && node src/wire.mjs v2 wasm-small
 const root = "../catalog-" + process.argv[2] + "/",
-  mod = new WebAssembly.Module(fs.readFileSync("target/" + process.argv[3] + ".wasm"));
+  mod = new WebAssembly.Module(fs.readFileSync("../../target/" + process.argv[3] + ".wasm"));
 const observed = {},
   validationHints = {};
 for (const [name, id] of [
@@ -78,4 +78,4 @@ for (const [name, id] of [
   );
   host.unmount();
 }
-fs.writeFileSync("target/hints-" + process.argv[2] + ".json", JSON.stringify({ observed, validationHints }));
+fs.writeFileSync("../../target/hints-" + process.argv[2] + ".json", JSON.stringify({ observed, validationHints }));

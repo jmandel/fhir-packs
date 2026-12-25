@@ -7,15 +7,15 @@ OUT_DIR="${1:-$ROOT_DIR/dist/engine}"
 mkdir -p "$OUT_DIR"
 
 export PATH="$HOME/.cargo/bin:$PATH"
-export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
+export CARGO_BUILD_JOBS=4
 
 echo "[build-wasm] building fhir-wasm-sqlite-runner (profile=wasm-small, target=wasm32-unknown-unknown)"
-cargo build \
-  --manifest-path "$ROOT_DIR/crates/wasm-runner/Cargo.toml" \
+cargo build --locked -p fhir-wasm-sqlite-runner \
+  --manifest-path "$ROOT_DIR/Cargo.toml" \
   --target wasm32-unknown-unknown \
   --profile wasm-small
 
-WASM_RAW="$ROOT_DIR/crates/wasm-runner/target/wasm32-unknown-unknown/wasm-small/fhir_wasm_sqlite_runner.wasm"
+WASM_RAW="$ROOT_DIR/target/wasm32-unknown-unknown/wasm-small/fhir_wasm_sqlite_runner.wasm"
 if [[ ! -f "$WASM_RAW" ]]; then
   echo "error: expected built wasm at $WASM_RAW" >&2
   exit 1

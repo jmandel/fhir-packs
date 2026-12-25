@@ -1,0 +1,24 @@
+{
+ "resourceType": "OperationOutcome",
+ "issue": [
+  {
+   "severity": "error",
+   "code": "not-found",
+   "details": {
+    "text": "Unable to find included value set 'http://example.org/vs/a'",
+    "coding": [
+     {
+      "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+      "code": "unknown"
+     }
+    ]
+   },
+   "extension": [
+    {
+     "url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+     "valueString": "VS_EXP_IMPORT_UNK"
+    }
+   ]
+  }
+ ]
+}

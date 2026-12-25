@@ -1,0 +1,17 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "cache-id",
+   "valueId": "b6ff880d-e9a6-452d-98dc-7ecd70b53b3e"
+  },
+  {
+   "name": "url",
+   "valueUri": "http://example.org/cs/demo"
+  },
+  {
+   "name": "code",
+   "valueCode": "A1"
+  }
+ ]
+}

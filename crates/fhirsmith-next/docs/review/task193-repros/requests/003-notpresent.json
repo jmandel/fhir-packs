@@ -1,0 +1,51 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "valueSet",
+   "resource": {
+    "resourceType": "ValueSet",
+    "url": "http://example.org/vs/demo",
+    "status": "active",
+    "compose": {
+     "include": [
+      {
+       "system": "http://example.org/cs/demo",
+       "version": "2026-01"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "tx-resource",
+   "resource": {
+    "resourceType": "CodeSystem",
+    "url": "http://example.org/cs/demo",
+    "version": "2026-01",
+    "status": "active",
+    "content": "not-present",
+    "caseSensitive": true,
+    "hierarchyMeaning": "is-a",
+    "property": [
+     {
+      "code": "inactive",
+      "uri": "http://hl7.org/fhir/concept-properties#inactive",
+      "type": "boolean"
+     },
+     {
+      "code": "notSelectable",
+      "uri": "http://hl7.org/fhir/concept-properties#notSelectable",
+      "type": "boolean"
+     },
+     {
+      "code": "note",
+      "uri": "http://example.org/prop/note",
+      "type": "string"
+     }
+    ],
+    "concept": []
+   }
+  }
+ ]
+}

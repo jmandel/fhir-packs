@@ -1,0 +1,20 @@
+{
+ "resourceType": "ValueSet",
+ "status": "draft",
+ "compose": {
+  "include": [
+   {
+    "system": "http://hl7.org/fhir/administrative-gender",
+    "filter": [
+     {
+      "property": "concept",
+      "op": "exists",
+      "value": "true"
+     }
+    ],
+    "version": "4.0.1"
+   }
+  ]
+ },
+ "url": "cid:529050825"
+}

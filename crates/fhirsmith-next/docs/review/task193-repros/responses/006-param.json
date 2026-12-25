@@ -1,0 +1,42 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "name",
+   "valueString": ""
+  },
+  {
+   "name": "code",
+   "valueCode": "A1"
+  },
+  {
+   "name": "system",
+   "valueUri": "http://example.org/cs/demo"
+  },
+  {
+   "name": "version",
+   "valueString": "1.0"
+  },
+  {
+   "name": "display",
+   "valueString": "Alpha eins"
+  },
+  {
+   "name": "property",
+   "part": [
+    {
+     "name": "code",
+     "valueCode": "parent"
+    },
+    {
+     "name": "value",
+     "valueCode": "A"
+    },
+    {
+     "name": "description",
+     "valueString": "Alpha"
+    }
+   ]
+  }
+ ]
+}

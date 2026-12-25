@@ -318,10 +318,13 @@ pub fn load(
 // One index for existence, lazy definitions and executable TX fallbacks.
 // A declaration is sufficient for existence, never for code absence.
 struct Candidate {
+    #[cfg(target_arch = "wasm32")]
     slot: u32,
+    #[cfg(target_arch = "wasm32")]
     rid: u32,
     version: Option<String>,
     executable: bool,
+    #[cfg(target_arch = "wasm32")]
     loaded: OnceLock<Option<Arc<Indexed>>>,
 }
 #[derive(Default)]
@@ -336,7 +339,10 @@ impl Index {
             .iter()
             .find(|c| (!tx || c.executable) && v.is_none_or(|v| c.version.as_deref() == Some(v)))
     }
+    #[cfg(any(target_arch = "wasm32", test))]
     pub fn record(&mut self, slot: u32, e: &pack_compose::GraphEntryRow) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = slot;
         let Some(url) = &e.url else { return };
         let executable = e.kind != "CodeSystem"
             || (e.content.as_deref() == Some("complete") && e.supplements.is_none());
@@ -346,10 +352,13 @@ impl Index {
             .entry(url.clone())
             .or_insert_with(|| Vec::with_capacity(1))
             .push(Candidate {
+                #[cfg(target_arch = "wasm32")]
                 slot,
+                #[cfg(target_arch = "wasm32")]
                 rid: e.rid,
                 version: e.version.clone(),
                 executable,
+                #[cfg(target_arch = "wasm32")]
                 loaded: OnceLock::new(),
             });
     }

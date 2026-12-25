@@ -1,0 +1,117 @@
+{
+  "Refset/Content/der2_Refset_SimpleFull_US1000124_20250901.txt": {
+    "full_sha256": "5a2bfb657bbb30f573d48785a470451a478a7dc81363d2536c63e75f97c32f89",
+    "snapshot_sha256": "4a4a1e7a758e1cfdb957d4cffbcb675b93a0c5493a00637f875aa87d431e1133",
+    "snapshot_rows": 22377
+  },
+  "Refset/Content/der2_cRefset_AssociationFull_US1000124_20250901.txt": {
+    "full_sha256": "195ab115a06311721ab043ded803ee741933f8ec18055e0a6149dbeeff4e9c8d",
+    "snapshot_sha256": "b4320ecd38a3c8db57c4db6703a305933f8de327567d2f8541822b438844224e",
+    "snapshot_rows": 216952
+  },
+  "Refset/Content/der2_cRefset_AttributeValueFull_US1000124_20250901.txt": {
+    "full_sha256": "b0914d148b04fc3f79875158f95af9735049769324aeacfd6dfa904644a59d34",
+    "snapshot_sha256": "d8c51bb8c88de5360942baebf41e6500bff21998868fd49b220ecd7d94b50dae",
+    "snapshot_rows": 725904
+  },
+  "Refset/Language/der2_cRefset_LanguageFull-en_US1000124_20250901.txt": {
+    "full_sha256": "863566751fe10aca66adda27c5d8c7866d0414c55d6ef3fee9a91a1337c46e2e",
+    "snapshot_sha256": "2d5401ba5da346b0acb3f53bbf237ecf8ebc593205e023ddc73307e61a9df316",
+    "snapshot_rows": 3264139
+  },
+  "Refset/Map/der2_iisssccRefset_ExtendedMapFull_US1000124_20250901.txt": {
+    "full_sha256": "b9e1e6bfc97273881a9cd1feeb8aabc6067f002daeced62edb3fd314b3dcf96e",
+    "snapshot_sha256": "74568e8ba170c2b8a32ed3d3dfaf46c48eeb7f1d89b18a6f63d8d6b7cc1365d2",
+    "snapshot_rows": 639436
+  },
+  "Refset/Map/der2_sRefset_SimpleMapFull_US1000124_20250901.txt": {
+    "full_sha256": "d7d78e95c32e69953dfdc25fad3664c124402938d6c096c48f9a9e97578044f2",
+    "snapshot_sha256": "9bfc149a914d4be2f1f810ddf40a31e98718ff963cc83e4f4e7c86639193e900",
+    "snapshot_rows": 545924
+  },
+  "Refset/Metadata/der2_cRefset_MRCMModuleScopeFull_US1000124_20250901.txt": {
+    "full_sha256": "b9db85b2644b2ef9515adf2b572d15159e60ff2f5fb432a99ddaef15de0e3ee5",
+    "snapshot_sha256": "9a7a23536d2dddc0f81455ad08ef76d4c9e5fe39a744676835840ed843f193f3",
+    "snapshot_rows": 3
+  },
+  "Refset/Metadata/der2_cciRefset_RefsetDescriptorFull_US1000124_20250901.txt": {
+    "full_sha256": "a9db40211287d3a9918380039c1378f5a0c04a4e70b1b718e8ff378e2df195dc",
+    "snapshot_sha256": "b5aed668511c0ca1294bd7da23f5355aabbe137d152d3c109ecac58ff0f5d45c",
+    "snapshot_rows": 216
+  },
+  "Refset/Metadata/der2_ciRefset_DescriptionTypeFull_US1000124_20250901.txt": {
+    "full_sha256": "29a11237b85652c4fb72a5aad69dd0d638967ef73b22a5764c1e3824ce8240c3",
+    "snapshot_sha256": "2aad48265c5c167ccce77a00a5c90e33161ea49dd7d6e080a139717b421357b4",
+    "snapshot_rows": 3
+  },
+  "Refset/Metadata/der2_cissccRefset_MRCMAttributeDomainFull_US1000124_20250901.txt": {
+    "full_sha256": "4477e1713204e7bbada747a2f819da5db80bb7e0868c7ad0e68b75d38e6e377a",
+    "snapshot_sha256": "aaea6d8c08d3ee50e691eafe90c979af651e322af42995efedfc0502318bf69a",
+    "snapshot_rows": 171
+  },
+  "Refset/Metadata/der2_scsRefset_ComponentAnnotationStringValueFull_US1000124_20250901.txt": {
+    "full_sha256": "bac95919f409bb30387b84e06270fd636f9cf027c99db74590894fd706f4c2aa",
+    "snapshot_sha256": "18f0f7dca372bdbcce5765961d0dfc11f2c809d5848d8a27b881cdcb17294414",
+    "snapshot_rows": 2698
+  },
+  "Refset/Metadata/der2_ssRefset_ModuleDependencyFull_US1000124_20250901.txt": {
+    "full_sha256": "9e2776216e0caf74474df9aaffa8fbfadfd5fc74cf5d7ce5de23973077a54c39",
+    "snapshot_sha256": "7064be9fbad3b9359d9e9fe1e84fb589b81cad385dc7648a01e2ad048a01da45",
+    "snapshot_rows": 8
+  },
+  "Refset/Metadata/der2_ssccRefset_MRCMAttributeRangeFull_US1000124_20250901.txt": {
+    "full_sha256": "cc9db7cebd3ebfef5d0e95246cf9d82fbb5629fff5320f9c810b3ca969eed27f",
+    "snapshot_sha256": "5b5a60869ca93beeecf9dd1da41b9a159de7602b659dbb6f18cbf5a60f16f858",
+    "snapshot_rows": 149
+  },
+  "Refset/Metadata/der2_sscsRefset_MemberAnnotationStringValueFull_US1000124_20250901.txt": {
+    "full_sha256": "248765c3035da04e5f1351c4e8224e12f30f5c66f3702d4cf4dfe015a36a8a74",
+    "snapshot_sha256": "248765c3035da04e5f1351c4e8224e12f30f5c66f3702d4cf4dfe015a36a8a74",
+    "snapshot_rows": 0
+  },
+  "Refset/Metadata/der2_sssssssRefset_MRCMDomainFull_US1000124_20250901.txt": {
+    "full_sha256": "43daa19aee82bb3ab5ae291f41b4fedb8977cea715331358ac44649511090450",
+    "snapshot_sha256": "46845a891cec2d63f767023156b2d6b867e568e1e801197f8b93d1e9b41cec5c",
+    "snapshot_rows": 22
+  },
+  "Terminology/sct2_Concept_Full_US1000124_20250901.txt": {
+    "full_sha256": "03b44fa0021c8dbfc7c30868d33bbb8354fc24913dc972d19bdb8ef9f395ccc3",
+    "snapshot_sha256": "5850e5d844145bda0c769b3950121b2772ef1b9c5a53fd48fa0a643cf93d8d5c",
+    "snapshot_rows": 527311
+  },
+  "Terminology/sct2_Description_Full-en_US1000124_20250901.txt": {
+    "full_sha256": "cccb38d982e96a9c6dfde6666e410e16245437a1127632b1b3690626a24221f5",
+    "snapshot_sha256": "a9a0a3538630e41fa7dab85b8fa2dc85ce766d3b422623524e6837478e211135",
+    "snapshot_rows": 1679594
+  },
+  "Terminology/sct2_Identifier_Full_US1000124_20250901.txt": {
+    "full_sha256": "4ba4e6562a3a51bd9f7a77ea86810abee3b6ce7c9ab803779fb2a0d0c146d44c",
+    "snapshot_sha256": "4ba4e6562a3a51bd9f7a77ea86810abee3b6ce7c9ab803779fb2a0d0c146d44c",
+    "snapshot_rows": 0
+  },
+  "Terminology/sct2_RelationshipConcreteValues_Full_US1000124_20250901.txt": {
+    "full_sha256": "1a2ac02bf0c69b17a386bb487a10b2e9be3e335466a32c88de2d71eb9a4d074f",
+    "snapshot_sha256": "5910d9adcdffcc201eb489829947ae4f4a758b898ecd5e46aec229ecd4bcf953",
+    "snapshot_rows": 37057
+  },
+  "Terminology/sct2_Relationship_Full_US1000124_20250901.txt": {
+    "full_sha256": "681959bb7a7f1b0ea2eda76ef5ed8dd069b8a2209566863ce328135c9f21732e",
+    "snapshot_sha256": "4467bd085be8f1fb8ff09ad1b0f30de4c142354049f5f435f656e07c193349ec",
+    "snapshot_rows": 3538256
+  },
+  "Terminology/sct2_StatedRelationship_Full_US1000124_20250901.txt": {
+    "full_sha256": "26fd0ea7295083527f6993ef6d1a55ffa1b7f5120795a21b488e604c1d18e29a",
+    "snapshot_sha256": "cdbb99d101efa2c0357f05aec94a0bb9143e3b18e73c5c78ba3f7bf42da283b1",
+    "snapshot_rows": 1050121
+  },
+  "Terminology/sct2_TextDefinition_Full-en_US1000124_20250901.txt": {
+    "full_sha256": "9555bd438f2d0e7300c1265af03fd330112d3ed1d0458c3a37ec87cccec5cfe9",
+    "snapshot_sha256": "47f1da9e804a4390b89a0e4505a0d29710f69a8447366929999863fbcc1d6cbe",
+    "snapshot_rows": 14453
+  },
+  "Terminology/sct2_sRefset_OWLExpressionFull_US1000124_20250901.txt": {
+    "full_sha256": "974db3f76789b0fe22051297623284ac05090321bbda3c61c7c04ebf651df9d1",
+    "snapshot_sha256": "4a33227567a4f2e554f6d26b0eeb4c88ca749ad2aa2c395eed8747509e3d2ae9",
+    "snapshot_rows": 409000
+  }
+}

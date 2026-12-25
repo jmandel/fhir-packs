@@ -1,0 +1,29 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "name",
+   "valueString": "Unified Code for Units of Measure (UCUM)"
+  },
+  {
+   "name": "code",
+   "valueCode": "mg"
+  },
+  {
+   "name": "system",
+   "valueUri": "http://unitsofmeasure.org"
+  },
+  {
+   "name": "version",
+   "valueString": "2.2"
+  },
+  {
+   "name": "display",
+   "valueString": "mg"
+  },
+  {
+   "name": "used-supplement",
+   "valueCanonical": "http://example.org/cs/supp|1.0"
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+ "resourceType": "ValueSet",
+ "url": "http://example.org/vs/demo",
+ "status": "active",
+ "expansion": {
+  "timestamp": "2026-12-02T21:06:28.439Z",
+  "identifier": "urn:uuid:5f12f850-5fb8-4298-b99f-e6fe59afa8cd",
+  "parameter": [
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://loinc.org|2.83"
+   },
+   {
+    "name": "used-supplement",
+    "valueUri": "http://example.org/cs/supp|1.0"
+   }
+  ],
+  "total": 1,
+  "contains": [
+   {
+    "system": "http://loinc.org",
+    "code": "8867-4",
+    "display": "Heart rate"
+   }
+  ]
+ }
+}

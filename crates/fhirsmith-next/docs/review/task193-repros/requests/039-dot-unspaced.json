@@ -1,0 +1,31 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "valueSet",
+   "resource": {
+    "resourceType": "ValueSet",
+    "url": "http://example.org/vs/demo",
+    "status": "active",
+    "compose": {
+     "include": [
+      {
+       "system": "http://snomed.info/sct",
+       "filter": [
+        {
+         "property": "constraint",
+         "op": "=",
+         "value": "<<125605004.363698007"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "count",
+   "valueInteger": 5
+  }
+ ]
+}

@@ -1,0 +1,67 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "result",
+   "valueBoolean": false
+  },
+  {
+   "name": "system",
+   "valueUri": "http://hl7.org/fhir/administrative-gender"
+  },
+  {
+   "name": "code",
+   "valueCode": 42
+  },
+  {
+   "name": "message",
+   "valueString": "Unknown code '42' in the CodeSystem 'http://hl7.org/fhir/administrative-gender' version '4.0.1'"
+  },
+  {
+   "name": "issues",
+   "resource": {
+    "resourceType": "OperationOutcome",
+    "issue": [
+     {
+      "severity": "error",
+      "code": "code-invalid",
+      "details": {
+       "text": "Unknown code '42' in the CodeSystem 'http://hl7.org/fhir/administrative-gender' version '4.0.1'",
+       "coding": [
+        {
+         "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+         "code": "invalid-code"
+        }
+       ]
+      },
+      "expression": [
+       "code"
+      ],
+      "extension": [
+       {
+        "url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+        "valueString": "Unknown_Code_in_Version"
+       }
+      ]
+     },
+     {
+      "severity": "information",
+      "code": "code-invalid",
+      "details": {
+       "text": "Empty or invalid code",
+       "coding": [
+        {
+         "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+         "code": "invalid-code"
+        }
+       ]
+      },
+      "expression": [
+       "code"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

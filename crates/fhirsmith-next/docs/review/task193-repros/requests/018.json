@@ -1,0 +1,39 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "valueSet",
+   "resource": {
+    "resourceType": "ValueSet",
+    "url": "http://example.org/vs/a",
+    "status": "active",
+    "compose": {
+     "include": [
+      {
+       "valueSet": [
+        "http://example.org/vs/b"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "tx-resource",
+   "resource": {
+    "resourceType": "ValueSet",
+    "url": "http://example.org/vs/b",
+    "status": "active",
+    "compose": {
+     "include": [
+      {
+       "valueSet": [
+        "http://example.org/vs/a"
+       ]
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

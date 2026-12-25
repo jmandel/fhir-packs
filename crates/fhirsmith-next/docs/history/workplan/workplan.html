@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FHIRsmith · Workplan</title>
+<style>
+:root{--ink:#142d32;--muted:#50656a;--stroke:#ccd8d7;--paper:#f4f7f5;--deep:#103d43;--jade:#176956;--amber:#9a5523;--sans:"Inter","Segoe UI",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;font:15px/1.48 var(--sans);color:var(--ink);background:var(--paper);color-scheme:light}
+*{box-sizing:border-box}body{margin:0}a{color:var(--jade)}button,input,select{font:inherit}button,select,input{border:1px solid var(--stroke);border-radius:7px;color:var(--ink);background:white;padding:7px 11px}button,select,summary{cursor:pointer}button:hover{background:#e5efea}button:focus-visible,a:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #359a85;outline-offset:2px}[hidden]{display:none!important}
+.shell{max-width:1450px;margin:auto;padding:0 clamp(16px,4vw,64px)}header{background:#092c32;color:#f5f7ed}header .shell,nav,.spread,.tools,.brand,.legend,.routehead{display:flex;align-items:center;gap:14px}.brand{font-size:19px;font-weight:700;letter-spacing:-.035em}.brand span{font-weight:400;color:#b2ceca}.mark{color:#d5f6ab;background:#20514e;padding:5px;border-radius:7px}header .shell{justify-content:space-between;min-height:60px}.tools{font-size:12px;gap:9px}.tools button{color:#eaf7ef;background:#21474b;border-color:#406265}.status{color:#c8e1d3}.error{color:#ffd4a9}
+.navwrap{background:white;border-bottom:1px solid var(--stroke)}nav{min-height:54px;gap:clamp(10px,3vw,40px);overflow:auto}nav a{color:var(--muted);white-space:nowrap;text-decoration:none;padding:17px 0 13px;border-bottom:3px solid transparent;font-weight:620;font-size:14px}nav a[aria-current=page]{color:var(--deep);border-color:var(--jade)}
+main{padding-bottom:36px!important}.routehead{justify-content:space-between;align-items:flex-end;padding:28px 0 18px}h1,h2,h3,p{margin:0}h1,h2{font-family:"Instrument Serif",Georgia,serif;font-weight:normal;line-height:1.08;letter-spacing:-.045em}h1{font-size:clamp(38px,5vw,63px)}h2{font-size:29px}h3{font-size:18px;line-height:1.35}.spread{justify-content:space-between;flex-wrap:wrap}.caption,small,.legend,.source{font-size:13px;color:var(--muted)}.caption{margin:8px 0}.source,.id,.count,.label{font-family:var(--mono)}.label{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:650}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);background:var(--deep);color:white;border-radius:14px;overflow:hidden;margin:0 0 18px}.metric{padding:17px clamp(12px,2vw,28px);border-right:1px solid #41646a}.metric:last-child{border:0}.metric b{display:block;font-weight:530;font-size:clamp(32px,4vw,50px);line-height:1.15;letter-spacing:-.06em}.metric span{font-size:13px;color:#cee0d5}.panel,.board{background:white;border:1px solid var(--stroke);border-radius:12px}.panel{padding:clamp(16px,2vw,28px)}.historygrid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(250px,1fr);gap:22px}.snapshot{background:#edf3ef;padding:16px;border-radius:9px;min-width:0}.snapshot input{width:100%;padding:0;accent-color:var(--jade)}.changes{padding:0;list-style:none;margin:8px 0 0;max-height:165px;overflow:auto}.changes li{font-size:12px;padding:5px 0;border-top:1px solid var(--stroke)}.id,.event{font-size:11px}.event{color:var(--jade);font-weight:bold}.legend{gap:12px}.key{display:inline-block;width:16px;border-top:3px solid #18654e;margin:0 5px 3px 0}.key.scope{border-top:2px dashed var(--amber)}.chart{display:block;width:100%;height:212px}.chart text,.trend text{font:12px var(--sans);fill:var(--muted)}.trend{width:100%;height:150px;display:block}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}.grid>*{min-width:0}.jump{font-size:13px;font-weight:650;text-decoration:none}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:right;padding:6px;border-bottom:1px solid var(--stroke)}td:first-child,th:first-child{text-align:left}summary{color:var(--jade);font-size:13px}details{margin-top:10px}footer{padding:20px 0}
+.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px}.toolbar input{flex:1;min-width:140px}.board{display:grid;grid-template-columns:minmax(170px,.75fr) minmax(220px,1fr) minmax(270px,1.4fr);overflow:hidden}.column{padding:18px;min-width:0}.column+.column{border-left:1px solid var(--stroke)}.column:first-child{background:#edf3f0}.column h2{font:650 13px var(--sans);letter-spacing:.01em;color:var(--muted);margin-bottom:12px}.picklist{max-height:65vh;min-height:250px;overflow:auto;scrollbar-width:thin}.pick{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;width:100%;margin:3px 0;text-align:left;background:transparent;border-color:transparent;font-size:13px;overflow-wrap:anywhere}.pick[aria-pressed=true]{background:#dcece3;border-color:#a8c9bc;box-shadow:inset 3px 0 var(--jade);font-weight:650}.count{color:var(--jade);font-size:11px}.pick small{display:block;font-size:11px;margin-top:3px;font-weight:400}.detail{overflow-wrap:anywhere}.detail h3{font-size:clamp(19px,2vw,26px);margin:5px 0 14px}.fact{padding:12px 0;border-top:1px solid var(--stroke)}.fact p{font-size:14px;margin-top:5px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.valuebox{border:1px solid var(--stroke);border-top:3px solid #39896f;background:#f1f7f3;border-radius:6px;padding:10px;min-width:0}.valuebox:last-child{background:#fcf3e8;border-color:#ead5bd;border-top-color:#a96833}.valuebox pre,.raw{font:13px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.raw{background:#f3f5f3;border-radius:6px;padding:10px}.issuejump{font-size:12px;font-weight:650}.ids{padding-left:20px;font:12px/1.65 var(--mono);max-height:40vh;overflow:auto}.note{font-size:13px;margin:8px 0;color:var(--muted)}.summaryline{margin:-6px 0 18px;color:var(--muted)}.summaryline strong{color:var(--ink)}.board.issueboard{grid-template-columns:minmax(220px,1fr) minmax(300px,1.8fr)}
+@media(max-width:850px){.board{grid-template-columns:minmax(140px,.8fr) minmax(180px,1fr)}.detail{grid-column:1/-1;border-top:1px solid var(--stroke)}.picklist{min-height:0;max-height:260px}.issueboard .detail{grid-column:auto}.historygrid{grid-template-columns:1.4fr 1fr}}
+@media(max-width:620px){.historygrid,.grid,.board,.board.issueboard{grid-template-columns:1fr}.column+.column{border-left:0;border-top:1px solid var(--stroke)}.metrics{grid-template-columns:1fr 1fr}.metric:nth-child(-n+2){border-bottom:1px solid #41646a}.metric:nth-child(2){border-right:0}.picklist{max-height:170px}.column{padding:14px}.chart{height:180px}.tools{gap:5px}.brand span{display:none}nav{gap:16px}nav a{font-size:12px}.status{max-width:110px;font-size:11px}.pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+</style></head><body>
+<header><div class="shell"><div class="brand"><svg class="mark" width="32" height="32" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4h7v5h5v5h4" stroke="currentColor" fill="none" stroke-width="2.2"/></svg>FHIRsmith <span>/ Workplan</span></div><div class="tools"><span class="status" role="status" id="status">Loading tracker…</span><button id="refresh">Refresh</button><button id="choose" hidden>Open JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div></div></header>
+<div class="navwrap"><nav class="shell" aria-label="Dashboard views"><a href="#overview">Overview</a><a href="#failures">Official failures</a><a href="#differences">Replay differences</a><a href="#issues">Issue tracker</a></nav></div>
+<main class="shell"><div id="content" hidden><div class="routehead"><h1 id="pageTitle">Workplan overview</h1></div>
+<div id="overview"><section id="metrics" class="metrics" aria-label="Issue counts"></section>
+<section class="panel historygrid"><div><div class="spread"><h2>Issue burndown</h2><div class="legend"><span><i class="key"></i>Remaining</span><span><i class="key scope"></i>Scope</span></div></div><svg id="chart" class="chart" role="img"></svg></div><div class="snapshot"><div class="label">Snapshot activity</div><h3 id="snapTitle"></h3><small id="snapTime"></small><input id="slider" type="range" min="0" step="1" aria-label="Inspect tracker snapshot"><p id="snapCounts" class="caption"></p><ul id="changes" class="changes"></ul></div></section>
+<div class="grid"><section class="panel"><div class="spread"><h2>Official suites</h2><a class="jump" href="#failures">Explore failures →</a></div><div id="official"></div></section><section class="panel"><div class="spread"><h2>Publisher replay</h2><a class="jump" href="#differences">Explore differences →</a></div><div id="replay"></div></section></div></div>
+<section id="explore" hidden><p id="summary" class="summaryline"></p><div class="toolbar"><input id="query" type="search" aria-label="Search current view"><select id="release" aria-label="FHIR release"><option value="r4">FHIR R4</option><option value="r5">FHIR R5</option></select><select id="filter" aria-label="Filter current view"></select></div><div class="board" id="board"><div class="column" id="groupCol"><h2 id="groupHead"></h2><div id="groups" class="picklist"></div></div><div class="column"><h2 id="listHead"></h2><div id="items" class="picklist"></div></div><article class="column detail" id="detail" aria-label="Selected evidence"></article></div></section>
+<footer class="source">WORKPLAN.json · Local snapshot times</footer></div><noscript>Enable JavaScript to view the tracker.</noscript></main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const nf = new Intl.NumberFormat();
+const fmt = n => n == null ? '—' : nf.format(n);
+const timestamp = at => new Date(at).toLocaleString();
+const localFile = location.protocol === 'file:';
+let data, previousText, selected = 0, handle, chosenFile, loading = false;
+function el(tag, text, className) {
+  const n = document.createElement(tag); if (text != null) n.textContent=text;
+  if(className) n.className=className; return n;
+}
+function status(text, error=false) {
+  $('status').textContent=text; $('status').classList.toggle('error', error);
+}
+function svgEl(tag, attrs, text) {
+  const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [k,v] of Object.entries(attrs)) node.setAttribute(k,v);
+  if(text!=null) node.textContent=text; $('chart').append(node); return node;
+}
+function drawChart() {
+  const history=data.history, chart=$('chart'); chart.replaceChildren();
+  const W=Math.max(270,chart.clientWidth), H=Math.max(190,chart.clientHeight);
+  chart.setAttribute('viewBox', '0 0 '+W+' '+H);
+  const left=36,right=W-16,top=14,bottom=H-32;
+  const times=history.map(h=>Date.parse(h.at)), start=times[0], span=times.at(-1)-start;
+  const x=i=>span ? left+(right-left)*(times[i]-start)/span : (left+right)/2;
+  const max=Math.max(1,...history.map(h=>h.counts.total));
+  const step=Math.max(1,Math.ceil(max/4)), ceiling=step*Math.ceil(max/step);
+  const y=n=>bottom-(bottom-top)*n/ceiling;
+  for(let n=0;n<=ceiling;n+=step) {
+    svgEl('line',{x1:left,y1:y(n),x2:right,y2:y(n),stroke:'#dce1d6'});
+    svgEl('text',{x:left-9,y:y(n)+4,'text-anchor':'end'},n);
+  }
+  function stairs(key) {
+    let path='M '+x(0)+' '+y(history[0].counts[key]);
+    for(let i=1;i<history.length;i++) path+=' H '+x(i)+' V '+y(history[i].counts[key]);
+    return path;
+  }
+  const line=stairs('remaining');
+  svgEl('path',{d:line+' V '+bottom+' H '+x(0)+' Z',fill:'#dceadb',opacity:0.65});
+  svgEl('path',{d:stairs('total'),fill:'none',stroke:'#9a5721','stroke-width':2,'stroke-dasharray':'6 5'});
+  svgEl('path',{d:line,fill:'none',stroke:'#18654e','stroke-width':3,'stroke-linejoin':'round'});
+  const tick = i => new Date(times[i]).toLocaleString([],span>=86400000?{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}:{hour:'2-digit',minute:'2-digit'});
+  svgEl('text',{x:left,y:H-8},tick(0));
+  if(span) svgEl('text',{x:right,y:H-8,'text-anchor':'end'},tick(times.length-1));
+  svgEl('line',{x1:x(selected),x2:x(selected),y1:top,y2:bottom,stroke:'#87978a','stroke-dasharray':'2 4'});
+  for(const [key,color] of [['total','#9a5721'],['remaining','#18654e']]){
+    svgEl('circle',{cx:x(selected),cy:y(history[selected].counts[key]),r:5,fill:color,stroke:'#fff','stroke-width':2});
+  }
+  chart.setAttribute('aria-label','Issue history, '+history.length+' snapshots. Remaining work changed from '+history[0].counts.remaining+' to '+history.at(-1).counts.remaining+'.');
+}
+function snapshot() {
+  const h=data.history[selected], last=selected===data.history.length-1;
+  $('slider').value=selected; $('slider').setAttribute('aria-valuetext',timestamp(h.at));
+  $('snapTitle').textContent=(selected===0?'Baseline':last?'Latest snapshot':'Snapshot')+' · '+(selected+1)+' of '+data.history.length;
+  $('snapTime').textContent=timestamp(h.at);
+  $('snapCounts').textContent=fmt(h.counts.remaining)+' remaining of '+fmt(h.counts.total)+' tracked';
+  const names={open:'open',in_progress:'in progress',closed:'closed'};
+  $('changes').replaceChildren(...h.changes.map(c=>{
+    const li=el('li'), verb=selected===0?names[c.to]:c.from==null?'discovered · '+names[c.to]:c.from==='closed'?'reopened · '+names[c.to]:names[c.to];
+    li.append(el('span',c.id,'id'), '  ',el('span',verb,'event'),'  ',document.createTextNode(data.issues[c.id]?.title || '')); return li;
+  }));
+  drawChart();
+}
+function table(columns, rows) {
+  const wrap=el('div',null,'tablewrap'), t=el('table'), head=t.createTHead().insertRow();
+  for(const name of columns)head.append(el('th',name));
+  const body=t.createTBody();
+  for(const row of rows){const tr=body.insertRow(); for(const v of row) tr.append(el('td',v));}
+  wrap.append(t); return wrap;
+}
+const trendChoices = {
+  replay:[['mismatch','Mismatches'],['strict','Strict matches'],['tolerated','Tolerated'],['no_body','Missing bodies'],['skipped','Skipped'],['newly_strict','Newly strict'],['lost_strict','Lost strict matches']],
+  official:[['fail','Comparison failures'],['pass','Passes'],['runner_error','Runner errors'],['skipped','Skipped'],['newly_passing','Newly passing'],['lost_passes','Lost passes']]
+};
+const trendSelections = new Map();
+function choice(value,label){const o=el('option',label);o.value=value;return o;}
+function runTrend(rows, key, title) {
+  const ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 420 145'); svg.setAttribute('class','trend');svg.setAttribute('role','img');
+  svg.setAttribute('aria-label',title+' by run: '+rows.map(r=>r.id+' '+fmt(r[key])).join(', '));
+  function draw(tag,attrs,text,parent=svg){const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text!=null)n.textContent=text;parent.append(n);return n;}
+  const points=rows.map((r,i)=>({r,x:rows.length===1?225:50+348*i/(rows.length-1),v:r[key]})).filter(p=>p.v!=null);
+  if(!points.length){draw('text',{x:50,y:65},'No paired run yet');return svg;}
+  const max=Math.max(1,...points.map(p=>p.v));
+  const unit=10**Math.floor(Math.log10(max)), top=Math.ceil(max/unit*2)/2*unit;
+  const y=v=>112-91*v/top;
+  for(const n of [0,top/2,top].filter(Number.isInteger)){draw('line',{x1:50,x2:398,y1:y(n),y2:y(n),stroke:'#dce1d6'});draw('text',{x:43,y:y(n)+4,'text-anchor':'end'},fmt(n));}
+  const path=points.map(({x,v},i)=>(i?'L':'M')+x+' '+y(v)).join(' ');
+  draw('path',{d:path+' L '+points.at(-1).x+' 112 L '+points[0].x+' 112 Z',fill:'#e2ecdd'});
+  draw('path',{d:path,fill:'none',stroke:'#18654e','stroke-width':2.5});
+  for(const {r,x,v} of points){
+    const dot=draw('circle',{cx:x,cy:y(v),r:3.5,fill:'#18654e'});draw('title',{},r.id+' · '+r.date+' · '+fmt(v)+' '+title,dot);
+  }
+  const stride=Math.max(1,Math.ceil(rows.length/8));
+  rows.forEach((r,i)=>{if(i===rows.length-1 || (i%stride===0 && (stride===1 || i<rows.length-2))) draw('text',{x:rows.length===1?225:50+i*348/(rows.length-1),y:136,'text-anchor':'middle'},r.id);});
+  return svg;
+}
+function renderRuns(id, runs, official) {
+  const parent=$(id), expanded=parent.querySelector('details')?.open; parent.replaceChildren();
+  if(!runs?.length){parent.append(el('p','No runs recorded.','caption'));return;}
+  const groups=new Map();
+  for(const r of runs){const label=(r.release||'R4')+' '+(official?r.profile:'Publisher');if(!groups.has(label))groups.set(label,[]);groups.get(label).push(r);}
+  for(const [label,series] of groups){
+    const r=series.at(-1), options=trendChoices[id], pref=id+label;
+    const select=el('select'); select.setAttribute('aria-label',label+' chart metric');select.append(...options.map(([k,l])=>choice(k,l))); select.value=trendSelections.get(pref)||options[0][0];
+    parent.append(el('p',r.id+' · '+label+' · '+fmt(official?r.pass:r.strict)+' / '+fmt(official?r.executed:r.comparable)+(official?' passed':' strict matches'),'caption'));
+    const plot=el('div'), info=el('p',null,'caption');
+    function update(){const k=select.value;trendSelections.set(pref,k);plot.replaceChildren(runTrend(series,k,select.selectedOptions[0].textContent));info.textContent=series[0].id+' → '+r.id+'  ·  '+fmt(series[0][k])+' → '+fmt(r[k])+' '+select.selectedOptions[0].textContent.toLowerCase();}
+    select.onchange=update;update();parent.append(select,plot,info);
+  }
+  const details=el('details');details.open=!!expanded;details.append(el('summary','Run history ('+runs.length+')'));
+  details.append(table(official?['Run / profile','Passed','Failed','Gained','Lost']:['Run','Strict','Mismatch','Gained','Lost'],
+    [...runs].reverse().map(r=>official?[r.id+' / '+r.profile,fmt(r.pass),fmt(r.fail),fmt(r.newly_passing),fmt(r.lost_passes)]:[r.id,fmt(r.strict),fmt(r.mismatch),fmt(r.newly_strict),fmt(r.lost_strict)])));
+  parent.append(details);
+}
+const pages={overview:'Workplan overview',failures:'Official failures',differences:'Replay differences',issues:'Issue tracker'};
+const memory=Object.fromEntries(Object.keys(pages).map(p=>[p,{query:'',filter:'all',group:'',item:''}]));
+memory.issues.filter='remaining';
+let currentPage='';
+const clean=text=>(text||'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replaceAll('`','');
+const caseLabel=c=>c.name.slice(c.name.indexOf('/')+1)+(c.occurrence>1?' · occurrence '+c.occurrence:'');
+function fact(parent,label,value){
+  if(!value)return;const part=el('section',null,'fact');part.append(el('div',label,'label'),el('p',clean(value)));parent.append(part);
+}
+function issueLink(id){
+  const button=el('button','Open '+id+' →','issuejump');
+  button.onclick=()=>{Object.assign(memory.issues,{query:'',filter:'all',item:id});location.hash='issues';};return button;
+}
+function diagnostic(parent,c){
+  const msg=c.diagnostic||'', first=msg.split(/\r?\n/)[0];
+  const expected=msg.match(/^Expected\s*:\s*(.+)$/im),actual=msg.match(/^Actual\s*:\s*(.+)$/im);
+  if(expected && actual){
+    fact(parent,'Comparison',first);
+    const pair=el('div',null,'pair');
+    for(const [label,v] of [['Expected',expected[1]],['Actual',actual[1]]]){
+      const box=el('div',null,'valuebox');let val=v.trim();
+      const suffix=' for '+c.name.split('/').at(-1);if(val.endsWith(suffix))val=val.slice(0,-suffix.length);
+      box.append(el('div',label,'label'),el('pre',val));pair.append(box);
+    }
+    parent.append(pair);
+    const full=el('details');full.append(el('summary','Recorded diagnostic'),el('pre',msg,'raw'));parent.append(full);
+  }else{fact(parent,'Diagnostic',msg||'No diagnostic recorded.');}
+}
+function pick(label,sub,count,active,action){
+  const b=el('button',null,'pick'),name=el('span',label);if(sub)name.append(el('small',sub));
+  b.setAttribute('aria-pressed',String(active));b.append(name);
+  if(count!=null)b.append(el('span',fmt(count),'count'));b.onclick=action;return b;
+}
+const viewOptions={
+  failures:[['all','All outcomes'],['fail','Comparison failures'],['error','Runner errors'],['linked','Linked to an issue'],['unlinked','No issue link']],
+  differences:[['all','All differences'],['linked','Linked to an issue'],['unlinked','No issue link']],
+  issues:[['remaining','Remaining issues'],['in_progress','In progress'],['open','Open'],['closed','Closed'],['all','All issues']]
+};
+function issueDetail(id,record){
+  const out=$('detail'),ev=data.failure_evidence||{};
+  out.append(el('div',id+' · '+record.status.replace('_',' '),'label'),el('h3',record.title));
+  fact(out,'Owner',record.owner);fact(out,'Client impact',record.impact);
+  fact(out,'Next check',record.next_check);fact(out,'Close when',record.close_when);
+  for(const [page,items] of [['failures',ev.official?.cases||[]],['differences',ev.replay?.groups||[]]]){
+    const related=items.filter(x=>x.issue===id);if(!related.length)continue;
+    const count=page==='failures'?related.length:related.reduce((n,g)=>n+g.ids.length,0);
+    const b=el('button','Explore '+fmt(count)+(page==='failures'?' failing tests':' replay differences')+' →');
+    b.onclick=()=>{$('release').value='r4';Object.assign(memory[page],{query:id,filter:'all',item:'',group:''});location.hash=page;};out.append(b);
+  }
+  if(record.notes?.length){const notes=el('section',null,'fact');notes.append(el('div','Evidence log','label'));for(const n of [...record.notes].reverse())notes.append(el('p',clean(n),'note'));out.append(notes);}
+}
+function selectedEvidence(){
+  return $('release').value==='r5'?(data.failure_evidence?.r5||{}):(data.failure_evidence||{});
+}
+function buildRows(page){
+  const evidence=selectedEvidence();
+  if(page==='failures')return (evidence.official?.cases||[]).map(c=>({
+    key:c.name+'#'+c.occurrence,group:c.name.split('/')[0],label:caseLabel(c),sub:c.result==='error'?'Runner error':'Comparison failure',item:c,n:1,
+    search:[c.name,c.issue,c.cause,c.explanation,c.diagnostic].join(' ')}));
+  if(page==='differences')return (evidence.replay?.groups||[]).map(g=>({
+    key:JSON.stringify([g.category,g.reason,g.operation]),group:g.category,label:g.reason,sub:g.operation,item:g,n:g.ids.length,
+    search:[g.category,g.reason,g.operation,g.issue,...g.ids].join(' ')}));
+  const ranks={in_progress:0,open:1,closed:2};
+  return Object.entries(data.issues).sort((a,b)=>ranks[a[1].status]-ranks[b[1].status]).map(([id,i])=>({
+    key:id,group:'',label:i.title,sub:id+' · '+i.status.replace('_',' ')+' · '+(i.owner||'unassigned'),item:i,n:1,
+    search:[id,i.title,i.owner,i.next_check,i.impact,...(i.notes||[])].join(' ')}));
+}
+function describeSelection(page,row){
+  const out=$('detail');out.replaceChildren();
+  if(!row){out.append(el('p','No matching results.','caption'));return;}
+  const item=row.item;
+  if(page==='issues'){issueDetail(row.key,item);return;}
+  out.append(el('div',row.group,'label'),el('h3',row.label));
+  if(item.issue && data.issues[item.issue])out.append(issueLink(item.issue));
+  if(page==='failures'){
+    fact(out,'Outcome',row.sub);
+    if(item.explanation)fact(out,'Verified cause',item.explanation);
+    diagnostic(out,item);
+  }else{
+    fact(out,'Operation',item.operation);
+    const ids=el('ol',null,'ids');for(const id of item.ids)ids.append(el('li',id));
+    out.append(el('div',fmt(item.ids.length)+' captured requests','label'),ids);
+  }
+}
+function summaryFor(page){
+  const ev=selectedEvidence();
+  if(page==='issues')return data.counts.remaining+' remaining · '+data.counts.in_progress+' in progress · '+data.counts.closed+' closed';
+  const official=page==='failures',detail=official?ev.official:ev.replay;
+  if(!detail)return 'Detailed evidence is unavailable for this view.';
+  const prefixKey=$('release').value==='r5'?'r5_':'';
+  const latest=data[prefixKey+(official?'official_runs':'replay_runs')]?.at(-1)?.id;
+  const prefix=detail.run+(latest && latest!==detail.run?' (latest registered '+latest+')':'')+' · ';
+  if(official){const all=detail.cases,failed=all.filter(c=>c.result==='fail');return prefix+fmt(failed.length)+' failed comparisons · '+fmt(all.length-failed.length)+' runner errors · '+fmt(all.filter(x=>!x.cause).length)+' cases awaiting a verified cause';}
+  return prefix+fmt(detail.groups.reduce((n,g)=>n+g.ids.length,0))+' mismatching calls · '+fmt(new Set(detail.groups.map(g=>g.category)).size)+' adjudication categories';
+}
+function explore(page){
+  const state=memory[page],issues=page==='issues',official=page==='failures';
+  const query=state.query.trim().toLowerCase(),filter=state.filter;
+  const rows=buildRows(page).filter(r=>{
+    if(query && !r.search.toLowerCase().includes(query))return false;
+    if(filter==='all')return true;
+    if(issues)return filter==='remaining'?r.item.status!=='closed':r.item.status===filter;
+    if(filter==='linked'||filter==='unlinked')return Boolean(r.item.issue)===(filter==='linked');
+    return r.item.result===filter;
+  });
+  $('summary').textContent=summaryFor(page);
+  $('groupCol').hidden=issues;$('board').classList.toggle('issueboard',issues);
+  const groups=new Map();
+  for(const r of rows)groups.set(r.group,(groups.get(r.group)||0)+r.n);
+  const ordered=[...groups].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+  if(!groups.has(state.group))state.group=ordered[0]?.[0]||'';
+  $('groupHead').textContent=(official?'Suites':'Categories')+' · '+ordered.length;
+  $('groups').replaceChildren(...ordered.map(([g,n])=>pick(g,'',n,g===state.group,()=>{
+    state.group=g;state.item='';explore(page);$('items').scrollTop=0;
+    $('groups').querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+  })));
+  const list=issues?rows:rows.filter(r=>r.group===state.group);
+  const selected=list.find(r=>r.key===state.item)||list[0];state.item=selected?.key||'';
+  $('listHead').textContent=(issues?'Issues':official?'Test cases':'Findings')+' · '+fmt(list.length);
+  $('items').replaceChildren(...list.map(r=>pick(r.label,r.sub,(!issues&&!official)?r.n:null,r===selected,()=>{
+    state.item=r.key;
+    for(const b of $('items').children)b.setAttribute('aria-pressed','false');
+    const b=$('items').children[list.indexOf(r)];b.setAttribute('aria-pressed','true');describeSelection(page,r);
+    if(matchMedia('(max-width:850px)').matches)$('detail').scrollIntoView({block:'start'});
+  })));
+  describeSelection(page,selected);
+}
+function showPage(){
+  const hash=location.hash.slice(1),page=Object.hasOwn(pages,hash)?hash:'overview',switched=page!==currentPage;
+  currentPage=page;$('pageTitle').textContent=pages[page];document.title=pages[page]+' · FHIRsmith';
+  for(const link of document.querySelectorAll('nav a')){if(link.hash==='#'+page)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
+  $('overview').hidden=page!=='overview';$('explore').hidden=page==='overview';
+  if(!data)return;
+  if(page==='overview'){drawChart();return;}
+  $('release').hidden=page==='issues';
+  if(switched){
+    $('query').placeholder=page==='failures'?'Search test, diagnostic or issue ID':page==='differences'?'Search finding, transcript or issue ID':'Search issue, owner or evidence';
+    $('query').value=memory[page].query;
+    $('filter').replaceChildren(...viewOptions[page].map(([v,l])=>choice(v,l)));$('filter').value=memory[page].filter;
+    $('groups').scrollTop=0;$('items').scrollTop=0;
+  }
+  explore(page);
+}
+$('release').onchange=()=>{memory[currentPage].item='';memory[currentPage].group='';explore(currentPage);};
+$('query').oninput=e=>{memory[currentPage].query=e.target.value;explore(currentPage);};
+$('filter').onchange=e=>{memory[currentPage].filter=e.target.value;explore(currentPage);};
+window.addEventListener('hashchange',()=>{showPage();window.scrollTo(0,0);});
+function render(d) {
+  const follow=!data || selected===data.history.length-1;
+  const at=data?.history[selected]?.at;
+  data=d; selected=follow ? d.history.length-1 : Math.max(0,d.history.findIndex(s=>s.at===at));
+  $('content').hidden=false;
+  const metrics=[['Issues remaining',d.counts.remaining],['In progress',d.counts.in_progress],['Issues closed',d.counts.closed],['Total scope',d.counts.total]];
+  $('metrics').replaceChildren(...metrics.map(([label,n])=>{const box=el('div',null,'metric');box.append(el('b',fmt(n)),el('span',label));return box;}));
+  $('slider').max=d.history.length-1; $('slider').disabled=d.history.length===1;
+  const releaseRuns=(r4,r5)=>[...r4,...(r5||[]).map(r=>({...r,release:'R5'}))];
+  snapshot();renderRuns('replay',releaseRuns(d.replay_runs,d.r5_replay_runs),false);renderRuns('official',releaseRuns(d.official_runs,d.r5_official_runs),true);showPage();
+}
+async function refresh() {
+  if(loading)return;
+  if(localFile && !handle && !chosenFile){status('Open WORKPLAN.json to begin');return;}
+  loading=true;
+  try{
+    let text;
+    if(handle || chosenFile) text=await (handle?await handle.getFile():chosenFile).text();
+    else {const response=await fetch('WORKPLAN.json',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);text=await response.text();}
+    if(text!==previousText){
+      const d=JSON.parse(text);
+      if(d.schema_version!==1 || !d.history?.length || !d.counts || !d.issues || !d.history.every(h=>Number.isFinite(Date.parse(h.at)) && Array.isArray(h.changes) && Number.isFinite(h.counts?.total) && Number.isFinite(h.counts?.remaining)))throw Error('Unsupported tracker data');
+      render(d);previousText=text;
+    }
+    status(chosenFile?'File snapshot · reopen for updates':'Live · checked '+new Date().toLocaleTimeString());
+  }catch(e){status((data?'Showing last load · ':'Load failed · ')+e.message,true);}
+  finally{loading=false;}
+}
+$('choose').hidden=!localFile;
+$('choose').onclick=async()=>{
+  if(window.showOpenFilePicker){try{[handle]=await window.showOpenFilePicker({types:[{description:'Tracker JSON',accept:{'application/json':['.json']}}]});chosenFile=null;await refresh();return;}catch(e){if(e.name==='AbortError')return;}}
+  $('file').click();
+};
+$('file').onchange=()=>{if($('file').files[0]){chosenFile=$('file').files[0];handle=null;refresh();$('file').value='';}};
+$('refresh').onclick=()=>{if(localFile && !handle)$('choose').click();else refresh();};
+$('slider').oninput=()=>{selected=Number($('slider').value);snapshot();};
+$('chart').onclick=e=>{
+  const svg=$('chart'),px=e.clientX-svg.getBoundingClientRect().left, times=data.history.map(h=>Date.parse(h.at));
+  const target=times[0]+(times.at(-1)-times[0])*(px-36)/(svg.clientWidth-52);
+  selected=times.reduce((best,t,i)=>Math.abs(t-target)<Math.abs(times[best]-target)?i:best,0);snapshot();
+};
+new ResizeObserver(()=>{if(data)drawChart();}).observe($('chart'));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden && !chosenFile)refresh();});
+setInterval(()=>{if(!document.hidden && !chosenFile)refresh();},10000);refresh();
+</script>
+</body></html>

@@ -1,0 +1,21 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "valueSet",
+   "resource": {
+    "resourceType": "ValueSet",
+    "url": "http://example.org/vs/demo",
+    "status": "active",
+    "compose": {
+     "include": [
+      {
+       "system": "http://example.org/cs/demo",
+       "version": "2026-01"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

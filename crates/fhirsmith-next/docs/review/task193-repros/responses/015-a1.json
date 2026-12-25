@@ -1,0 +1,13 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "cache-id",
+   "valueId": "b6ff880d-e9a6-452d-98dc-7ecd70b53b3e"
+  },
+  {
+   "name": "sealed",
+   "valueBoolean": false
+  }
+ ]
+}

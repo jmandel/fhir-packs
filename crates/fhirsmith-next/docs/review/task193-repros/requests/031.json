@@ -1,0 +1,17 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "system",
+   "valueUri": "http://snomed.info/sct"
+  },
+  {
+   "name": "code",
+   "valueCode": "64572001:{363698007=39057004}"
+  },
+  {
+   "name": "property",
+   "valueCode": "normalForm"
+  }
+ ]
+}

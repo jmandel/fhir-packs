@@ -1,0 +1,11 @@
+**
+!Cargo.toml
+!Cargo.lock
+!.cargo/config.toml
+!crates/**
+!vendor/fhir-validator/**
+**/target
+**/.env*
+**/state
+**/*.db
+**/*.sqlite

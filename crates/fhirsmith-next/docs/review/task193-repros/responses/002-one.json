@@ -1,0 +1,37 @@
+{
+ "resourceType": "ValueSet",
+ "url": "http://example.org/vs/demo",
+ "status": "active",
+ "expansion": {
+  "timestamp": "2026-12-02T21:05:15.556Z",
+  "identifier": "urn:uuid:cbbc78bb-fec7-4689-88eb-2f820577ca72",
+  "parameter": [
+   {
+    "name": "used-fragment",
+    "valueUri": "http://example.org/cs/demo|1.0"
+   },
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://example.org/cs/demo|1.0"
+   }
+  ],
+  "extension": [
+   {
+    "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+    "valueBoolean": true
+   },
+   {
+    "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed-reason",
+    "valueString": "This extension is based on a fragment of the code system http://example.org/cs/demo"
+   }
+  ],
+  "total": 1,
+  "contains": [
+   {
+    "system": "http://example.org/cs/demo",
+    "code": "A1",
+    "display": "Alpha one"
+   }
+  ]
+ }
+}

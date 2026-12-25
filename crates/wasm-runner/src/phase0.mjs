@@ -32,7 +32,7 @@ function validate(h, key) {
 const compile = (p) => new WebAssembly.Module(fs.readFileSync(p));
 const file =
   process.argv.slice(2).find((a) => !a.startsWith("--")) ??
-  "target/wasm32-unknown-unknown/release/fhir-validator.wasm";
+  "../../target/wasm32-unknown-unknown/wasm-small/fhir_wasm_sqlite_runner.wasm";
 function check() {
   const h = createWasmHost(compile(file));
   const bad = JSON.parse(fs.readFileSync(tiny.dir + "/pack.lock"));
@@ -212,7 +212,7 @@ function quantile(a, p = 0.5) {
     [Math.ceil(p * a.length) - 1].toFixed(4);
 }
 function clinical() {
-  const path = "target/phase0-" + process.pid + ".sqlite",
+  const path = "../../target/phase0-" + process.pid + ".sqlite",
     h = createWasmHost(compile(file));
   try {
     const m = h.mountVerified(loincFixture(path));
@@ -258,7 +258,7 @@ function benchmark() {
     times = {},
     reference = {};
   for (const name of modes) {
-    const bytes = fs.readFileSync("target/" + name + ".wasm");
+    const bytes = fs.readFileSync("../../target/" + name + ".wasm");
     console.log(name, bytes.length, gzipSync(bytes, { level: 9 }).length);
     const h = createWasmHost(new WebAssembly.Module(bytes));
     const t = [],
@@ -315,7 +315,7 @@ function lazy() {
   const modes = ["release", "eager"],
     rows = modes.map((name) => ({
       name,
-      h: createWasmHost(compile("target/" + name + ".wasm")),
+      h: createWasmHost(compile("../../target/" + name + ".wasm")),
       t: [],
       l: [],
     }));
@@ -404,7 +404,7 @@ function catalog() {
 // A partial expansion and an unresolved exclusion must never certify absence.
 // Omit the original body so accidental full-definition reads fail the test.
 function incomplete() {
-  const path = "target/phase0-negative-" + process.pid + ".sqlite",
+  const path = "../../target/phase0-negative-" + process.pid + ".sqlite",
     h = createWasmHost(compile(file));
   try {
     const { preloaded: p } = loincFixture(path);

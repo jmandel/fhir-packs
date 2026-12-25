@@ -14,7 +14,7 @@ env:
 
 jobs:
   rust-tests:
-    name: Rust tests (pack-trust, pack-compose, pack-builder)
+    name: Workspace tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,9 +22,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Run unit & integration tests
         run: |
-          cargo test --manifest-path crates/pack-trust/Cargo.toml
-          cargo test --manifest-path crates/pack-compose/Cargo.toml
-          cargo test --manifest-path crates/pack-builder/Cargo.toml
+          cargo test --locked -p pack-trust -p pack-compose -p pack-builder -p fhir-wasm-sqlite-runner -p ecl-compile
+          cargo test --locked -p fhirsmith-next --lib
+          cargo test --locked -p fhir-validator --lib
 
   wasm-build:
     name: Generic WASM engine build & ABI 2 check
@@ -35,8 +35,6 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: crates/wasm-runner -> target
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

@@ -41,31 +41,6 @@ http-client = ["dep:rustls", "dep:rustls-pki-types", "dep:rustls-rustcrypto", "d
 # Recordings of what servers say, for tests only: never in a release. See `src/online/tape.rs`.
 tape = []
 
-[profile.dev]
-opt-level = 1
-
-[profile.release]
-debug = "line-tables-only"
-
-# Quick rebuilds while fixing: optimised as `release`, in small pieces that are kept. About 30 s after a change, not 85.
-[profile.quick]
-inherits = "release"
-incremental = true
-codegen-units = 256
-debug = false
-
-# What release/build.sh builds.
-[profile.dist]
-inherits = "release"
-debug = false
-strip = "symbols"
-lto = "thin"
-
-# Release speed with assertions, for scoring runs.
-[profile.conformance]
-inherits = "release"
-debug-assertions = true
-
 [[bin]]
 name = "validate"
 path = "src/bin/validate/main.rs"

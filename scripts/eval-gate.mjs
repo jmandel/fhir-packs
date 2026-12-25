@@ -392,7 +392,7 @@ if (command === 'native') {
   save('native-reference.json', {
     manifest: hash(bytes('manifest.json')),
     engine: hash(
-      fs.readFileSync(process.env.NATIVE_VALIDATOR || 'vendor/fhir-validator/target/debug/validate')
+      fs.readFileSync(process.env.NATIVE_VALIDATOR || 'target/debug/validate')
     ),
     results,
   })

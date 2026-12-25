@@ -1,0 +1,53 @@
+{
+ "resourceType": "ValueSet",
+ "url": "http://example.org/vs/demo",
+ "status": "active",
+ "expansion": {
+  "timestamp": "2026-12-02T21:05:16.714Z",
+  "identifier": "urn:uuid:d0795813-8084-405d-b428-b7e8b773f513",
+  "parameter": [
+   {
+    "name": "count",
+    "valueInteger": 5
+   },
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+   }
+  ],
+  "extension": [
+   {
+    "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+    "valueBoolean": true
+   }
+  ],
+  "total": 1043,
+  "contains": [
+   {
+    "system": "http://snomed.info/sct",
+    "code": "272673000",
+    "display": "Bone structure"
+   },
+   {
+    "system": "http://snomed.info/sct",
+    "code": "85575004",
+    "display": "Trapezoid bone structure"
+   },
+   {
+    "system": "http://snomed.info/sct",
+    "code": "91238003",
+    "display": "Bone structure of distal ulna"
+   },
+   {
+    "system": "http://snomed.info/sct",
+    "code": "113197003",
+    "display": "Bone structure of rib"
+   },
+   {
+    "system": "http://snomed.info/sct",
+    "code": "36455000",
+    "display": "Metacarpal bone structure"
+   }
+  ]
+ }
+}

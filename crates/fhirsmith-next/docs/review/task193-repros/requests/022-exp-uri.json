@@ -1,0 +1,62 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "valueSet",
+   "resource": {
+    "resourceType": "ValueSet",
+    "url": "http://example.org/vs/demo",
+    "status": "active",
+    "compose": {
+     "include": [
+      {
+       "system": "urn:ietf:rfc:3986",
+       "concept": [
+        {
+         "code": "http://example.org/x"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "useSupplement",
+   "valueCanonical": "http://example.org/cs/supp"
+  },
+  {
+   "name": "tx-resource",
+   "resource": {
+    "resourceType": "CodeSystem",
+    "url": "http://example.org/cs/supp",
+    "version": "1.0",
+    "status": "active",
+    "content": "supplement",
+    "supplements": "urn:ietf:rfc:3986",
+    "property": [
+     {
+      "code": "localNote",
+      "uri": "http://example.org/prop/localNote",
+      "type": "string"
+     }
+    ],
+    "concept": [
+     {
+      "code": "http://example.org/x",
+      "property": [
+       {
+        "code": "localNote",
+        "valueString": "note from supplement"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "property",
+   "valueCode": "localNote"
+  }
+ ]
+}

@@ -1,0 +1,55 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "result",
+   "valueBoolean": true
+  },
+  {
+   "name": "system",
+   "valueUri": "urn:ietf:bcp:13"
+  },
+  {
+   "name": "normalized-code",
+   "valueCode": "text/plain; b\"; charset=\"utf-8\"; foo=\"a"
+  },
+  {
+   "name": "code",
+   "valueCode": "text/plain; charset=\"utf-8\"; foo=\"a;b\""
+  },
+  {
+   "name": "display",
+   "valueString": "text/plain; b\"; charset=\"utf-8\"; foo=\"a"
+  },
+  {
+   "name": "issues",
+   "resource": {
+    "resourceType": "OperationOutcome",
+    "issue": [
+     {
+      "severity": "information",
+      "code": "business-rule",
+      "details": {
+       "text": "The code 'text/plain; charset=\"utf-8\"; foo=\"a;b\"' is valid, but it is not the normal form for the code system 'urn:ietf:bcp:13'; the normal form is 'text/plain; b\"; charset=\"utf-8\"; foo=\"a'",
+       "coding": [
+        {
+         "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+         "code": "code-rule"
+        }
+       ]
+      },
+      "expression": [
+       "code"
+      ],
+      "extension": [
+       {
+        "url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+        "valueString": "CODE_NOT_IN_NORMAL_FORM"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

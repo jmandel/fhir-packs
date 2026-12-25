@@ -1,0 +1,26 @@
+{
+ "resourceType": "ValueSet",
+ "url": "http://example.org/vs/demo",
+ "status": "active",
+ "expansion": {
+  "timestamp": "2026-12-02T21:05:15.672Z",
+  "identifier": "urn:uuid:f5eb2722-4fc4-4e72-8efb-d3cd2162f8d5",
+  "parameter": [
+   {
+    "name": "count",
+    "valueInteger": 5
+   },
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+   }
+  ],
+  "extension": [
+   {
+    "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+    "valueBoolean": true
+   }
+  ],
+  "total": 0
+ }
+}

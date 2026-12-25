@@ -1,0 +1,62 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "valueSet",
+   "resource": {
+    "resourceType": "ValueSet",
+    "url": "http://example.org/vs/demo",
+    "status": "active",
+    "compose": {
+     "include": [
+      {
+       "system": "http://loinc.org",
+       "concept": [
+        {
+         "code": "8867-4"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "useSupplement",
+   "valueCanonical": "http://example.org/cs/supp"
+  },
+  {
+   "name": "tx-resource",
+   "resource": {
+    "resourceType": "CodeSystem",
+    "url": "http://example.org/cs/supp",
+    "version": "1.0",
+    "status": "active",
+    "content": "supplement",
+    "supplements": "http://loinc.org",
+    "property": [
+     {
+      "code": "localNote",
+      "uri": "http://example.org/prop/localNote",
+      "type": "string"
+     }
+    ],
+    "concept": [
+     {
+      "code": "8867-4",
+      "property": [
+       {
+        "code": "localNote",
+        "valueString": "note from supplement"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "property",
+   "valueCode": "localNote"
+  }
+ ]
+}

@@ -166,7 +166,7 @@ async function batchJava(label) {
       if (controlled)
         args.push('-allow-example-urls', 'true', '-sct', ig.startsWith('hl7.fhir.us.') ? 'us' : 'intl')
       const code = await run(
-        native ? process.env.NATIVE_VALIDATOR || 'vendor/fhir-validator/target/debug/validate' : 'java',
+        native ? process.env.NATIVE_VALIDATOR || 'target/debug/validate' : 'java',
         args,
         key + '.log'
       )

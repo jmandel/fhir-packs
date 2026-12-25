@@ -1,0 +1,21 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "result",
+   "valueBoolean": true
+  },
+  {
+   "name": "system",
+   "valueUri": "urn:ietf:bcp:13"
+  },
+  {
+   "name": "code",
+   "valueCode": "text/plain; =v"
+  },
+  {
+   "name": "display",
+   "valueString": "text/plain; =v"
+  }
+ ]
+}

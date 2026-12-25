@@ -1,0 +1,20 @@
+{
+ "resourceType": "ValueSet",
+ "url": "http://example.org/vs/demo",
+ "status": "active",
+ "expansion": {
+  "timestamp": "2026-12-02T21:05:15.595Z",
+  "identifier": "urn:uuid:5f1c198c-7492-445e-a638-cf402bc6c59a",
+  "parameter": [
+   {
+    "name": "count",
+    "valueInteger": 0
+   },
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://example.org/cs/demo|1.0"
+   }
+  ],
+  "total": 6
+ }
+}

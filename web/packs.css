@@ -1023,8 +1023,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 #stop {
   flex: none;
 }
+#blocked {
+  height: 4lh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
 #inspector.checking :is(#timeline, #transfer) {
-  display: none;
+  visibility: hidden;
 }
 #speed,
 #percent {

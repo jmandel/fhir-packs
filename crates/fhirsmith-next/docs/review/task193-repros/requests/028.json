@@ -1,0 +1,49 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "url",
+   "valueUri": "http://example.org/cm/prod"
+  },
+  {
+   "name": "system",
+   "valueUri": "http://example.org/src"
+  },
+  {
+   "name": "sourceCode",
+   "valueCode": "A1"
+  },
+  {
+   "name": "tx-resource",
+   "resource": {
+    "resourceType": "ConceptMap",
+    "url": "http://example.org/cm/prod",
+    "version": "1.0",
+    "status": "active",
+    "group": [
+     {
+      "source": "http://example.org/src",
+      "target": "http://example.org/tgt",
+      "element": [
+       {
+        "code": "A1",
+        "target": [
+         {
+          "code": "B1",
+          "relationship": "equivalent",
+          "product": [
+           {
+            "attribute": "http://example.org/attr/out",
+            "valueCode": "child-dose"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

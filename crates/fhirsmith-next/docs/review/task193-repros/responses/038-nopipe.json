@@ -1,0 +1,19 @@
+{
+ "resourceType": "OperationOutcome",
+ "issue": [
+  {
+   "severity": "error",
+   "code": "exception",
+   "details": {
+    "text": "Unable to understand override system version \"http://loinc.org\"",
+    "coding": [
+     {
+      "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+      "code": "invalid-data"
+     }
+    ]
+   },
+   "diagnostics": "Unable to understand override system version \"http://loinc.org\""
+  }
+ ]
+}

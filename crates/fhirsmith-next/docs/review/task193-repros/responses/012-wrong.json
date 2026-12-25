@@ -1,0 +1,59 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "result",
+   "valueBoolean": false
+  },
+  {
+   "name": "system",
+   "valueUri": "http://example.org/cs/demo"
+  },
+  {
+   "name": "code",
+   "valueCode": "B"
+  },
+  {
+   "name": "version",
+   "valueString": "1.0"
+  },
+  {
+   "name": "display",
+   "valueString": "Beta"
+  },
+  {
+   "name": "message",
+   "valueString": "Wrong Display Name 'Wrong' for http://example.org/cs/demo#B. Valid display is 'Beta' (for the language(s) '--')"
+  },
+  {
+   "name": "issues",
+   "resource": {
+    "resourceType": "OperationOutcome",
+    "issue": [
+     {
+      "severity": "error",
+      "code": "invalid",
+      "details": {
+       "text": "Wrong Display Name 'Wrong' for http://example.org/cs/demo#B. Valid display is 'Beta' (for the language(s) '--')",
+       "coding": [
+        {
+         "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+         "code": "invalid-display"
+        }
+       ]
+      },
+      "expression": [
+       "display"
+      ],
+      "extension": [
+       {
+        "url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+        "valueString": "Display_Name_for__should_be_one_of__instead_of"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

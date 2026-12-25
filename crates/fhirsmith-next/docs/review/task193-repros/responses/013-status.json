@@ -1,0 +1,25 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "result",
+   "valueBoolean": true
+  },
+  {
+   "name": "system",
+   "valueUri": "http://snomed.info/sct"
+  },
+  {
+   "name": "code",
+   "valueCode": "<<<73211009"
+  },
+  {
+   "name": "version",
+   "valueString": "http://snomed.info/sct/900000000000207008/version/20260701"
+  },
+  {
+   "name": "display",
+   "valueString": "Diabetes mellitus"
+  }
+ ]
+}

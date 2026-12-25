@@ -1,0 +1,53 @@
+{
+ "resourceType": "ValueSet",
+ "url": "http://example.org/vs/demo",
+ "status": "active",
+ "expansion": {
+  "timestamp": "2026-12-02T21:05:16.711Z",
+  "identifier": "urn:uuid:3df5e8fd-7af1-4524-9bda-03cb50fde76d",
+  "parameter": [
+   {
+    "name": "count",
+    "valueInteger": 5
+   },
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+   }
+  ],
+  "extension": [
+   {
+    "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+    "valueBoolean": true
+   }
+  ],
+  "total": 18,
+  "contains": [
+   {
+    "system": "http://snomed.info/sct",
+    "code": "413444003",
+    "display": "Acute myocardial ischemia"
+   },
+   {
+    "system": "http://snomed.info/sct",
+    "code": "413844008",
+    "display": "Chronic myocardial ischemia"
+   },
+   {
+    "system": "http://snomed.info/sct",
+    "code": "233823002",
+    "display": "Silent myocardial ischemia"
+   },
+   {
+    "system": "http://snomed.info/sct",
+    "code": "276516009",
+    "display": "Neonatal myocardial ischemia"
+   },
+   {
+    "system": "http://snomed.info/sct",
+    "code": "428196007",
+    "display": "Mixed myocardial ischemia and infarction"
+   }
+  ]
+ }
+}

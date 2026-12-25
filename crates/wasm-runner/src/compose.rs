@@ -34,6 +34,9 @@ struct Registry {
 }
 // A separate selection keeps the live rollback watermark intact during replay.
 struct Selection {
+    // Move into the first session. Legacy clients may start again with the
+    // signed bytes, without retaining a second registry throughout validation.
+    parsed: Option<trust::RegistrySnapshot>,
     releases: Vec<String>,
     snapshot_sha: String,
     engine_sha: Option<String>,
@@ -191,16 +194,16 @@ pub extern "C" fn wasm_verify_registry_snapshot(
                 unsafe { host::now_ms() }.max(0) as u64 / 1000,
             ))
         })?;
+        let generated_at = snapshot.generated_at;
         SELECTION.set(Some(Selection {
+            parsed: Some(snapshot),
             releases,
             snapshot_sha: digest.into(),
             engine_sha,
             signer: trust::hex_encode(&trust::parse_sig_key_id(bytes(s, sn))?),
             archival,
         }));
-        Ok(
-            json!({"ok":true,"snapshotSha":digest,"archival":archival,"generatedAt":snapshot.generated_at}),
-        )
+        Ok(json!({"ok":true,"snapshotSha":digest,"archival":archival,"generatedAt":generated_at}))
     })
 }
 #[unsafe(no_mangle)]
@@ -214,15 +217,40 @@ pub extern "C" fn wasm_compose_begin(
     q: *const u8,
     qn: usize,
 ) -> i32 {
+    begin(Some(bytes(p, n)), d, dn, e, en, q, qn)
+}
+
+/// Consume the verified selection without copying the entire snapshot back
+/// across the ABI. The digest, engine and signer scope are still checked.
+#[unsafe(no_mangle)]
+pub extern "C" fn wasm_compose_begin_verified(
+    d: *const u8,
+    dn: usize,
+    e: *const u8,
+    en: usize,
+    q: *const u8,
+    qn: usize,
+) -> i32 {
+    begin(None, d, dn, e, en, q, qn)
+}
+
+fn begin(
+    raw: Option<&[u8]>,
+    d: *const u8,
+    dn: usize,
+    e: *const u8,
+    en: usize,
+    q: *const u8,
+    qn: usize,
+) -> i32 {
     reply(|| {
         let snapshot = text(d, dn)?;
         let engine = text(e, en)?;
-        let raw = bytes(p, n);
         let (signer, archival) = SELECTION.with_borrow(|r| -> Result<_> {
             let r = r.as_ref().ok_or("unverified registry")?;
             if snapshot != r.snapshot_sha
                 || Some(engine) != r.engine_sha.as_deref()
-                || sha256_hex(raw) != snapshot
+                || raw.is_some_and(|b| sha256_hex(b) != snapshot)
             {
                 return Err("unverified snapshot or wrong engine pin".into());
             }
@@ -239,7 +267,12 @@ pub extern "C" fn wasm_compose_begin(
             trust::verify::check_release_scope(&selected.releases, &req.release)?;
             Ok(())
         })?;
-        let registry = trust::parse_strict_registry_snapshot(raw)?;
+        let registry = match SELECTION.with_borrow_mut(|r| r.as_mut()?.parsed.take()) {
+            Some(verified) => verified,
+            None => trust::parse_strict_registry_snapshot(
+                raw.ok_or("verified snapshot already consumed")?,
+            )?,
+        };
         let editions = registry.editions.clone();
         let (session, step) = if archival {
             crate::archive::begin(registry, snapshot.into(), engine.into(), req)?

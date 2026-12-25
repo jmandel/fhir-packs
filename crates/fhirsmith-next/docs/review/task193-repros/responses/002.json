@@ -1,0 +1,50 @@
+{
+ "resourceType": "ValueSet",
+ "url": "http://example.org/vs/demo",
+ "status": "active",
+ "expansion": {
+  "timestamp": "2026-12-02T21:05:15.548Z",
+  "identifier": "urn:uuid:371b24b7-34fc-4131-b27c-f52b512b1ad2",
+  "parameter": [
+   {
+    "name": "used-fragment",
+    "valueUri": "http://example.org/cs/demo|1.0"
+   },
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://example.org/cs/demo|1.0"
+   }
+  ],
+  "extension": [
+   {
+    "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+    "valueBoolean": true
+   },
+   {
+    "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed-reason",
+    "valueString": "This extension is based on a fragment of the code system http://example.org/cs/demo"
+   },
+   {
+    "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+    "valueBoolean": true
+   },
+   {
+    "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed-reason",
+    "valueString": "This extension is based on a fragment of the code system http://example.org/cs/demo"
+   }
+  ],
+  "total": 2,
+  "contains": [
+   {
+    "system": "http://example.org/cs/demo",
+    "code": "A1",
+    "display": "Alpha one"
+   },
+   {
+    "system": "http://example.org/cs/demo",
+    "code": "B",
+    "display": "Beta"
+   }
+  ]
+ }
+}

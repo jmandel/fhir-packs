@@ -1,0 +1,52 @@
+{
+ "resourceType": "ValueSet",
+ "url": "http://example.org/vs/demo",
+ "status": "active",
+ "expansion": {
+  "timestamp": "2026-12-02T21:06:28.447Z",
+  "identifier": "urn:uuid:cf42864a-e0fd-45e9-bd49-d6005019d5ba",
+  "parameter": [
+   {
+    "name": "used-codesystem",
+    "valueUri": "urn:ietf:rfc:3986"
+   },
+   {
+    "name": "used-supplement",
+    "valueUri": "http://example.org/cs/supp|1.0"
+   }
+  ],
+  "total": 1,
+  "contains": [
+   {
+    "system": "urn:ietf:rfc:3986",
+    "code": "http://example.org/x",
+    "extension": [
+     {
+      "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-ValueSet.expansion.contains.property",
+      "extension": [
+       {
+        "url": "code",
+        "valueCode": "localNote"
+       },
+       {
+        "url": "value",
+        "valueString": "note from supplement"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "extension": [
+   {
+    "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-ValueSet.expansion.property",
+    "extension": [
+     {
+      "url": "code",
+      "valueCode": "localNote"
+     }
+    ]
+   }
+  ]
+ }
+}

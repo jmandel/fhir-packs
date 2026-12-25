@@ -23,7 +23,7 @@ const ROLE_REGISTRY_SNAPSHOT = 4;
  * Default pinned M1 generic WASM engine SHA-256 (`fhir-validator.wasm`).
  */
 const DEFAULT_PINNED_ENGINE_SHA =
-  '9cacb6977c739f1d42949611b931241df3eb5f8fdfaa1fe534ee29f76237c376';
+  'ea23ae73701ff04f850fb8fe89caa8e4a0f4357348bb3acfd812dd3bf9d73cc7';
 
 /**
  * Pinned out-of-band default trust store supplied by the host (never bootstrapped from
@@ -32,7 +32,7 @@ const DEFAULT_PINNED_ENGINE_SHA =
  */
 const DEFAULT_TRUST_STORE = Object.freeze({
   "schema": "fhir-trust-store/1",
-  "pinnedEngineSha": "9cacb6977c739f1d42949611b931241df3eb5f8fdfaa1fe534ee29f76237c376",
+  "pinnedEngineSha": "ea23ae73701ff04f850fb8fe89caa8e4a0f4357348bb3acfd812dd3bf9d73cc7",
   "leafSigners": [
     {
       "keyId": "48e799f98e2299510f50fd715233d12e4bf50f83b1e87d8140759764601017f7",
@@ -75,7 +75,9 @@ const DEFAULT_TRUST_STORE = Object.freeze({
       "publicKeyHex": "f6fc2c2dd32beba1c50792ca173c4a8efeec14cc7bfc1cfa609d044bdb27331e",
       "mlDsa65PublicKeyHex": "298f6806fa66a416b9d45ffd65c5239560da68b4f1b3980be4f18cd52f864cd31a555826874f4f2e3f7919323f666ba1a699c56e292e712d6de2e00f7c49ada2b929c8f75efe500ce59b737e225157d9450b946052d3504327fb25cd612e1d6d5337990bb16431495853d09cedb3372145dd28b0a6e6cec336e82305292bba371f5572179f1f4d31915eb96b0e88686920cf0b0e4b9db4c294d920d25a2f0ec747b1d2dd25a890b75a1811b9aa08eae5c92f7e79a68b553e2b1a1c1c541515db705efc1773b8926e54b08b4cf105bc6fcc7194d26306042feaed6e45951f727a4f846db1e250fb75811eeb856835b222bcd261c55691ec067e26340a0af4ab14bfbb886a464b548c525c1083612a78c579c1173c07eafb09deb74c4c780856c336943aacd3741268d2cc4c01d613b56cb1670ed8895e43c978c221168804b4fbe679c70b29414a4b196a1b8ade24617d445f32a58af425ee3929ad4aebcdf6fe6dbc2d252b757c64b3f50f356ddc731c93ae9c70288653441074e8e4ae6dbb9bfce57dcf5bf7f8b0914e8270fd6d0b2219a70b37d055c795c58d77098cb03faefa4b280e5097b2cb42907dac3537886649c12f3ccc5affd1a843fcd39f52e348844618b11be16a81d7a2e94e78bf2858f6708694674041f80a1f0efc1848680c9aae8b6b60de5a621aa7b008ad82eaf7320877f138a2b55b16e88f33db117c0c52dfc7a0efce6434c23eb12bdaef361ab0417573eeecd4f16c29986b12580c3a5369e93f7aaf9c2e4c06203c69fcdb7cc9fcd96c4a064d482228e46603d4901999e589aab5415579af7df64451f0a8260856b3478d1a290b2f7d7a677430c16d57280deecc5259b25dad95cb1fc25554f1c1304f5f46fba7feef15343c3594ab6b8ba773438b2b7cdf388560aac9e000fc594390d35e480936d3f6f5e51ec1b892836b4db5f58b6c7949d830611b86807d9b376659f1d7c0e653a36b497c07a8f8babae3495889ab1a68a49159a47ceb3a4166070b5c325c2a1e0cb5e11245fa333126526e937576c5d4be6225902326408fefe799a811ef06eda089bc43b7e35b52d43b4d2258312e475d030a814e5791f2048ca9c7bf2021b8a83e428ce2fbf3e94f549c943feac4965741e49b9d0d3f5473ae233aec976a8517c7996ae139a531309cec6ef75f65e37a4437eb05a50de2088a7956a7bd1743941475654284e760949a5a6d66f93966804d0fe6b4814125b1d5098586ca32079312caee97dc5e3f9bd8fa9521c3a5da8f3cf36b97a5752e0f3f1ff2d6832a7612da8334fb935e52313f9a5124e3558c332eab0f56fabdb38ac23605815244aeb36eab539e64935aeeea59cffd792bad86d3df0b911aec4ae97326b872f04092aec847b32b88153a9a331e8343f9fe27c4a039e5e8a641d2707d16e6b4534be000b1ff09f6f2af6e02c06ece65fe4c970a3b4f55672d5cd7cf7e44a426594570928f35625ac41fe8ee22c6165bcd64c0ca4e217950d46e40f0de55e61e167281aa76302b4d8416b241eeb4f89f1466c27113e547b8634fc4778d07c894a2c5b313e3d84f67ccd098e4c25ac86d9f03d67816d80b0ffe037788179c79699cedc7baa624515272a63d9b22da4633a207e71d278de429b7cab01d43927ca9f233f4780aa7f2680c475ff43b4ba06329d2f9cbc2595029426f3ec9eb03d8a53e5d97c83bf3fc7cd756365fd36ecab3eb795c61319c4baf5b52551aa4c846c75e6a71fe1ba89cc206d26d8282301e5a8d40417ec4765494fc3d1b47a3b8fcecf2bb59f44b49481ecb362f8f6f670a19336e6c9e3b370beb46fb289b4dc573023ffe546653006e4769a6673454110f096003c094afa08a9b0c5d7f744e9e62b6bd8755e28f44ac07090d86a5eaddbff3719ae7dfaf7b97edbdf55ce7f005a1232cf9b87f3dbb07146f6d4d2f3fee28e1a5025f8289886f3a20a0870eaf70791bde4067b90eca46ecccec60f0954a3fb83e49c0a8a04aec8077c982a374db3ede98c3e40f5ecb66ff574b22ee233765d7fbdd031c3cdedb9585fef41813173df7bb62cdf54baa01dd92e496e05cc4ebd71cf49207b3857b24daf3df6aba50de19952a0a7fac405c5786b96d05380b3059b6f48c6442c7814b5177f328e86a1b3a031f798f7a1ccb95f7840cca9417820da2cd439d58d6aea9100c1b72496f6143e0946adfe6697aca020848b9adf578f9ab58f848efa2ef19aa38eab8ff26c82f8eed645ad19acb51dd1e389daf355100a75c62ffcd6c761b68796e933d5f89b8dcb297b5671412ad5c8b31e2bfd6f166434be6ea5dc1c6001eebdea946a883459c4d2091dc589dcbeff9c8370e38bcea62491bbc22ca126441b2ec05e433a2fbfe7049ff59a3862be1e51713e685c39bebd7ec7182313393fd20dbfd2cdfc378ebfcf0d99f1ddb15e6d5f638283aa400305e2805b26ae1981eb14a16026f7f9e408bc023dcc3352ca551724597dced1bd30d1340735d94e0cde8f9c115055a6fac5c3b07e5dea74b21ca95cd00431a56126c7211df6c440331ce6dc3368caecce73eab8c85f8642b35ec58a136e1b52fdadc22e4019ed4351511294fb8fc858ea06d5f110dabd937383ed99b4d3b0731d7a9e09d350ee82a6930598adf12af00cb9fc5306f7cc0b1cedc4d781047d59b73dce2ad6494cc012a5cf651872183de9b560261d4adf689183c7567a4426d529e7f1c8bd47ed3dc4db0dff5fc50c5bdf26e07210412fee5ab",
       "allowedReleases": [
-        "R4"
+        "R4",
+        "R4B",
+        "R5"
       ],
       "allowedChannels": [
         "stable",
@@ -93,7 +95,9 @@ const DEFAULT_TRUST_STORE = Object.freeze({
       "publicKeyHex": "f6fc2c2dd32beba1c50792ca173c4a8efeec14cc7bfc1cfa609d044bdb27331e",
       "mlDsa65PublicKeyHex": "298f6806fa66a416b9d45ffd65c5239560da68b4f1b3980be4f18cd52f864cd31a555826874f4f2e3f7919323f666ba1a699c56e292e712d6de2e00f7c49ada2b929c8f75efe500ce59b737e225157d9450b946052d3504327fb25cd612e1d6d5337990bb16431495853d09cedb3372145dd28b0a6e6cec336e82305292bba371f5572179f1f4d31915eb96b0e88686920cf0b0e4b9db4c294d920d25a2f0ec747b1d2dd25a890b75a1811b9aa08eae5c92f7e79a68b553e2b1a1c1c541515db705efc1773b8926e54b08b4cf105bc6fcc7194d26306042feaed6e45951f727a4f846db1e250fb75811eeb856835b222bcd261c55691ec067e26340a0af4ab14bfbb886a464b548c525c1083612a78c579c1173c07eafb09deb74c4c780856c336943aacd3741268d2cc4c01d613b56cb1670ed8895e43c978c221168804b4fbe679c70b29414a4b196a1b8ade24617d445f32a58af425ee3929ad4aebcdf6fe6dbc2d252b757c64b3f50f356ddc731c93ae9c70288653441074e8e4ae6dbb9bfce57dcf5bf7f8b0914e8270fd6d0b2219a70b37d055c795c58d77098cb03faefa4b280e5097b2cb42907dac3537886649c12f3ccc5affd1a843fcd39f52e348844618b11be16a81d7a2e94e78bf2858f6708694674041f80a1f0efc1848680c9aae8b6b60de5a621aa7b008ad82eaf7320877f138a2b55b16e88f33db117c0c52dfc7a0efce6434c23eb12bdaef361ab0417573eeecd4f16c29986b12580c3a5369e93f7aaf9c2e4c06203c69fcdb7cc9fcd96c4a064d482228e46603d4901999e589aab5415579af7df64451f0a8260856b3478d1a290b2f7d7a677430c16d57280deecc5259b25dad95cb1fc25554f1c1304f5f46fba7feef15343c3594ab6b8ba773438b2b7cdf388560aac9e000fc594390d35e480936d3f6f5e51ec1b892836b4db5f58b6c7949d830611b86807d9b376659f1d7c0e653a36b497c07a8f8babae3495889ab1a68a49159a47ceb3a4166070b5c325c2a1e0cb5e11245fa333126526e937576c5d4be6225902326408fefe799a811ef06eda089bc43b7e35b52d43b4d2258312e475d030a814e5791f2048ca9c7bf2021b8a83e428ce2fbf3e94f549c943feac4965741e49b9d0d3f5473ae233aec976a8517c7996ae139a531309cec6ef75f65e37a4437eb05a50de2088a7956a7bd1743941475654284e760949a5a6d66f93966804d0fe6b4814125b1d5098586ca32079312caee97dc5e3f9bd8fa9521c3a5da8f3cf36b97a5752e0f3f1ff2d6832a7612da8334fb935e52313f9a5124e3558c332eab0f56fabdb38ac23605815244aeb36eab539e64935aeeea59cffd792bad86d3df0b911aec4ae97326b872f04092aec847b32b88153a9a331e8343f9fe27c4a039e5e8a641d2707d16e6b4534be000b1ff09f6f2af6e02c06ece65fe4c970a3b4f55672d5cd7cf7e44a426594570928f35625ac41fe8ee22c6165bcd64c0ca4e217950d46e40f0de55e61e167281aa76302b4d8416b241eeb4f89f1466c27113e547b8634fc4778d07c894a2c5b313e3d84f67ccd098e4c25ac86d9f03d67816d80b0ffe037788179c79699cedc7baa624515272a63d9b22da4633a207e71d278de429b7cab01d43927ca9f233f4780aa7f2680c475ff43b4ba06329d2f9cbc2595029426f3ec9eb03d8a53e5d97c83bf3fc7cd756365fd36ecab3eb795c61319c4baf5b52551aa4c846c75e6a71fe1ba89cc206d26d8282301e5a8d40417ec4765494fc3d1b47a3b8fcecf2bb59f44b49481ecb362f8f6f670a19336e6c9e3b370beb46fb289b4dc573023ffe546653006e4769a6673454110f096003c094afa08a9b0c5d7f744e9e62b6bd8755e28f44ac07090d86a5eaddbff3719ae7dfaf7b97edbdf55ce7f005a1232cf9b87f3dbb07146f6d4d2f3fee28e1a5025f8289886f3a20a0870eaf70791bde4067b90eca46ecccec60f0954a3fb83e49c0a8a04aec8077c982a374db3ede98c3e40f5ecb66ff574b22ee233765d7fbdd031c3cdedb9585fef41813173df7bb62cdf54baa01dd92e496e05cc4ebd71cf49207b3857b24daf3df6aba50de19952a0a7fac405c5786b96d05380b3059b6f48c6442c7814b5177f328e86a1b3a031f798f7a1ccb95f7840cca9417820da2cd439d58d6aea9100c1b72496f6143e0946adfe6697aca020848b9adf578f9ab58f848efa2ef19aa38eab8ff26c82f8eed645ad19acb51dd1e389daf355100a75c62ffcd6c761b68796e933d5f89b8dcb297b5671412ad5c8b31e2bfd6f166434be6ea5dc1c6001eebdea946a883459c4d2091dc589dcbeff9c8370e38bcea62491bbc22ca126441b2ec05e433a2fbfe7049ff59a3862be1e51713e685c39bebd7ec7182313393fd20dbfd2cdfc378ebfcf0d99f1ddb15e6d5f638283aa400305e2805b26ae1981eb14a16026f7f9e408bc023dcc3352ca551724597dced1bd30d1340735d94e0cde8f9c115055a6fac5c3b07e5dea74b21ca95cd00431a56126c7211df6c440331ce6dc3368caecce73eab8c85f8642b35ec58a136e1b52fdadc22e4019ed4351511294fb8fc858ea06d5f110dabd937383ed99b4d3b0731d7a9e09d350ee82a6930598adf12af00cb9fc5306f7cc0b1cedc4d781047d59b73dce2ad6494cc012a5cf651872183de9b560261d4adf689183c7567a4426d529e7f1c8bd47ed3dc4db0dff5fc50c5bdf26e07210412fee5ab",
       "allowedReleases": [
-        "R4"
+        "R4",
+        "R4B",
+        "R5"
       ],
       "allowedChannels": [
         "stable",
@@ -1067,8 +1071,14 @@ class SqzHandle {
   async preload() {
     const n = this.desc.sqz.prefixBytes;
     if (this.opts.offline || fs.existsSync(this.file(0, n) || '')) return;
-    this.prefix = await rangeBytes(this.url, 0, n - 1, this.stats.bytes, this.opts.signal);
-    this.count(n);
+    // Graphs start immediately after the authenticated SQZ spine. Never
+    // speculate through a large grouped proof area or on deferred slots.
+    const { rawBytes, frameBytes } = this.desc.sqz;
+    const grouped = Math.ceil(rawBytes / frameBytes) > 4096;
+    const end = Math.min(this.stats.bytes, n + (grouped ? 4096 : 24576));
+    const data = await rangeBytes(this.url, 0, end - 1, this.stats.bytes, this.opts.signal);
+    this.run = { start: 0, end, data };
+    this.count(end);
   }
   readAtSync(offset, dst, n) {
     const off = Number(offset),
@@ -1097,10 +1107,6 @@ class SqzHandle {
     } else if (proof && this.pages.has(off)) {
       dst.set(this.pages.get(off));
       stats.memHits++;
-    } else if (!off && this.prefix) {
-      dst.set(this.prefix);
-      this.prefix = null;
-      persist = true;
     } else if (file && fs.existsSync(file)) {
       const b = fs.readFileSync(file);
       if (b.length !== n) throw Error('Invalid cached extent');
@@ -1109,15 +1115,21 @@ class SqzHandle {
     } else {
       // Sequential encoded extents can share one request. Proof reads
       // leave this cursor intact. WASM still authenticates each frame.
-      const extra = !proof && off && off === this.next ? Math.min(96 * 1024, stats.bytes - off - n) : 0;
-      const b = client.fetchRangeSync(this.url, offset, offset + BigInt(n + extra) - 1n, BigInt(stats.bytes));
-      if (b.length !== n + extra) throw Error('Truncated SQZ range');
-      if (extra) this.run = { start: off, end: off + n + extra, data: b };
-      dst.set(b.subarray(0, n));
+      const extra = !proof && off && off === this.next ? Math.min(
+        this.streak >= 4 ? 192 * 1024 : 64 * 1024, stats.bytes - off - n) : 0;
+      const overlap = this.run && off >= this.run.start && off < this.run.end ? this.run.end - off : 0;
+      if (overlap) dst.set(this.run.data.subarray(off - this.run.start));
+      const b = client.fetchRangeSync(this.url, offset + BigInt(overlap), offset + BigInt(n + extra) - 1n, BigInt(stats.bytes));
+      if (b.length !== n + extra - overlap) throw Error('Truncated SQZ range');
+      if (extra) this.run = { start: off + overlap, end: off + n + extra, data: b };
+      dst.set(b.subarray(0, n - overlap), overlap);
       this.count(b.length);
       persist = true;
     }
-    if (off && !proof) this.next = off + n;
+    if (off && !proof) {
+      this.streak = off === this.next ? this.streak + 1 : 1;
+      this.next = off + n;
+    }
     if (file && (persist || (this.run && off >= this.run.start && off + n <= this.run.end)))
       cacheBytes(file, dst);
     if (!off) this.frames = Number(dst.readBigUInt64LE(40));
@@ -1631,8 +1643,9 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
       : capsule
       ? { request: capsule.request }
       : resolveComposeSpec(snapshot, { ...options, clockEpoch: validationClockEpoch });
-    let step = session.callM1('compose_begin', [
-      snapshotBuf,
+    const reuse = typeof session.exports.wasm_compose_begin_verified === 'function';
+    let step = session.callM1(reuse ? 'compose_begin_verified' : 'compose_begin', [
+      ...(reuse ? [] : [snapshotBuf]),
       head.snapshotSha,
       head.engineSha,
       JSON.stringify(spec.request),
@@ -1718,7 +1731,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
 
     await drain(
       deferredSlots.map((s) =>
-        prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc, undefined, ambient.has(s.descriptorSha))
+        prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc, undefined, true)
       )
     );
 

@@ -1,0 +1,50 @@
+{
+ "resourceType": "Parameters",
+ "parameter": [
+  {
+   "name": "system",
+   "valueUri": "http://snomed.info/sct"
+  },
+  {
+   "name": "code",
+   "valueCode": "22298006"
+  },
+  {
+   "name": "useSupplement",
+   "valueCanonical": "http://example.org/cs/supp"
+  },
+  {
+   "name": "tx-resource",
+   "resource": {
+    "resourceType": "CodeSystem",
+    "url": "http://example.org/cs/supp",
+    "version": "1.0",
+    "status": "active",
+    "content": "supplement",
+    "supplements": "http://snomed.info/sct",
+    "property": [
+     {
+      "code": "localNote",
+      "uri": "http://example.org/prop/localNote",
+      "type": "string"
+     }
+    ],
+    "concept": [
+     {
+      "code": "22298006",
+      "property": [
+       {
+        "code": "localNote",
+        "valueString": "note from supplement"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "property",
+   "valueCode": "localNote"
+  }
+ ]
+}

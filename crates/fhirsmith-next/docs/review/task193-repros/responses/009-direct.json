@@ -1,0 +1,62 @@
+{
+ "resourceType": "ValueSet",
+ "url": "http://example.org/vs/demo",
+ "status": "active",
+ "expansion": {
+  "timestamp": "2026-12-02T21:06:28.421Z",
+  "identifier": "urn:uuid:ff77348b-6676-4f45-8691-509ff37725c4",
+  "parameter": [
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+   },
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://snomed.info/sct|http://snomed.info/sct/731000124108/version/20250901"
+   },
+   {
+    "name": "used-codesystem",
+    "valueUri": "http://hl7.org/fhir/administrative-gender|4.0.1"
+   }
+  ],
+  "total": 6,
+  "contains": [
+   {
+    "system": "http://snomed.info/sct",
+    "code": "22298006",
+    "version": "http://snomed.info/sct/900000000000207008/version/20260701",
+    "display": "Myocardial infarction"
+   },
+   {
+    "system": "http://snomed.info/sct",
+    "code": "73211009",
+    "version": "http://snomed.info/sct/731000124108/version/20250901",
+    "display": "Diabetes mellitus"
+   },
+   {
+    "system": "http://hl7.org/fhir/administrative-gender",
+    "code": "male",
+    "version": "4.0.1",
+    "display": "Male"
+   },
+   {
+    "system": "http://hl7.org/fhir/administrative-gender",
+    "code": "female",
+    "version": "4.0.1",
+    "display": "Female"
+   },
+   {
+    "system": "http://hl7.org/fhir/administrative-gender",
+    "code": "other",
+    "version": "4.0.1",
+    "display": "Other"
+   },
+   {
+    "system": "http://hl7.org/fhir/administrative-gender",
+    "code": "unknown",
+    "version": "4.0.1",
+    "display": "Unknown"
+   }
+  ]
+ }
+}

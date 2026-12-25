@@ -223,8 +223,14 @@ class SqzHandle {
   async preload() {
     const n = this.desc.sqz.prefixBytes;
     if (this.opts.offline || fs.existsSync(this.file(0, n) || '')) return;
-    this.prefix = await rangeBytes(this.url, 0, n - 1, this.stats.bytes, this.opts.signal);
-    this.count(n);
+    // Graphs start immediately after the authenticated SQZ spine. Never
+    // speculate through a large grouped proof area or on deferred slots.
+    const { rawBytes, frameBytes } = this.desc.sqz;
+    const grouped = Math.ceil(rawBytes / frameBytes) > 4096;
+    const end = Math.min(this.stats.bytes, n + (grouped ? 4096 : 24576));
+    const data = await rangeBytes(this.url, 0, end - 1, this.stats.bytes, this.opts.signal);
+    this.run = { start: 0, end, data };
+    this.count(end);
   }
   readAtSync(offset, dst, n) {
     const off = Number(offset),
@@ -253,10 +259,6 @@ class SqzHandle {
     } else if (proof && this.pages.has(off)) {
       dst.set(this.pages.get(off));
       stats.memHits++;
-    } else if (!off && this.prefix) {
-      dst.set(this.prefix);
-      this.prefix = null;
-      persist = true;
     } else if (file && fs.existsSync(file)) {
       const b = fs.readFileSync(file);
       if (b.length !== n) throw Error('Invalid cached extent');
@@ -265,15 +267,21 @@ class SqzHandle {
     } else {
       // Sequential encoded extents can share one request. Proof reads
       // leave this cursor intact. WASM still authenticates each frame.
-      const extra = !proof && off && off === this.next ? Math.min(96 * 1024, stats.bytes - off - n) : 0;
-      const b = client.fetchRangeSync(this.url, offset, offset + BigInt(n + extra) - 1n, BigInt(stats.bytes));
-      if (b.length !== n + extra) throw Error('Truncated SQZ range');
-      if (extra) this.run = { start: off, end: off + n + extra, data: b };
-      dst.set(b.subarray(0, n));
+      const extra = !proof && off && off === this.next ? Math.min(
+        this.streak >= 4 ? 192 * 1024 : 64 * 1024, stats.bytes - off - n) : 0;
+      const overlap = this.run && off >= this.run.start && off < this.run.end ? this.run.end - off : 0;
+      if (overlap) dst.set(this.run.data.subarray(off - this.run.start));
+      const b = client.fetchRangeSync(this.url, offset + BigInt(overlap), offset + BigInt(n + extra) - 1n, BigInt(stats.bytes));
+      if (b.length !== n + extra - overlap) throw Error('Truncated SQZ range');
+      if (extra) this.run = { start: off + overlap, end: off + n + extra, data: b };
+      dst.set(b.subarray(0, n - overlap), overlap);
       this.count(b.length);
       persist = true;
     }
-    if (off && !proof) this.next = off + n;
+    if (off && !proof) {
+      this.streak = off === this.next ? this.streak + 1 : 1;
+      this.next = off + n;
+    }
     if (file && (persist || (this.run && off >= this.run.start && off + n <= this.run.end)))
       cacheBytes(file, dst);
     if (!off) this.frames = Number(dst.readBigUInt64LE(40));
@@ -787,8 +795,9 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
       : capsule
       ? { request: capsule.request }
       : resolveComposeSpec(snapshot, { ...options, clockEpoch: validationClockEpoch });
-    let step = session.callM1('compose_begin', [
-      snapshotBuf,
+    const reuse = typeof session.exports.wasm_compose_begin_verified === 'function';
+    let step = session.callM1(reuse ? 'compose_begin_verified' : 'compose_begin', [
+      ...(reuse ? [] : [snapshotBuf]),
       head.snapshotSha,
       head.engineSha,
       JSON.stringify(spec.request),
@@ -874,7 +883,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
 
     await drain(
       deferredSlots.map((s) =>
-        prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc, undefined, ambient.has(s.descriptorSha))
+        prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc, undefined, true)
       )
     );
 

@@ -1,0 +1,23 @@
+{
+  "resourceType": "Parameters",
+  "parameter": [
+    {
+      "name": "conceptMap",
+      "resource": {
+        "resourceType": "ConceptMap",
+        "url": "urn:example:priority-map",
+        "status": "active",
+        "group": [{
+          "source": "urn:example:local-priority",
+          "target": "urn:example:reporting-priority",
+          "element": [{
+            "code": "routine",
+            "target": [{ "code": "normal", "equivalence": "equivalent" }]
+          }]
+        }]
+      }
+    },
+    { "name": "system", "valueUri": "urn:example:local-priority" },
+    { "name": "code", "valueCode": "routine" }
+  ]
+}

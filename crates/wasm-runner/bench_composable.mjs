@@ -18,9 +18,9 @@ import { gzipSync } from "node:zlib";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const ROOT = path.resolve(HERE, "..");
-const WASM_PATH = path.resolve(HERE, "target/wasm32-unknown-unknown/release/fhir-validator.wasm");
-const UNSTRIPPED_WASM_PATH = path.resolve(HERE, "target/wasm32-unknown-unknown/release/fhir_wasm_sqlite_runner.wasm");
-const PACK_VERIFY = path.resolve(ROOT, "pack-trust/target/release/pack-verify");
+const WASM_PATH = path.resolve(HERE, "../../target/wasm32-unknown-unknown/wasm-small/fhir_wasm_sqlite_runner.wasm");
+const UNSTRIPPED_WASM_PATH = path.resolve(HERE, "../../target/wasm32-unknown-unknown/release/fhir_wasm_sqlite_runner.wasm");
+const PACK_VERIFY = path.resolve(HERE, "../../target/release/pack-verify");
 const TINY_DIR = path.resolve(ROOT, "fixtures/composable/tiny");
 const REAL_DIR = path.resolve(ROOT, "fixtures/composable/real");
 const EDITIONS_DIR = path.resolve(ROOT, "editions");

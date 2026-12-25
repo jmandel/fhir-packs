@@ -17,7 +17,7 @@ const HERE = path.dirname(new URL(import.meta.url).pathname);
 const args = process.argv.slice(2);
 const wasmPath =
   args.find((a) => !a.startsWith("--")) ||
-  path.resolve(HERE, "target/wasm32-unknown-unknown/wasm-size/fhir_wasm_sqlite_runner.wasm");
+  path.resolve(HERE, "../../target/wasm32-unknown-unknown/wasm-small/fhir_wasm_sqlite_runner.wasm");
 const packArg = args.find((a) => a.startsWith("--pack="));
 const packPath = packArg ? packArg.split("=")[1] : null;
 const residentMode = args.includes("--resident");
