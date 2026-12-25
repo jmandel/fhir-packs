@@ -278,7 +278,7 @@ async function more({ page, width, layout, ready, validate }) {
     const file = [...artifacts].find(([, d]) => d.identity[0] === 'hl7.fhir.r4.core')[0]
     await page.goto(url + '?corrupt')
     await page.evaluate(async (file) => {
-      const store = await (await import('./cache-store.mjs?v=pq25')).openOpfsStore()
+      const store = await (await import('./cache-store.mjs?v=pq26')).openOpfsStore()
       const path = 'tmp-ranges/' + file + '.cache'
       const data = await store.readBytes(path)
       data[0] ^= 1
@@ -373,7 +373,7 @@ async function more({ page, width, layout, ready, validate }) {
     await page.waitForSelector('#finish')
     assert.match(await page.innerText('#finishText'), /Ready offline/)
     const files = await page.evaluate(async () => {
-      const { store } = await (await import('./cache-store.mjs?v=pq25')).restoreSavedFolder()
+      const { store } = await (await import('./cache-store.mjs?v=pq26')).restoreSavedFolder()
       return (await store.list()).map((f) => f.path)
     })
     assert(files.includes('fhirpack.mjs') && files.some((f) => f.endsWith('.sqz')))
@@ -421,7 +421,7 @@ async function testEviction(page) {
           '(' +
             code.toString() +
             ')(' +
-            JSON.stringify(location.origin + '/cache-store.mjs?v=pq25') +
+            JSON.stringify(location.origin + '/cache-store.mjs?v=pq26') +
             ').catch(e=>postMessage(e.message))',
         ],
         { type: 'text/javascript' }

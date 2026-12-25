@@ -1016,9 +1016,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 #runSummary .pair b {
   white-space: nowrap;
 }
-#runSummary {
-  min-height: calc(4 * (1.55em + 4px) + 1.55em + 18px);
-}
 
 #stop {
   flex: none;
@@ -2802,33 +2799,12 @@ footer {
   min-width: 0;
 }
 #desk .checkBody {
-  min-height: 388px;
   display: flex;
   flex-direction: column;
   gap: 11px;
-}
-/* Keep the comparison and its controls stationary when changing vocabulary
-   coverage adds findings. Longer issue lists scroll inside the existing pane. */
-#desk .checkBody:has(#diff:not(:empty)) #outcome:not(:empty) {
-  height: 16rem;
-}
-#desk .checkBody:has(#diff:not(:empty)) #runSummary {
-  min-height: 15em;
-}
-#desk #diff:not(:empty) {
-  min-height: 15rem;
+  overflow-anchor: none;
 }
 @media (max-width: 640px) {
-  #desk .checkBody:has(#diff:not(:empty)) #outcome:not(:empty) {
-    height: 20rem;
-  }
-  #desk #diff:not(:empty) {
-    min-height: 22rem;
-  }
-  #desk .checkBody:has(#diff:not(:empty)) + .row {
-    min-height: 5.5rem;
-    align-content: start;
-  }
   #desk .pane:first-child > .row:first-child {
     min-height: 62px;
     flex-wrap: nowrap;

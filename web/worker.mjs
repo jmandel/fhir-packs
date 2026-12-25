@@ -1,10 +1,10 @@
-import { openRangeCache, openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq25";
+import { openRangeCache, openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq26";
 import {
   base as DEFAULT_BASE,
   engineSha as releaseEngine,
   snapshotSha as SNAPSHOT,
-} from "./config.js?v=pq25";
-import { sha256 } from "./sha256.mjs?v=pq25";
+} from "./config.js?v=pq26";
+import { sha256 } from "./sha256.mjs?v=pq26";
 const PINNED_COMPOSERS = new Map([
   [
     "7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8",
@@ -341,7 +341,7 @@ async function init(m) {
     DEFAULT_BASE.startsWith(location.origin + "/") && m.baseUrl?.startsWith(location.origin + "/")
       ? m.baseUrl
       : DEFAULT_BASE;
-  const metaName = "fhir-packs-meta-pq25";
+  const metaName = "fhir-packs-meta-pq26";
   metadata = await caches.open(metaName).catch(() => null);
   caches
     .keys()

@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq25'
+import { examples, guides, probes } from './examples.mjs?v=pq26'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -91,14 +91,14 @@ click('theme', () => {
 })
 scheme.onchange = theme
 theme()
-import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq25'
+import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq26'
 import {
   openOpfsStore,
   connectLocalFolder,
   restoreSavedFolder,
   disconnectLocalFolder,
   supportsLocalFolder,
-} from './cache-store.mjs?v=pq25'
+} from './cache-store.mjs?v=pq26'
 const digest = /^[0-9a-f]{64}$/
 // The builder is a draft. Saving it never changes the active validation session.
 const build = { roots: [0], mask: [] }
@@ -1923,7 +1923,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq25', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq26', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -3054,9 +3054,8 @@ function execute(replay = false, probe = null) {
     )
     if (duo()) await resolveScopes(false)
     reportRun(current, code, performance.now() - start, priorMount !== mounted, setup)
-    if (replay) go('diff')
-    else if (code) go('answer')
-    else if (!code && matchMedia('(max-width:820px)').matches) go('status')
+    if (code) go('answer')
+    else if (!replay && matchMedia('(max-width:820px)').matches) go('status')
   }
 }
 click('validate', () => execute())
@@ -3697,7 +3696,7 @@ function recipes() {
 {
   const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
   if (!resource) throw Error('Load your resource in Try first.')
-  const w = new Worker('/worker.mjs?v=pq25', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq26', {type:'module'})
   let id = 0
   const send = args => w.postMessage({...args, id:++id})
   w.onmessage = ({data:d}) => {
