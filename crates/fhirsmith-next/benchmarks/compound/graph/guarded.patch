@@ -1,0 +1,38 @@
+--- a/src/edition/ecl/refine.rs
++++ b/src/edition/ecl/refine.rs
+@@ -249,6 +249,35 @@
+         {
+             let pid = *ns.iter().next().unwrap();
+             let mut hits = Set::new();
++            // A small, clearly more selective focus can probe the typed outgoing
++            // edges directly. Retain the posting strategy for near ties, broad
++            // focuses and literal properties (numeric values can resemble IDs).
++            if ids.len() <= 256
++                && ids.len() <= targets.len() / 2
++                && ed
++                    .props
++                    .values()
++                    .any(|(id, kind)| *id == pid && kind == "concept")
++            {
++                let mut stmt = ed
++                    .db
++                    .prepare_cached(
++                        "SELECT l.source_id,l.target_id FROM json_each(?1) j \
++                     CROSS JOIN concept_link l ON l.source_id=j.value \
++                     WHERE l.property_id=?2 AND l.active=1",
++                    )
++                    .map_err(err)?;
++                ed.check_control()?;
++                let mut rows = stmt
++                    .query(params![serde_json::to_string(ids).unwrap(), pid])
++                    .map_err(err)?;
++                while let Some(row) = rows.next().map_err(err)? {
++                    if targets.contains(&row.get::<_, Id>(1).map_err(err)?) {
++                        hits.insert(row.get(0).map_err(err)?);
++                    }
++                }
++                return Ok(hits);
++            }
+             if targets.len() <= 256 {
+                 for t in targets {
+                     hits.extend(ed.posting(5, pid, t)?);

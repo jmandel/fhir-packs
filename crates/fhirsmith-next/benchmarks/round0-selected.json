@@ -1,0 +1,697 @@
+{
+  "run": "selected",
+  "candidate_sha256": "2644ba807a30053b8a2fc7f642c0b315cc1b78125a5a6dfbb27314e2bea0380a",
+  "manifest_sha256": "c1968166e5eba74215185ce61e4f3b399827848f6d1f448eedde387fa3789f8f",
+  "duration_per_case_seconds": 30,
+  "clients": 50,
+  "rust_allocator": "/usr/lib/libjemalloc.so.2",
+  "published_source_sha256": "14ce4d93894044e197363fee4a287d23278f92fe5a3d743e9ef6b0fd3672730e",
+  "published_host": {
+    "cpu": "Apple M3, 8-core",
+    "ram": "24 GB",
+    "os": "macOS Tahoe 26.3",
+    "docker": {
+      "runtime": "Docker Desktop",
+      "version": "4.64.0",
+      "cpus": 8,
+      "memory": "20 GB"
+    }
+  },
+  "termbox_version": "v0.10.1-SNAPSHOT",
+  "source_adjudication": {
+    "status": "pass",
+    "candidate_sha256": "2644ba807a30053b8a2fc7f642c0b315cc1b78125a5a6dfbb27314e2bea0380a",
+    "source_binding": "verified local launch",
+    "fixture_sha256": "9dda289e411ff809fd6eefc9063a94fa3cca52c43ad857f0a2d17b86c1ca230e",
+    "response_ledger_sha256": "afc82f62794b1f826e078421c1f885c80c4711125771a3754ab4af1016ad0810",
+    "families": {
+      "EX02": {
+        "expected_inputs": 256,
+        "missing": 0,
+        "pass": 256,
+        "raw_inputs_failing": 1,
+        "reference_disagreements": 0,
+        "source_supported_raw_negatives": 1,
+        "unverified": 0
+      },
+      "EX04": {
+        "expected_inputs": 116,
+        "missing": 0,
+        "pass": 116,
+        "raw_inputs_failing": 1,
+        "reference_disagreements": 0,
+        "source_supported_raw_negatives": 1,
+        "unverified": 0
+      },
+      "EX05": {
+        "expected_inputs": 954,
+        "missing": 0,
+        "pass": 954,
+        "raw_inputs_failing": 6,
+        "reference_disagreements": 0,
+        "source_supported_raw_negatives": 6,
+        "unverified": 0
+      },
+      "CM01": {
+        "expected_inputs": 228,
+        "missing": 0,
+        "pass": 228,
+        "raw_inputs_failing": 6,
+        "reference_disagreements": 0,
+        "source_supported_raw_negatives": 6,
+        "unverified": 0
+      },
+      "CM02": {
+        "expected_inputs": 430,
+        "missing": 0,
+        "pass": 430,
+        "raw_inputs_failing": 6,
+        "reference_disagreements": 0,
+        "source_supported_raw_negatives": 6,
+        "unverified": 0
+      }
+    }
+  },
+  "rows": {
+    "FS01": {
+      "query": "ValueSet and CodeSystem search",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 5.385639,
+          "p95": 24.380909499999998,
+          "p99": 41.63098000000009,
+          "avg": 8.676159610019438,
+          "min": 0.056547,
+          "max": 1099.356278
+        },
+        "iterations": 141066,
+        "throughput": 4623.40028615906,
+        "error_rate": 0,
+        "checks_pass": 282132,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 3607.8735260735666,
+        "p50": 10.712,
+        "p95": 26.227649999999997,
+        "p99": 43.47394999999999,
+        "avg": 13.39806125918138,
+        "min": 1.102,
+        "max": 1475.733,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "6b6d1a5c22635bbb83445c82a4c90af4ec4c2c48ef4e64f4e24ef2d34a98cefe"
+    },
+    "LK01": {
+      "query": "SNOMED lookup",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 1.602052,
+          "p95": 5.092169,
+          "p99": 8.726768000000014,
+          "avg": 1.9849392623162485,
+          "min": 0.055566,
+          "max": 41.690381
+        },
+        "iterations": 659921,
+        "throughput": 21995.16561850812,
+        "error_rate": 0,
+        "checks_pass": 1319842,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 6843.709393061205,
+        "p50": 6.454,
+        "p95": 13.689,
+        "p99": 19.532199999999992,
+        "avg": 7.200820704968131,
+        "min": 0.651,
+        "max": 114.476,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "ec669c30a4b23ea37b982fba28f4c849a82e88ef920f7f98c09222c3f22afa40"
+    },
+    "LK02": {
+      "query": "LOINC lookup",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 1.845864,
+          "p95": 6.287751999999998,
+          "p99": 11.0577244,
+          "avg": 2.3494760819310976,
+          "min": 0.056657,
+          "max": 35.92549
+        },
+        "iterations": 540857,
+        "throughput": 18027.23496837961,
+        "error_rate": 0,
+        "checks_pass": 1081714,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 6553.92624604523,
+        "p50": 6.686,
+        "p95": 14.297,
+        "p99": 20.696,
+        "avg": 7.521224973434275,
+        "min": 0.752,
+        "max": 91.382,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "80624a0202fde504568f8edd28e56010db3050719a88848e382d069d63ce34b9"
+    },
+    "LK03": {
+      "query": "Package CodeSystem lookup",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 1.216152,
+          "p95": 3.4700861999999995,
+          "p99": 5.361780200000002,
+          "avg": 1.4372583734740425,
+          "min": 0.050897,
+          "max": 17.838345
+        },
+        "iterations": 930185,
+        "throughput": 31005.449100323534,
+        "error_rate": 0,
+        "checks_pass": 1860370,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 6103.502696221091,
+        "p50": 7.073,
+        "p95": 15.764,
+        "p99": 25.39859999999999,
+        "avg": 8.103785793459608,
+        "min": 0.679,
+        "max": 187.33,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "744508c70b06111223bef39a0e0dfb7e83d7d2831042f077d58b8925141d3041"
+    },
+    "LK04": {
+      "query": "RxNorm lookup",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 1.279182,
+          "p95": 3.8279309999999964,
+          "p99": 6.025365879999978,
+          "avg": 1.5477510302324133,
+          "min": 0.053341,
+          "max": 30.761415
+        },
+        "iterations": 869233,
+        "throughput": 28973.65154791729,
+        "error_rate": 0,
+        "checks_pass": 1738466,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 7566.036019253014,
+        "p50": 5.894,
+        "p95": 12.06544999999999,
+        "p99": 17.52969,
+        "avg": 6.518879448712109,
+        "min": 0.649,
+        "max": 81.229,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "eb1d72d1d45cf821278a51b6403ac7ddfd7c6a9beae83e8d656bb3d380da1856"
+    },
+    "LK05": {
+      "query": "Unknown SNOMED lookup",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 2.209082,
+          "p95": 4.766622,
+          "p99": 10.6120786,
+          "avg": 2.540875852251383,
+          "min": 0.146377,
+          "max": 27.890442
+        },
+        "iterations": 560161,
+        "throughput": 18669.69816918199,
+        "error_rate": 0,
+        "checks_pass": 560161,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 6759.683257013738,
+        "p50": 6.561,
+        "p95": 13.531699999999992,
+        "p99": 19.435959999999994,
+        "avg": 7.328079969629189,
+        "min": 0.641,
+        "max": 109.024,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "4c8211fbc7e6632d93a70c82e3996907d44d5b5feacdd29169e89ac86d1885ff"
+    },
+    "VC01": {
+      "query": "SNOMED implicit ValueSet validation",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 6.136680999999999,
+          "p95": 10.0142925,
+          "p99": 15.552495550000009,
+          "avg": 6.61570060548815,
+          "min": 0.947253,
+          "max": 28.337999
+        },
+        "iterations": 222366,
+        "throughput": 7410.423666856934,
+        "error_rate": 0,
+        "checks_pass": 444732,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 6537.396291704926,
+        "p50": 6.606,
+        "p95": 14.189,
+        "p99": 22.291099999999965,
+        "avg": 7.5682730224095325,
+        "min": 0.721,
+        "max": 209.325,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "2de2a520ebd5e179ddb673f050680aa33d5cf61b4d8199cf7c84371a7e1fc43b"
+    },
+    "VC02": {
+      "query": "SNOMED code and display",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 6.262304,
+          "p95": 10.505913399999987,
+          "p99": 15.091986679999962,
+          "avg": 6.762990411093109,
+          "min": 0.655892,
+          "max": 27.753012
+        },
+        "iterations": 217177,
+        "throughput": 7236.6417146376,
+        "error_rate": 0,
+        "checks_pass": 434354,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 6648.8268038617925,
+        "p50": 6.704,
+        "p95": 13.5,
+        "p99": 19.5,
+        "avg": 7.436456297833296,
+        "min": 0.821,
+        "max": 95.482,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "957225a369df58daa9ef01bb3b1255c965ace252404f383c8888c6b089f2879e"
+    },
+    "VC03": {
+      "query": "SNOMED hierarchy membership",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 7.208029,
+          "p95": 11.040967649999997,
+          "p99": 15.692349499999999,
+          "avg": 7.680111912548033,
+          "min": 0.614403,
+          "max": 27.846509
+        },
+        "iterations": 191968,
+        "throughput": 6396.58731414697,
+        "error_rate": 0,
+        "checks_pass": 383936,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 6462.423934290343,
+        "p50": 7.03,
+        "p95": 13.563,
+        "p99": 19.0566,
+        "avg": 7.65525357711867,
+        "min": 0.832,
+        "max": 73.295,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "68fd9a0cea558d17290045f7eda34381f1006d5ed6f48f1e4cce3213c5b452bf"
+    },
+    "EX01": {
+      "query": "SNOMED implicit paged expansion",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 27.79665,
+          "p95": 39.5862337,
+          "p99": 44.71050367,
+          "avg": 28.64060320998688,
+          "min": 2.422205,
+          "max": 73.196139
+        },
+        "iterations": 50084,
+        "throughput": 1667.5337417615897,
+        "error_rate": 0,
+        "checks_pass": 100168,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 281.6584942952473,
+        "p50": 165.93,
+        "p95": 274.70959999999997,
+        "p99": 328.01114,
+        "avg": 176.2470488292742,
+        "min": 40.61,
+        "max": 415.165,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "a7bd5f9c1d5d49e6c91831bae40c473a3e75e8e835931e18d312b7d725a33be2"
+    },
+    "EX02": {
+      "query": "SNOMED hierarchy filters",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 11.6267885,
+          "p95": 21.83241,
+          "p99": 34.00482359999999,
+          "avg": 12.806170877053669,
+          "min": 0.627147,
+          "max": 98.333327
+        },
+        "iterations": 113456,
+        "throughput": 3775.3511619818123,
+        "error_rate": 0,
+        "checks_pass": 339939,
+        "checks_fail": 429
+      },
+      "termbox": {
+        "rps": 1225.9176569464998,
+        "p50": 33.338499999999996,
+        "p95": 81.70594999999994,
+        "p99": 187.77860999999996,
+        "avg": 40.488422070874655,
+        "min": 5.095,
+        "max": 436.992,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "d78cdc475d76988c1bff0c5c12dc3703a5a604230e479f14b47c43a7dc8b9db7"
+    },
+    "EX03": {
+      "query": "SNOMED text search",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 7.471804,
+          "p95": 11.536290999999999,
+          "p99": 15.522131040000048,
+          "avg": 7.955300517579474,
+          "min": 0.53383,
+          "max": 206.880369
+        },
+        "iterations": 181603,
+        "throughput": 6051.529734890865,
+        "error_rate": 0,
+        "checks_pass": 363206,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 269.5611278240107,
+        "p50": 149.416,
+        "p95": 436.5879499999997,
+        "p99": 820.6053699999998,
+        "avg": 183.61983821733756,
+        "min": 35.319,
+        "max": 1512.001,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "e777270724605efe174d4b6cfd888021ee9489e6b1606515d818b2a88570cd74"
+    },
+    "EX04": {
+      "query": "VSAC expansion",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 18.955862,
+          "p95": 28.6684825,
+          "p99": 35.15170644,
+          "avg": 20.0505330309461,
+          "min": 6.324491,
+          "max": 358.390846
+        },
+        "iterations": 72190,
+        "throughput": 2404.600550203337,
+        "error_rate": 0,
+        "checks_pass": 215930,
+        "checks_fail": 640
+      },
+      "termbox": {
+        "rps": 234.8095873478017,
+        "p50": 176.471,
+        "p95": 422.67404999999997,
+        "p99": 653.1229199999999,
+        "avg": 210.55693221288487,
+        "min": 33.094,
+        "max": 1736.169,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "3124f9e901e152a3c068b859582d5852692ce6cab49b84211cd22d0e66c02311"
+    },
+    "EX05": {
+      "query": "Intensional SNOMED expansion",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 9.870403,
+          "p95": 16.707907,
+          "p99": 24.377370300000056,
+          "avg": 10.626833286843613,
+          "min": 0.443329,
+          "max": 88.217218
+        },
+        "iterations": 136231,
+        "throughput": 4532.8892246813875,
+        "error_rate": 0,
+        "checks_pass": 407836,
+        "checks_fail": 857
+      },
+      "termbox": {
+        "rps": 1361.3745922087571,
+        "p50": 31.993,
+        "p95": 62.4085,
+        "p99": 119.0388,
+        "avg": 36.452456280081215,
+        "min": 3.95,
+        "max": 406.108,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "dab5c78a0960a53515b4e1fba90e234dab9573a85b7ed26111d5102df0d98928"
+    },
+    "EX06": {
+      "query": "Intensional RxNorm expansion",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 12.946928,
+          "p95": 25.867676999999997,
+          "p99": 34.845370959999975,
+          "avg": 14.096396597098714,
+          "min": 0.295188,
+          "max": 65.684185
+        },
+        "iterations": 102509,
+        "throughput": 3413.71307550982,
+        "error_rate": 0,
+        "checks_pass": 307527,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 1192.8442656313287,
+        "p50": 32.359,
+        "p95": 92.0569,
+        "p99": 206.06818999999996,
+        "avg": 41.59125347357866,
+        "min": 2.637,
+        "max": 854.363,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "657dc457bfba0d94f997b9bf4d0f3031fa67c07b28e130a06ab9ec73174eb240"
+    },
+    "EX07": {
+      "query": "Multi-system text expansion",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 30.992536,
+          "p95": 42.367167499999994,
+          "p99": 79.27920449999999,
+          "avg": 32.30329076151333,
+          "min": 14.906848,
+          "max": 238.040631
+        },
+        "iterations": 45751,
+        "throughput": 1523.5202732963135,
+        "error_rate": 0,
+        "checks_pass": 137253,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 757.3450701148516,
+        "p50": 58.76,
+        "p95": 114.03779999999992,
+        "p99": 150.42507999999998,
+        "avg": 65.58979540764804,
+        "min": 9.544,
+        "max": 285.585,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "faee3d5db2b0c15d7e0cf159be1dca4e53c3acfe1c8ef1c4fd15315dabd9af4c"
+    },
+    "EX08": {
+      "query": "Combined SNOMED filters",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 21.423533,
+          "p95": 30.075782799999978,
+          "p99": 46.189799279999995,
+          "avg": 22.50970921155875,
+          "min": 7.312852,
+          "max": 131.333193
+        },
+        "iterations": 65873,
+        "throughput": 2192.7216621612606,
+        "error_rate": 0,
+        "checks_pass": 197619,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 1365.5962253856117,
+        "p50": 33.669,
+        "p95": 57.521,
+        "p99": 74.54009999999998,
+        "avg": 36.41530155324172,
+        "min": 6.525,
+        "max": 234.843,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "e05630313c524629abb489cf08257dc31148ff9f6e59de3149d2cf7bb690d223"
+    },
+    "SS01": {
+      "query": "SNOMED subsumption",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 3.082204,
+          "p95": 5.6870605,
+          "p99": 10.778044,
+          "avg": 3.418629062950063,
+          "min": 0.208885,
+          "max": 19.964641
+        },
+        "iterations": 422271,
+        "throughput": 14072.823907894108,
+        "error_rate": 0,
+        "checks_pass": 844542,
+        "checks_fail": 0
+      },
+      "termbox": {
+        "rps": 8286.530868696449,
+        "p50": 5.394,
+        "p95": 10.864,
+        "p99": 16.388679999999997,
+        "avg": 5.9654688959229425,
+        "min": 0.652,
+        "max": 93.868,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "6d7583ce7376667ae6340c73a31adf8ca3eea5d37b085a0a046c7d9f84e32409"
+    },
+    "CM01": {
+      "query": "SNOMED replacement translation",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 2.333958,
+          "p95": 4.917719,
+          "p99": 9.639105200000003,
+          "avg": 2.625435404719435,
+          "min": 0.155715,
+          "max": 28.451936
+        },
+        "iterations": 534810,
+        "throughput": 17823.520751314096,
+        "error_rate": 0,
+        "checks_pass": 1055502,
+        "checks_fail": 14118
+      },
+      "termbox": {
+        "rps": 9117.346391135892,
+        "p50": 4.879,
+        "p95": 9.805,
+        "p99": 14.881209999999998,
+        "avg": 5.416159430722152,
+        "min": 0.465,
+        "max": 96.465,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "68de1b1477d5a19e80518d5c3f60c7f06385da170f6754a72954d43009bd45bb"
+    },
+    "CM02": {
+      "query": "Package ConceptMap translation",
+      "preflight": "pass",
+      "rust": {
+        "duration": {
+          "p50": 1.423745,
+          "p95": 3.829772999999999,
+          "p99": 5.624117600000002,
+          "avg": 1.666842686357283,
+          "min": 0.098927,
+          "max": 16.990612
+        },
+        "iterations": 808949,
+        "throughput": 26963.308075393357,
+        "error_rate": 0,
+        "checks_pass": 1606574,
+        "checks_fail": 11324
+      },
+      "termbox": {
+        "rps": 9182.500327760767,
+        "p50": 4.853,
+        "p95": 9.666,
+        "p99": 14.549299999999995,
+        "avg": 5.3764574828697365,
+        "min": 0.545,
+        "max": 83.906,
+        "errorRate": 0
+      },
+      "rust_p95_below_published": true,
+      "k6_cell_sha256": "84a4613a00aa47096ffcd5bf0b2696423ed9444137153e4d65dda826b483486f"
+    }
+  }
+}

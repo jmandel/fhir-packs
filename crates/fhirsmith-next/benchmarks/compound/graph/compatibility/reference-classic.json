@@ -1,0 +1,359 @@
+{
+ "valid-decimal-equal": {
+  "result": "success",
+  "codes": [
+   "371145003"
+  ],
+  "body": {
+   "resourceType": "ValueSet",
+   "expansion": {
+    "timestamp": "2026-11-18T20:31:39.809Z",
+    "identifier": "urn:uuid:93d273ce-bccb-4e30-b4ac-8cc2c38cd926",
+    "parameter": [
+     {
+      "name": "offset",
+      "valueInteger": 0
+     },
+     {
+      "name": "count",
+      "valueInteger": 1000
+     },
+     {
+      "name": "used-codesystem",
+      "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+     }
+    ],
+    "offset": 0,
+    "extension": [
+     {
+      "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+      "valueBoolean": true
+     }
+    ],
+    "total": 1,
+    "contains": [
+     {
+      "system": "http://snomed.info/sct",
+      "code": "371145003",
+      "display": "Mazindol 2 mg oral tablet"
+     }
+    ]
+   }
+  }
+ },
+ "valid-decimal-miss": {
+  "result": "success",
+  "codes": [],
+  "body": {
+   "resourceType": "ValueSet",
+   "expansion": {
+    "timestamp": "2026-11-18T20:31:39.817Z",
+    "identifier": "urn:uuid:92b5d45e-28c8-4870-a5cd-4ed1a84fcb9c",
+    "parameter": [
+     {
+      "name": "offset",
+      "valueInteger": 0
+     },
+     {
+      "name": "count",
+      "valueInteger": 1000
+     },
+     {
+      "name": "used-codesystem",
+      "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+     }
+    ],
+    "offset": 0,
+    "extension": [
+     {
+      "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+      "valueBoolean": true
+     }
+    ],
+    "total": 0
+   }
+  }
+ },
+ "valid-decimal-greater": {
+  "result": "success",
+  "codes": [
+   "371145003"
+  ],
+  "body": {
+   "resourceType": "ValueSet",
+   "expansion": {
+    "timestamp": "2026-11-18T20:31:39.817Z",
+    "identifier": "urn:uuid:ada5b53d-8d34-41ac-bdbb-d3fb803e211e",
+    "parameter": [
+     {
+      "name": "offset",
+      "valueInteger": 0
+     },
+     {
+      "name": "count",
+      "valueInteger": 1000
+     },
+     {
+      "name": "used-codesystem",
+      "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+     }
+    ],
+    "offset": 0,
+    "extension": [
+     {
+      "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+      "valueBoolean": true
+     }
+    ],
+    "total": 1,
+    "contains": [
+     {
+      "system": "http://snomed.info/sct",
+      "code": "371145003",
+      "display": "Mazindol 2 mg oral tablet"
+     }
+    ]
+   }
+  }
+ },
+ "malformed-single": {
+  "result": "success",
+  "codes": [],
+  "body": {
+   "resourceType": "ValueSet",
+   "expansion": {
+    "timestamp": "2026-11-18T20:31:39.818Z",
+    "identifier": "urn:uuid:7e0496f4-afba-4791-a0ed-59b1b733e60e",
+    "parameter": [
+     {
+      "name": "offset",
+      "valueInteger": 0
+     },
+     {
+      "name": "count",
+      "valueInteger": 1000
+     },
+     {
+      "name": "used-codesystem",
+      "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+     }
+    ],
+    "offset": 0,
+    "extension": [
+     {
+      "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+      "valueBoolean": true
+     }
+    ],
+    "total": 0
+   }
+  }
+ },
+ "malformed-multiple": {
+  "result": "success",
+  "codes": [],
+  "body": {
+   "resourceType": "ValueSet",
+   "expansion": {
+    "timestamp": "2026-11-18T20:31:39.818Z",
+    "identifier": "urn:uuid:79234c81-4d63-4c07-82fd-766cb45e6cbe",
+    "parameter": [
+     {
+      "name": "offset",
+      "valueInteger": 0
+     },
+     {
+      "name": "count",
+      "valueInteger": 1000
+     },
+     {
+      "name": "used-codesystem",
+      "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+     }
+    ],
+    "offset": 0,
+    "extension": [
+     {
+      "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+      "valueBoolean": true
+     }
+    ],
+    "total": 0
+   }
+  }
+ },
+ "malformed-no-collision": {
+  "result": "success",
+  "codes": [],
+  "body": {
+   "resourceType": "ValueSet",
+   "expansion": {
+    "timestamp": "2026-11-18T20:31:39.819Z",
+    "identifier": "urn:uuid:45b86d1a-2b83-4c68-8322-e5fc338bfc7c",
+    "parameter": [
+     {
+      "name": "offset",
+      "valueInteger": 0
+     },
+     {
+      "name": "count",
+      "valueInteger": 1000
+     },
+     {
+      "name": "used-codesystem",
+      "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+     }
+    ],
+    "offset": 0,
+    "extension": [
+     {
+      "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+      "valueBoolean": true
+     }
+    ],
+    "total": 0
+   }
+  }
+ },
+ "unrelated-concept-literal": {
+  "result": "success",
+  "codes": [],
+  "body": {
+   "resourceType": "ValueSet",
+   "expansion": {
+    "timestamp": "2026-11-18T20:31:39.819Z",
+    "identifier": "urn:uuid:5155a808-cb85-4fd8-9d1d-9220e25b4247",
+    "parameter": [
+     {
+      "name": "offset",
+      "valueInteger": 0
+     },
+     {
+      "name": "count",
+      "valueInteger": 1000
+     },
+     {
+      "name": "used-codesystem",
+      "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+     }
+    ],
+    "offset": 0,
+    "extension": [
+     {
+      "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+      "valueBoolean": true
+     }
+    ],
+    "total": 0
+   }
+  }
+ },
+ "valid-concept": {
+  "result": "success",
+  "codes": [
+   "10075000"
+  ],
+  "body": {
+   "resourceType": "ValueSet",
+   "expansion": {
+    "timestamp": "2026-11-18T20:31:39.819Z",
+    "identifier": "urn:uuid:af1d7c24-4a17-4a20-bfa8-e6bcec546d54",
+    "parameter": [
+     {
+      "name": "offset",
+      "valueInteger": 0
+     },
+     {
+      "name": "count",
+      "valueInteger": 1000
+     },
+     {
+      "name": "used-codesystem",
+      "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+     }
+    ],
+    "offset": 0,
+    "extension": [
+     {
+      "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+      "valueBoolean": true
+     }
+    ],
+    "total": 1,
+    "contains": [
+     {
+      "system": "http://snomed.info/sct",
+      "code": "10075000",
+      "display": "Photochemotherapy with tar and ultraviolet B"
+     }
+    ]
+   }
+  }
+ },
+ "same-group-wrong-type": {
+  "result": "success",
+  "codes": [],
+  "body": {
+   "resourceType": "ValueSet",
+   "expansion": {
+    "timestamp": "2026-11-18T20:31:39.820Z",
+    "identifier": "urn:uuid:8152c718-3b62-469e-8267-b7175aa87adf",
+    "parameter": [
+     {
+      "name": "offset",
+      "valueInteger": 0
+     },
+     {
+      "name": "count",
+      "valueInteger": 1000
+     },
+     {
+      "name": "used-codesystem",
+      "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+     }
+    ],
+    "offset": 0,
+    "extension": [
+     {
+      "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+      "valueBoolean": true
+     }
+    ],
+    "total": 0
+   }
+  }
+ },
+ "cardinality-wrong-type": {
+  "result": "success",
+  "codes": [],
+  "body": {
+   "resourceType": "ValueSet",
+   "expansion": {
+    "timestamp": "2026-11-18T20:31:39.821Z",
+    "identifier": "urn:uuid:9f85956a-7729-4bf2-a4d1-866db6753fc4",
+    "parameter": [
+     {
+      "name": "offset",
+      "valueInteger": 0
+     },
+     {
+      "name": "count",
+      "valueInteger": 1000
+     },
+     {
+      "name": "used-codesystem",
+      "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+     }
+    ],
+    "offset": 0,
+    "extension": [
+     {
+      "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+      "valueBoolean": true
+     }
+    ],
+    "total": 0
+   }
+  }
+ }
+}

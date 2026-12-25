@@ -1,0 +1,3808 @@
+{
+  "binary_sha256": {
+    "baseline": "2644ba807a30053b8a2fc7f642c0b315cc1b78125a5a6dfbb27314e2bea0380a",
+    "combined": "b7adcc4fc01116c9c79827088482349ab8c958755ca45532845eb87a99a24189",
+    "trace_only": "104c9d9b3e79fb796cb3fefa063377ae8afd9504349b8d56743c0316c4c9e477",
+    "type_fix_only": "dc954d6c69450681e815bb63ffeb18345929cb586290aaaae1bc5359a49a9ccb"
+  },
+  "round0": {
+    "distinct_wire_requests": 28697,
+    "request_enumeration_sha256": "7c5d312ecf50934509daa479c601668d6d1301996e3cb29aaba2f87b4eb42343",
+    "method": {
+      "upstream_revision": "78bdffa769e21ac5d654f5dad412d1becf9d7e57",
+      "published_source_sha256": "14ce4d93894044e197363fee4a287d23278f92fe5a3d743e9ef6b0fd3672730e",
+      "published_termbox_version": "v0.10.1-SNAPSHOT",
+      "published_host": {
+        "cpu": "Apple M3, 8-core",
+        "ram": "24 GB",
+        "os": "macOS Tahoe 26.3",
+        "docker": {
+          "runtime": "Docker Desktop",
+          "version": "4.64.0",
+          "cpus": 8,
+          "memory": "20 GB"
+        }
+      },
+      "rust_cpu": "Ryzen 5 3600, 4 physical cores / 8 logical CPUs shared with k6",
+      "allocator": "jemalloc for Rust only",
+      "combined_cgroup_limit_bytes": 20000000000,
+      "clients": 50,
+      "seconds_per_family": 30,
+      "operator_markers": {
+        "1": "ordered hierarchy union or exclusion",
+        "2": "forward typed relationship",
+        "4": "list pair >256",
+        "8": "list with multiple predicates",
+        "16": "scoped single-word candidate set",
+        "32": "bounded native ranked window",
+        "48": "scoped single word and bounded window"
+      }
+    },
+    "max_sampled_cgroup_peak_bytes": {
+      "baseline": 10805690368,
+      "combined": 9358602240
+    },
+    "complete_differences_against_baseline": {
+      "base": 0,
+      "candidate": 0,
+      "trace": 0,
+      "fix": 0
+    },
+    "rows": {
+      "FS01": {
+        "query": "ValueSet and CodeSystem search",
+        "distinct_by_marker": {
+          "0": 1309
+        },
+        "pool_weight_by_marker": {
+          "0": 1800
+        },
+        "termbox": {
+          "rps": 3607.8735260735666,
+          "p50": 10.712,
+          "p95": 26.227649999999997,
+          "p99": 43.47394999999999,
+          "avg": 13.39806125918138,
+          "min": 1.102,
+          "max": 1475.733,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 5.5695865,
+            "p95": 25.728252249999986,
+            "p99": 43.499922980000065,
+            "avg": 8.819880466421937,
+            "min": 0.067538,
+            "max": 1425.955691
+          },
+          "throughput": 4557.254556923619,
+          "iterations": 137828,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 275656,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 4.457591,
+            "p95": 20.640156599999994,
+            "p99": 34.42350339999979,
+            "avg": 7.032445209658691,
+            "min": 0.060645,
+            "max": 888.754548
+          },
+          "throughput": 5775.492220906508,
+          "iterations": 176215,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 352430,
+          "preflight": "pass"
+        },
+        "repeat": {
+          "repeat-baseline": {
+            "duration": {
+              "p50": 4.634835000000001,
+              "p95": 21.66511339999998,
+              "p99": 36.577650440000006,
+              "avg": 7.384602622613784,
+              "min": 0.064622,
+              "max": 894.787422
+            },
+            "throughput": 5462.86549317669,
+            "iterations": 166482,
+            "error_rate": 0,
+            "checks_fail": 0
+          },
+          "repeat-combined": {
+            "duration": {
+              "p50": 4.738597,
+              "p95": 21.724421,
+              "p99": 35.292688999999996,
+              "avg": 7.455159712944304,
+              "min": 0.065544,
+              "max": 816.492422
+            },
+            "throughput": 5455.726874133512,
+            "iterations": 166351,
+            "error_rate": 0,
+            "checks_fail": 0
+          }
+        }
+      },
+      "LK01": {
+        "query": "SNOMED lookup",
+        "distinct_by_marker": {
+          "0": 2000
+        },
+        "pool_weight_by_marker": {
+          "0": 2000
+        },
+        "termbox": {
+          "rps": 6843.709393061205,
+          "p50": 6.454,
+          "p95": 13.689,
+          "p99": 19.532199999999992,
+          "avg": 7.200820704968131,
+          "min": 0.651,
+          "max": 114.476,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 1.583863,
+            "p95": 5.073504,
+            "p99": 8.779992860000002,
+            "avg": 1.9698622686585323,
+            "min": 0.055575,
+            "max": 31.292117
+          },
+          "throughput": 22179.054444430447,
+          "iterations": 665447,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 1330894,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 1.6062235,
+            "p95": 5.1491105,
+            "p99": 8.989496799999996,
+            "avg": 2.0027587678848273,
+            "min": 0.051818,
+            "max": 31.888856
+          },
+          "throughput": 21763.284015250698,
+          "iterations": 653042,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 1306084,
+          "preflight": "pass"
+        }
+      },
+      "LK02": {
+        "query": "LOINC lookup",
+        "distinct_by_marker": {
+          "0": 2000
+        },
+        "pool_weight_by_marker": {
+          "0": 2000
+        },
+        "termbox": {
+          "rps": 6553.92624604523,
+          "p50": 6.686,
+          "p95": 14.297,
+          "p99": 20.696,
+          "avg": 7.521224973434275,
+          "min": 0.752,
+          "max": 91.382,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 1.8668535,
+            "p95": 6.3472469999999985,
+            "p99": 10.982967600000007,
+            "avg": 2.3708622744777887,
+            "min": 0.061786,
+            "max": 35.97154
+          },
+          "throughput": 17941.951044888865,
+          "iterations": 538284,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 1076568,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 1.864527,
+            "p95": 6.41449,
+            "p99": 11.177644519999943,
+            "avg": 2.3822269282380564,
+            "min": 0.058341,
+            "max": 33.067242
+          },
+          "throughput": 17817.306858077438,
+          "iterations": 534545,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 1069090,
+          "preflight": "pass"
+        }
+      },
+      "LK03": {
+        "query": "Package CodeSystem lookup",
+        "distinct_by_marker": {
+          "0": 279
+        },
+        "pool_weight_by_marker": {
+          "0": 279
+        },
+        "termbox": {
+          "rps": 6103.502696221091,
+          "p50": 7.073,
+          "p95": 15.764,
+          "p99": 25.39859999999999,
+          "avg": 8.103785793459608,
+          "min": 0.679,
+          "max": 187.33,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 1.230285,
+            "p95": 3.5171999999999994,
+            "p99": 5.436011040000007,
+            "avg": 1.4588928173982267,
+            "min": 0.052128,
+            "max": 17.044346
+          },
+          "throughput": 30546.867879373403,
+          "iterations": 916437,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 1832874,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 1.2359935,
+            "p95": 3.586778999999998,
+            "p99": 5.592450399999993,
+            "avg": 1.4734614712235272,
+            "min": 0.043302,
+            "max": 18.416114
+          },
+          "throughput": 30181.81371511426,
+          "iterations": 905668,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 1811336,
+          "preflight": "pass"
+        }
+      },
+      "LK04": {
+        "query": "RxNorm lookup",
+        "distinct_by_marker": {
+          "0": 2000
+        },
+        "pool_weight_by_marker": {
+          "0": 2000
+        },
+        "termbox": {
+          "rps": 7566.036019253014,
+          "p50": 5.894,
+          "p95": 12.06544999999999,
+          "p99": 17.52969,
+          "avg": 6.518879448712109,
+          "min": 0.649,
+          "max": 81.229,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 1.257426,
+            "p95": 3.766189,
+            "p99": 5.9449799999999975,
+            "avg": 1.5208533854060506,
+            "min": 0.049103,
+            "max": 38.089858
+          },
+          "throughput": 29418.407741306088,
+          "iterations": 882581,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 1765162,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 1.259483,
+            "p95": 3.827191,
+            "p99": 6.078435869999986,
+            "avg": 1.5350696148917091,
+            "min": 0.057589,
+            "max": 34.155215
+          },
+          "throughput": 29164.28943351,
+          "iterations": 874954,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 1749908,
+          "preflight": "pass"
+        }
+      },
+      "LK05": {
+        "query": "Unknown SNOMED lookup",
+        "distinct_by_marker": {
+          "0": 2000
+        },
+        "pool_weight_by_marker": {
+          "0": 2000
+        },
+        "termbox": {
+          "rps": 6759.683257013738,
+          "p50": 6.561,
+          "p95": 13.531699999999992,
+          "p99": 19.435959999999994,
+          "avg": 7.328079969629189,
+          "min": 0.641,
+          "max": 109.024,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 2.185561,
+            "p95": 4.764744449999997,
+            "p99": 10.657376499999998,
+            "avg": 2.517808973786406,
+            "min": 0.150534,
+            "max": 27.007245
+          },
+          "throughput": 18796.817755206288,
+          "iterations": 563982,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 563982,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 2.2042505,
+            "p95": 4.671414049999999,
+            "p99": 10.55232051,
+            "avg": 2.527418789050278,
+            "min": 0.153892,
+            "max": 30.244628
+          },
+          "throughput": 18763.821491287184,
+          "iterations": 562992,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 562992,
+          "preflight": "pass"
+        }
+      },
+      "VC01": {
+        "query": "SNOMED implicit ValueSet validation",
+        "distinct_by_marker": {
+          "0": 2000
+        },
+        "pool_weight_by_marker": {
+          "0": 2000
+        },
+        "termbox": {
+          "rps": 6537.396291704926,
+          "p50": 6.606,
+          "p95": 14.189,
+          "p99": 22.291099999999965,
+          "avg": 7.5682730224095325,
+          "min": 0.721,
+          "max": 209.325,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 5.928629,
+            "p95": 10.068922,
+            "p99": 15.191198099999994,
+            "avg": 6.420250915745961,
+            "min": 0.484847,
+            "max": 40.329582
+          },
+          "throughput": 7623.317050533392,
+          "iterations": 228796,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 457592,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 5.892931,
+            "p95": 9.899445,
+            "p99": 14.9554748,
+            "avg": 6.370360185786771,
+            "min": 0.821505,
+            "max": 26.355649
+          },
+          "throughput": 7682.1793179033,
+          "iterations": 230533,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 461066,
+          "preflight": "pass"
+        }
+      },
+      "VC02": {
+        "query": "SNOMED code and display",
+        "distinct_by_marker": {
+          "0": 2000
+        },
+        "pool_weight_by_marker": {
+          "0": 2000
+        },
+        "termbox": {
+          "rps": 6648.8268038617925,
+          "p50": 6.704,
+          "p95": 13.5,
+          "p99": 19.5,
+          "avg": 7.436456297833296,
+          "min": 0.821,
+          "max": 95.482,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 6.215107,
+            "p95": 10.248178,
+            "p99": 15.051209950000006,
+            "avg": 6.704467005633263,
+            "min": 0.912605,
+            "max": 34.086755
+          },
+          "throughput": 7299.650907271391,
+          "iterations": 219056,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 438112,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 6.242582,
+            "p95": 10.348865499999999,
+            "p99": 15.11884741,
+            "avg": 6.738746368705904,
+            "min": 0.526186,
+            "max": 32.461223
+          },
+          "throughput": 7260.821315453784,
+          "iterations": 217900,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 435800,
+          "preflight": "pass"
+        }
+      },
+      "VC03": {
+        "query": "SNOMED hierarchy membership",
+        "distinct_by_marker": {
+          "0": 1831
+        },
+        "pool_weight_by_marker": {
+          "0": 1831
+        },
+        "termbox": {
+          "rps": 6462.423934290343,
+          "p50": 7.03,
+          "p95": 13.563,
+          "p99": 19.0566,
+          "avg": 7.65525357711867,
+          "min": 0.832,
+          "max": 73.295,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 8.290528,
+            "p95": 13.118082200000002,
+            "p99": 18.600175040000007,
+            "avg": 8.87109903698315,
+            "min": 3.248062,
+            "max": 63.207388
+          },
+          "throughput": 5541.944391761308,
+          "iterations": 166319,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 332638,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 7.259016,
+            "p95": 11.165076,
+            "p99": 15.860685199999974,
+            "avg": 7.73645356943363,
+            "min": 0.877941,
+            "max": 27.693682
+          },
+          "throughput": 6351.778804381502,
+          "iterations": 190621,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 381242,
+          "preflight": "pass"
+        },
+        "repeat": {
+          "repeat-baseline": {
+            "duration": {
+              "p50": 7.208615,
+              "p95": 11.028941499999998,
+              "p99": 15.599003019999989,
+              "avg": 7.665424107989443,
+              "min": 0.765949,
+              "max": 27.103396
+            },
+            "throughput": 6409.5400438934485,
+            "iterations": 192380,
+            "error_rate": 0,
+            "checks_fail": 0
+          },
+          "repeat-combined": {
+            "duration": {
+              "p50": 7.2877,
+              "p95": 11.093404999999995,
+              "p99": 15.899004,
+              "avg": 7.7571882276053135,
+              "min": 1.985226,
+              "max": 28.650652
+            },
+            "throughput": 6332.632740598038,
+            "iterations": 190057,
+            "error_rate": 0,
+            "checks_fail": 0
+          }
+        }
+      },
+      "EX01": {
+        "query": "SNOMED implicit paged expansion",
+        "distinct_by_marker": {
+          "0": 6576
+        },
+        "pool_weight_by_marker": {
+          "0": 6576
+        },
+        "termbox": {
+          "rps": 281.6584942952473,
+          "p50": 165.93,
+          "p95": 274.70959999999997,
+          "p99": 328.01114,
+          "avg": 176.2470488292742,
+          "min": 40.61,
+          "max": 415.165,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 28.099086,
+            "p95": 40.276714999999996,
+            "p99": 45.4147857,
+            "avg": 28.98685018421344,
+            "min": 2.295091,
+            "max": 59.483586
+          },
+          "throughput": 1647.8799347036577,
+          "iterations": 49486,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 98972,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 28.227001,
+            "p95": 40.0546443,
+            "p99": 45.40718547999998,
+            "avg": 29.088173133090287,
+            "min": 1.861503,
+            "max": 62.582628
+          },
+          "throughput": 1642.6230008146747,
+          "iterations": 49335,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 98670,
+          "preflight": "pass"
+        }
+      },
+      "EX02": {
+        "query": "SNOMED hierarchy filters",
+        "distinct_by_marker": {
+          "0": 241,
+          "1": 15
+        },
+        "pool_weight_by_marker": {
+          "0": 241,
+          "1": 15
+        },
+        "termbox": {
+          "rps": 1225.9176569464998,
+          "p50": 33.338499999999996,
+          "p95": 81.70594999999994,
+          "p99": 187.77860999999996,
+          "avg": 40.488422070874655,
+          "min": 5.095,
+          "max": 436.992,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 11.410595,
+            "p95": 21.30570579999999,
+            "p99": 32.100933000000005,
+            "avg": 12.613500564807781,
+            "min": 0.618029,
+            "max": 103.441255
+          },
+          "throughput": 3831.7147280169584,
+          "iterations": 115025,
+          "error_rate": 0,
+          "checks_fail": 407,
+          "checks_pass": 344668,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 8.2627945,
+            "p95": 14.953958449999996,
+            "p99": 19.646218590000004,
+            "avg": 8.963482147324626,
+            "min": 0.47021,
+            "max": 44.792036
+          },
+          "throughput": 5315.6674466668155,
+          "iterations": 159532,
+          "error_rate": 0,
+          "checks_fail": 647,
+          "checks_pass": 477949,
+          "preflight": "pass"
+        }
+      },
+      "EX03": {
+        "query": "SNOMED text search",
+        "distinct_by_marker": {
+          "0": 282
+        },
+        "pool_weight_by_marker": {
+          "0": 282
+        },
+        "termbox": {
+          "rps": 269.5611278240107,
+          "p50": 149.416,
+          "p95": 436.5879499999997,
+          "p99": 820.6053699999998,
+          "avg": 183.61983821733756,
+          "min": 35.319,
+          "max": 1512.001,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 7.373159,
+            "p95": 11.224814,
+            "p99": 14.771589960000018,
+            "avg": 7.805983679328328,
+            "min": 0.335635,
+            "max": 244.846934
+          },
+          "throughput": 6158.594589084207,
+          "iterations": 184809,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 369618,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 7.494812,
+            "p95": 11.560627499999999,
+            "p99": 15.135883,
+            "avg": 7.972766968485983,
+            "min": 1.476404,
+            "max": 256.090117
+          },
+          "throughput": 6035.665564836456,
+          "iterations": 181126,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 362252,
+          "preflight": "pass"
+        }
+      },
+      "EX04": {
+        "query": "VSAC expansion",
+        "distinct_by_marker": {
+          "0": 116
+        },
+        "pool_weight_by_marker": {
+          "0": 116
+        },
+        "termbox": {
+          "rps": 234.8095873478017,
+          "p50": 176.471,
+          "p95": 422.67404999999997,
+          "p99": 653.1229199999999,
+          "avg": 210.55693221288487,
+          "min": 33.094,
+          "max": 1736.169,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 18.888497,
+            "p95": 28.781959,
+            "p99": 35.57332640999994,
+            "avg": 20.098688163282258,
+            "min": 1.84961,
+            "max": 457.074683
+          },
+          "throughput": 2394.4096986387667,
+          "iterations": 71900,
+          "error_rate": 0,
+          "checks_fail": 610,
+          "checks_pass": 215090,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 19.521714000000003,
+            "p95": 29.96301119999999,
+            "p99": 37.08262296000001,
+            "avg": 20.868271652270984,
+            "min": 5.985676,
+            "max": 527.845068
+          },
+          "throughput": 2308.1712697295725,
+          "iterations": 69304,
+          "error_rate": 0,
+          "checks_fail": 633,
+          "checks_pass": 207279,
+          "preflight": "pass"
+        }
+      },
+      "EX05": {
+        "query": "Intensional SNOMED expansion",
+        "distinct_by_marker": {
+          "0": 934,
+          "1": 20
+        },
+        "pool_weight_by_marker": {
+          "0": 934,
+          "1": 20
+        },
+        "termbox": {
+          "rps": 1361.3745922087571,
+          "p50": 31.993,
+          "p95": 62.4085,
+          "p99": 119.0388,
+          "avg": 36.452456280081215,
+          "min": 3.95,
+          "max": 406.108,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 9.956669,
+            "p95": 16.99896,
+            "p99": 24.827059220000002,
+            "avg": 10.748465351845436,
+            "min": 0.529672,
+            "max": 104.485736
+          },
+          "throughput": 4482.317898085948,
+          "iterations": 134579,
+          "error_rate": 0,
+          "checks_fail": 842,
+          "checks_pass": 402895,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 8.779423,
+            "p95": 14.777266999999998,
+            "p99": 20.22483404999999,
+            "avg": 9.399443660635587,
+            "min": 0.461794,
+            "max": 48.4403
+          },
+          "throughput": 5100.0444930045,
+          "iterations": 153042,
+          "error_rate": 0,
+          "checks_fail": 950,
+          "checks_pass": 458176,
+          "preflight": "pass"
+        }
+      },
+      "EX06": {
+        "query": "Intensional RxNorm expansion",
+        "distinct_by_marker": {
+          "0": 39
+        },
+        "pool_weight_by_marker": {
+          "0": 39
+        },
+        "termbox": {
+          "rps": 1192.8442656313287,
+          "p50": 32.359,
+          "p95": 92.0569,
+          "p99": 206.06818999999996,
+          "avg": 41.59125347357866,
+          "min": 2.637,
+          "max": 854.363,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 12.615610499999999,
+            "p95": 25.35687289999998,
+            "p99": 34.28400283,
+            "avg": 13.772564135900772,
+            "min": 0.562915,
+            "max": 56.163429
+          },
+          "throughput": 3493.7193524327095,
+          "iterations": 104878,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 314634,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 13.157376,
+            "p95": 26.509542,
+            "p99": 35.653079399999974,
+            "avg": 14.38284301918762,
+            "min": 0.787299,
+            "max": 63.020499
+          },
+          "throughput": 3346.729460028024,
+          "iterations": 100481,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 301443,
+          "preflight": "pass"
+        }
+      },
+      "EX07": {
+        "query": "Multi-system text expansion",
+        "distinct_by_marker": {
+          "0": 1702
+        },
+        "pool_weight_by_marker": {
+          "0": 1702
+        },
+        "termbox": {
+          "rps": 757.3450701148516,
+          "p50": 58.76,
+          "p95": 114.03779999999992,
+          "p99": 150.42507999999998,
+          "avg": 65.58979540764804,
+          "min": 9.544,
+          "max": 285.585,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 30.896431,
+            "p95": 42.999653,
+            "p99": 74.85180559999968,
+            "avg": 32.2628319337279,
+            "min": 13.691166,
+            "max": 229.524217
+          },
+          "throughput": 1524.497386006443,
+          "iterations": 45781,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 137343,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 31.25949,
+            "p95": 45.355934,
+            "p99": 70.3901939999999,
+            "avg": 32.85708027816186,
+            "min": 12.788278,
+            "max": 229.864776
+          },
+          "throughput": 1497.133031317084,
+          "iterations": 44981,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 134943,
+          "preflight": "pass"
+        }
+      },
+      "EX08": {
+        "query": "Combined SNOMED filters",
+        "distinct_by_marker": {
+          "48": 1800,
+          "32": 120
+        },
+        "pool_weight_by_marker": {
+          "48": 1800,
+          "32": 120
+        },
+        "termbox": {
+          "rps": 1365.5962253856117,
+          "p50": 33.669,
+          "p95": 57.521,
+          "p99": 74.54009999999998,
+          "avg": 36.41530155324172,
+          "min": 6.525,
+          "max": 234.843,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 20.697308,
+            "p95": 29.00755975,
+            "p99": 44.06393199999991,
+            "avg": 21.81573235440716,
+            "min": 4.211319,
+            "max": 122.05511
+          },
+          "throughput": 2261.8342876841516,
+          "iterations": 67936,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 203808,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 15.455776,
+            "p95": 23.924452,
+            "p99": 47.52358019999927,
+            "avg": 16.852778161761414,
+            "min": 3.216957,
+            "max": 172.948017
+          },
+          "throughput": 2917.224828720617,
+          "iterations": 87697,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 263091,
+          "preflight": "pass"
+        },
+        "repeat": {
+          "repeat-baseline": {
+            "duration": {
+              "p50": 20.861444,
+              "p95": 30.842183599999984,
+              "p99": 49.67163249999989,
+              "avg": 22.218497225777917,
+              "min": 3.667219,
+              "max": 146.109411
+            },
+            "throughput": 2221.9399363569237,
+            "iterations": 66747,
+            "error_rate": 0,
+            "checks_fail": 0
+          },
+          "repeat-combined": {
+            "duration": {
+              "p50": 14.53915,
+              "p95": 22.3393163,
+              "p99": 41.04997449999985,
+              "avg": 15.860349440268658,
+              "min": 5.038093,
+              "max": 127.661019
+            },
+            "throughput": 3099.915622664777,
+            "iterations": 93075,
+            "error_rate": 0,
+            "checks_fail": 0
+          }
+        }
+      },
+      "SS01": {
+        "query": "SNOMED subsumption",
+        "distinct_by_marker": {
+          "0": 775
+        },
+        "pool_weight_by_marker": {
+          "0": 775
+        },
+        "termbox": {
+          "rps": 8286.530868696449,
+          "p50": 5.394,
+          "p95": 10.864,
+          "p99": 16.388679999999997,
+          "avg": 5.9654688959229425,
+          "min": 0.652,
+          "max": 93.868,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 3.155551,
+            "p95": 5.909124049999997,
+            "p99": 11.07887269,
+            "avg": 3.509956794744915,
+            "min": 0.166515,
+            "max": 25.972645
+          },
+          "throughput": 13708.252486262452,
+          "iterations": 411332,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 822664,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 3.116247,
+            "p95": 5.7284659999999885,
+            "p99": 10.926644579999998,
+            "avg": 3.4597687286720338,
+            "min": 0.251977,
+            "max": 21.516464
+          },
+          "throughput": 13907.770343232047,
+          "iterations": 417303,
+          "error_rate": 0,
+          "checks_fail": 0,
+          "checks_pass": 834606,
+          "preflight": "pass"
+        }
+      },
+      "CM01": {
+        "query": "SNOMED replacement translation",
+        "distinct_by_marker": {
+          "0": 228
+        },
+        "pool_weight_by_marker": {
+          "0": 228
+        },
+        "termbox": {
+          "rps": 9117.346391135892,
+          "p50": 4.879,
+          "p95": 9.805,
+          "p99": 14.881209999999998,
+          "avg": 5.416159430722152,
+          "min": 0.465,
+          "max": 96.465,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 2.387617,
+            "p95": 5.059502999999999,
+            "p99": 9.90976625,
+            "avg": 2.6928446754883617,
+            "min": 0.134665,
+            "max": 25.091108
+          },
+          "throughput": 17380.757424316856,
+          "iterations": 521476,
+          "error_rate": 0,
+          "checks_fail": 13588,
+          "checks_pass": 1029364,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 2.363913,
+            "p95": 5.019786,
+            "p99": 9.748872940000002,
+            "avg": 2.6607825886483423,
+            "min": 0.156596,
+            "max": 23.395079
+          },
+          "throughput": 17583.819318372185,
+          "iterations": 527607,
+          "error_rate": 0,
+          "checks_fail": 13831,
+          "checks_pass": 1041383,
+          "preflight": "pass"
+        }
+      },
+      "CM02": {
+        "query": "Package ConceptMap translation",
+        "distinct_by_marker": {
+          "0": 430
+        },
+        "pool_weight_by_marker": {
+          "0": 430
+        },
+        "termbox": {
+          "rps": 9182.500327760767,
+          "p50": 4.853,
+          "p95": 9.666,
+          "p99": 14.549299999999995,
+          "avg": 5.3764574828697365,
+          "min": 0.545,
+          "max": 83.906,
+          "errorRate": 0
+        },
+        "baseline": {
+          "duration": {
+            "p50": 1.452498,
+            "p95": 3.9217221999999996,
+            "p99": 5.783283800000003,
+            "avg": 1.7037095046273056,
+            "min": 0.106812,
+            "max": 17.222138
+          },
+          "throughput": 26397.154323505714,
+          "iterations": 791937,
+          "error_rate": 0,
+          "checks_fail": 10983,
+          "checks_pass": 1572891,
+          "preflight": "pass"
+        },
+        "combined": {
+          "duration": {
+            "p50": 1.431248,
+            "p95": 3.8757872999999945,
+            "p99": 5.671238599999998,
+            "avg": 1.6818673039534195,
+            "min": 0.109397,
+            "max": 17.411968
+          },
+          "throughput": 26739.495898058998,
+          "iterations": 802215,
+          "error_rate": 0,
+          "checks_fail": 11135,
+          "checks_pass": 1593295,
+          "preflight": "pass"
+        }
+      }
+    },
+    "timed_operator_subsets": [
+      {
+        "case": "EX02",
+        "flags": 0,
+        "arm": "baseline",
+        "cycle": 0,
+        "n": 36,
+        "p50": 0.5720775,
+        "p95": 6.314276,
+        "p99": 8.695654
+      },
+      {
+        "case": "EX02",
+        "flags": 0,
+        "arm": "baseline",
+        "cycle": 1,
+        "n": 36,
+        "p50": 0.41110800000000003,
+        "p95": 4.629329,
+        "p99": 5.152848
+      },
+      {
+        "case": "EX02",
+        "flags": 0,
+        "arm": "combined",
+        "cycle": 0,
+        "n": 36,
+        "p50": 0.5435535,
+        "p95": 6.91355,
+        "p99": 7.660434
+      },
+      {
+        "case": "EX02",
+        "flags": 0,
+        "arm": "combined",
+        "cycle": 1,
+        "n": 36,
+        "p50": 0.3558485,
+        "p95": 4.562923,
+        "p99": 4.874222
+      },
+      {
+        "case": "EX02",
+        "flags": 1,
+        "arm": "baseline",
+        "cycle": 0,
+        "n": 30,
+        "p50": 4.758653000000001,
+        "p95": 34.274091,
+        "p99": 34.957936
+      },
+      {
+        "case": "EX02",
+        "flags": 1,
+        "arm": "baseline",
+        "cycle": 1,
+        "n": 30,
+        "p50": 4.359774,
+        "p95": 33.007085,
+        "p99": 33.462446
+      },
+      {
+        "case": "EX02",
+        "flags": 1,
+        "arm": "combined",
+        "cycle": 0,
+        "n": 30,
+        "p50": 0.5181955,
+        "p95": 0.638739,
+        "p99": 0.690286
+      },
+      {
+        "case": "EX02",
+        "flags": 1,
+        "arm": "combined",
+        "cycle": 1,
+        "n": 30,
+        "p50": 0.48941100000000004,
+        "p95": 0.667573,
+        "p99": 0.685427
+      },
+      {
+        "case": "EX05",
+        "flags": 0,
+        "arm": "baseline",
+        "cycle": 0,
+        "n": 36,
+        "p50": 0.5902715000000001,
+        "p95": 7.784518,
+        "p99": 9.161385
+      },
+      {
+        "case": "EX05",
+        "flags": 0,
+        "arm": "baseline",
+        "cycle": 1,
+        "n": 36,
+        "p50": 0.456168,
+        "p95": 0.987479,
+        "p99": 1.0148
+      },
+      {
+        "case": "EX05",
+        "flags": 0,
+        "arm": "combined",
+        "cycle": 0,
+        "n": 36,
+        "p50": 0.5247425,
+        "p95": 8.65191,
+        "p99": 8.959661
+      },
+      {
+        "case": "EX05",
+        "flags": 0,
+        "arm": "combined",
+        "cycle": 1,
+        "n": 36,
+        "p50": 0.37384249999999997,
+        "p95": 0.975085,
+        "p99": 1.058813
+      },
+      {
+        "case": "EX05",
+        "flags": 1,
+        "arm": "baseline",
+        "cycle": 0,
+        "n": 40,
+        "p50": 5.0728325000000005,
+        "p95": 17.180663,
+        "p99": 33.677723
+      },
+      {
+        "case": "EX05",
+        "flags": 1,
+        "arm": "baseline",
+        "cycle": 1,
+        "n": 40,
+        "p50": 4.8681605,
+        "p95": 17.193963,
+        "p99": 32.261293
+      },
+      {
+        "case": "EX05",
+        "flags": 1,
+        "arm": "combined",
+        "cycle": 0,
+        "n": 40,
+        "p50": 0.519798,
+        "p95": 0.650039,
+        "p99": 0.805264
+      },
+      {
+        "case": "EX05",
+        "flags": 1,
+        "arm": "combined",
+        "cycle": 1,
+        "n": 40,
+        "p50": 0.486345,
+        "p95": 0.564227,
+        "p99": 0.596889
+      },
+      {
+        "case": "EX08",
+        "flags": 32,
+        "arm": "baseline",
+        "cycle": 0,
+        "n": 96,
+        "p50": 1.3723714999999999,
+        "p95": 26.313228,
+        "p99": 40.566828
+      },
+      {
+        "case": "EX08",
+        "flags": 32,
+        "arm": "baseline",
+        "cycle": 1,
+        "n": 96,
+        "p50": 1.2895195,
+        "p95": 23.459211,
+        "p99": 40.394853
+      },
+      {
+        "case": "EX08",
+        "flags": 32,
+        "arm": "combined",
+        "cycle": 0,
+        "n": 96,
+        "p50": 1.4625375,
+        "p95": 25.344591,
+        "p99": 43.550818
+      },
+      {
+        "case": "EX08",
+        "flags": 32,
+        "arm": "combined",
+        "cycle": 1,
+        "n": 96,
+        "p50": 1.373343,
+        "p95": 23.743543,
+        "p99": 42.215472
+      },
+      {
+        "case": "EX08",
+        "flags": 48,
+        "arm": "baseline",
+        "cycle": 0,
+        "n": 96,
+        "p50": 1.5779705000000002,
+        "p95": 4.479415,
+        "p99": 8.367741
+      },
+      {
+        "case": "EX08",
+        "flags": 48,
+        "arm": "baseline",
+        "cycle": 1,
+        "n": 96,
+        "p50": 1.511219,
+        "p95": 3.943402,
+        "p99": 7.017767
+      },
+      {
+        "case": "EX08",
+        "flags": 48,
+        "arm": "combined",
+        "cycle": 0,
+        "n": 96,
+        "p50": 1.011479,
+        "p95": 3.214682,
+        "p99": 5.016671
+      },
+      {
+        "case": "EX08",
+        "flags": 48,
+        "arm": "combined",
+        "cycle": 1,
+        "n": 96,
+        "p50": 0.9256765,
+        "p95": 1.319207,
+        "p99": 3.54619
+      }
+    ]
+  },
+  "publisher": {
+    "paired_latency_ms": {
+      "all": {
+        "base": {
+          "n": 3948,
+          "p50": 0.4,
+          "p95": 6.37,
+          "p99": 36.54,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 94,
+            "ValueSet/$validate-code": 55,
+            "ValueSet/$batch-validate-code": 10,
+            "CodeSystem?search": 3,
+            "CodeSystem/read": 3,
+            "metadata": 23,
+            "CodeSystem/$validate-code": 5,
+            "$cache-control": 5
+          },
+          "operations": {
+            "metadata": {
+              "n": 56,
+              "p50": 1.53,
+              "p95": 23.04,
+              "p99": 24.46
+            },
+            "$cache-control": {
+              "n": 52,
+              "p50": 3.53,
+              "p95": 7.23,
+              "p99": 8.97
+            },
+            "CodeSystem/$validate-code": {
+              "n": 2272,
+              "p50": 0.38,
+              "p95": 2.39,
+              "p99": 3.71
+            },
+            "ValueSet/$expand": {
+              "n": 271,
+              "p50": 2.57,
+              "p95": 101.44,
+              "p99": 246.57
+            },
+            "ValueSet/$validate-code": {
+              "n": 675,
+              "p50": 1.36,
+              "p95": 8.75,
+              "p99": 39.48
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 51,
+              "p50": 1.74,
+              "p95": 31.06,
+              "p99": 129.3
+            },
+            "ValueSet?search": {
+              "n": 538,
+              "p50": 0.2,
+              "p95": 0.31,
+              "p99": 1.08
+            },
+            "CodeSystem?search": {
+              "n": 22,
+              "p50": 0.28,
+              "p95": 21.1,
+              "p99": 30.99
+            },
+            "CodeSystem/read": {
+              "n": 8,
+              "p50": 0.285,
+              "p95": 27.37,
+              "p99": 27.37
+            },
+            "CodeSystem/$subsumes": {
+              "n": 1,
+              "p50": 0.39,
+              "p95": 0.39,
+              "p99": 0.39
+            },
+            "ValueSet/read": {
+              "n": 2,
+              "p50": 0.305,
+              "p95": 0.32,
+              "p99": 0.32
+            }
+          },
+          "modeled_p95_if_operation_wall_time_halved": {
+            "expansion": 5.77,
+            "validation_and_batch": 4.675,
+            "both": 4.02
+          }
+        },
+        "candidate": {
+          "n": 3948,
+          "p50": 0.26,
+          "p95": 4.34,
+          "p99": 19.78,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 93,
+            "ValueSet/$batch-validate-code": 8,
+            "ValueSet/$validate-code": 59,
+            "CodeSystem?search": 4,
+            "metadata": 23,
+            "$cache-control": 5,
+            "CodeSystem/read": 3,
+            "CodeSystem/$validate-code": 3
+          },
+          "operations": {
+            "metadata": {
+              "n": 56,
+              "p50": 0.385,
+              "p95": 14.64,
+              "p99": 17.34
+            },
+            "$cache-control": {
+              "n": 52,
+              "p50": 1.53,
+              "p95": 5.76,
+              "p99": 15.72
+            },
+            "CodeSystem/$validate-code": {
+              "n": 2272,
+              "p50": 0.25,
+              "p95": 0.67,
+              "p99": 1.25
+            },
+            "ValueSet/$expand": {
+              "n": 271,
+              "p50": 1.06,
+              "p95": 35.95,
+              "p99": 183.59
+            },
+            "ValueSet/$validate-code": {
+              "n": 675,
+              "p50": 0.63,
+              "p95": 6.4,
+              "p99": 21.72
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 51,
+              "p50": 0.91,
+              "p95": 17.17,
+              "p99": 54.93
+            },
+            "ValueSet?search": {
+              "n": 538,
+              "p50": 0.15,
+              "p95": 0.24,
+              "p99": 0.3
+            },
+            "CodeSystem?search": {
+              "n": 22,
+              "p50": 0.25,
+              "p95": 11.42,
+              "p99": 37.38
+            },
+            "CodeSystem/read": {
+              "n": 8,
+              "p50": 0.295,
+              "p95": 13.39,
+              "p99": 13.39
+            },
+            "CodeSystem/$subsumes": {
+              "n": 1,
+              "p50": 0.25,
+              "p95": 0.25,
+              "p99": 0.25
+            },
+            "ValueSet/read": {
+              "n": 2,
+              "p50": 0.45,
+              "p95": 0.6,
+              "p99": 0.6
+            }
+          }
+        },
+        "candidate-reverse": {
+          "n": 3948,
+          "p50": 0.34,
+          "p95": 4.69,
+          "p99": 19.53,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 87,
+            "ValueSet/$validate-code": 64,
+            "ValueSet/$batch-validate-code": 9,
+            "CodeSystem?search": 4,
+            "$cache-control": 5,
+            "metadata": 23,
+            "CodeSystem/read": 3,
+            "CodeSystem/$validate-code": 3
+          },
+          "operations": {
+            "metadata": {
+              "n": 56,
+              "p50": 0.365,
+              "p95": 10.67,
+              "p99": 13.3
+            },
+            "$cache-control": {
+              "n": 52,
+              "p50": 1.88,
+              "p95": 5.3,
+              "p99": 21.1
+            },
+            "CodeSystem/$validate-code": {
+              "n": 2272,
+              "p50": 0.33,
+              "p95": 0.6,
+              "p99": 1.0
+            },
+            "ValueSet/$expand": {
+              "n": 271,
+              "p50": 1.02,
+              "p95": 37.13,
+              "p99": 179.33
+            },
+            "ValueSet/$validate-code": {
+              "n": 675,
+              "p50": 0.67,
+              "p95": 6.49,
+              "p99": 21.55
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 51,
+              "p50": 0.81,
+              "p95": 19.67,
+              "p99": 52.73
+            },
+            "ValueSet?search": {
+              "n": 538,
+              "p50": 0.16,
+              "p95": 0.25,
+              "p99": 0.3
+            },
+            "CodeSystem?search": {
+              "n": 22,
+              "p50": 0.245,
+              "p95": 17.38,
+              "p99": 21.69
+            },
+            "CodeSystem/read": {
+              "n": 8,
+              "p50": 0.265,
+              "p95": 12.16,
+              "p99": 12.16
+            },
+            "CodeSystem/$subsumes": {
+              "n": 1,
+              "p50": 0.33,
+              "p95": 0.33,
+              "p99": 0.33
+            },
+            "ValueSet/read": {
+              "n": 2,
+              "p50": 0.29,
+              "p95": 0.37,
+              "p99": 0.37
+            }
+          }
+        },
+        "base-reverse": {
+          "n": 3948,
+          "p50": 0.31,
+          "p95": 4.45,
+          "p99": 19.06,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 88,
+            "ValueSet/$validate-code": 59,
+            "ValueSet/$batch-validate-code": 8,
+            "CodeSystem?search": 4,
+            "$cache-control": 8,
+            "metadata": 24,
+            "CodeSystem/read": 3,
+            "CodeSystem/$validate-code": 4
+          },
+          "operations": {
+            "metadata": {
+              "n": 56,
+              "p50": 0.365,
+              "p95": 14.41,
+              "p99": 15.02
+            },
+            "$cache-control": {
+              "n": 52,
+              "p50": 2.125,
+              "p95": 5.68,
+              "p99": 18.94
+            },
+            "CodeSystem/$validate-code": {
+              "n": 2272,
+              "p50": 0.29,
+              "p95": 0.62,
+              "p99": 1.03
+            },
+            "ValueSet/$expand": {
+              "n": 271,
+              "p50": 0.97,
+              "p95": 38.65,
+              "p99": 181.69
+            },
+            "ValueSet/$validate-code": {
+              "n": 675,
+              "p50": 0.68,
+              "p95": 6.3,
+              "p99": 21.92
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 51,
+              "p50": 0.86,
+              "p95": 21.7,
+              "p99": 59.37
+            },
+            "ValueSet?search": {
+              "n": 538,
+              "p50": 0.24,
+              "p95": 0.3,
+              "p99": 0.32
+            },
+            "CodeSystem?search": {
+              "n": 22,
+              "p50": 0.29,
+              "p95": 17.88,
+              "p99": 20.97
+            },
+            "CodeSystem/read": {
+              "n": 8,
+              "p50": 0.35,
+              "p95": 11.06,
+              "p99": 11.06
+            },
+            "CodeSystem/$subsumes": {
+              "n": 1,
+              "p50": 0.31,
+              "p95": 0.31,
+              "p99": 0.31
+            },
+            "ValueSet/read": {
+              "n": 2,
+              "p50": 0.32,
+              "p95": 0.36,
+              "p99": 0.36
+            }
+          },
+          "modeled_p95_if_operation_wall_time_halved": {
+            "expansion": 3.99,
+            "validation_and_batch": 3.41,
+            "both": 2.73
+          }
+        }
+      },
+      "development": {
+        "base": {
+          "n": 3740,
+          "p50": 0.4,
+          "p95": 6.01,
+          "p99": 39.48,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 88,
+            "ValueSet/$validate-code": 57,
+            "ValueSet/$batch-validate-code": 10,
+            "CodeSystem?search": 2,
+            "CodeSystem/read": 2,
+            "metadata": 18,
+            "CodeSystem/$validate-code": 5,
+            "$cache-control": 5
+          },
+          "operations": {
+            "metadata": {
+              "n": 43,
+              "p50": 1.08,
+              "p95": 23.04,
+              "p99": 24.46
+            },
+            "$cache-control": {
+              "n": 42,
+              "p50": 2.895,
+              "p95": 7.23,
+              "p99": 8.97
+            },
+            "CodeSystem/$validate-code": {
+              "n": 2237,
+              "p50": 0.38,
+              "p95": 2.39,
+              "p99": 3.68
+            },
+            "ValueSet/$expand": {
+              "n": 248,
+              "p50": 2.5,
+              "p95": 101.59,
+              "p99": 246.57
+            },
+            "ValueSet/$validate-code": {
+              "n": 566,
+              "p50": 1.16,
+              "p95": 9.47,
+              "p99": 50.01
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 49,
+              "p50": 1.74,
+              "p95": 31.06,
+              "p99": 129.3
+            },
+            "ValueSet?search": {
+              "n": 531,
+              "p50": 0.2,
+              "p95": 0.31,
+              "p99": 1.08
+            },
+            "CodeSystem?search": {
+              "n": 15,
+              "p50": 0.22,
+              "p95": 30.99,
+              "p99": 30.99
+            },
+            "CodeSystem/read": {
+              "n": 6,
+              "p50": 0.285,
+              "p95": 27.37,
+              "p99": 27.37
+            },
+            "CodeSystem/$subsumes": {
+              "n": 1,
+              "p50": 0.39,
+              "p95": 0.39,
+              "p99": 0.39
+            },
+            "ValueSet/read": {
+              "n": 2,
+              "p50": 0.305,
+              "p95": 0.32,
+              "p99": 0.32
+            }
+          },
+          "modeled_p95_if_operation_wall_time_halved": {
+            "expansion": 5.38,
+            "validation_and_batch": 4.32,
+            "both": 3.785
+          }
+        },
+        "candidate": {
+          "n": 3740,
+          "p50": 0.25,
+          "p95": 3.87,
+          "p99": 19.78,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 85,
+            "ValueSet/$batch-validate-code": 8,
+            "ValueSet/$validate-code": 65,
+            "metadata": 18,
+            "$cache-control": 4,
+            "CodeSystem?search": 2,
+            "CodeSystem/read": 2,
+            "CodeSystem/$validate-code": 3
+          },
+          "operations": {
+            "metadata": {
+              "n": 43,
+              "p50": 0.29,
+              "p95": 9.87,
+              "p99": 17.34
+            },
+            "$cache-control": {
+              "n": 42,
+              "p50": 1.46,
+              "p95": 3.92,
+              "p99": 15.72
+            },
+            "CodeSystem/$validate-code": {
+              "n": 2237,
+              "p50": 0.25,
+              "p95": 0.64,
+              "p99": 1.23
+            },
+            "ValueSet/$expand": {
+              "n": 248,
+              "p50": 1.055,
+              "p95": 37.71,
+              "p99": 183.59
+            },
+            "ValueSet/$validate-code": {
+              "n": 566,
+              "p50": 0.545,
+              "p95": 6.24,
+              "p99": 22.07
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 49,
+              "p50": 0.89,
+              "p95": 11.29,
+              "p99": 54.93
+            },
+            "ValueSet?search": {
+              "n": 531,
+              "p50": 0.15,
+              "p95": 0.24,
+              "p99": 0.3
+            },
+            "CodeSystem?search": {
+              "n": 15,
+              "p50": 0.24,
+              "p95": 11.42,
+              "p99": 11.42
+            },
+            "CodeSystem/read": {
+              "n": 6,
+              "p50": 0.295,
+              "p95": 7.57,
+              "p99": 7.57
+            },
+            "CodeSystem/$subsumes": {
+              "n": 1,
+              "p50": 0.25,
+              "p95": 0.25,
+              "p99": 0.25
+            },
+            "ValueSet/read": {
+              "n": 2,
+              "p50": 0.45,
+              "p95": 0.6,
+              "p99": 0.6
+            }
+          }
+        },
+        "candidate-reverse": {
+          "n": 3740,
+          "p50": 0.33,
+          "p95": 3.95,
+          "p99": 19.57,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 80,
+            "ValueSet/$validate-code": 70,
+            "ValueSet/$batch-validate-code": 8,
+            "$cache-control": 5,
+            "CodeSystem?search": 2,
+            "metadata": 18,
+            "CodeSystem/read": 2,
+            "CodeSystem/$validate-code": 2
+          },
+          "operations": {
+            "metadata": {
+              "n": 43,
+              "p50": 0.35,
+              "p95": 8.7,
+              "p99": 12.49
+            },
+            "$cache-control": {
+              "n": 42,
+              "p50": 1.56,
+              "p95": 5.13,
+              "p99": 21.1
+            },
+            "CodeSystem/$validate-code": {
+              "n": 2237,
+              "p50": 0.33,
+              "p95": 0.59,
+              "p99": 0.98
+            },
+            "ValueSet/$expand": {
+              "n": 248,
+              "p50": 0.995,
+              "p95": 38.8,
+              "p99": 179.33
+            },
+            "ValueSet/$validate-code": {
+              "n": 566,
+              "p50": 0.56,
+              "p95": 6.6,
+              "p99": 21.86
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 49,
+              "p50": 0.81,
+              "p95": 19.67,
+              "p99": 52.73
+            },
+            "ValueSet?search": {
+              "n": 531,
+              "p50": 0.15,
+              "p95": 0.25,
+              "p99": 0.29
+            },
+            "CodeSystem?search": {
+              "n": 15,
+              "p50": 0.2,
+              "p95": 17.38,
+              "p99": 17.38
+            },
+            "CodeSystem/read": {
+              "n": 6,
+              "p50": 0.265,
+              "p95": 10.57,
+              "p99": 10.57
+            },
+            "CodeSystem/$subsumes": {
+              "n": 1,
+              "p50": 0.33,
+              "p95": 0.33,
+              "p99": 0.33
+            },
+            "ValueSet/read": {
+              "n": 2,
+              "p50": 0.29,
+              "p95": 0.37,
+              "p99": 0.37
+            }
+          }
+        },
+        "base-reverse": {
+          "n": 3740,
+          "p50": 0.3,
+          "p95": 3.87,
+          "p99": 18.94,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 80,
+            "ValueSet/$validate-code": 67,
+            "ValueSet/$batch-validate-code": 8,
+            "$cache-control": 7,
+            "CodeSystem?search": 2,
+            "metadata": 19,
+            "CodeSystem/read": 2,
+            "CodeSystem/$validate-code": 2
+          },
+          "operations": {
+            "metadata": {
+              "n": 43,
+              "p50": 0.34,
+              "p95": 7.64,
+              "p99": 14.41
+            },
+            "$cache-control": {
+              "n": 42,
+              "p50": 1.53,
+              "p95": 5.68,
+              "p99": 18.94
+            },
+            "CodeSystem/$validate-code": {
+              "n": 2237,
+              "p50": 0.28,
+              "p95": 0.6,
+              "p99": 1.01
+            },
+            "ValueSet/$expand": {
+              "n": 248,
+              "p50": 0.92,
+              "p95": 38.74,
+              "p99": 181.69
+            },
+            "ValueSet/$validate-code": {
+              "n": 566,
+              "p50": 0.555,
+              "p95": 6.3,
+              "p99": 25.35
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 49,
+              "p50": 0.85,
+              "p95": 21.7,
+              "p99": 59.37
+            },
+            "ValueSet?search": {
+              "n": 531,
+              "p50": 0.24,
+              "p95": 0.3,
+              "p99": 0.32
+            },
+            "CodeSystem?search": {
+              "n": 15,
+              "p50": 0.29,
+              "p95": 17.88,
+              "p99": 17.88
+            },
+            "CodeSystem/read": {
+              "n": 6,
+              "p50": 0.35,
+              "p95": 11.06,
+              "p99": 11.06
+            },
+            "CodeSystem/$subsumes": {
+              "n": 1,
+              "p50": 0.31,
+              "p95": 0.31,
+              "p99": 0.31
+            },
+            "ValueSet/read": {
+              "n": 2,
+              "p50": 0.32,
+              "p95": 0.36,
+              "p99": 0.36
+            }
+          },
+          "modeled_p95_if_operation_wall_time_halved": {
+            "expansion": 3.59,
+            "validation_and_batch": 2.685,
+            "both": 2.045
+          }
+        }
+      },
+      "development-r4": {
+        "base": {
+          "n": 3534,
+          "p50": 0.4,
+          "p95": 6.05,
+          "p99": 39.48,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 83,
+            "ValueSet/$validate-code": 54,
+            "ValueSet/$batch-validate-code": 10,
+            "CodeSystem?search": 2,
+            "CodeSystem/read": 2,
+            "metadata": 17,
+            "CodeSystem/$validate-code": 5,
+            "$cache-control": 4
+          },
+          "operations": {
+            "metadata": {
+              "n": 40,
+              "p50": 1.035,
+              "p95": 23.04,
+              "p99": 24.46
+            },
+            "$cache-control": {
+              "n": 38,
+              "p50": 3.03,
+              "p95": 7.23,
+              "p99": 7.41
+            },
+            "CodeSystem/$validate-code": {
+              "n": 2197,
+              "p50": 0.38,
+              "p95": 2.39,
+              "p99": 3.68
+            },
+            "ValueSet/$expand": {
+              "n": 223,
+              "p50": 3.08,
+              "p95": 101.44,
+              "p99": 246.57
+            },
+            "ValueSet/$validate-code": {
+              "n": 483,
+              "p50": 1.37,
+              "p95": 10.1,
+              "p99": 55.95
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 48,
+              "p50": 1.775,
+              "p95": 31.06,
+              "p99": 129.3
+            },
+            "ValueSet?search": {
+              "n": 493,
+              "p50": 0.19,
+              "p95": 0.32,
+              "p99": 1.21
+            },
+            "CodeSystem?search": {
+              "n": 8,
+              "p50": 0.485,
+              "p95": 30.99,
+              "p99": 30.99
+            },
+            "CodeSystem/read": {
+              "n": 3,
+              "p50": 9.53,
+              "p95": 27.37,
+              "p99": 27.37
+            },
+            "CodeSystem/$subsumes": {
+              "n": 1,
+              "p50": 0.39,
+              "p95": 0.39,
+              "p99": 0.39
+            }
+          },
+          "modeled_p95_if_operation_wall_time_halved": {
+            "expansion": 5.38,
+            "validation_and_batch": 4.4,
+            "both": 3.84
+          }
+        },
+        "candidate": {
+          "n": 3534,
+          "p50": 0.25,
+          "p95": 3.88,
+          "p99": 17.2,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 80,
+            "ValueSet/$batch-validate-code": 8,
+            "ValueSet/$validate-code": 63,
+            "CodeSystem?search": 2,
+            "metadata": 17,
+            "CodeSystem/read": 2,
+            "CodeSystem/$validate-code": 3,
+            "$cache-control": 2
+          },
+          "operations": {
+            "metadata": {
+              "n": 40,
+              "p50": 0.27,
+              "p95": 7.18,
+              "p99": 10.86
+            },
+            "$cache-control": {
+              "n": 38,
+              "p50": 1.435,
+              "p95": 3.9,
+              "p99": 3.92
+            },
+            "CodeSystem/$validate-code": {
+              "n": 2197,
+              "p50": 0.24,
+              "p95": 0.63,
+              "p99": 1.22
+            },
+            "ValueSet/$expand": {
+              "n": 223,
+              "p50": 1.63,
+              "p95": 35.95,
+              "p99": 183.59
+            },
+            "ValueSet/$validate-code": {
+              "n": 483,
+              "p50": 0.6,
+              "p95": 6.56,
+              "p99": 23.29
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 48,
+              "p50": 0.9,
+              "p95": 11.29,
+              "p99": 54.93
+            },
+            "ValueSet?search": {
+              "n": 493,
+              "p50": 0.15,
+              "p95": 0.21,
+              "p99": 0.25
+            },
+            "CodeSystem?search": {
+              "n": 8,
+              "p50": 0.385,
+              "p95": 11.42,
+              "p99": 11.42
+            },
+            "CodeSystem/read": {
+              "n": 3,
+              "p50": 6.66,
+              "p95": 7.57,
+              "p99": 7.57
+            },
+            "CodeSystem/$subsumes": {
+              "n": 1,
+              "p50": 0.25,
+              "p95": 0.25,
+              "p99": 0.25
+            }
+          }
+        },
+        "candidate-reverse": {
+          "n": 3534,
+          "p50": 0.33,
+          "p95": 3.9,
+          "p99": 17.2,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 74,
+            "ValueSet/$validate-code": 68,
+            "ValueSet/$batch-validate-code": 8,
+            "CodeSystem?search": 2,
+            "metadata": 17,
+            "CodeSystem/read": 2,
+            "CodeSystem/$validate-code": 2,
+            "$cache-control": 4
+          },
+          "operations": {
+            "metadata": {
+              "n": 40,
+              "p50": 0.345,
+              "p95": 7.65,
+              "p99": 10.67
+            },
+            "$cache-control": {
+              "n": 38,
+              "p50": 1.57,
+              "p95": 5.13,
+              "p99": 5.3
+            },
+            "CodeSystem/$validate-code": {
+              "n": 2197,
+              "p50": 0.33,
+              "p95": 0.57,
+              "p99": 0.98
+            },
+            "ValueSet/$expand": {
+              "n": 223,
+              "p50": 1.08,
+              "p95": 37.13,
+              "p99": 175.29
+            },
+            "ValueSet/$validate-code": {
+              "n": 483,
+              "p50": 0.62,
+              "p95": 6.9,
+              "p99": 27.05
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 48,
+              "p50": 0.865,
+              "p95": 19.67,
+              "p99": 52.73
+            },
+            "ValueSet?search": {
+              "n": 493,
+              "p50": 0.15,
+              "p95": 0.24,
+              "p99": 0.29
+            },
+            "CodeSystem?search": {
+              "n": 8,
+              "p50": 0.395,
+              "p95": 17.38,
+              "p99": 17.38
+            },
+            "CodeSystem/read": {
+              "n": 3,
+              "p50": 10.46,
+              "p95": 10.57,
+              "p99": 10.57
+            },
+            "CodeSystem/$subsumes": {
+              "n": 1,
+              "p50": 0.33,
+              "p95": 0.33,
+              "p99": 0.33
+            }
+          }
+        },
+        "base-reverse": {
+          "n": 3534,
+          "p50": 0.3,
+          "p95": 3.85,
+          "p99": 17.49,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 75,
+            "ValueSet/$validate-code": 66,
+            "ValueSet/$batch-validate-code": 8,
+            "CodeSystem?search": 2,
+            "metadata": 17,
+            "CodeSystem/read": 2,
+            "CodeSystem/$validate-code": 2,
+            "$cache-control": 5
+          },
+          "operations": {
+            "metadata": {
+              "n": 40,
+              "p50": 0.325,
+              "p95": 6.83,
+              "p99": 11.67
+            },
+            "$cache-control": {
+              "n": 38,
+              "p50": 1.525,
+              "p95": 4.86,
+              "p99": 5.68
+            },
+            "CodeSystem/$validate-code": {
+              "n": 2197,
+              "p50": 0.28,
+              "p95": 0.58,
+              "p99": 0.98
+            },
+            "ValueSet/$expand": {
+              "n": 223,
+              "p50": 1.17,
+              "p95": 38.65,
+              "p99": 170.51
+            },
+            "ValueSet/$validate-code": {
+              "n": 483,
+              "p50": 0.64,
+              "p95": 6.58,
+              "p99": 25.49
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 48,
+              "p50": 0.855,
+              "p95": 21.7,
+              "p99": 59.37
+            },
+            "ValueSet?search": {
+              "n": 493,
+              "p50": 0.24,
+              "p95": 0.3,
+              "p99": 0.32
+            },
+            "CodeSystem?search": {
+              "n": 8,
+              "p50": 0.37,
+              "p95": 17.88,
+              "p99": 17.88
+            },
+            "CodeSystem/read": {
+              "n": 3,
+              "p50": 9.18,
+              "p95": 11.06,
+              "p99": 11.06
+            },
+            "CodeSystem/$subsumes": {
+              "n": 1,
+              "p50": 0.31,
+              "p95": 0.31,
+              "p99": 0.31
+            }
+          },
+          "modeled_p95_if_operation_wall_time_halved": {
+            "expansion": 3.58,
+            "validation_and_batch": 2.64,
+            "both": 2.035
+          }
+        }
+      },
+      "development-r5": {
+        "base": {
+          "n": 206,
+          "p50": 0.37,
+          "p95": 5.17,
+          "p99": 21.91,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 5,
+            "metadata": 1,
+            "$cache-control": 1,
+            "ValueSet/$validate-code": 4
+          },
+          "operations": {
+            "metadata": {
+              "n": 3,
+              "p50": 2.54,
+              "p95": 10.23,
+              "p99": 10.23
+            },
+            "$cache-control": {
+              "n": 4,
+              "p50": 1.95,
+              "p95": 8.97,
+              "p99": 8.97
+            },
+            "ValueSet/$expand": {
+              "n": 25,
+              "p50": 0.42,
+              "p95": 170.47,
+              "p99": 204.83
+            },
+            "ValueSet?search": {
+              "n": 38,
+              "p50": 0.24,
+              "p95": 0.3,
+              "p99": 0.32
+            },
+            "CodeSystem/$validate-code": {
+              "n": 40,
+              "p50": 0.38,
+              "p95": 1.27,
+              "p99": 3.71
+            },
+            "CodeSystem?search": {
+              "n": 7,
+              "p50": 0.19,
+              "p95": 0.22,
+              "p99": 0.22
+            },
+            "CodeSystem/read": {
+              "n": 3,
+              "p50": 0.2,
+              "p95": 0.21,
+              "p99": 0.21
+            },
+            "ValueSet/$validate-code": {
+              "n": 83,
+              "p50": 0.43,
+              "p95": 2.76,
+              "p99": 7.74
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 1,
+              "p50": 0.42,
+              "p95": 0.42,
+              "p99": 0.42
+            },
+            "ValueSet/read": {
+              "n": 2,
+              "p50": 0.305,
+              "p95": 0.32,
+              "p99": 0.32
+            }
+          },
+          "modeled_p95_if_operation_wall_time_halved": {
+            "expansion": 5.17,
+            "validation_and_batch": 2.895,
+            "both": 2.895
+          }
+        },
+        "candidate": {
+          "n": 206,
+          "p50": 0.36,
+          "p95": 3.51,
+          "p99": 31.47,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 5,
+            "metadata": 1,
+            "$cache-control": 2,
+            "ValueSet/$validate-code": 2,
+            "CodeSystem/$validate-code": 1
+          },
+          "operations": {
+            "metadata": {
+              "n": 3,
+              "p50": 2.7,
+              "p95": 17.34,
+              "p99": 17.34
+            },
+            "$cache-control": {
+              "n": 4,
+              "p50": 3.475,
+              "p95": 15.72,
+              "p99": 15.72
+            },
+            "ValueSet/$expand": {
+              "n": 25,
+              "p50": 0.36,
+              "p95": 170.45,
+              "p99": 177.84
+            },
+            "ValueSet?search": {
+              "n": 38,
+              "p50": 0.24,
+              "p95": 0.33,
+              "p99": 0.34
+            },
+            "CodeSystem/$validate-code": {
+              "n": 40,
+              "p50": 0.36,
+              "p95": 1.12,
+              "p99": 3.51
+            },
+            "CodeSystem?search": {
+              "n": 7,
+              "p50": 0.24,
+              "p95": 0.27,
+              "p99": 0.27
+            },
+            "CodeSystem/read": {
+              "n": 3,
+              "p50": 0.27,
+              "p95": 0.28,
+              "p99": 0.28
+            },
+            "ValueSet/$validate-code": {
+              "n": 83,
+              "p50": 0.42,
+              "p95": 2.72,
+              "p99": 10.85
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 1,
+              "p50": 0.41,
+              "p95": 0.41,
+              "p99": 0.41
+            },
+            "ValueSet/read": {
+              "n": 2,
+              "p50": 0.45,
+              "p95": 0.6,
+              "p99": 0.6
+            }
+          }
+        },
+        "candidate-reverse": {
+          "n": 206,
+          "p50": 0.365,
+          "p95": 4.8,
+          "p99": 32.42,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 6,
+            "$cache-control": 1,
+            "metadata": 1,
+            "ValueSet/$validate-code": 3
+          },
+          "operations": {
+            "metadata": {
+              "n": 3,
+              "p50": 2.84,
+              "p95": 12.49,
+              "p99": 12.49
+            },
+            "$cache-control": {
+              "n": 4,
+              "p50": 1.455,
+              "p95": 21.1,
+              "p99": 21.1
+            },
+            "ValueSet/$expand": {
+              "n": 25,
+              "p50": 0.38,
+              "p95": 169.23,
+              "p99": 179.33
+            },
+            "ValueSet?search": {
+              "n": 38,
+              "p50": 0.21,
+              "p95": 0.27,
+              "p99": 0.9
+            },
+            "CodeSystem/$validate-code": {
+              "n": 40,
+              "p50": 0.39,
+              "p95": 0.91,
+              "p99": 3.57
+            },
+            "CodeSystem?search": {
+              "n": 7,
+              "p50": 0.19,
+              "p95": 0.21,
+              "p99": 0.21
+            },
+            "CodeSystem/read": {
+              "n": 3,
+              "p50": 0.22,
+              "p95": 0.24,
+              "p99": 0.24
+            },
+            "ValueSet/$validate-code": {
+              "n": 83,
+              "p50": 0.41,
+              "p95": 4.22,
+              "p99": 10.59
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 1,
+              "p50": 0.38,
+              "p95": 0.38,
+              "p99": 0.38
+            },
+            "ValueSet/read": {
+              "n": 2,
+              "p50": 0.29,
+              "p95": 0.37,
+              "p99": 0.37
+            }
+          }
+        },
+        "base-reverse": {
+          "n": 206,
+          "p50": 0.41,
+          "p95": 6.69,
+          "p99": 33.48,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 5,
+            "$cache-control": 2,
+            "metadata": 2,
+            "ValueSet/$validate-code": 2
+          },
+          "operations": {
+            "metadata": {
+              "n": 3,
+              "p50": 6.84,
+              "p95": 14.41,
+              "p99": 14.41
+            },
+            "$cache-control": {
+              "n": 4,
+              "p50": 8.55,
+              "p95": 18.94,
+              "p99": 18.94
+            },
+            "ValueSet/$expand": {
+              "n": 25,
+              "p50": 0.42,
+              "p95": 174.14,
+              "p99": 181.69
+            },
+            "ValueSet?search": {
+              "n": 38,
+              "p50": 0.245,
+              "p95": 0.31,
+              "p99": 0.34
+            },
+            "CodeSystem/$validate-code": {
+              "n": 40,
+              "p50": 0.44,
+              "p95": 1.03,
+              "p99": 3.61
+            },
+            "CodeSystem?search": {
+              "n": 7,
+              "p50": 0.29,
+              "p95": 0.3,
+              "p99": 0.3
+            },
+            "CodeSystem/read": {
+              "n": 3,
+              "p50": 0.34,
+              "p95": 0.36,
+              "p99": 0.36
+            },
+            "ValueSet/$validate-code": {
+              "n": 83,
+              "p50": 0.44,
+              "p95": 2.66,
+              "p99": 10.57
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 1,
+              "p50": 0.51,
+              "p95": 0.51,
+              "p99": 0.51
+            },
+            "ValueSet/read": {
+              "n": 2,
+              "p50": 0.32,
+              "p95": 0.36,
+              "p99": 0.36
+            }
+          },
+          "modeled_p95_if_operation_wall_time_halved": {
+            "expansion": 6.69,
+            "validation_and_batch": 3.61,
+            "both": 3.61
+          }
+        }
+      },
+      "evaluation": {
+        "base": {
+          "n": 208,
+          "p50": 1.635,
+          "p95": 12.05,
+          "p99": 15.67,
+          "slowest_5_percent_by_operation": {
+            "CodeSystem?search": 1,
+            "metadata": 2,
+            "ValueSet/$expand": 6,
+            "ValueSet/$validate-code": 1,
+            "ValueSet/$batch-validate-code": 1
+          },
+          "operations": {
+            "metadata": {
+              "n": 13,
+              "p50": 1.98,
+              "p95": 15.71,
+              "p99": 15.71
+            },
+            "$cache-control": {
+              "n": 10,
+              "p50": 3.565,
+              "p95": 5.21,
+              "p99": 5.21
+            },
+            "CodeSystem/$validate-code": {
+              "n": 35,
+              "p50": 0.37,
+              "p95": 4.65,
+              "p99": 5.32
+            },
+            "CodeSystem?search": {
+              "n": 7,
+              "p50": 0.46,
+              "p95": 21.1,
+              "p99": 21.1
+            },
+            "ValueSet/$expand": {
+              "n": 23,
+              "p50": 3.78,
+              "p95": 15.1,
+              "p99": 15.62
+            },
+            "ValueSet/$validate-code": {
+              "n": 109,
+              "p50": 1.91,
+              "p95": 6.07,
+              "p99": 8.82
+            },
+            "ValueSet?search": {
+              "n": 7,
+              "p50": 0.27,
+              "p95": 0.29,
+              "p99": 0.29
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 2,
+              "p50": 6.39,
+              "p95": 12.05,
+              "p99": 12.05
+            },
+            "CodeSystem/read": {
+              "n": 2,
+              "p50": 4.905,
+              "p95": 9.6,
+              "p99": 9.6
+            }
+          },
+          "modeled_p95_if_operation_wall_time_halved": {
+            "expansion": 7.81,
+            "validation_and_batch": 10.73,
+            "both": 6.635
+          }
+        },
+        "candidate": {
+          "n": 208,
+          "p50": 1.945,
+          "p95": 13.39,
+          "p99": 19.14,
+          "slowest_5_percent_by_operation": {
+            "CodeSystem?search": 1,
+            "ValueSet/$expand": 4,
+            "ValueSet/$batch-validate-code": 1,
+            "ValueSet/$validate-code": 1,
+            "metadata": 3,
+            "CodeSystem/read": 1
+          },
+          "operations": {
+            "metadata": {
+              "n": 13,
+              "p50": 2.0,
+              "p95": 14.88,
+              "p99": 14.88
+            },
+            "$cache-control": {
+              "n": 10,
+              "p50": 3.84,
+              "p95": 5.94,
+              "p99": 5.94
+            },
+            "CodeSystem/$validate-code": {
+              "n": 35,
+              "p50": 0.42,
+              "p95": 3.92,
+              "p99": 4.85
+            },
+            "CodeSystem?search": {
+              "n": 7,
+              "p50": 0.43,
+              "p95": 37.38,
+              "p99": 37.38
+            },
+            "ValueSet/$expand": {
+              "n": 23,
+              "p50": 5.45,
+              "p95": 19.14,
+              "p99": 22.7
+            },
+            "ValueSet/$validate-code": {
+              "n": 109,
+              "p50": 1.97,
+              "p95": 6.91,
+              "p99": 11.3
+            },
+            "ValueSet?search": {
+              "n": 7,
+              "p50": 0.16,
+              "p95": 0.21,
+              "p99": 0.21
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 2,
+              "p50": 9.17,
+              "p95": 17.17,
+              "p99": 17.17
+            },
+            "CodeSystem/read": {
+              "n": 2,
+              "p50": 6.83,
+              "p95": 13.39,
+              "p99": 13.39
+            }
+          }
+        },
+        "candidate-reverse": {
+          "n": 208,
+          "p50": 1.2,
+          "p95": 12.73,
+          "p99": 15.05,
+          "slowest_5_percent_by_operation": {
+            "CodeSystem?search": 1,
+            "ValueSet/$batch-validate-code": 1,
+            "ValueSet/$expand": 7,
+            "ValueSet/$validate-code": 1,
+            "metadata": 1
+          },
+          "operations": {
+            "metadata": {
+              "n": 13,
+              "p50": 2.87,
+              "p95": 13.3,
+              "p99": 13.3
+            },
+            "$cache-control": {
+              "n": 10,
+              "p50": 3.68,
+              "p95": 5.57,
+              "p99": 5.57
+            },
+            "CodeSystem/$validate-code": {
+              "n": 35,
+              "p50": 0.43,
+              "p95": 3.61,
+              "p99": 5.66
+            },
+            "CodeSystem?search": {
+              "n": 7,
+              "p50": 0.64,
+              "p95": 21.69,
+              "p99": 21.69
+            },
+            "ValueSet/$expand": {
+              "n": 23,
+              "p50": 3.72,
+              "p95": 14.61,
+              "p99": 15.05
+            },
+            "ValueSet/$validate-code": {
+              "n": 109,
+              "p50": 1.54,
+              "p95": 5.08,
+              "p99": 8.96
+            },
+            "ValueSet?search": {
+              "n": 7,
+              "p50": 0.27,
+              "p95": 0.32,
+              "p99": 0.32
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 2,
+              "p50": 8.695,
+              "p95": 16.69,
+              "p99": 16.69
+            },
+            "CodeSystem/read": {
+              "n": 2,
+              "p50": 6.195,
+              "p95": 12.16,
+              "p99": 12.16
+            }
+          }
+        },
+        "base-reverse": {
+          "n": 208,
+          "p50": 1.905,
+          "p95": 12.12,
+          "p99": 19.74,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 6,
+            "CodeSystem?search": 1,
+            "ValueSet/$validate-code": 1,
+            "ValueSet/$batch-validate-code": 1,
+            "metadata": 2
+          },
+          "operations": {
+            "metadata": {
+              "n": 13,
+              "p50": 2.31,
+              "p95": 15.02,
+              "p99": 15.02
+            },
+            "$cache-control": {
+              "n": 10,
+              "p50": 3.88,
+              "p95": 4.87,
+              "p99": 4.87
+            },
+            "CodeSystem/$validate-code": {
+              "n": 35,
+              "p50": 0.41,
+              "p95": 4.49,
+              "p99": 5.35
+            },
+            "CodeSystem?search": {
+              "n": 7,
+              "p50": 0.51,
+              "p95": 20.97,
+              "p99": 20.97
+            },
+            "ValueSet/$expand": {
+              "n": 23,
+              "p50": 4.84,
+              "p95": 19.74,
+              "p99": 24.39
+            },
+            "ValueSet/$validate-code": {
+              "n": 109,
+              "p50": 1.95,
+              "p95": 5.61,
+              "p99": 8.98
+            },
+            "ValueSet?search": {
+              "n": 7,
+              "p50": 0.18,
+              "p95": 0.32,
+              "p99": 0.32
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 2,
+              "p50": 8.885,
+              "p95": 16.56,
+              "p99": 16.56
+            },
+            "CodeSystem/read": {
+              "n": 2,
+              "p50": 4.845,
+              "p95": 9.49,
+              "p99": 9.49
+            }
+          },
+          "modeled_p95_if_operation_wall_time_halved": {
+            "expansion": 8.33,
+            "validation_and_batch": 10.66,
+            "both": 7.77
+          }
+        }
+      },
+      "evaluation-r4": {
+        "base": {
+          "n": 71,
+          "p50": 0.88,
+          "p95": 13.41,
+          "p99": 15.62,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 3,
+            "ValueSet/$validate-code": 1
+          },
+          "operations": {
+            "metadata": {
+              "n": 6,
+              "p50": 1.27,
+              "p95": 7.73,
+              "p99": 7.73
+            },
+            "$cache-control": {
+              "n": 8,
+              "p50": 3.565,
+              "p95": 5.21,
+              "p99": 5.21
+            },
+            "CodeSystem/$validate-code": {
+              "n": 8,
+              "p50": 0.675,
+              "p95": 5.32,
+              "p99": 5.32
+            },
+            "CodeSystem?search": {
+              "n": 2,
+              "p50": 0.365,
+              "p95": 0.46,
+              "p99": 0.46
+            },
+            "ValueSet/$expand": {
+              "n": 20,
+              "p50": 4.18,
+              "p95": 15.1,
+              "p99": 15.62
+            },
+            "ValueSet/$validate-code": {
+              "n": 19,
+              "p50": 3.46,
+              "p95": 13.86,
+              "p99": 13.86
+            },
+            "ValueSet?search": {
+              "n": 6,
+              "p50": 0.265,
+              "p95": 0.29,
+              "p99": 0.29
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 2,
+              "p50": 6.39,
+              "p95": 12.05,
+              "p99": 12.05
+            }
+          },
+          "modeled_p95_if_operation_wall_time_halved": {
+            "expansion": 7.73,
+            "validation_and_batch": 13.27,
+            "both": 6.93
+          }
+        },
+        "candidate": {
+          "n": 71,
+          "p50": 1.06,
+          "p95": 17.47,
+          "p99": 22.7,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 4
+          },
+          "operations": {
+            "metadata": {
+              "n": 6,
+              "p50": 1.475,
+              "p95": 7.48,
+              "p99": 7.48
+            },
+            "$cache-control": {
+              "n": 8,
+              "p50": 4.18,
+              "p95": 5.94,
+              "p99": 5.94
+            },
+            "CodeSystem/$validate-code": {
+              "n": 8,
+              "p50": 0.81,
+              "p95": 3.92,
+              "p99": 3.92
+            },
+            "CodeSystem?search": {
+              "n": 2,
+              "p50": 0.29,
+              "p95": 0.43,
+              "p99": 0.43
+            },
+            "ValueSet/$expand": {
+              "n": 20,
+              "p50": 5.055,
+              "p95": 19.14,
+              "p99": 22.7
+            },
+            "ValueSet/$validate-code": {
+              "n": 19,
+              "p50": 0.89,
+              "p95": 16.18,
+              "p99": 16.18
+            },
+            "ValueSet?search": {
+              "n": 6,
+              "p50": 0.16,
+              "p95": 0.2,
+              "p99": 0.2
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 2,
+              "p50": 9.17,
+              "p95": 17.17,
+              "p99": 17.17
+            }
+          }
+        },
+        "candidate-reverse": {
+          "n": 71,
+          "p50": 1.06,
+          "p95": 14.58,
+          "p99": 16.69,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$batch-validate-code": 1,
+            "ValueSet/$expand": 3
+          },
+          "operations": {
+            "metadata": {
+              "n": 6,
+              "p50": 1.645,
+              "p95": 7.97,
+              "p99": 7.97
+            },
+            "$cache-control": {
+              "n": 8,
+              "p50": 3.68,
+              "p95": 5.57,
+              "p99": 5.57
+            },
+            "CodeSystem/$validate-code": {
+              "n": 8,
+              "p50": 0.825,
+              "p95": 5.66,
+              "p99": 5.66
+            },
+            "CodeSystem?search": {
+              "n": 2,
+              "p50": 0.43,
+              "p95": 0.64,
+              "p99": 0.64
+            },
+            "ValueSet/$expand": {
+              "n": 20,
+              "p50": 4.26,
+              "p95": 14.61,
+              "p99": 15.05
+            },
+            "ValueSet/$validate-code": {
+              "n": 19,
+              "p50": 1.1,
+              "p95": 13.35,
+              "p99": 13.35
+            },
+            "ValueSet?search": {
+              "n": 6,
+              "p50": 0.25,
+              "p95": 0.29,
+              "p99": 0.29
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 2,
+              "p50": 8.695,
+              "p95": 16.69,
+              "p99": 16.69
+            }
+          }
+        },
+        "base-reverse": {
+          "n": 71,
+          "p50": 1.1,
+          "p95": 16.66,
+          "p99": 24.39,
+          "slowest_5_percent_by_operation": {
+            "ValueSet/$expand": 3,
+            "ValueSet/$validate-code": 1
+          },
+          "operations": {
+            "metadata": {
+              "n": 6,
+              "p50": 1.565,
+              "p95": 7.77,
+              "p99": 7.77
+            },
+            "$cache-control": {
+              "n": 8,
+              "p50": 3.81,
+              "p95": 4.87,
+              "p99": 4.87
+            },
+            "CodeSystem/$validate-code": {
+              "n": 8,
+              "p50": 0.835,
+              "p95": 5.35,
+              "p99": 5.35
+            },
+            "CodeSystem?search": {
+              "n": 2,
+              "p50": 0.34,
+              "p95": 0.51,
+              "p99": 0.51
+            },
+            "ValueSet/$expand": {
+              "n": 20,
+              "p50": 5.225,
+              "p95": 19.74,
+              "p99": 24.39
+            },
+            "ValueSet/$validate-code": {
+              "n": 19,
+              "p50": 1.02,
+              "p95": 18.92,
+              "p99": 18.92
+            },
+            "ValueSet?search": {
+              "n": 6,
+              "p50": 0.18,
+              "p95": 0.32,
+              "p99": 0.32
+            },
+            "ValueSet/$batch-validate-code": {
+              "n": 2,
+              "p50": 8.885,
+              "p95": 16.56,
+              "p99": 16.56
+            }
+          },
+          "modeled_p95_if_operation_wall_time_halved": {
+            "expansion": 9.87,
+            "validation_and_batch": 13.41,
+            "both": 8.33
+          }
+        }
+      },
+      "evaluation-r5": {
+        "base": {
+          "n": 137,
+          "p50": 1.65,
+          "p95": 8.82,
+          "p99": 15.71,
+          "slowest_5_percent_by_operation": {
+            "CodeSystem?search": 1,
+            "metadata": 3,
+            "ValueSet/$expand": 1,
+            "CodeSystem/read": 1,
+            "ValueSet/$validate-code": 1
+          },
+          "operations": {
+            "metadata": {
+              "n": 7,
+              "p50": 1.98,
+              "p95": 15.71,
+              "p99": 15.71
+            },
+            "CodeSystem?search": {
+              "n": 5,
+              "p50": 1.06,
+              "p95": 21.1,
+              "p99": 21.1
+            },
+            "CodeSystem/read": {
+              "n": 2,
+              "p50": 4.905,
+              "p95": 9.6,
+              "p99": 9.6
+            },
+            "CodeSystem/$validate-code": {
+              "n": 27,
+              "p50": 0.32,
+              "p95": 0.77,
+              "p99": 4.65
+            },
+            "ValueSet/$validate-code": {
+              "n": 90,
+              "p50": 1.905,
+              "p95": 4.64,
+              "p99": 8.82
+            },
+            "ValueSet?search": {
+              "n": 1,
+              "p50": 0.29,
+              "p95": 0.29,
+              "p99": 0.29
+            },
+            "ValueSet/$expand": {
+              "n": 3,
+              "p50": 2.34,
+              "p95": 10.73,
+              "p99": 10.73
+            },
+            "$cache-control": {
+              "n": 2,
+              "p50": 3.685,
+              "p95": 3.81,
+              "p99": 3.81
+            }
+          },
+          "modeled_p95_if_operation_wall_time_halved": {
+            "expansion": 8.75,
+            "validation_and_batch": 5.23,
+            "both": 5.23
+          }
+        },
+        "candidate": {
+          "n": 137,
+          "p50": 1.95,
+          "p95": 9.59,
+          "p99": 14.88,
+          "slowest_5_percent_by_operation": {
+            "CodeSystem?search": 1,
+            "metadata": 3,
+            "CodeSystem/read": 1,
+            "ValueSet/$validate-code": 2
+          },
+          "operations": {
+            "metadata": {
+              "n": 7,
+              "p50": 2.0,
+              "p95": 14.88,
+              "p99": 14.88
+            },
+            "CodeSystem?search": {
+              "n": 5,
+              "p50": 0.95,
+              "p95": 37.38,
+              "p99": 37.38
+            },
+            "CodeSystem/read": {
+              "n": 2,
+              "p50": 6.83,
+              "p95": 13.39,
+              "p99": 13.39
+            },
+            "CodeSystem/$validate-code": {
+              "n": 27,
+              "p50": 0.4,
+              "p95": 0.84,
+              "p99": 4.85
+            },
+            "ValueSet/$validate-code": {
+              "n": 90,
+              "p50": 1.97,
+              "p95": 6.05,
+              "p99": 11.3
+            },
+            "ValueSet?search": {
+              "n": 1,
+              "p50": 0.21,
+              "p95": 0.21,
+              "p99": 0.21
+            },
+            "ValueSet/$expand": {
+              "n": 3,
+              "p50": 5.45,
+              "p95": 8.32,
+              "p99": 8.32
+            },
+            "$cache-control": {
+              "n": 2,
+              "p50": 3.095,
+              "p95": 3.17,
+              "p99": 3.17
+            }
+          }
+        },
+        "candidate-reverse": {
+          "n": 137,
+          "p50": 1.22,
+          "p95": 8.4,
+          "p99": 13.3,
+          "slowest_5_percent_by_operation": {
+            "CodeSystem?search": 1,
+            "metadata": 3,
+            "CodeSystem/read": 1,
+            "ValueSet/$expand": 1,
+            "ValueSet/$validate-code": 1
+          },
+          "operations": {
+            "metadata": {
+              "n": 7,
+              "p50": 2.87,
+              "p95": 13.3,
+              "p99": 13.3
+            },
+            "CodeSystem?search": {
+              "n": 5,
+              "p50": 0.82,
+              "p95": 21.69,
+              "p99": 21.69
+            },
+            "CodeSystem/read": {
+              "n": 2,
+              "p50": 6.195,
+              "p95": 12.16,
+              "p99": 12.16
+            },
+            "CodeSystem/$validate-code": {
+              "n": 27,
+              "p50": 0.38,
+              "p95": 0.66,
+              "p99": 3.61
+            },
+            "ValueSet/$validate-code": {
+              "n": 90,
+              "p50": 1.545,
+              "p95": 4.11,
+              "p99": 8.96
+            },
+            "ValueSet?search": {
+              "n": 1,
+              "p50": 0.32,
+              "p95": 0.32,
+              "p99": 0.32
+            },
+            "ValueSet/$expand": {
+              "n": 3,
+              "p50": 2.43,
+              "p95": 10.25,
+              "p99": 10.25
+            },
+            "$cache-control": {
+              "n": 2,
+              "p50": 3.71,
+              "p95": 3.79,
+              "p99": 3.79
+            }
+          }
+        },
+        "base-reverse": {
+          "n": 137,
+          "p50": 1.91,
+          "p95": 8.98,
+          "p99": 15.02,
+          "slowest_5_percent_by_operation": {
+            "CodeSystem?search": 1,
+            "metadata": 3,
+            "ValueSet/$expand": 1,
+            "CodeSystem/read": 1,
+            "ValueSet/$validate-code": 1
+          },
+          "operations": {
+            "metadata": {
+              "n": 7,
+              "p50": 2.31,
+              "p95": 15.02,
+              "p99": 15.02
+            },
+            "CodeSystem?search": {
+              "n": 5,
+              "p50": 0.72,
+              "p95": 20.97,
+              "p99": 20.97
+            },
+            "CodeSystem/read": {
+              "n": 2,
+              "p50": 4.845,
+              "p95": 9.49,
+              "p99": 9.49
+            },
+            "CodeSystem/$validate-code": {
+              "n": 27,
+              "p50": 0.38,
+              "p95": 0.88,
+              "p99": 4.49
+            },
+            "ValueSet/$validate-code": {
+              "n": 90,
+              "p50": 1.955,
+              "p95": 4.2,
+              "p99": 8.98
+            },
+            "ValueSet?search": {
+              "n": 1,
+              "p50": 0.29,
+              "p95": 0.29,
+              "p99": 0.29
+            },
+            "ValueSet/$expand": {
+              "n": 3,
+              "p50": 2.44,
+              "p95": 10.66,
+              "p99": 10.66
+            },
+            "$cache-control": {
+              "n": 2,
+              "p50": 3.88,
+              "p95": 3.98,
+              "p99": 3.98
+            }
+          },
+          "modeled_p95_if_operation_wall_time_halved": {
+            "expansion": 8.28,
+            "validation_and_batch": 5.33,
+            "both": 5.33
+          }
+        }
+      }
+    },
+    "complete_answers": {
+      "development-r4": {
+        "current": {
+          "match": 3534,
+          "same-skip": 207
+        },
+        "traced": {
+          "match": 3534,
+          "same-skip": 207
+        },
+        "fix_only": {
+          "match": 3534,
+          "same-skip": 207
+        },
+        "maintained_js": {
+          "mismatch": 430,
+          "match": 3104,
+          "same-skip": 207
+        },
+        "review_classifications": {
+          "server capability declarations": 23,
+          "terminology capability inventory": 17,
+          "absent primitive": 3,
+          "local identity or unsorted traversal": 4,
+          "server-local instance id": 3,
+          "version representation": 280,
+          "unknown-version-diagnostic": 5,
+          "authored resource available in Rust": 1,
+          "same-hierarchy-other-order": 4,
+          "extension-order": 2,
+          "returned-field difference": 32,
+          "duplicate provider declaration in reference": 1,
+          "exact-total": 3,
+          "multi-coding validation": 9,
+          "unversioned-edition-family": 19,
+          "edition-dependent validation": 18,
+          "expansion total and provenance": 1,
+          "diagnostic difference": 1,
+          "unclosed-total": 1,
+          "wrong-supplement-edition": 2,
+          "missing-import-diagnostic": 1
+        },
+        "different_ordered_status_or_body_vs_base": {
+          "base": 0,
+          "candidate": 0,
+          "candidate-reverse": 0,
+          "base-reverse": 0,
+          "trace": 0,
+          "fix": 0
+        }
+      },
+      "development-r5": {
+        "current": {
+          "match": 206
+        },
+        "traced": {
+          "match": 206
+        },
+        "fix_only": {
+          "match": 206
+        },
+        "maintained_js": {
+          "mismatch": 22,
+          "match": 184
+        },
+        "review_classifications": {
+          "server capability declarations": 2,
+          "version representation": 9,
+          "returned-field difference": 3,
+          "local identity or unsorted traversal": 3,
+          "server-local instance id": 2,
+          "exact-total": 2,
+          "terminology capability inventory": 1
+        },
+        "different_ordered_status_or_body_vs_base": {
+          "base": 0,
+          "candidate": 0,
+          "candidate-reverse": 0,
+          "base-reverse": 0,
+          "trace": 0,
+          "fix": 0
+        }
+      },
+      "evaluation-r4": {
+        "current": {
+          "match": 71
+        },
+        "traced": {
+          "match": 71
+        },
+        "fix_only": {
+          "match": 71
+        },
+        "maintained_js": {
+          "mismatch": 23,
+          "match": 48
+        },
+        "review_classifications": {
+          "server capability declarations": 4,
+          "terminology capability inventory": 2,
+          "version representation": 13,
+          "returned-field difference": 1,
+          "local identity or unsorted traversal": 2,
+          "literal-canonical-pipe": 1
+        },
+        "different_ordered_status_or_body_vs_base": {
+          "base": 0,
+          "candidate": 0,
+          "candidate-reverse": 0,
+          "base-reverse": 0,
+          "trace": 0,
+          "fix": 0
+        }
+      },
+      "evaluation-r5": {
+        "current": {
+          "match": 137
+        },
+        "traced": {
+          "match": 137
+        },
+        "fix_only": {
+          "match": 137
+        },
+        "maintained_js": {
+          "mismatch": 16,
+          "match": 121
+        },
+        "review_classifications": {
+          "server capability declarations": 4,
+          "terminology capability inventory": 3,
+          "duplicate provider declaration in reference": 2,
+          "local identity or unsorted traversal": 1,
+          "server-local instance id": 1,
+          "absent primitive": 1,
+          "version representation": 2,
+          "returned-field difference": 1,
+          "diagnostic difference": 1
+        },
+        "different_ordered_status_or_body_vs_base": {
+          "base": 0,
+          "candidate": 0,
+          "candidate-reverse": 0,
+          "base-reverse": 0,
+          "trace": 0,
+          "fix": 0
+        }
+      }
+    },
+    "operator_markers": {
+      "development-r4": {
+        "0": 3534
+      },
+      "development-r5": {
+        "0": 206
+      },
+      "evaluation-r4": {
+        "0": 71
+      },
+      "evaluation-r5": {
+        "0": 137
+      }
+    }
+  },
+  "official_core": {
+    "r4": {
+      "suites": 39,
+      "verdicts": {
+        "pass": 1475,
+        "error": 13,
+        "fail": 26,
+        "skip": 2
+      },
+      "paired_verdicts": 1516,
+      "changed_verdict_or_diagnostic": 0,
+      "paired_http": 1572,
+      "different_or_unpaired_ordered_http": 0
+    },
+    "r5": {
+      "suites": 39,
+      "verdicts": {
+        "pass": 1475,
+        "error": 13,
+        "fail": 26,
+        "skip": 2
+      },
+      "paired_verdicts": 1516,
+      "changed_verdict_or_diagnostic": 0,
+      "paired_http": 1572,
+      "different_or_unpaired_ordered_http": 0
+    }
+  },
+  "independent_round0_semantics": {
+    "families": {
+      "EX02": {
+        "inputs": 256,
+        "pass": 256,
+        "raw_inputs_failing": 1,
+        "source_supported_raw_negatives": 1,
+        "reference_disagreements": 0
+      },
+      "EX04": {
+        "inputs": 116,
+        "pass": 116,
+        "raw_inputs_failing": 1,
+        "source_supported_raw_negatives": 1,
+        "reference_disagreements": 0
+      },
+      "EX05": {
+        "inputs": 954,
+        "pass": 954,
+        "raw_inputs_failing": 6,
+        "source_supported_raw_negatives": 6,
+        "reference_disagreements": 0
+      },
+      "CM01": {
+        "inputs": 228,
+        "pass": 228,
+        "raw_inputs_failing": 6,
+        "source_supported_raw_negatives": 6,
+        "reference_disagreements": 0
+      },
+      "CM02": {
+        "inputs": 430,
+        "pass": 430,
+        "raw_inputs_failing": 6,
+        "source_supported_raw_negatives": 6,
+        "reference_disagreements": 0
+      }
+    },
+    "source_error": null,
+    "mixed_50_clients": {
+      "n": 1008,
+      "unique": 168,
+      "families": 20,
+      "failed": 0,
+      "failures": [],
+      "checked_p95_ms": {
+        "CM01": 9.016,
+        "CM02": 9.788,
+        "EX01": 122.627,
+        "EX02": 45.255,
+        "EX03": 126.446,
+        "EX04": 178.639,
+        "EX05": 125.809,
+        "EX06": 126.744,
+        "EX07": 128.441,
+        "EX08": 127.58,
+        "FS01": 8.311,
+        "LK01": 11.111,
+        "LK02": 8.518,
+        "LK03": 8.584,
+        "LK04": 7.464,
+        "LK05": 16.247,
+        "SS01": 13.24,
+        "VC01": 17.331,
+        "VC02": 13.153,
+        "VC03": 11.274
+      }
+    }
+  }
+}

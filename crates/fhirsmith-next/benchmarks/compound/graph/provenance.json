@@ -1,0 +1,30 @@
+{
+  "source_commit": "64d98f76a9e8fd5c59c9efbc3113695869bcb76f",
+  "sqlite": "3.54.1",
+  "system": "http://snomed.info/sct",
+  "version": "http://snomed.info/sct/900000000000207008/version/20260701",
+  "source_sha256": "e77868e2fbb7251885cad32ccecd386d5367cf57dafd5b2bda33ebcb5777f794",
+  "source_file": "sct-intl-20260701-lo.db",
+  "words_sha256": "c2bbad186af231c2870d470c64d65a00fd8777a410dcecbed426cac960dc55f9",
+  "binary_sha256": {
+    "baseline-matched": "2644ba807a30053b8a2fc7f642c0b315cc1b78125a5a6dfbb27314e2bea0380a",
+    "candidate": "29c3ee0b5ba1799a292f3ed4326ae13c4a3af537b8fa698290830d527895af2a",
+    "candidate-guarded": "8c560836d108863776df666ac1b88642b2f2330746d6483caf25cbb5deb80531"
+  },
+  "helpers": {
+    "architecture_fixtures.py": "c3140c1b4f10a38288d3b3daee2ced13c21aa25f34863a70b569873a94a457d4",
+    "replay_r4_report.py": "b96e6fec3495af4425cadd57691350a20f6b93da43b4d3d548dbb44f8013b044"
+  },
+  "controls": {
+    "serial": "2 fresh servers per arm, AB/BA, 20 distinct per generated family, two immediate repeats, 8 CPU affinity, stock process allocator",
+    "load": "2 fresh servers per arm, AB/BA, 50 clients x 2 distinct per family each then 1 repeat, 8 CPUs shared, server-only jemalloc; 100 distinct hashes per each of 6 families",
+    "provider": "24 post-first repetitions per cell, interleaved deterministic order; first read on new SQLite connection, OS page cache warm"
+  },
+  "post_measurement_fix": {
+    "commit": "1f34d5c8b14f9439802412ca5350fb7212e82094",
+    "binary_sha256": "dc954d6c69450681e815bb63ffeb18345929cb586290aaaae1bc5359a49a9ccb",
+    "js_sha": "32e35f4d7aac726148d812155359467cd7d6c48b",
+    "classic_edition_name": "sct_intl_20260701-21.cache",
+    "classic_edition_sha256": "0396510427242218f7b9bc0c1403551c2643746412aae3e26496aea0beb804f1"
+  }
+}

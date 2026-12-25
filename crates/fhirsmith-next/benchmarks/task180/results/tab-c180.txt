@@ -1,0 +1,15 @@
+c180: 819 requests, 819 with both
+faster than JS: 804; median rs/js 0.326; total rs 19.0 s, js 323.9 s
+slower than JS by >10% and >=1 ms: 7
+  148/refine-two-attrs-dis                             rs      91.9 js       6.7 x 13.75  st 200/500
+  148/sct-ecl-refine-two                               rs      96.5 js      10.4 x  9.28  st 200/500
+  149/search/vs-many-params                            rs       2.6 js       0.3 x  7.49  st 200/431
+  149/extra/vs-name-rep-2000                           rs       2.1 js       0.4 x  5.17  st 200/431
+  149/extra/cs-url-rep-2000                            rs       1.8 js       0.5 x  3.91  st 200/431
+  149/extra/cs-url-rep-1000                            rs       1.1 js       0.3 x  3.69  st 200/431
+  148/lnc-desig-langs-c1000                            rs      49.2 js      38.9 x  1.26  st 200/200
+vs c179: 0 slower by >10% and >=1 ms, 40 faster by >10% and >=1 ms; total c179 20.8 s
+vs c170: 3 slower by >10% and >=1 ms, 232 faster by >10% and >=1 ms; total c170 26.4 s
+  149/patho/long-code-10000000                         c170    113.4 ->    128.0 (js 32819.2)
+  149/patho/ws-inner-20m                               c170     26.7 ->     35.0 (js 123.4)
+  149/patho/ws-lead-20000000                           c170     28.6 ->     34.5 (js 121.6)

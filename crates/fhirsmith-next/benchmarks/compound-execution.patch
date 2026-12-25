@@ -1,0 +1,863 @@
+diff --git a/src/catalog.rs b/src/catalog.rs
+index 86ac58c..cababf5 100644
+--- a/src/catalog.rs
++++ b/src/catalog.rs
+@@ -2247,6 +2247,25 @@ impl View {
+         Ok(hits)
+     }
+
++    pub(crate) fn composed_hierarchy_page(
++        &self,
++        version: &str,
++        includes: &[(&str, bool)],
++        excludes: &[(&str, bool)],
++        active: bool,
++        offset: usize,
++        count: usize,
++        walk_limit: usize,
++    ) -> Result<Option<(usize, Vec<String>)>, TxError> {
++        self.check()?;
++        let Some(source) = self.specialized(SCT, nonempty(version)) else {
++            return Ok(None);
++        };
++        self.edition(source)?
++            .composed_hierarchy_page(includes, excludes, active, offset, count, walk_limit)
++            .map_err(edition_error)
++    }
++
+     /// Advertise only selections whose enumeration and point semantics are known.
+     /// Other provider/parameter combinations retain the ordinary selection plan.
+     pub(crate) fn candidate_order(
+diff --git a/src/edition.rs b/src/edition.rs
+index 6babbf8..ec02958 100644
+--- a/src/edition.rs
++++ b/src/edition.rs
+@@ -1,6 +1,7 @@
+ //! Read-only reader for the FHIRsmith sqlite-v2 single-edition format.
+ mod associations;
+ mod bitmap;
++mod compose_hierarchy;
+ pub(crate) mod cpt;
+ pub const CPT: &str = "http://www.ama-assn.org/go/cpt";
+ mod ecl;
+@@ -1233,11 +1234,14 @@ impl Edition {
+             });
+         }
+         if let Some(text) = text {
+-            let hits = self.ranked_search_within(text, lang, result.as_deref(), active_only)?;
+-            let total = hits.len();
+-            let start = offset.min(total);
+-            let end = start.saturating_add(count).min(total);
+-            return Ok((total, self.codes(&hits[start..end])?));
++            let (total, ids) = self.ranked_window(
++                text,
++                lang,
++                result.as_deref(),
++                active_only,
++                Some((offset, count)),
++            )?;
++            return Ok((total, self.codes(&ids)?));
+         }
+         let mut selected = match result {
+             Some(set) => std::sync::Arc::unwrap_or_clone(set),
+diff --git a/src/edition/compose_hierarchy.rs b/src/edition/compose_hierarchy.rs
+new file mode 100644
+index 0000000..24bc618
+--- /dev/null
++++ b/src/edition/compose_hierarchy.rs
+@@ -0,0 +1,112 @@
++//! Page a union of same-edition hierarchy clauses, with optional exclusions.
++use super::{Edition, Id, Result, bitmap};
++
++impl Edition {
++    /// Visit the root and descendants exactly once in broad-clause page order.
++    fn visit_hierarchy(
++        &self,
++        root: Id,
++        inclusive: bool,
++        limit: Id,
++        mut visit: impl FnMut(Id),
++    ) -> Result<usize> {
++        let mut cardinality = 0;
++        if inclusive && root <= limit {
++            visit(root);
++            cardinality += 1;
++        }
++        self.with_descendants(root, |posting| {
++            if let Some(posting) = posting {
++                bitmap::checked_ranges(
++                    posting,
++                    || {
++                        self.check_control()
++                            .map_err(|_| "Terminology request cancelled or timed out")
++                    },
++                    |lo, hi| {
++                        for id in lo..=hi.min(limit) {
++                            if id != root {
++                                visit(id);
++                                cardinality += 1;
++                            }
++                        }
++                    },
++                )?;
++            }
++            Ok(cardinality)
++        })
++    }
++
++    pub(crate) fn composed_hierarchy_page(
++        &self,
++        includes: &[(&str, bool)],
++        excludes: &[(&str, bool)],
++        active: bool,
++        offset: usize,
++        count: usize,
++        walk_limit: usize,
++    ) -> Result<Option<(usize, Vec<String>)>> {
++        if self.walk.is_none() {
++            return Ok(None);
++        }
++        let limit = if active { self.active } else { self.total } as Id;
++        // This mask has one bit per edition-local ID. Earlier includes and all
++        // exclusions take precedence over clauses that are visited later.
++        let mut blocked = vec![0u64; (limit as usize + 1).div_ceil(64)];
++        let mut insert = |id: Id| {
++            let word = &mut blocked[id as usize / 64];
++            let mask = 1u64 << (id % 64);
++            let new = *word & mask == 0;
++            *word |= mask;
++            new
++        };
++        for &(code, inclusive) in excludes {
++            let Some(root) = self.id(code)? else {
++                return Ok(None);
++            };
++            self.visit_hierarchy(root, inclusive, limit, |id| {
++                insert(id);
++            })?;
++        }
++        let mut total = 0usize;
++        let mut page = Vec::new();
++        for &(code, inclusive) in includes {
++            let Some(root) = self.id(code)? else {
++                return Ok(None);
++            };
++            let mut survivors = Vec::new();
++            let collect = page.len() < count;
++            let previous = total;
++            let cardinality = self.visit_hierarchy(root, inclusive, limit, |id| {
++                if insert(id) {
++                    total += 1;
++                    if collect {
++                        survivors.push(id);
++                    }
++                }
++            })?;
++            // Preserve the ordinary materialization limit and error path.
++            if cardinality > walk_limit || total > walk_limit {
++                return Ok(None);
++            }
++            if !collect || total <= offset {
++                continue;
++            }
++            if cardinality <= 4096 {
++                if self.rank.get().is_none() {
++                    let _ = self.rank.set(self.order_slice("rank", 0, self.total + 1)?);
++                }
++                let rank = self.rank.get().unwrap();
++                survivors.sort_unstable_by_key(|&id| (id != root, rank[id as usize]));
++            }
++            page.extend(
++                survivors
++                    .into_iter()
++                    .skip(offset.saturating_sub(previous))
++                    .take(count - page.len()),
++            );
++        }
++        self.check_control()?;
++        Ok(Some((total, self.codes(&page)?)))
++    }
++}
+diff --git a/src/edition/ecl/refine.rs b/src/edition/ecl/refine.rs
+--- a/src/edition/ecl/refine.rs
++++ b/src/edition/ecl/refine.rs
+@@ -258,6 +258,28 @@
+                 return Ok(Set::new());
+             }
+             let mut hits = Set::new();
++            // A small, clearly more selective focus can probe the outgoing edges
++            // directly. Retain the posting strategy for near ties and broad focuses.
++            if ids.len() <= 256 && ids.len() <= targets.len() / 2 {
++                let mut stmt = ed
++                    .db
++                    .prepare_cached(
++                        "SELECT l.source_id,l.target_id FROM json_each(?1) j \
++                     CROSS JOIN concept_link l ON l.source_id=j.value \
++                     WHERE l.property_id=?2 AND l.active=1",
++                    )
++                    .map_err(err)?;
++                ed.check_control()?;
++                let mut rows = stmt
++                    .query(params![serde_json::to_string(ids).unwrap(), pid])
++                    .map_err(err)?;
++                while let Some(row) = rows.next().map_err(err)? {
++                    if targets.contains(&row.get::<_, Id>(1).map_err(err)?) {
++                        hits.insert(row.get(0).map_err(err)?);
++                    }
++                }
++                return Ok(hits);
++            }
+             if targets.len() <= 256 {
+                 for t in targets {
+                     hits.extend(ed.posting(5, pid, t)?);
+diff --git a/src/edition/search.rs b/src/edition/search.rs
+index b8e187c..2398f7b 100644
+--- a/src/edition/search.rs
++++ b/src/edition/search.rs
+@@ -135,6 +135,53 @@ impl Edition {
+         Ok(hits)
+     }
+
++    fn visit_word_postings(
++        &self,
++        db: &rusqlite::Connection,
++        lang: &str,
++        token: &str,
++        stem: &mut String,
++        mut visit: impl FnMut(Id),
++    ) -> Result<()> {
++        use rusqlite::OptionalExtension;
++        if let Some(s) = db
++            .query_row(
++                "SELECT stem FROM text_word WHERE lang=? AND word=?",
++                rusqlite::params![lang, token],
++                |r| r.get::<_, String>(0),
++            )
++            .optional()
++            .map_err(err)?
++        {
++            *stem = s;
++        }
++        let single = token.chars().count() == 1;
++        let sql = if single {
++            "SELECT ids FROM text_word WHERE lang=?1 AND word=?2"
++        } else {
++            "SELECT ids FROM text_word WHERE lang=?1 AND word>=?2 AND word<?3 UNION ALL SELECT ids FROM text_word WHERE lang=?1 AND stem=?4 AND (word<?2 OR word>=?3)"
++        };
++        let mut stmt = db.prepare_cached(sql).map_err(err)?;
++        let upper = format!("{token}\u{10ffff}");
++        let mut rows = if single {
++            stmt.query(rusqlite::params![lang, token])
++        } else {
++            stmt.query(rusqlite::params![lang, token, upper, stem.as_str()])
++        }
++        .map_err(err)?;
++        while let Some(row) = rows.next().map_err(err)? {
++            self.check_control()?;
++            super::bitmap::visit(
++                row.get_ref(0)
++                    .map_err(err)?
++                    .as_blob()
++                    .map_err(|e| e.to_string())?,
++                &mut visit,
++            )?;
++        }
++        Ok(())
++    }
++
+     fn word_candidates(
+         &self,
+         lang: &str,
+@@ -147,51 +194,13 @@ impl Edition {
+             None => return Ok(None),
+         };
+         let mut result: Option<HashSet<Id>> = None;
+-        // Use the index's own stems when a query token exists verbatim in the
+-        // vocabulary. They preserve the importer language algorithm/version.
+-        use rusqlite::OptionalExtension;
+         for (token, stem) in q.tokens.iter().zip(&mut q.stems) {
+-            self.check_control()?;
+-            if let Some(s) = db
+-                .query_row(
+-                    "SELECT stem FROM text_word WHERE lang=? AND word=?",
+-                    rusqlite::params![lang, token],
+-                    |r| r.get::<_, String>(0),
+-                )
+-                .optional()
+-                .map_err(err)?
+-            {
+-                *stem = s;
+-            }
+-            let single = token.chars().count() == 1;
+-            let sql = if single {
+-                "SELECT ids FROM text_word WHERE lang=?1 AND word=?2"
+-            } else {
+-                "SELECT ids FROM text_word WHERE lang=?1 AND word>=?2 AND word<?3 UNION ALL SELECT ids FROM text_word WHERE lang=?1 AND stem=?4 AND (word<?2 OR word>=?3)"
+-            };
+-            let mut stmt = db.prepare_cached(sql).map_err(err)?;
+-            let upper = format!("{token}\u{10ffff}");
+-            let mut rows = if single {
+-                stmt.query(rusqlite::params![lang, token])
+-            } else {
+-                stmt.query(rusqlite::params![lang, token, upper, stem.as_str()])
+-            }
+-            .map_err(err)?;
+             let mut hits = HashSet::new();
+-            while let Some(row) = rows.next().map_err(err)? {
+-                self.check_control()?;
+-                super::bitmap::visit(
+-                    row.get_ref(0)
+-                        .map_err(err)?
+-                        .as_blob()
+-                        .map_err(|e| e.to_string())?,
+-                    |id| {
+-                        if accept(id) && result.as_ref().is_none_or(|prior| prior.contains(&id)) {
+-                            hits.insert(id);
+-                        }
+-                    },
+-                )?;
+-            }
++            self.visit_word_postings(db, lang, token, stem, |id| {
++                if accept(id) && result.as_ref().is_none_or(|prior| prior.contains(&id)) {
++                    hits.insert(id);
++                }
++            })?;
+             if hits.is_empty() {
+                 return Ok(Some(hits));
+             }
+@@ -258,6 +267,18 @@ impl Edition {
+         members: Option<&super::Set>,
+         active_only: bool,
+     ) -> Result<Vec<Id>> {
++        self.ranked_window(text, lang, members, active_only, None)
++            .map(|(_, ids)| ids)
++    }
++
++    pub(super) fn ranked_window(
++        &self,
++        text: &str,
++        lang: Option<&str>,
++        members: Option<&super::Set>,
++        active_only: bool,
++        window: Option<(usize, usize)>,
++    ) -> Result<(usize, Vec<Id>)> {
+         let accepts = |id: Id| {
+             (!active_only || id as usize <= self.active)
+                 && members.is_none_or(|set| set.contains(&id))
+@@ -275,7 +296,7 @@ impl Edition {
+         let mut scores = HashMap::<Id, f64>::new();
+         let prefix = text.trim();
+         if prefix.is_empty() {
+-            return Ok(vec![]);
++            return Ok((0, vec![]));
+         }
+         // The imported codes have stable, case-sensitive collation. Searching
+         // both ASCII letter cases preserves indexed range lookups for LP/LA/LL.
+@@ -328,9 +349,105 @@ impl Edition {
+             // SNOMED's one-token shortlist uses the 200th word count across the edition.
+             // Filtering earlier would promote different concepts into detailed scoring.
+             let global_cutoff = self.system == SCT && query.tokens.len() == 1;
+-            let mut indexed =
+-                self.word_candidates(&lang, &mut query, |id| global_cutoff || accepts(id))?;
+-            if global_cutoff && let Some(hits) = indexed.as_mut() {
++            let scoped_word =
++                global_cutoff && members.is_some() && window.is_some() && self.word_index.is_some();
++            let mut indexed = if scoped_word {
++                let db = match &self.word_index {
++                    Some(WordSource::Sidecar(db)) => db,
++                    _ => &self.db,
++                };
++                let members = members.unwrap();
++                // The bitset unions overlapping spelling/stem postings in edition-local ID space.
++                let mut words = vec![0u64; (self.active + 1).div_ceil(64)];
++                self.visit_word_postings(db, &lang, &query.tokens[0], &mut query.stems[0], |id| {
++                    let id = id as usize;
++                    if id <= self.active {
++                        words[id / 64] |= 1 << (id % 64);
++                    }
++                })?;
++                let hits = words.iter().map(|w| w.count_ones() as usize).sum::<usize>();
++                let visit = |f: &mut dyn FnMut(Id)| {
++                    for (i, w) in words.iter().enumerate() {
++                        let mut w = *w;
++                        while w != 0 {
++                            let id = (64 * i + w.trailing_zeros() as usize) as Id;
++                            f(id);
++                            w &= w - 1;
++                        }
++                    }
++                };
++                let mut local = Vec::with_capacity(hits.min(members.len()));
++                if members.len() < hits {
++                    for &id in members {
++                        let i = id as usize;
++                        if i <= self.active && words[i / 64] & (1 << (i % 64)) != 0 {
++                            local.push(id);
++                        }
++                    }
++                } else {
++                    visit(&mut |id| {
++                        if members.contains(&id) {
++                            local.push(id)
++                        }
++                    });
++                }
++                // Numeric code-prefix hits are independent of lexical hits and can overlap.
++                let total = local.len()
++                    + scores
++                        .keys()
++                        .filter(|&&id| {
++                            let i = id as usize;
++                            words[i / 64] & (1 << (i % 64)) == 0
++                        })
++                        .count();
++                let (offset, count) = window.unwrap();
++                if count == 0 || offset >= total {
++                    return Ok((total, vec![]));
++                }
++                let mut shortlist = HashSet::new();
++                if !local.is_empty() {
++                    // The 200th vocabulary-size threshold is global, including boundary ties.
++                    let mut stmt = db
++                        .prepare_cached("SELECT data FROM text_word_count WHERE lang=?")
++                        .map_err(err)?;
++                    let mut rows = stmt.query([&lang]).map_err(err)?;
++                    let counts = rows
++                        .next()
++                        .map_err(err)?
++                        .ok_or("missing word counts")?
++                        .get_ref(0)
++                        .map_err(err)?
++                        .as_blob()
++                        .map_err(|e| e.to_string())?;
++                    let word_count = |id: Id| {
++                        let i = 2 * id as usize;
++                        counts
++                            .get(i..i + 2)
++                            .map_or(1, |b| u16::from_le_bytes([b[0], b[1]]).max(1))
++                    };
++                    let cutoff = if hits <= 200 {
++                        u16::MAX
++                    } else {
++                        let mut sizes = Vec::with_capacity(hits);
++                        visit(&mut |id| sizes.push(word_count(id)));
++                        *sizes.select_nth_unstable(199).1
++                    };
++                    for id in local {
++                        let head = word_count(id) <= cutoff;
++                        scores.entry(id).or_insert(if head { 10. } else { 0. });
++                        if head {
++                            shortlist.insert(id);
++                        }
++                    }
++                }
++                Some(shortlist)
++            } else {
++                self.word_candidates(&lang, &mut query, |id| global_cutoff || accepts(id))?
++            };
++            if !scoped_word
++                && global_cutoff
++                && let Some(hits) = indexed.as_mut()
++            {
+                 hits.retain(|id| (*id as usize) <= self.active);
+                 if !hits.is_empty() {
+                     let db = match &self.word_index {
+@@ -488,7 +605,12 @@ impl Edition {
+             scores.retain(|id, _| live.contains(id));
+         }
+         if scores.is_empty() {
+-            return Ok(vec![]);
++            return Ok((0, vec![]));
++        }
++        let total = scores.len();
++        let (offset, count) = window.unwrap_or((0, total));
++        if count == 0 || offset >= total {
++            return Ok((total, vec![]));
+         }
+         let ids = serde_json::to_string(&scores.keys().collect::<Vec<_>>()).unwrap();
+         let mut stmt=self.db.prepare_cached("SELECT concept_id,code,coalesce(display,'') FROM concept WHERE concept_id IN (SELECT value FROM json_each(?))").map_err(err)?;
+@@ -506,7 +628,7 @@ impl Edition {
+         let ordinal = |id: Id| self.rank.get().map_or(id, |r| r[id as usize]);
+         let collator = icu_collator::Collator::try_new(Default::default(), Default::default())
+             .map_err(|e| e.to_string())?;
+-        ranked.sort_unstable_by(|a, b| {
++        let compare = |a: &(Id, f64, String, String), b: &(Id, f64, String, String)| {
+             b.1.total_cmp(&a.1)
+                 .then_with(|| match self.system.as_str() {
+                     LOINC => collator
+@@ -515,8 +637,18 @@ impl Edition {
+                     SCT => a.2.len().cmp(&b.2.len()).then_with(|| a.2.cmp(&b.2)),
+                     _ => a.2.cmp(&b.2),
+                 })
+-        });
+-        Ok(ranked.into_iter().map(|v| v.0).collect())
++        };
++        let stop = offset.saturating_add(count).min(total);
++        if stop < total {
++            ranked.select_nth_unstable_by(stop, compare);
++        }
++        let prefix = &mut ranked[..stop];
++        if offset > 0 {
++            prefix.select_nth_unstable_by(offset, compare);
++        }
++        let page = &mut prefix[offset..];
++        page.sort_unstable_by(compare);
++        Ok((total, page.iter().map(|v| v.0).collect()))
+     }
+ }
+
+@@ -719,9 +851,56 @@ mod folded_tests {
+             .unwrap();
+         db.execute("INSERT INTO text_word_count VALUES('en',?)", [counts])
+             .unwrap();
++        let numeric_posting = [
++            0x3a, 0x30, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 16, 0, 0, 0, 2, 0, 7, 0,
++        ];
++        db.execute(
++            "INSERT INTO text_word VALUES('en','2','2',?)",
++            [&numeric_posting[..]],
++        )
++        .unwrap();
++        for id in [2, 7] {
++            db.execute(
++                "INSERT INTO designation(concept_id,language,term,active) VALUES(?,'en','2',1)",
++                [id],
++            )
++            .unwrap();
++        }
+         let indexed = Edition::open(&path).unwrap();
+         assert_eq!(indexed.ranked_search("a", None).unwrap(), expected);
++        let numeric = [2, 7, 10, 20, 201, 202].into_iter().collect();
++        // Code 2 hits by code and designation. Codes 20/201 hit by prefix, 7 only by designation.
++        for (offset, count, expected) in [
++            (0, 0, vec![]),
++            (0, 10, vec![2, 20, 201, 7]),
++            (2, 1, vec![201]),
++        ] {
++            assert_eq!(
++                indexed
++                    .ranked_window("2", None, Some(&numeric), true, Some((offset, count)))
++                    .unwrap(),
++                (4, expected)
++            );
++        }
+         let narrow = [2, 201].into_iter().collect();
++        // A locally exact name (201) belongs behind the global refinement cutoff.
++        for (offset, count, expected) in [
++            (0, 0, vec![]),
++            (0, 1, vec![2]),
++            (1, 1, vec![201]),
++            (2, 100, vec![]),
++        ] {
++            let actual = indexed
++                .ranked_window(
++                    "a",
++                    Some("en-US"),
++                    Some(&narrow),
++                    true,
++                    Some((offset, count)),
++                )
++                .unwrap();
++            assert_eq!(actual, (2, expected));
++        }
+         for arm in [fallback, indexed] {
+             let mut hits = arm
+                 .ranked_search_within("a", Some("en-US"), Some(&narrow), true)
+diff --git a/src/engine/expand.rs b/src/engine/expand.rs
+index bb550d4..e950655 100644
+--- a/src/engine/expand.rs
++++ b/src/engine/expand.rs
+@@ -554,6 +554,93 @@ fn direct_installed_list(
+     )))
+ }
+
++fn hierarchy_clause<'a>(c: &'a Clause, version: &str) -> Option<(&'a str, bool)> {
++    if c.system.as_deref() != Some(crate::edition::SCT)
++        || c.version != version
++        || !c.imports.is_empty()
++        || !c.concepts.is_empty()
++    {
++        return None;
++    }
++    let [f] = c.filters.as_slice() else {
++        return None;
++    };
++    if !matches!(f["property"].as_str(), Some("code" | "concept")) {
++        return None;
++    }
++    let inclusive = match f["op"].as_str()? {
++        "is-a" => true,
++        "descendent-of" => false,
++        _ => return None,
++    };
++    Some((f["value"].as_str()?, inclusive))
++}
++
++fn direct_hierarchy(
++    n: &Node,
++    includes: &[&Clause],
++    offset: usize,
++    count: usize,
++    active: bool,
++) -> Tx<Option<(Selection, usize)>> {
++    let Some(first) = includes.first() else {
++        return Ok(None);
++    };
++    if includes.len() + n.excludes.len() < 2 || first.system.as_deref() != Some(crate::edition::SCT)
++    {
++        return Ok(None);
++    }
++    let version = &first.version;
++    let Some(inc) = includes
++        .iter()
++        .map(|c| hierarchy_clause(c, version))
++        .collect::<Option<Vec<_>>>()
++    else {
++        return Ok(None);
++    };
++    let Some(exc) = n
++        .excludes
++        .iter()
++        .map(|c| hierarchy_clause(c, version))
++        .collect::<Option<Vec<_>>>()
++    else {
++        return Ok(None);
++    };
++    let Some((total, codes)) = n.view.composed_hierarchy_page(
++        version,
++        &inc,
++        &exc,
++        active || n.active,
++        offset,
++        count,
++        MAX_WALK_KEYS,
++    )?
++    else {
++        return Ok(None);
++    };
++    let members = codes
++        .into_iter()
++        .map(|code| Member {
++            key: Key {
++                system: crate::edition::SCT.into(),
++                version: version.clone(),
++                code,
++            },
++            annotation: None,
++            stored_declarations: None,
++            source: None,
++        })
++        .collect();
++    // SNOMED permits post-coordination for these hierarchy clauses.
++    Ok(Some((
++        Selection {
++            members,
++            closed: false,
++        },
++        total,
++    )))
++}
++
+ fn direct(
+     n: &Node,
+     offset: usize,
+@@ -570,6 +657,11 @@ fn direct(
+     let mut members = vec![];
+     let mut seen = HashSet::new();
+     let includes = n.ordered_includes();
++    if text.is_none()
++        && let Some(page) = direct_hierarchy(n, &includes, offset, count, active)?
++    {
++        return Ok(Some(page));
++    }
+     for (i, c) in includes.iter().enumerate() {
+         n.view.check()?;
+         if let Some(s) = &c.system
+diff --git a/src/engine/expand/intersection.rs b/src/engine/expand/intersection.rs
+index a06c36b..d59fa4c 100644
+--- a/src/engine/expand/intersection.rs
++++ b/src/engine/expand/intersection.rs
+@@ -3,7 +3,7 @@ use crate::catalog::CandidateOrder;
+
+ /// With a short explicit input, point probes can replace a full enumeration.
+ /// The first closed input still owns row order, annotations, and the projection view.
+-pub(super) struct Intersection<'a> {
++pub(super) struct Pair<'a> {
+     list: &'a Node,
+     listed: &'a Clause,
+     predicate: &'a Node,
+@@ -20,7 +20,7 @@ fn leaf(node: &Node) -> Option<&Clause> {
+         .then_some(clause)
+ }
+
+-pub(super) fn plan(outer: &Clause) -> Option<Intersection<'_>> {
++fn pair_plan(outer: &Clause) -> Option<Pair<'_>> {
+     let [first, second] = outer.imports.as_slice() else {
+         return None;
+     };
+@@ -35,8 +35,14 @@ pub(super) fn plan(outer: &Clause) -> Option<Intersection<'_>> {
+         (second, b, first, a)
+     };
+     let system = listed.system.as_deref()?;
+-    // This is a cost cutoff. Larger inputs still use the ordinary intersection.
+-    if !(1..=256).contains(&listed.concepts.len())
++    // A native SNOMED hierarchy has a borrowed closure posting and resolves the
++    // listed codes in bulk. Other providers use scalar checks on short lists.
++    let native_hierarchy = system == crate::edition::SCT
++        && predicate
++            .view
++            .uses_native_edition(system, &filtered.version);
++    if listed.concepts.is_empty()
++        || (!native_hierarchy && listed.concepts.len() > 256)
+         || !listed.filters.is_empty()
+         || !filtered.concepts.is_empty()
+         || filtered.system.as_deref() != Some(system)
+@@ -58,7 +64,7 @@ pub(super) fn plan(outer: &Clause) -> Option<Intersection<'_>> {
+         }
+         _ => None,
+     };
+-    Some(Intersection {
++    Some(Pair {
+         list,
+         listed,
+         predicate,
+@@ -68,7 +74,7 @@ pub(super) fn plan(outer: &Clause) -> Option<Intersection<'_>> {
+     })
+ }
+
+-impl Intersection<'_> {
++impl Pair<'_> {
+     pub(super) fn execute(&self, active: bool, missing: &MissingListed) -> Tx<Selection> {
+         let version = ver(&self.filtered.version);
+         let view = &self.predicate.view;
+@@ -139,3 +145,130 @@ impl Intersection<'_> {
+         })
+     }
+ }
++
++/// A finite list supplies the ordered domain. Every other admitted import is an
++/// open native hierarchy, so none can contribute rows, order or annotations.
++pub(super) enum Intersection<'a> {
++    Pair(Pair<'a>),
++    Hierarchies {
++        list: &'a Node,
++        predicates: Vec<&'a Node>,
++    },
++}
++
++pub(super) fn plan(outer: &Clause) -> Option<Intersection<'_>> {
++    if let Some(pair) = pair_plan(outer) {
++        return Some(Intersection::Pair(pair));
++    }
++    if outer.system.is_some() || outer.imports.len() < 2 {
++        return None;
++    }
++    let mut imports = outer.imports.iter().filter_map(|node| {
++        let clause = leaf(node)?;
++        (!clause.concepts.is_empty()
++            && clause.filters.is_empty()
++            && clause.system.as_deref() == Some(crate::edition::SCT))
++        .then_some((node.as_ref(), clause))
++    });
++    let (list, listed) = imports.next()?;
++    if imports.next().is_some() {
++        return None;
++    }
++    let mut predicates = Vec::new();
++    for predicate in &outer.imports {
++        if std::ptr::eq(predicate.as_ref(), list) {
++            continue;
++        }
++        if predicate.stored.is_some()
++            || predicate.active
++            || predicate.includes.is_empty()
++            || !predicate
++                .includes
++                .iter()
++                .chain(&predicate.excludes)
++                .all(|clause| {
++                    clause.system.as_deref() == Some(crate::edition::SCT)
++                        && clause.version == listed.version
++                        && clause.concepts.is_empty()
++                        && clause.imports.is_empty()
++                        && !clause.filters.is_empty()
++                        && clause.filters.iter().all(|filter| {
++                            matches!(
++                                predicate.view.candidate_order(
++                                    crate::edition::SCT,
++                                    &clause.version,
++                                    std::slice::from_ref(filter)
++                                ),
++                                Some(CandidateOrder::Open)
++                            )
++                        })
++                })
++        {
++            return None;
++        }
++        predicates.push(predicate.as_ref());
++    }
++    Some(Intersection::Hierarchies { list, predicates })
++}
++
++fn hierarchy_clause(view: &View, clause: &Clause, codes: &[&str]) -> Tx<HashSet<String>> {
++    let version = ver(&clause.version);
++    let probe = |input: &[&str], filter: &Value| {
++        view.probe_candidates(
++            crate::edition::SCT,
++            version,
++            std::slice::from_ref(filter),
++            input,
++        )
++    };
++    let mut filters = clause.filters.iter();
++    let mut hits = probe(
++        codes,
++        filters.next().expect("planner checked hierarchy filters"),
++    )?;
++    for filter in filters {
++        if hits.is_empty() {
++            break;
++        }
++        let remaining: Vec<_> = hits.iter().map(String::as_str).collect();
++        hits = probe(&remaining, filter)?;
++    }
++    Ok(hits)
++}
++
++impl Intersection<'_> {
++    pub(super) fn execute(&self, active: bool, missing: &MissingListed) -> Tx<Selection> {
++        let (list, predicates) = match self {
++            Self::Pair(pair) => return pair.execute(active, missing),
++            Self::Hierarchies { list, predicates } => (list, predicates),
++        };
++        let mut selected = keys(list, None, active, missing)?;
++        for predicate in predicates {
++            if selected.members.is_empty() {
++                break;
++            }
++            let codes: Vec<_> = selected
++                .members
++                .iter()
++                .map(|member| member.key.code.as_str())
++                .collect();
++            let mut hits = HashSet::new();
++            for clause in &predicate.includes {
++                hits.extend(hierarchy_clause(&predicate.view, clause, &codes)?);
++            }
++            for clause in &predicate.excludes {
++                if hits.is_empty() {
++                    break;
++                }
++                let remaining: Vec<_> = hits.iter().map(String::as_str).collect();
++                for code in hierarchy_clause(&predicate.view, clause, &remaining)? {
++                    hits.remove(&code);
++                }
++            }
++            selected
++                .members
++                .retain(|member| hits.contains(&member.key.code));
++        }
++        Ok(selected)
++    }
++}

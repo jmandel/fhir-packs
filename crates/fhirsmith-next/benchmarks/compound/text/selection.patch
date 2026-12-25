@@ -1,0 +1,373 @@
+--- a/src/edition.rs
++++ b/src/edition.rs
+@@ -1233,11 +1233,14 @@
+             });
+         }
+         if let Some(text) = text {
+-            let hits = self.ranked_search_within(text, lang, result.as_deref(), active_only)?;
+-            let total = hits.len();
+-            let start = offset.min(total);
+-            let end = start.saturating_add(count).min(total);
+-            return Ok((total, self.codes(&hits[start..end])?));
++            let (total, ids) = self.ranked_window(
++                text,
++                lang,
++                result.as_deref(),
++                active_only,
++                Some((offset, count)),
++            )?;
++            return Ok((total, self.codes(&ids)?));
+         }
+         let mut selected = match result {
+             Some(set) => std::sync::Arc::unwrap_or_clone(set),
+--- a/src/edition/search.rs
++++ b/src/edition/search.rs
+@@ -135,6 +135,53 @@
+         Ok(hits)
+     }
+
++    fn visit_word_postings(
++        &self,
++        db: &rusqlite::Connection,
++        lang: &str,
++        token: &str,
++        stem: &mut String,
++        mut visit: impl FnMut(Id),
++    ) -> Result<()> {
++        use rusqlite::OptionalExtension;
++        if let Some(s) = db
++            .query_row(
++                "SELECT stem FROM text_word WHERE lang=? AND word=?",
++                rusqlite::params![lang, token],
++                |r| r.get::<_, String>(0),
++            )
++            .optional()
++            .map_err(err)?
++        {
++            *stem = s;
++        }
++        let single = token.chars().count() == 1;
++        let sql = if single {
++            "SELECT ids FROM text_word WHERE lang=?1 AND word=?2"
++        } else {
++            "SELECT ids FROM text_word WHERE lang=?1 AND word>=?2 AND word<?3 UNION ALL SELECT ids FROM text_word WHERE lang=?1 AND stem=?4 AND (word<?2 OR word>=?3)"
++        };
++        let mut stmt = db.prepare_cached(sql).map_err(err)?;
++        let upper = format!("{token}\u{10ffff}");
++        let mut rows = if single {
++            stmt.query(rusqlite::params![lang, token])
++        } else {
++            stmt.query(rusqlite::params![lang, token, upper, stem.as_str()])
++        }
++        .map_err(err)?;
++        while let Some(row) = rows.next().map_err(err)? {
++            self.check_control()?;
++            super::bitmap::visit(
++                row.get_ref(0)
++                    .map_err(err)?
++                    .as_blob()
++                    .map_err(|e| e.to_string())?,
++                &mut visit,
++            )?;
++        }
++        Ok(())
++    }
++
+     fn word_candidates(
+         &self,
+         lang: &str,
+@@ -147,51 +194,13 @@
+             None => return Ok(None),
+         };
+         let mut result: Option<HashSet<Id>> = None;
+-        // Use the index's own stems when a query token exists verbatim in the
+-        // vocabulary. They preserve the importer language algorithm/version.
+-        use rusqlite::OptionalExtension;
+         for (token, stem) in q.tokens.iter().zip(&mut q.stems) {
+-            self.check_control()?;
+-            if let Some(s) = db
+-                .query_row(
+-                    "SELECT stem FROM text_word WHERE lang=? AND word=?",
+-                    rusqlite::params![lang, token],
+-                    |r| r.get::<_, String>(0),
+-                )
+-                .optional()
+-                .map_err(err)?
+-            {
+-                *stem = s;
+-            }
+-            let single = token.chars().count() == 1;
+-            let sql = if single {
+-                "SELECT ids FROM text_word WHERE lang=?1 AND word=?2"
+-            } else {
+-                "SELECT ids FROM text_word WHERE lang=?1 AND word>=?2 AND word<?3 UNION ALL SELECT ids FROM text_word WHERE lang=?1 AND stem=?4 AND (word<?2 OR word>=?3)"
+-            };
+-            let mut stmt = db.prepare_cached(sql).map_err(err)?;
+-            let upper = format!("{token}\u{10ffff}");
+-            let mut rows = if single {
+-                stmt.query(rusqlite::params![lang, token])
+-            } else {
+-                stmt.query(rusqlite::params![lang, token, upper, stem.as_str()])
+-            }
+-            .map_err(err)?;
+             let mut hits = HashSet::new();
+-            while let Some(row) = rows.next().map_err(err)? {
+-                self.check_control()?;
+-                super::bitmap::visit(
+-                    row.get_ref(0)
+-                        .map_err(err)?
+-                        .as_blob()
+-                        .map_err(|e| e.to_string())?,
+-                    |id| {
+-                        if accept(id) && result.as_ref().is_none_or(|prior| prior.contains(&id)) {
+-                            hits.insert(id);
+-                        }
+-                    },
+-                )?;
+-            }
++            self.visit_word_postings(db, lang, token, stem, |id| {
++                if accept(id) && result.as_ref().is_none_or(|prior| prior.contains(&id)) {
++                    hits.insert(id);
++                }
++            })?;
+             if hits.is_empty() {
+                 return Ok(Some(hits));
+             }
+@@ -258,6 +267,18 @@
+         members: Option<&super::Set>,
+         active_only: bool,
+     ) -> Result<Vec<Id>> {
++        self.ranked_window(text, lang, members, active_only, None)
++            .map(|(_, ids)| ids)
++    }
++
++    pub(super) fn ranked_window(
++        &self,
++        text: &str,
++        lang: Option<&str>,
++        members: Option<&super::Set>,
++        active_only: bool,
++        window: Option<(usize, usize)>,
++    ) -> Result<(usize, Vec<Id>)> {
+         let accepts = |id: Id| {
+             (!active_only || id as usize <= self.active)
+                 && members.is_none_or(|set| set.contains(&id))
+@@ -275,7 +296,7 @@
+         let mut scores = HashMap::<Id, f64>::new();
+         let prefix = text.trim();
+         if prefix.is_empty() {
+-            return Ok(vec![]);
++            return Ok((0, vec![]));
+         }
+         // The imported codes have stable, case-sensitive collation. Searching
+         // both ASCII letter cases preserves indexed range lookups for LP/LA/LL.
+@@ -328,9 +349,105 @@
+             // SNOMED's one-token shortlist uses the 200th word count across the edition.
+             // Filtering earlier would promote different concepts into detailed scoring.
+             let global_cutoff = self.system == SCT && query.tokens.len() == 1;
+-            let mut indexed =
+-                self.word_candidates(&lang, &mut query, |id| global_cutoff || accepts(id))?;
+-            if global_cutoff && let Some(hits) = indexed.as_mut() {
++            let scoped_word =
++                global_cutoff && members.is_some() && window.is_some() && self.word_index.is_some();
++            let mut indexed = if scoped_word {
++                let db = match &self.word_index {
++                    Some(WordSource::Sidecar(db)) => db,
++                    _ => &self.db,
++                };
++                let members = members.unwrap();
++                // The bitset unions overlapping spelling/stem postings in edition-local ID space.
++                let mut words = vec![0u64; (self.active + 1).div_ceil(64)];
++                self.visit_word_postings(db, &lang, &query.tokens[0], &mut query.stems[0], |id| {
++                    let id = id as usize;
++                    if id <= self.active {
++                        words[id / 64] |= 1 << (id % 64);
++                    }
++                })?;
++                let hits = words.iter().map(|w| w.count_ones() as usize).sum::<usize>();
++                let visit = |f: &mut dyn FnMut(Id)| {
++                    for (i, w) in words.iter().enumerate() {
++                        let mut w = *w;
++                        while w != 0 {
++                            let id = (64 * i + w.trailing_zeros() as usize) as Id;
++                            f(id);
++                            w &= w - 1;
++                        }
++                    }
++                };
++                let mut local = Vec::with_capacity(hits.min(members.len()));
++                if members.len() < hits {
++                    for &id in members {
++                        let i = id as usize;
++                        if i <= self.active && words[i / 64] & (1 << (i % 64)) != 0 {
++                            local.push(id);
++                        }
++                    }
++                } else {
++                    visit(&mut |id| {
++                        if members.contains(&id) {
++                            local.push(id)
++                        }
++                    });
++                }
++                // Numeric code-prefix hits are independent of lexical hits and can overlap.
++                let total = local.len()
++                    + scores
++                        .keys()
++                        .filter(|&&id| {
++                            let i = id as usize;
++                            words[i / 64] & (1 << (i % 64)) == 0
++                        })
++                        .count();
++                let (offset, count) = window.unwrap();
++                if count == 0 || offset >= total {
++                    return Ok((total, vec![]));
++                }
++                let mut shortlist = HashSet::new();
++                if !local.is_empty() {
++                    // The 200th vocabulary-size threshold is global, including boundary ties.
++                    let mut stmt = db
++                        .prepare_cached("SELECT data FROM text_word_count WHERE lang=?")
++                        .map_err(err)?;
++                    let mut rows = stmt.query([&lang]).map_err(err)?;
++                    let counts = rows
++                        .next()
++                        .map_err(err)?
++                        .ok_or("missing word counts")?
++                        .get_ref(0)
++                        .map_err(err)?
++                        .as_blob()
++                        .map_err(|e| e.to_string())?;
++                    let word_count = |id: Id| {
++                        let i = 2 * id as usize;
++                        counts
++                            .get(i..i + 2)
++                            .map_or(1, |b| u16::from_le_bytes([b[0], b[1]]).max(1))
++                    };
++                    let cutoff = if hits <= 200 {
++                        u16::MAX
++                    } else {
++                        let mut sizes = Vec::with_capacity(hits);
++                        visit(&mut |id| sizes.push(word_count(id)));
++                        *sizes.select_nth_unstable(199).1
++                    };
++                    for id in local {
++                        let head = word_count(id) <= cutoff;
++                        scores.entry(id).or_insert(if head { 10. } else { 0. });
++                        if head {
++                            shortlist.insert(id);
++                        }
++                    }
++                }
++                Some(shortlist)
++            } else {
++                self.word_candidates(&lang, &mut query, |id| global_cutoff || accepts(id))?
++            };
++            if !scoped_word
++                && global_cutoff
++                && let Some(hits) = indexed.as_mut()
++            {
+                 hits.retain(|id| (*id as usize) <= self.active);
+                 if !hits.is_empty() {
+                     let db = match &self.word_index {
+@@ -488,7 +605,12 @@
+             scores.retain(|id, _| live.contains(id));
+         }
+         if scores.is_empty() {
+-            return Ok(vec![]);
++            return Ok((0, vec![]));
++        }
++        let total = scores.len();
++        let (offset, count) = window.unwrap_or((0, total));
++        if count == 0 || offset >= total {
++            return Ok((total, vec![]));
+         }
+         let ids = serde_json::to_string(&scores.keys().collect::<Vec<_>>()).unwrap();
+         let mut stmt=self.db.prepare_cached("SELECT concept_id,code,coalesce(display,'') FROM concept WHERE concept_id IN (SELECT value FROM json_each(?))").map_err(err)?;
+@@ -506,7 +628,7 @@
+         let ordinal = |id: Id| self.rank.get().map_or(id, |r| r[id as usize]);
+         let collator = icu_collator::Collator::try_new(Default::default(), Default::default())
+             .map_err(|e| e.to_string())?;
+-        ranked.sort_unstable_by(|a, b| {
++        let compare = |a: &(Id, f64, String, String), b: &(Id, f64, String, String)| {
+             b.1.total_cmp(&a.1)
+                 .then_with(|| match self.system.as_str() {
+                     LOINC => collator
+@@ -515,8 +637,18 @@
+                     SCT => a.2.len().cmp(&b.2.len()).then_with(|| a.2.cmp(&b.2)),
+                     _ => a.2.cmp(&b.2),
+                 })
+-        });
+-        Ok(ranked.into_iter().map(|v| v.0).collect())
++        };
++        let stop = offset.saturating_add(count).min(total);
++        if stop < total {
++            ranked.select_nth_unstable_by(stop, compare);
++        }
++        let prefix = &mut ranked[..stop];
++        if offset > 0 {
++            prefix.select_nth_unstable_by(offset, compare);
++        }
++        let page = &mut prefix[offset..];
++        page.sort_unstable_by(compare);
++        Ok((total, page.iter().map(|v| v.0).collect()))
+     }
+ }
+
+@@ -719,9 +851,56 @@
+             .unwrap();
+         db.execute("INSERT INTO text_word_count VALUES('en',?)", [counts])
+             .unwrap();
++        let numeric_posting = [
++            0x3a, 0x30, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 16, 0, 0, 0, 2, 0, 7, 0,
++        ];
++        db.execute(
++            "INSERT INTO text_word VALUES('en','2','2',?)",
++            [&numeric_posting[..]],
++        )
++        .unwrap();
++        for id in [2, 7] {
++            db.execute(
++                "INSERT INTO designation(concept_id,language,term,active) VALUES(?,'en','2',1)",
++                [id],
++            )
++            .unwrap();
++        }
+         let indexed = Edition::open(&path).unwrap();
+         assert_eq!(indexed.ranked_search("a", None).unwrap(), expected);
++        let numeric = [2, 7, 10, 20, 201, 202].into_iter().collect();
++        // Code 2 hits by code and designation. Codes 20/201 hit by prefix, 7 only by designation.
++        for (offset, count, expected) in [
++            (0, 0, vec![]),
++            (0, 10, vec![2, 20, 201, 7]),
++            (2, 1, vec![201]),
++        ] {
++            assert_eq!(
++                indexed
++                    .ranked_window("2", None, Some(&numeric), true, Some((offset, count)))
++                    .unwrap(),
++                (4, expected)
++            );
++        }
+         let narrow = [2, 201].into_iter().collect();
++        // A locally exact name (201) belongs behind the global refinement cutoff.
++        for (offset, count, expected) in [
++            (0, 0, vec![]),
++            (0, 1, vec![2]),
++            (1, 1, vec![201]),
++            (2, 100, vec![]),
++        ] {
++            let actual = indexed
++                .ranked_window(
++                    "a",
++                    Some("en-US"),
++                    Some(&narrow),
++                    true,
++                    Some((offset, count)),
++                )
++                .unwrap();
++            assert_eq!(actual, (2, expected));
++        }
+         for arm in [fallback, indexed] {
+             let mut hits = arm
+                 .ranked_search_within("a", Some("en-US"), Some(&narrow), true)

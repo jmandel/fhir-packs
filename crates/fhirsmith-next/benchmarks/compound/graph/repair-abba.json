@@ -1,0 +1,114 @@
+{
+  "source_edition_sha256": "e77868e2fbb7251885cad32ccecd386d5367cf57dafd5b2bda33ebcb5777f794",
+  "binary_sha256": {
+    "fix-only": "dc954d6c69450681e815bb63ffeb18345929cb586290aaaae1bc5359a49a9ccb",
+    "graph-fixed": "29ca7bffe9856ee242034177353bae82c7e23c7a7f72359299e36f46b13c5c4c"
+  },
+  "methodology": "AB then BA, one fresh process for each arm in each pair. Each cohort has 100 distinct anonymous ECL requests at 50 clients, each used exactly once per server. Warm host page cache. Server-only jemalloc. p50/p95 use nearest rank.",
+  "cpu_affinity": [
+    0,
+    1,
+    2,
+    3,
+    6,
+    7,
+    8,
+    9
+  ],
+  "timed_burst_wall_s": 4.055,
+  "durations_s": {
+    "0/fix-only/one-narrow-hierarchy": 1.5368497176095843,
+    "0/fix-only/two-hop-membership": 0.05330822803080082,
+    "0/graph-fixed/one-narrow-hierarchy": 0.4089522957801819,
+    "0/graph-fixed/two-hop-membership": 0.04586852062493563,
+    "1/graph-fixed/one-narrow-hierarchy": 0.40393147710710764,
+    "1/graph-fixed/two-hop-membership": 0.03570452891290188,
+    "1/fix-only/one-narrow-hierarchy": 1.515955263748765,
+    "1/fix-only/two-hop-membership": 0.05399162136018276
+  },
+  "exact_source_and_whole_body_matches": 800,
+  "previous_normalized_wire_digests_checked": true,
+  "raw_sha256": "83999621f61d95c4dd43c26382fe3fcd78ccc6732ee6608fa9d98d8671ce4776",
+  "summary": {
+    "one-narrow-hierarchy": {
+      "fix-only": {
+        "pooled": {
+          "n": 200,
+          "p50_ms": 710.9162,
+          "p95_ms": 769.3593
+        },
+        "by_server_order": [
+          {
+            "n": 100,
+            "p50_ms": 713.5468,
+            "p95_ms": 774.754
+          },
+          {
+            "n": 100,
+            "p50_ms": 708.607,
+            "p95_ms": 752.0018
+          }
+        ]
+      },
+      "graph-fixed": {
+        "pooled": {
+          "n": 200,
+          "p50_ms": 177.1379,
+          "p95_ms": 200.1344
+        },
+        "by_server_order": [
+          {
+            "n": 100,
+            "p50_ms": 181.5876,
+            "p95_ms": 202.1258
+          },
+          {
+            "n": 100,
+            "p50_ms": 176.2374,
+            "p95_ms": 192.7984
+          }
+        ]
+      }
+    },
+    "two-hop-membership": {
+      "fix-only": {
+        "pooled": {
+          "n": 200,
+          "p50_ms": 18.6908,
+          "p95_ms": 21.3879
+        },
+        "by_server_order": [
+          {
+            "n": 100,
+            "p50_ms": 18.5748,
+            "p95_ms": 21.2396
+          },
+          {
+            "n": 100,
+            "p50_ms": 18.7822,
+            "p95_ms": 21.7009
+          }
+        ]
+      },
+      "graph-fixed": {
+        "pooled": {
+          "n": 200,
+          "p50_ms": 11.0091,
+          "p95_ms": 22.9272
+        },
+        "by_server_order": [
+          {
+            "n": 100,
+            "p50_ms": 13.3872,
+            "p95_ms": 23.1147
+          },
+          {
+            "n": 100,
+            "p50_ms": 10.687,
+            "p95_ms": 13.6919
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+name: agenda-measure-termbox
+services:
+  postgres:
+    image: postgres:18
+    cpuset: "0-2,6-8"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: termbox
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+  termbox:
+    depends_on:
+      - postgres
+    image: healthsamurai/termbox:0.10.1-SNAPSHOT
+    pull_policy: missing
+    cpuset: "0-2,6-8"
+    mem_limit: 20g
+    ports:
+      - "7001:3000"
+    environment:
+      PG_USER: postgres
+      PG_PASSWORD: postgres
+      PG_HOST: postgres
+      PG_MAINTENANCE_WORK_MEM: 512MB
+      LOG_FORMAT: json
+      HTTP_BASE_URL: http://localhost:7001
+      DATA_CONFIG_FILE: /data/data.yaml
+      LICENSE: ${TERMBOX_LICENSE}
+    volumes:
+      - ./data.yaml:/data/data.yaml
+      - ./tx-content:/data/tx-content
+volumes:
+  postgres_data:
+    name: agenda_measure_termbox_postgres_data

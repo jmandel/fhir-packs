@@ -1,0 +1,107 @@
+ready after 12 polls
+### xml-accept
+$ curl -H Accept: application/fhir+xml http://127.0.0.1:19986/r4/CodeSystem/$lookup?system=http://loinc.org&code=8867-4
+<?xml version="1.0" encoding="UTF-8"?>
+<Parameters xmlns="http://hl7.org/fhir">
+  <parameter>
+    <name value="name"/>
+    <valueString value="Logical Observation Identifier Names and Codes (LOINC)"/>
+  </parameter>
+  <parameter>
+    <name value="code"/>
+    <valueCode value="8867-4"/>
+  </parameter>
+  <parameter>
+    <name value="system"/>
+    <valueUri value="http://loinc.org"/>
+  </parameter>
+  <parameter>
+    <name value="version"/>
+    <valueString value="2.83"/>
+  </parameter>
+  <parameter>
+    <name value="display"/>
+    <valueString value="Heart rate"/>
+  </parameter>
+  <parameter>
+    <name value="property"/>
+    <part>
+      <name value="code"/>
+      <valueCode value="inactive"/>
+
+### xml-format
+$ curl http://127.0.0.1:19986/r4/metadata?_format=xml
+<?xml version="1.0" encoding="UTF-8"?>
+<CapabilityStatement xmlns="http://hl7.org/fhir">
+  <id value="FhirServer"/>
+  <extension url="http://hl7.org/fhir/uv/application-feature/StructureDefinition/feature">
+    <extension url="definition">
+      <valueCanonical value="http://hl7.org/fhir/uv/tx-tests/FeatureDefinition/test-version"/>
+    </extension>
+    <extension url="value">
+      <valueCode value="1.9.3"/>
+    </extension>
+  </extension>
+  <extension url="http://hl7.org/fhir/uv/application-feature/StructureDefinition/feature">
+    <extension url="definition">
+      <valueCanonical value="http://hl7.org/fhir/uv/tx-ecosystem/FeatureDefinition/CodeSystemAsParameter"/>
+    </extension>
+    <e
+### xml-body
+$ curl -X POST -H Content-Type: application/fhir+xml -d <Parameters xmlns="http://hl7.org/fhir"><parameter><name value="url"/><valueUri value="http://hl7.org/fhir/ValueSet/administrative-gender"/></parameter></Parameters> http://127.0.0.1:19986/r4/ValueSet/$expand
+{"resourceType":"ValueSet","meta":{"lastUpdated":"2019-11-01T09:29:23.356+11:00","profile":["http://hl7.org/fhir/StructureDefinition/shareablevalueset"]},"url":"http://hl7.org/fhir/ValueSet/administrative-gender","identifier":[{"system":"urn:ietf:rfc:3986","value":"urn:oid:2.16.840.1.113883.4.642.3.1"}],"version":"4.0.1","name":"AdministrativeGender","title":"AdministrativeGender","status":"active","experimental":false,"date":"2019-11-01T09:29:23+11:00","immutable":true,"expansion":{"identifier":"urn:uuid:42bf9009-e2dc-452f-8c01-ea5ed5733f3d","timestamp":"2026-12-07T17:29:50.075290530+00:00","total":4,"parameter":[{"name":"used-codesystem","valueUri":"http://hl7.org/fhir/administrative-gende
+### r3
+$ curl http://127.0.0.1:19986/r3/metadata
+{"resourceType":"CapabilityStatement","id":"FhirServer","extension":[{"extension":[{"url":"definition","valueUri":"http://hl7.org/fhir/uv/tx-tests/FeatureDefinition/test-version"},{"url":"value","valueCode":"1.9.3"}],"url":"http://hl7.org/fhir/uv/application-feature/StructureDefinition/feature"},{"extension":[{"url":"definition","valueUri":"http://hl7.org/fhir/uv/tx-ecosystem/FeatureDefinition/CodeSystemAsParameter"},{"url":"value","valueBoolean":true}],"url":"http://hl7.org/fhir/uv/application-feature/StructureDefinition/feature"}],"url":"http://127.0.0.1:19986/r3/CapabilityStatement/tx","version":"3.0.2-0.1.0","name":"FHIRsmithNextR3","title":"FHIRsmith Next R3 Capability Statement","statu
+### closure
+$ curl -X POST -H Content-Type: application/fhir+json -d {"resourceType":"Parameters","parameter":[{"name":"name","valueString":"t1"}]} http://127.0.0.1:19986/r4/$closure
+{"resourceType":"OperationOutcome","issue":[{"severity":"error","code":"not-supported","diagnostics":"This server does not support $closure (it has to be turned on by the administrator)","details":{"text":"This server does not support $closure (it has to be turned on by the administrator)","coding":[{"system":"http://hl7.org/fhir/tools/CodeSystem/tx-issue-type","code":"not-supported"}]}}]}
+HTTP 501 application/fhir+json; charset=utf-8
+
+### related
+$ curl -X POST -H Content-Type: application/fhir+json -d {"resourceType":"Parameters","parameter":[]} http://127.0.0.1:19986/r4/ValueSet/$related
+{"resourceType":"OperationOutcome","issue":[{"severity":"error","code":"not-found","diagnostics":"Unknown operation on this server: POST /r4/ValueSet/$related","details":{"text":"Unknown operation on this server: POST /r4/ValueSet/$related","coding":[{"system":"http://hl7.org/fhir/tools/CodeSystem/tx-issue-type","code":"not-found"}]}}]}
+HTTP 404 application/fhir+json; charset=utf-8
+
+### compare
+$ curl -X POST -H Content-Type: application/fhir+json -d {"resourceType":"Parameters","parameter":[]} http://127.0.0.1:19986/r4/ValueSet/$compare
+{"resourceType":"OperationOutcome","issue":[{"severity":"error","code":"required","details":{"text":"Must provide either a thisValueSet resource or a thisUrl parameter","coding":[{"system":"http://hl7.org/fhir/tools/CodeSystem/tx-issue-type","code":"invalid-data"}]}}]}
+HTTP 400 application/fhir+json; charset=utf-8
+
+### hgvs
+$ curl http://127.0.0.1:19986/r4/CodeSystem/$validate-code?url=http://varnomen.hgvs.org&code=NM_005228.3:c.2369C%3ET
+{"resourceType":"Parameters","parameter":[{"name":"result","valueBoolean":true},{"name":"system","valueUri":"http://varnomen.hgvs.org"},{"name":"code","valueCode":"NM_005228.3:c.2369C>T"},{"name":"version","valueString":"2.0"},{"name":"display","valueString":"NM_005228.3:c.2369C>T"}]}
+HTTP 200 application/fhir+json; charset=utf-8
+
+### icd11-postcoord
+$ curl http://127.0.0.1:19986/r4/CodeSystem/$validate-code?url=http://id.who.int/icd/release/11/mms&code=XN109%262B5Z
+{"resourceType":"OperationOutcome","issue":[{"severity":"error","code":"code-invalid","details":{"text":"'2B5Z' cannot be postcoordinated onto 'XN109': that concept declares no postcoordination axes","coding":[{"system":"http://hl7.org/fhir/tools/CodeSystem/tx-issue-type","code":"invalid-code"}]},"extension":[{"url":"http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id","valueString":"ICD11_PC_NO_AXES"}]}]}
+HTTP 400 application/fhir+json; charset=utf-8
+
+### icd11-lookup-property
+$ curl http://127.0.0.1:19986/r4/CodeSystem/$lookup?system=http://id.who.int/icd/release/11/mms&code=1A00&property=parent
+{"resourceType":"Parameters","parameter":[{"name":"name","valueString":"ICD-11 for Mortality and Morbidity Statistics"},{"name":"code","valueCode":"1A00"},{"name":"system","valueUri":"http://id.who.int/icd/release/11/mms"},{"name":"version","valueString":"2026-01"},{"name":"display","valueString":"Cholera"},{"name":"property","part":[{"name":"code","valueCode":"parent"},{"name":"value","valueCode":"135352227"}]}]}
+HTTP 200 application/fhir+json; charset=utf-8
+
+### icd11-foundation
+$ curl http://127.0.0.1:19986/r4/CodeSystem/$lookup?system=http://id.who.int/icd/entity&code=1435254666
+{"resourceType":"OperationOutcome","issue":[{"severity":"error","code":"not-found","details":{"text":"Unknown code '1435254666' in the CodeSystem 'http://id.who.int/icd/entity' version '2026-01'","coding":[{"system":"http://hl7.org/fhir/tools/CodeSystem/tx-issue-type","code":"invalid-code"}]},"extension":[{"url":"http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id","valueString":"Unknown_Code_in_Version"}]}]}
+HTTP 404 application/fhir+json; charset=utf-8
+
+### omop
+$ curl http://127.0.0.1:19986/r4/CodeSystem/$lookup?system=https://fhir-terminology.ohdsi.org&code=1
+{"resourceType":"OperationOutcome","issue":[{"severity":"error","code":"not-found","details":{"text":"Unknown code '1' in the CodeSystem 'https://fhir-terminology.ohdsi.org' version '20240716'","coding":[{"system":"http://hl7.org/fhir/tools/CodeSystem/tx-issue-type","code":"invalid-code"}]},"extension":[{"url":"http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id","valueString":"Unknown_Code_in_Version"}]}]}
+HTTP 404 application/fhir+json; charset=utf-8
+
+### ndc-lookup
+$ curl http://127.0.0.1:19986/r4/CodeSystem/$lookup?system=http://hl7.org/fhir/sid/ndc&code=0002-0013
+{"resourceType":"Parameters","parameter":[{"name":"name","valueString":"NDC Codes"},{"name":"code","valueCode":"0002-0013"},{"name":"system","valueUri":"http://hl7.org/fhir/sid/ndc"},{"name":"version","valueString":"20261117"},{"name":"display","valueString":"Insulin human (product)"},{"name":"property","part":[{"name":"code","valueCode":"inactive"},{"name":"value","valueBoolean":false}]},{"name":"designation","part":[{"name":"language","valueCode":"en"},{"name":"use","valueCoding":{"system":"http://terminology.hl7.org/CodeSystem/hl7TermMaintInfra","code":"preferredForLanguage","display":"Preferred For Language"}},{"name":"value","valueString":"Insulin human (product)"}]},{"name":"property",
+### ndc-11-digit
+$ curl http://127.0.0.1:19986/r4/CodeSystem/$validate-code?url=http://hl7.org/fhir/sid/ndc&code=10006000101
+{"resourceType":"Parameters","parameter":[{"name":"result","valueBoolean":true},{"name":"system","valueUri":"http://hl7.org/fhir/sid/ndc"},{"name":"code","valueCode":"10006000101"},{"name":"version","valueString":"20261117"},{"name":"display","valueString":"OXYGEN, 103 L in 1 CYLINDER (10006-001-01) (package)"},{"name":"inactive","valueBoolean":true},{"name":"message","valueString":"The concept '10006000101' has a status of inactive and its use should be reviewed"},{"name":"issues","resource":{"resourceType":"OperationOutcome","issue":[{"severity":"warning","code":"business-rule","details":{"text":"The concept '10006000101' has a status of inactive and its use should be reviewed","coding":[{
+### unii-lookup
+$ curl http://127.0.0.1:19986/r4/CodeSystem/$lookup?system=http://fdasis.nlm.nih.gov&code=362O9ITL9D
+{"resourceType":"Parameters","parameter":[{"name":"name","valueString":"UNII Codes"},{"name":"code","valueCode":"362O9ITL9D"},{"name":"system","valueUri":"http://fdasis.nlm.nih.gov"},{"name":"version","valueString":"2024-06-22"},{"name":"display","valueString":"4'-HYDROXYACETANILIDE"},{"name":"property","part":[{"name":"code","valueCode":"inactive"},{"name":"value","valueBoolean":false}]},{"name":"designation","part":[{"name":"language","valueCode":"en"},{"name":"value","valueString":"4'-HYDROXYACETANILIDE"}]},{"name":"designation","part":[{"name":"language","valueCode":"en"},{"name":"value","valueString":"ACEPHEN"}]},{"name":"designation","part":[{"name":"language","valueCode":"en"},{"name"
+### snomed-edition-translate
+$ curl -X POST -H Content-Type: application/fhir+json -d {"resourceType":"Parameters","parameter":[{"name":"sourceCoding","valueCoding":{"system":"http://snomed.info/sct","version":"http://snomed.info/xsct/31000003106","code":"86259008"}},{"name":"targetSystem","valueUri":"http://snomed.info/sct|http://snomed.info/sct/900000000000207008"}]} http://127.0.0.1:19986/r4/ConceptMap/$translate
+{"resourceType":"Parameters","parameter":[{"name":"used-system","valueUri":"http://snomed.info/sct|http://snomed.info/xsct/31000003106/version/20250909"},{"name":"used-conceptmap","valueUri":"http://snomed.info/xsct/31000003106/version/20250909?fhir_cm=edition/900000000000207008"},{"name":"match","part":[{"name":"concept","valueCoding":{"system":"http://snomed.info/sct","code":"86259008","version":"http://snomed.info/sct/900000000000207008","display":"Biopsy of liver"}},{"name":"sourceConcept","valueCoding":{"system":"http://snomed.info/sct","code":"86259008","version":"http://snomed.info/xsct/31000003106"}},{"name":"originMap","valueCanonical":"http://snomed.info/xsct/31000003106/version/20

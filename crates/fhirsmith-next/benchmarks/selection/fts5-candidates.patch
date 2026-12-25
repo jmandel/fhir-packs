@@ -1,0 +1,435 @@
+diff --git a/src/bin/fts_candidates.rs b/src/bin/fts_candidates.rs
+new file mode 100644
+index 0000000..7c5e8d0
+--- /dev/null
++++ b/src/bin/fts_candidates.rs
+@@ -0,0 +1,19 @@
++use fhirsmith_next::edition::Edition;
++use std::path::PathBuf;
++
++fn main() -> Result<(), Box<dyn std::error::Error>> {
++    let usage = "usage: fts_candidates EDITION_DB NEW_FTS_DB EX03_TERMS_JSON [--slow-scope-pilots]";
++    let mut args = std::env::args_os().skip(1);
++    let edition = PathBuf::from(args.next().ok_or(usage)?);
++    let index = PathBuf::from(args.next().ok_or(usage)?);
++    let terms = PathBuf::from(args.next().ok_or(usage)?);
++    let slow = match args.next() {
++        None => false,
++        Some(flag) if flag == "--slow-scope-pilots" => true,
++        _ => return Err(usage.into()),
++    };
++    if args.next().is_some() {
++        return Err(usage.into());
++    }
++    Edition::run_fts_experiment(&edition, &index, &terms, slow)
++}
+diff --git a/src/edition/fts_candidate_experiment.rs b/src/edition/fts_candidate_experiment.rs
+new file mode 100644
+index 0000000..81acfb0
+--- /dev/null
++++ b/src/edition/fts_candidate_experiment.rs
+@@ -0,0 +1,393 @@
++//! Operator-only benchmark compiled by the optional FTS5 experiment patch.
++use super::{Edition, Id, IdScope, Query, WordSource};
++use crate::edition::bitmap;
++use rusqlite::{Connection, OptionalExtension, params};
++use serde_json::json;
++use std::collections::{BTreeSet, HashMap, HashSet};
++use std::path::Path;
++use std::time::Instant;
++
++fn token_key(namespace: char, s: &str) -> String {
++    // Prefix-preserving mapping to exactly one ascii-tokenizer token for any UTF-8 word.
++    let mut key = String::from(namespace);
++    for b in s.bytes() {
++        if b.is_ascii_digit() || (b.is_ascii_lowercase() && b != b'q') {
++            key.push(char::from(b));
++        } else {
++            use std::fmt::Write;
++            write!(key, "q{b:02x}").unwrap();
++        }
++    }
++    key
++}
++fn intern(t: String, known: &mut HashMap<String, u32>, terms: &mut Vec<String>) -> u32 {
++    if let Some(i) = known.get(&t) {
++        return *i;
++    }
++    let i = terms.len() as u32;
++    known.insert(t.clone(), i);
++    terms.push(t);
++    i
++}
++fn build(index: &Connection, path: &Path, total: usize) -> rusqlite::Result<()> {
++    let t = Instant::now();
++    let mut f = Connection::open(path)?;
++    f.execute_batch(
++        "PRAGMA journal_mode=OFF;
++         PRAGMA synchronous=OFF;
++         PRAGMA cache_size=-65536;
++         CREATE TABLE lex(word TEXT PRIMARY KEY, stem TEXT NOT NULL) WITHOUT ROWID;
++         CREATE VIRTUAL TABLE ft USING fts5(
++             tokens, content='', columnsize=0, detail=none, tokenize='ascii', prefix='3 4 5'
++         );",
++    )?;
++    // Transpose each word's Roaring set into a single FTS document per ordinal.
++    let mut docs = vec![Vec::<u32>::new(); total + 1];
++    let mut known = HashMap::new();
++    let mut terms = Vec::new();
++    let mut memberships = 0usize;
++    let tx = f.transaction()?;
++    let mut vocabulary = 0;
++    let mut inserted = 0;
++    {
++        let mut lex = tx.prepare("INSERT INTO lex VALUES(?1,?2)")?;
++        let mut s = index.prepare("SELECT word,stem,ids FROM text_word WHERE lang='en'")?;
++        let mut rows = s.query([])?;
++        while let Some(r) = rows.next()? {
++            let word = r.get::<_, String>(0)?;
++            let stem = r.get::<_, String>(1)?;
++            lex.execute(params![&word, &stem])?;
++            let wi = intern(token_key('w', &word), &mut known, &mut terms);
++            let si = intern(token_key('s', &stem), &mut known, &mut terms);
++            let data = r.get_ref(2)?.as_blob().unwrap();
++            bitmap::visit(data, |id| {
++                docs[id as usize].extend([wi, si]);
++                memberships += 1;
++            })
++            .unwrap();
++            vocabulary += 1;
++        }
++    }
++    let scan = t.elapsed().as_secs_f64();
++    {
++        let mut put = tx.prepare("INSERT INTO ft(rowid,tokens) VALUES(?1,?2)")?;
++        for (id, doc) in docs.iter_mut().enumerate() {
++            if doc.is_empty() {
++                continue;
++            }
++            doc.sort_unstable();
++            doc.dedup();
++            let mut text = String::new();
++            for n in doc {
++                text.push_str(&terms[*n as usize]);
++                text.push(' ');
++            }
++            put.execute(params![id as i64, text])?;
++            inserted += 1;
++        }
++    }
++    let inserted_sec = t.elapsed().as_secs_f64();
++    tx.execute("INSERT INTO ft(ft) VALUES('optimize')", [])?;
++    tx.commit()?;
++    drop(f);
++    println!(
++        "{}",
++        json!({"build": {
++           "seconds": t.elapsed().as_secs_f64(),
++           "read_transpose_lex_seconds": scan,
++           "through_insert_seconds": inserted_sec,
++           "db_bytes": std::fs::metadata(path).unwrap().len(),
++           "vocabulary": vocabulary,
++           "word_concept_memberships": memberships,
++           "indexed_concepts": inserted
++        }})
++    );
++    Ok(())
++}
++/// Build MATCH using the same Query tokens and indexed stems as word_candidates.
++fn fts_expression(db: &Connection, text: &str, simplify: bool) -> rusqlite::Result<String> {
++    let q = Query::new(text, "en");
++    let mut clauses = Vec::new();
++    let mut stem_lookup = db.prepare_cached("SELECT stem FROM lex WHERE word=?1")?;
++    for (word, normal) in q.tokens.iter().zip(&q.stems) {
++        let stem = stem_lookup
++            .query_row([word], |r| r.get::<_, String>(0))
++            .optional()?
++            .unwrap_or_else(|| normal.to_string());
++        if word.chars().count() == 1 {
++            clauses.push(token_key('w', word));
++        } else {
++            // If the full prefixed vocabulary is already covered by the stem, MATCH
++            // needs one exact token. The range proof is charged to the measured SQL arm.
++            let covered = if simplify {
++                let upper = format!("{word}{}", char::MAX);
++                let mut proof = db.prepare_cached(
++                    "SELECT 1 FROM lex WHERE word>=?1 AND word<?2 AND stem<>?3 LIMIT 1",
++                )?;
++                proof
++                    .query_row(params![word, upper, &stem], |r| r.get::<_, i64>(0))
++                    .optional()?
++                    .is_none()
++            } else {
++                false
++            };
++            clauses.push(if covered {
++                token_key('s', &stem)
++            } else {
++                format!("({}* OR {})", token_key('w', word), token_key('s', &stem))
++            });
++        }
++    }
++    Ok(clauses.join(" AND "))
++}
++const TERMS: [&str; 14] = [
++    "a",
++    "di",
++    "dia",
++    "diabetes",
++    "infection",
++    "infected",
++    "fracture",
++    "heart failure",
++    "kidney disease",
++    "carbapenem",
++    "hidradenocarcinoma",
++    "griseofulvin",
++    "acute lymphoblastic leukemia",
++    "zzzzmissing",
++];
++const FTS_ALL: &str = "SELECT rowid FROM ft WHERE ft MATCH ?1";
++const FTS_SCOPE: &str =
++    "SELECT ft.rowid FROM scope CROSS JOIN ft ON ft.rowid=scope.id WHERE ft MATCH ?1";
++impl Edition {
++    fn native_op(&self, text: &str, scope: Option<&BTreeSet<Id>>, push: bool) -> HashSet<Id> {
++        self.word_candidates(
++            "en",
++            &mut Query::new(text, "en"),
++            |id| scope.is_none_or(|s| s.contains(&id)),
++            scope.filter(|_| push).map(|s| s as &dyn IdScope),
++        )
++        .unwrap()
++        .unwrap()
++    }
++    fn run_op(
++        &self,
++        db: &Connection,
++        mode: &str,
++        term: &str,
++        scope: Option<&BTreeSet<Id>>,
++    ) -> HashSet<Id> {
++        match mode {
++            "native_adaptive" | "native_text" => {
++                self.native_op(term, scope, mode == "native_adaptive")
++            }
++            _ => {
++                let predicate = fts_expression(db, term, mode.contains("trim")).unwrap();
++                let drive_scope = mode.ends_with("_scope");
++                let mut stmt = db
++                    .prepare_cached(if drive_scope { FTS_SCOPE } else { FTS_ALL })
++                    .unwrap();
++                let mut rows = stmt.query([predicate]).unwrap();
++                let mut hits = HashSet::new();
++                while let Some(r) = rows.next().unwrap() {
++                    let id: Id = r.get(0).unwrap();
++                    if drive_scope || scope.is_none_or(|s| s.contains(&id)) {
++                        hits.insert(id);
++                    }
++                }
++                hits
++            }
++        }
++    }
++    pub fn run_fts_experiment(
++        edition: &Path,
++        target: &Path,
++        terms_path: &Path,
++        slow_scope_pilots: bool,
++    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
++        let raw_terms: Vec<String> = serde_json::from_slice(&std::fs::read(terms_path)?)?;
++        if raw_terms.is_empty()
++            || raw_terms
++                .iter()
++                .any(|term| Query::new(term, "en").tokens.is_empty())
++        {
++            return Err("expected a nonempty JSON array of searchable English terms".into());
++        }
++        let mut terms = std::collections::BTreeMap::new();
++        for term in raw_terms {
++            *terms.entry(term).or_insert(0usize) += 2;
++        }
++        let terms: Vec<_> = terms.into_iter().collect();
++        let ed = Edition::open(edition)?;
++        let Some(WordSource::Sidecar(idx)) = &ed.word_index else {
++            return Err("an English word sidecar next to the edition is required".into());
++        };
++        let total: usize = idx
++            .query_row(
++                "SELECT value FROM text_word_meta WHERE key='conceptCount'",
++                [],
++                |r| r.get::<_, String>(0),
++            )?
++            .parse()?;
++        if total == 0 {
++            return Err("the edition word index has no concepts".into());
++        }
++        // Never reuse an index made for a different edition or overwrite a caller's file.
++        std::fs::OpenOptions::new()
++            .write(true)
++            .create_new(true)
++            .open(target)
++            .map_err(|e| format!("cannot create fresh FTS output {}: {e}", target.display()))?;
++        if let Err(e) = build(idx, target, total) {
++            std::fs::remove_file(target)?;
++            return Err(e.into());
++        }
++        let db = Connection::open(target)?;
++        db.execute_batch(
++            "CREATE TEMP TABLE scope(id INTEGER PRIMARY KEY); PRAGMA cache_size=-32768;",
++        )?;
++        idx.execute_batch("PRAGMA cache_size=-32768;")?;
++        println!(
++            "{}",
++            json!({"sqlite":rusqlite::version(),"total_concepts":total,"prefix_indexes":[3,4,5]})
++        );
++        let mut seeds = BTreeSet::new();
++        for term in TERMS {
++            let ids = ed.native_op(term, None, true);
++            if let Some(v) = ids.iter().min() {
++                seeds.insert(*v);
++            }
++        }
++        for count in BTreeSet::from([0, 30.min(total), 30000.min(total)]) {
++            let start = Instant::now();
++            let mut scope = seeds.clone();
++            let mut rng = 0x91c9f44du32;
++            while scope.len() < count {
++                rng ^= rng << 13;
++                rng ^= rng >> 17;
++                rng ^= rng << 5;
++                scope.insert(1 + rng % total as u32);
++            }
++            let init_native = start.elapsed().as_secs_f64();
++            let scope = if count == 0 { None } else { Some(scope) };
++            let sqltime = Instant::now();
++            db.execute_batch("BEGIN; DELETE FROM scope;")?;
++            if let Some(s) = &scope {
++                let mut ins = db.prepare("INSERT INTO scope VALUES(?1)")?;
++                for id in s {
++                    ins.execute([id])?;
++                }
++            }
++            db.execute_batch("COMMIT;")?;
++            println!(
++                "{}",
++                json!({"scope":count,"set_setup_ms":init_native*1000.,"sql_scope_setup_ms":sqltime.elapsed().as_secs_f64()*1000.})
++            );
++            let modes: &[&str] = if count == 0 {
++                &["native_adaptive", "fts_text", "fts_trim"]
++            } else if count == 30000 {
++                &["native_adaptive", "native_text", "fts_text", "fts_trim"]
++            } else {
++                &[
++                    "native_adaptive",
++                    "native_text",
++                    "fts_text",
++                    "fts_scope",
++                    "fts_trim",
++                    "fts_trim_scope",
++                ]
++            };
++            let mut choices = Vec::new();
++            for (ordinal, term) in TERMS.into_iter().enumerate() {
++                let baseline = ed.native_op(term, scope.as_ref(), true);
++                if slow_scope_pilots && count == 30000 && ordinal < 6 {
++                    let started = Instant::now();
++                    let alternative = ed.run_op(&db, "fts_scope", term, scope.as_ref());
++                    let ms = started.elapsed().as_secs_f64() * 1000.;
++                    assert_eq!(&baseline, &alternative, "slow FTS scope-first {term}");
++                    println!(
++                        "{}",
++                        json!({"slow_scope_pilot":term,"scope":count,"n":baseline.len(),"ms":ms})
++                    );
++                }
++                let mut measures = Vec::new();
++                for mode in modes {
++                    let t = Instant::now();
++                    let got = ed.run_op(&db, mode, term, scope.as_ref());
++                    let ms = t.elapsed().as_secs_f64() * 1000.;
++                    assert_eq!(baseline, got, "scope {count} term {term} mode {mode}");
++                    measures.push((*mode, ms));
++                }
++                let fts = measures
++                    .iter()
++                    .filter(|(m, _)| m.starts_with("fts"))
++                    .min_by(|a, b| a.1.total_cmp(&b.1))
++                    .unwrap()
++                    .0;
++                let native = measures
++                    .iter()
++                    .filter(|(m, _)| m.starts_with("native"))
++                    .min_by(|a, b| a.1.total_cmp(&b.1))
++                    .unwrap()
++                    .0;
++                println!(
++                    "{}",
++                    json!({"pilot":term,"scope":count,"hits":baseline.len(),"plans":measures,"fts":fts,"native":native})
++                );
++                choices.push((native, fts, baseline.len()));
++            }
++            // Alternate execution order and rotate first term across passes. The baseline arm is the
++            // fastest measured native plan; production's own adaptive plan is independently visible.
++            for pass in 0..21 {
++                for j in 0..TERMS.len() {
++                    let i = (j + pass * 3) % TERMS.len();
++                    let term = TERMS[i];
++                    let (native, fts, expected) = choices[i];
++                    let mut resolved = vec![native, fts];
++                    if native != "native_adaptive" {
++                        resolved.push("native_adaptive");
++                    }
++                    if pass % 2 != 0 {
++                        resolved.reverse();
++                    }
++                    for mode in resolved {
++                        let t = Instant::now();
++                        let hits = ed.run_op(&db, mode, term, scope.as_ref());
++                        let micros = t.elapsed().as_secs_f64() * 1e6;
++                        assert_eq!(hits.len(), expected);
++                        std::hint::black_box(&hits);
++                        println!(
++                            "{}",
++                            json!({"sample":term,"scope":count,"mode":mode,"pass":pass,"us":micros,"n":expected})
++                        );
++                    }
++                }
++            }
++        }
++        for pass in 0..5 {
++            for j in 0..terms.len() {
++                let (text, weight) = &terms[(j + pass * 29) % terms.len()];
++                let mut modes = ["native_adaptive", "fts_text", "fts_trim"];
++                modes.rotate_left((j + pass) % 3);
++                if (j + pass) % 2 == 1 {
++                    modes.reverse();
++                }
++                let mut previous: Option<HashSet<Id>> = None;
++                for mode in modes {
++                    let t = Instant::now();
++                    let hits = ed.run_op(&db, mode, text, None);
++                    let us = t.elapsed().as_secs_f64() * 1e6;
++                    if let Some(other) = previous.as_ref() {
++                        assert_eq!(&hits, other, "full EX03 {text}");
++                    }
++                    println!(
++                        "{}",
++                        json!({"published_term":text,"mode":mode,"pass":pass,"us":us,"n":hits.len(),"wire_weight":weight})
++                    );
++                    previous = Some(hits);
++                }
++            }
++        }
++        Ok(())
++    }
++}
+diff --git a/src/edition/search.rs b/src/edition/search.rs
+index f05d4a8..0040be1 100644
+--- a/src/edition/search.rs
++++ b/src/edition/search.rs
+@@ -1093,3 +1093,6 @@ mod folded_tests {
+         }
+     }
+ }
++
++#[path = "fts_candidate_experiment.rs"]
++mod fts_candidate_experiment;

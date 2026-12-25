@@ -1,0 +1,181 @@
+{
+  "edition": "http://snomed.info/sct/900000000000207008/version/20260701",
+  "literal_rows": [
+    [
+      1,
+      2.0,
+      "literal",
+      "decimal"
+    ]
+  ],
+  "operand_ordinals": [
+    [
+      1,
+      "138875005",
+      "SNOMED CT Concept"
+    ],
+    [
+      2,
+      "48176007",
+      "Social context"
+    ],
+    [
+      3,
+      "14679004",
+      "Occupation"
+    ]
+  ],
+  "typed_concept_edges": [],
+  "reference_js_commit": "32e35f4d7aac726148d812155359467cd7d6c48b",
+  "fix_commit": "1f34d5c8b14f9439802412ca5350fb7212e82094",
+  "rule": "An expression comparison requires a concept-valued relationship. A concrete numeric comparison uses a #-prefixed number.",
+  "syntax_spec": "https://docs.snomed.org/snomed-ct-specifications/snomed-ct-expression-constraint-language/design/5-syntax-specification",
+  "results": {
+    "valid-decimal-equal": {
+      "source_expected": [
+        "371145003"
+      ],
+      "baseline-matched": [
+        "371145003"
+      ],
+      "candidate-guarded": [
+        "371145003"
+      ],
+      "fix-only": [
+        "371145003"
+      ],
+      "reference-v2": [
+        "371145003"
+      ],
+      "reference-classic": [
+        "371145003"
+      ],
+      "tx-dev": [
+        "371145003"
+      ]
+    },
+    "valid-decimal-miss": {
+      "source_expected": [],
+      "baseline-matched": [],
+      "candidate-guarded": [],
+      "fix-only": [],
+      "reference-v2": [],
+      "reference-classic": [],
+      "tx-dev": []
+    },
+    "valid-decimal-greater": {
+      "source_expected": [
+        "371145003"
+      ],
+      "baseline-matched": [
+        "371145003"
+      ],
+      "candidate-guarded": [
+        "371145003"
+      ],
+      "fix-only": [
+        "371145003"
+      ],
+      "reference-v2": [
+        "371145003"
+      ],
+      "reference-classic": [
+        "371145003"
+      ],
+      "tx-dev": [
+        "371145003"
+      ]
+    },
+    "malformed-single": {
+      "source_expected": [],
+      "baseline-matched": [
+        "371145003"
+      ],
+      "candidate-guarded": [
+        "371145003"
+      ],
+      "fix-only": [],
+      "reference-v2": [
+        "371145003"
+      ],
+      "reference-classic": [],
+      "tx-dev": []
+    },
+    "malformed-multiple": {
+      "source_expected": [],
+      "baseline-matched": [
+        "371145003"
+      ],
+      "candidate-guarded": [
+        "371145003"
+      ],
+      "fix-only": [],
+      "reference-v2": [
+        "371145003"
+      ],
+      "reference-classic": [],
+      "tx-dev": []
+    },
+    "malformed-no-collision": {
+      "source_expected": [],
+      "baseline-matched": [],
+      "candidate-guarded": [],
+      "fix-only": [],
+      "reference-v2": [],
+      "reference-classic": [],
+      "tx-dev": []
+    },
+    "unrelated-concept-literal": {
+      "source_expected": [],
+      "baseline-matched": [],
+      "candidate-guarded": [],
+      "fix-only": [],
+      "reference-v2": [],
+      "reference-classic": [],
+      "tx-dev": []
+    },
+    "valid-concept": {
+      "source_expected": [
+        "10075000"
+      ],
+      "baseline-matched": [
+        "10075000"
+      ],
+      "candidate-guarded": [
+        "10075000"
+      ],
+      "fix-only": [
+        "10075000"
+      ],
+      "reference-v2": [
+        "10075000"
+      ],
+      "reference-classic": [
+        "10075000"
+      ],
+      "tx-dev": [
+        "10075000"
+      ]
+    },
+    "same-group-wrong-type": {
+      "source_expected": [],
+      "baseline-matched": [],
+      "candidate-guarded": [],
+      "fix-only": [],
+      "reference-v2": [
+        "371145003"
+      ],
+      "reference-classic": [],
+      "tx-dev": []
+    },
+    "cardinality-wrong-type": {
+      "source_expected": [],
+      "baseline-matched": [],
+      "candidate-guarded": [],
+      "fix-only": [],
+      "reference-v2": [],
+      "reference-classic": [],
+      "tx-dev": []
+    }
+  }
+}

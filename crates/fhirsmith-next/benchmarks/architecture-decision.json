@@ -1,0 +1,1535 @@
+{
+  "candidate_sha256": "46ebd99411d40df69ebf84a9215c008223c9fd9798fca862b610ce63ab4a0d95",
+  "server_allocator": "/usr/lib/libjemalloc.so.2",
+  "round0": {
+    "upstream_commit": "78bdffa769e21ac5d654f5dad412d1becf9d7e57",
+    "target_url": "https://healthsamurai.github.io/tx-benchmark/results/round-0/details/",
+    "seconds_per_case": 30,
+    "vus": 50,
+    "warmup_seconds": 5,
+    "warmup_vus": 10,
+    "actual_case_order": [
+      "FS01",
+      "LK01",
+      "LK02",
+      "LK03",
+      "LK04",
+      "LK05",
+      "VC01",
+      "VC02",
+      "VC03",
+      "EX01",
+      "EX02",
+      "EX03",
+      "EX04",
+      "EX05",
+      "EX06",
+      "EX07",
+      "EX08",
+      "SS01",
+      "CM01",
+      "CM02"
+    ],
+    "cpu_list": "0-11",
+    "memory_limit_bytes": 20000000000,
+    "stress_8g_note": "FS01 stopped after about 2.4 seconds at the 8 GiB cap; its partial p95 was excluded",
+    "fresh_16g_fs01": {
+      "run": "catalog-j-16g",
+      "server": "candidate",
+      "test": "FS01",
+      "vus": 50,
+      "timestamp": "2026-11-18T17:38:09.150Z",
+      "duration": {
+        "p50": 3.465017,
+        "p95": 15.403468,
+        "p99": 27.511911050000013,
+        "avg": 5.517448749014749,
+        "min": 0.058651,
+        "max": 781.097108
+      },
+      "throughput": 6896.203207911089,
+      "error_rate": 0,
+      "checks_pass": 422232,
+      "checks_fail": 0,
+      "iterations": 211116
+    },
+    "observed_memory_peak_bytes": 11868098560,
+    "cases": {
+      "CM01": {
+        "target_p95_ms": 9.805,
+        "current_p95_ms": 5.566453999999996,
+        "bulk_sqlite_p95_ms": 5.49074725,
+        "stress_8g": {
+          "p95_ms": 5.675544999999992,
+          "p99_ms": 14.163808,
+          "requests": 487833,
+          "req_s": 16257.628205173622,
+          "http_error_rate": 0,
+          "checks_failed": 12939
+        },
+        "p95_ms": 5.1706759999999985,
+        "p99_ms": 13.866038100000003,
+        "requests": 508118,
+        "req_s": 16932.907568441715,
+        "http_error_rate": 0,
+        "checks_failed": 13408
+      },
+      "CM02": {
+        "target_p95_ms": 9.666,
+        "current_p95_ms": 2.9985300499999994,
+        "bulk_sqlite_p95_ms": 3.037580499999998,
+        "stress_8g": {
+          "p95_ms": 3.0624153999999995,
+          "p99_ms": 4.660924599999998,
+          "requests": 982829,
+          "req_s": 32759.345486372953,
+          "http_error_rate": 0,
+          "checks_failed": 13768
+        },
+        "p95_ms": 2.87473775,
+        "p99_ms": 4.33514735,
+        "requests": 1033166,
+        "req_s": 34437.732944356256,
+        "http_error_rate": 0,
+        "checks_failed": 14175
+      },
+      "EX01": {
+        "target_p95_ms": 274.70959999999997,
+        "current_p95_ms": 407.698559,
+        "bulk_sqlite_p95_ms": 51.096262149999994,
+        "stress_8g": {
+          "p95_ms": 33.915169299999995,
+          "p99_ms": 40.92862467999999,
+          "requests": 62099,
+          "req_s": 2068.2575228347214,
+          "http_error_rate": 0,
+          "checks_failed": 0
+        },
+        "p95_ms": 33.7689025,
+        "p99_ms": 40.701573749999994,
+        "requests": 61866,
+        "req_s": 2060.0719375169265,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      },
+      "EX02": {
+        "target_p95_ms": 81.70594999999994,
+        "current_p95_ms": 254.2261755,
+        "bulk_sqlite_p95_ms": 22.0108984,
+        "stress_8g": {
+          "p95_ms": 19.43101775,
+          "p99_ms": 32.56581875,
+          "requests": 137526,
+          "req_s": 4581.431302551929,
+          "http_error_rate": 0,
+          "checks_failed": 543
+        },
+        "p95_ms": 19.480347,
+        "p99_ms": 31.326020639999985,
+        "requests": 134505,
+        "req_s": 4478.346843314963,
+        "http_error_rate": 0,
+        "checks_failed": 562
+      },
+      "EX03": {
+        "target_p95_ms": 436.5879499999997,
+        "current_p95_ms": 214.5576781999999,
+        "bulk_sqlite_p95_ms": 168.7169323,
+        "stress_8g": {
+          "p95_ms": 12.262080999999997,
+          "p99_ms": 17.212373489999997,
+          "requests": 205152,
+          "req_s": 6836.2564605678845,
+          "http_error_rate": 0,
+          "checks_failed": 0
+        },
+        "p95_ms": 11.77683765,
+        "p99_ms": 17.1886332,
+        "requests": 205678,
+        "req_s": 6852.984782948755,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      },
+      "EX04": {
+        "target_p95_ms": 422.67404999999997,
+        "current_p95_ms": 558.6429985999999,
+        "bulk_sqlite_p95_ms": 451.505169,
+        "stress_8g": {
+          "p95_ms": 227.612652,
+          "p99_ms": 301.36965340000035,
+          "requests": 10341,
+          "req_s": 343.0234480513175,
+          "http_error_rate": 0,
+          "checks_failed": 97
+        },
+        "p95_ms": 233.67318439999994,
+        "p99_ms": 306.67502898000004,
+        "requests": 9915,
+        "req_s": 328.4918597306893,
+        "http_error_rate": 0,
+        "checks_failed": 97
+      },
+      "EX05": {
+        "target_p95_ms": 62.4085,
+        "current_p95_ms": 216.21105019999996,
+        "bulk_sqlite_p95_ms": 18.070523799999993,
+        "stress_8g": {
+          "p95_ms": 17.368857000000002,
+          "p99_ms": 26.037645039999937,
+          "requests": 150424,
+          "req_s": 5011.417339745231,
+          "http_error_rate": 0,
+          "checks_failed": 905
+        },
+        "p95_ms": 16.437176,
+        "p99_ms": 25.21096847999996,
+        "requests": 154477,
+        "req_s": 5146.379462982213,
+        "http_error_rate": 0,
+        "checks_failed": 938
+      },
+      "EX06": {
+        "target_p95_ms": 92.0569,
+        "current_p95_ms": 159.3900875,
+        "bulk_sqlite_p95_ms": 29.08727525,
+        "stress_8g": {
+          "p95_ms": 25.12688379999999,
+          "p99_ms": 35.538411759999995,
+          "requests": 122005,
+          "req_s": 4063.997710223807,
+          "http_error_rate": 0,
+          "checks_failed": 0
+        },
+        "p95_ms": 24.0916307,
+        "p99_ms": 33.85699329999999,
+        "requests": 127587,
+        "req_s": 4250.559666076048,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      },
+      "EX07": {
+        "target_p95_ms": 114.03779999999992,
+        "current_p95_ms": 482.37683509999994,
+        "bulk_sqlite_p95_ms": 160.81275424999998,
+        "stress_8g": {
+          "p95_ms": 61.6624877,
+          "p99_ms": 109.08239791999993,
+          "requests": 35327,
+          "req_s": 1175.9203485455103,
+          "http_error_rate": 0,
+          "checks_failed": 0
+        },
+        "p95_ms": 52.365494149999975,
+        "p99_ms": 84.3956494500001,
+        "requests": 41132,
+        "req_s": 1369.4308789711124,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      },
+      "EX08": {
+        "target_p95_ms": 57.521,
+        "current_p95_ms": 48.38199294999998,
+        "bulk_sqlite_p95_ms": 26.4254185,
+        "stress_8g": {
+          "p95_ms": 26.912811899999976,
+          "p99_ms": 65.63796997999951,
+          "requests": 73794,
+          "req_s": 2452.4105551045745,
+          "http_error_rate": 0,
+          "checks_failed": 0
+        },
+        "p95_ms": 26.551319999999986,
+        "p99_ms": 64.45819599999977,
+        "requests": 73569,
+        "req_s": 2449.3368956672834,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      },
+      "FS01": {
+        "target_p95_ms": 26.227649999999997,
+        "current_p95_ms": 29.37782995,
+        "bulk_sqlite_p95_ms": 29.493202600000004,
+        "p95_ms": 24.021882600000005,
+        "p99_ms": 43.000963520000035,
+        "requests": 141529,
+        "req_s": 4614.868714419849,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      },
+      "LK01": {
+        "target_p95_ms": 13.689,
+        "current_p95_ms": 18.93986945,
+        "bulk_sqlite_p95_ms": 18.268365,
+        "stress_8g": {
+          "p95_ms": 3.94436,
+          "p99_ms": 6.568436700000002,
+          "requests": 801271,
+          "req_s": 26707.220951941592,
+          "http_error_rate": 0,
+          "checks_failed": 0
+        },
+        "p95_ms": 8.3931555,
+        "p99_ms": 17.841294850000043,
+        "requests": 460874,
+        "req_s": 15355.053951927488,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      },
+      "LK02": {
+        "target_p95_ms": 14.297,
+        "current_p95_ms": 20.60262019999999,
+        "bulk_sqlite_p95_ms": 20.567179,
+        "stress_8g": {
+          "p95_ms": 5.923171999999999,
+          "p99_ms": 9.923671500000001,
+          "requests": 527980,
+          "req_s": 17598.366318356057,
+          "http_error_rate": 0,
+          "checks_failed": 0
+        },
+        "p95_ms": 4.308706499999999,
+        "p99_ms": 7.119253400000013,
+        "requests": 701222,
+        "req_s": 23373.00723914664,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      },
+      "LK03": {
+        "target_p95_ms": 15.764,
+        "current_p95_ms": 16.779407999999997,
+        "bulk_sqlite_p95_ms": 16.416984999999997,
+        "stress_8g": {
+          "p95_ms": 2.706203999999999,
+          "p99_ms": 4.14602,
+          "requests": 1182553,
+          "req_s": 39416.135246516824,
+          "http_error_rate": 0,
+          "checks_failed": 0
+        },
+        "p95_ms": 2.6830475000000003,
+        "p99_ms": 4.077447049999998,
+        "requests": 1199306,
+        "req_s": 39973.3438172085,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      },
+      "LK04": {
+        "target_p95_ms": 12.06544999999999,
+        "current_p95_ms": 10.243181,
+        "bulk_sqlite_p95_ms": 10.2844275,
+        "stress_8g": {
+          "p95_ms": 3.032184499999998,
+          "p99_ms": 4.713707499999996,
+          "requests": 1096860,
+          "req_s": 36558.79220849036,
+          "http_error_rate": 0,
+          "checks_failed": 0
+        },
+        "p95_ms": 2.8215825000000003,
+        "p99_ms": 4.382407,
+        "requests": 1169720,
+        "req_s": 38989.94913463274,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      },
+      "LK05": {
+        "target_p95_ms": 13.531699999999992,
+        "current_p95_ms": 5.238777099999995,
+        "bulk_sqlite_p95_ms": 5.1995749999999985,
+        "stress_8g": {
+          "p95_ms": 5.2745469999999965,
+          "p99_ms": 15.413251300000008,
+          "requests": 513580,
+          "req_s": 17115.723481196976,
+          "http_error_rate": 0,
+          "checks_failed": 0
+        },
+        "p95_ms": 5.037818,
+        "p99_ms": 15.305037,
+        "requests": 525801,
+        "req_s": 17523.062887950586,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      },
+      "SS01": {
+        "target_p95_ms": 10.864,
+        "current_p95_ms": 6.483428299999997,
+        "bulk_sqlite_p95_ms": 6.380182049999997,
+        "stress_8g": {
+          "p95_ms": 6.755904,
+          "p99_ms": 16.456276,
+          "requests": 384401,
+          "req_s": 12810.246034794516,
+          "http_error_rate": 0,
+          "checks_failed": 0
+        },
+        "p95_ms": 6.332186500000001,
+        "p99_ms": 16.180616299999997,
+        "requests": 394371,
+        "req_s": 13142.165160160244,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      },
+      "VC01": {
+        "target_p95_ms": 14.189,
+        "current_p95_ms": 72.69260064999999,
+        "bulk_sqlite_p95_ms": 13.576373499999999,
+        "stress_8g": {
+          "p95_ms": 10.411762,
+          "p99_ms": 21.023409400000006,
+          "requests": 227016,
+          "req_s": 7564.5220631202255,
+          "http_error_rate": 0,
+          "checks_failed": 0
+        },
+        "p95_ms": 10.0669455,
+        "p99_ms": 22.0946407,
+        "requests": 224338,
+        "req_s": 7475.564472227221,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      },
+      "VC02": {
+        "target_p95_ms": 13.5,
+        "current_p95_ms": 78.24602060000001,
+        "bulk_sqlite_p95_ms": 11.70907615,
+        "stress_8g": {
+          "p95_ms": 11.371752899999983,
+          "p99_ms": 21.10539102000001,
+          "requests": 211232,
+          "req_s": 7036.729404690869,
+          "http_error_rate": 0,
+          "checks_failed": 0
+        },
+        "p95_ms": 11.287884899999998,
+        "p99_ms": 22.213687219999994,
+        "requests": 207923,
+        "req_s": 6927.951885309216,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      },
+      "VC03": {
+        "target_p95_ms": 13.563,
+        "current_p95_ms": 12.840047999999998,
+        "bulk_sqlite_p95_ms": 12.740941899999996,
+        "stress_8g": {
+          "p95_ms": 13.105983,
+          "p99_ms": 23.197541400000038,
+          "requests": 173981,
+          "req_s": 5796.788779433733,
+          "http_error_rate": 0,
+          "checks_failed": 0
+        },
+        "p95_ms": 12.130947549999998,
+        "p99_ms": 23.09721991,
+        "requests": 177210,
+        "req_s": 5904.285343232839,
+        "http_error_rate": 0,
+        "checks_failed": 0
+      }
+    }
+  },
+  "checked_mix": {
+    "n": 1008,
+    "unique": 168,
+    "families": 20,
+    "failed": 0,
+    "failures": [],
+    "checked_p95_ms": {
+      "CM01": 12.003,
+      "CM02": 15.675,
+      "EX01": 55.453,
+      "EX02": 68.172,
+      "EX03": 65.229,
+      "EX04": 160.903,
+      "EX05": 57.153,
+      "EX06": 57.251,
+      "EX07": 67.773,
+      "EX08": 52.983,
+      "FS01": 9.506,
+      "LK01": 20.47,
+      "LK02": 16.159,
+      "LK03": 9.118,
+      "LK04": 14.041,
+      "LK05": 14.909,
+      "SS01": 9.048,
+      "VC01": 14.168,
+      "VC02": 16.616,
+      "VC03": 19.339
+    }
+  },
+  "fixed_equivalence": {
+    "development": {
+      "case": "all",
+      "requests": 250,
+      "completed": 250,
+      "p50_ms": 0.424,
+      "p95_ms": 10.285,
+      "p99_ms": 59.601,
+      "errors": 0,
+      "status_mismatch": 0,
+      "oracle_mismatch": 0,
+      "relational_mismatch": 0
+    },
+    "evaluation": {
+      "case": "all",
+      "requests": 34,
+      "completed": 34,
+      "p50_ms": 0.435,
+      "p95_ms": 4.341,
+      "p99_ms": 4.399,
+      "errors": 0,
+      "status_mismatch": 0,
+      "oracle_mismatch": 0,
+      "relational_mismatch": 0
+    }
+  },
+  "source_verified_maps": {
+    "known_snomed": {
+      "query": {
+        "url": "http://snomed.info/sct?fhir_cm=900000000000526001",
+        "system": "http://snomed.info/sct",
+        "code": "225983005",
+        "target": "http://snomed.info/sct"
+      },
+      "expected": [
+        [
+          "http://snomed.info/sct",
+          "441207001",
+          "equivalent"
+        ]
+      ],
+      "returned": [
+        [
+          "http://snomed.info/sct",
+          "441207001",
+          "equivalent"
+        ]
+      ],
+      "correct": true
+    },
+    "CM01": {
+      "queries": 228,
+      "expected_positive": 222,
+      "expected_negative": 6,
+      "correct_decision_and_targets": 228,
+      "positive_assertion_fail": 6,
+      "returned_coded_matches": 222,
+      "expected_coded_matches": 222
+    },
+    "CM02": {
+      "queries": 430,
+      "expected_positive": 424,
+      "expected_negative": 6,
+      "correct_decision_and_targets": 430,
+      "positive_assertion_fail": 6,
+      "returned_coded_matches": 430,
+      "expected_coded_matches": 430
+    }
+  },
+  "full_expansion_pool_nonempty_status": {
+    "EX02": {
+      "total": 256,
+      "empty": 1,
+      "mismatches": []
+    },
+    "EX04": {
+      "total": 116,
+      "empty": 1,
+      "mismatches": []
+    },
+    "EX05": {
+      "total": 954,
+      "empty": 6,
+      "mismatches": []
+    }
+  },
+  "publisher": {
+    "development": {
+      "A": {
+        "all": {
+          "n": 3740,
+          "p95_median": 5.201,
+          "p95_runs": [
+            6.201,
+            5.061,
+            5.201
+          ]
+        },
+        "r4": {
+          "n": 3534,
+          "p95_median": 5.173,
+          "p95_runs": [
+            6.207,
+            5.097,
+            5.173
+          ]
+        },
+        "r4 metadata": {
+          "n": 40,
+          "p95_median": 10.554,
+          "p95_runs": [
+            15.895,
+            8.675,
+            10.554
+          ]
+        },
+        "r4 $cache-control": {
+          "n": 38,
+          "p95_median": 3.684,
+          "p95_runs": [
+            4.64,
+            3.684,
+            3.604
+          ]
+        },
+        "r4 CodeSystem/$validate-code": {
+          "n": 2197,
+          "p95_median": 0.9,
+          "p95_runs": [
+            1.112,
+            0.9,
+            0.842
+          ]
+        },
+        "r4 ValueSet/$expand": {
+          "n": 223,
+          "p95_median": 49.154,
+          "p95_runs": [
+            69.714,
+            49.154,
+            43.118
+          ]
+        },
+        "r4 ValueSet/$validate-code": {
+          "n": 483,
+          "p95_median": 7.985,
+          "p95_runs": [
+            11.388,
+            7.985,
+            7.808
+          ]
+        },
+        "r4 ValueSet/$batch-validate-code": {
+          "n": 48,
+          "p95_median": 24.332,
+          "p95_runs": [
+            19.128,
+            24.332,
+            28.677
+          ]
+        },
+        "r4 ValueSet?search": {
+          "n": 493,
+          "p95_median": 0.58,
+          "p95_runs": [
+            0.85,
+            0.58,
+            0.44
+          ]
+        },
+        "r4 CodeSystem?search": {
+          "n": 8,
+          "p95_median": 16.704,
+          "p95_runs": [
+            20.092,
+            12.934,
+            16.704
+          ]
+        },
+        "r4 CodeSystem/read": {
+          "n": 3,
+          "p95_median": 11.823,
+          "p95_runs": [
+            14.55,
+            8.46,
+            11.823
+          ]
+        },
+        "r4 CodeSystem/$subsumes": {
+          "n": 1,
+          "p95_median": 0.27,
+          "p95_runs": [
+            0.25,
+            0.27,
+            0.49
+          ]
+        },
+        "r5": {
+          "n": 206,
+          "p95_median": 5.777,
+          "p95_runs": [
+            5.992,
+            2.862,
+            5.777
+          ]
+        },
+        "r5 metadata": {
+          "n": 3,
+          "p95_median": 16.984,
+          "p95_runs": [
+            19.13,
+            16.984,
+            14.705
+          ]
+        },
+        "r5 $cache-control": {
+          "n": 4,
+          "p95_median": 10.032,
+          "p95_runs": [
+            10.032,
+            6.365,
+            14.283
+          ]
+        },
+        "r5 ValueSet/$expand": {
+          "n": 25,
+          "p95_median": 153.374,
+          "p95_runs": [
+            252.136,
+            149.466,
+            153.374
+          ]
+        },
+        "r5 ValueSet?search": {
+          "n": 38,
+          "p95_median": 1.757,
+          "p95_runs": [
+            2.075,
+            1.553,
+            1.757
+          ]
+        },
+        "r5 CodeSystem/$validate-code": {
+          "n": 40,
+          "p95_median": 1.898,
+          "p95_runs": [
+            2.17,
+            1.898,
+            1.732
+          ]
+        },
+        "r5 CodeSystem?search": {
+          "n": 7,
+          "p95_median": 0.911,
+          "p95_runs": [
+            1.157,
+            0.911,
+            0.761
+          ]
+        },
+        "r5 CodeSystem/read": {
+          "n": 3,
+          "p95_median": 0.32,
+          "p95_runs": [
+            0.427,
+            0.32,
+            0.299
+          ]
+        },
+        "r5 ValueSet/$validate-code": {
+          "n": 83,
+          "p95_median": 2.7,
+          "p95_runs": [
+            5.611,
+            2.629,
+            2.7
+          ]
+        },
+        "r5 ValueSet/$batch-validate-code": {
+          "n": 1,
+          "p95_median": 0.47,
+          "p95_runs": [
+            0.47,
+            0.42,
+            0.55
+          ]
+        },
+        "r5 ValueSet/read": {
+          "n": 2,
+          "p95_median": 0.413,
+          "p95_runs": [
+            0.508,
+            0.359,
+            0.413
+          ]
+        }
+      },
+      "C": {
+        "all": {
+          "n": 3740,
+          "p95_median": 5.271,
+          "p95_runs": [
+            5.422,
+            5.271,
+            4.592
+          ]
+        },
+        "r4": {
+          "n": 3534,
+          "p95_median": 5.307,
+          "p95_runs": [
+            5.434,
+            5.307,
+            4.621
+          ]
+        },
+        "r4 metadata": {
+          "n": 40,
+          "p95_median": 8.357,
+          "p95_runs": [
+            8.357,
+            12.104,
+            8.128
+          ]
+        },
+        "r4 $cache-control": {
+          "n": 38,
+          "p95_median": 3.752,
+          "p95_runs": [
+            4.175,
+            3.752,
+            3.708
+          ]
+        },
+        "r4 CodeSystem/$validate-code": {
+          "n": 2197,
+          "p95_median": 0.792,
+          "p95_runs": [
+            0.792,
+            0.84,
+            0.752
+          ]
+        },
+        "r4 ValueSet/$expand": {
+          "n": 223,
+          "p95_median": 42.939,
+          "p95_runs": [
+            42.939,
+            43.122,
+            42.757
+          ]
+        },
+        "r4 ValueSet/$validate-code": {
+          "n": 483,
+          "p95_median": 7.625,
+          "p95_runs": [
+            7.236,
+            7.857,
+            7.625
+          ]
+        },
+        "r4 ValueSet/$batch-validate-code": {
+          "n": 48,
+          "p95_median": 16.642,
+          "p95_runs": [
+            16.409,
+            16.642,
+            20.133
+          ]
+        },
+        "r4 ValueSet?search": {
+          "n": 493,
+          "p95_median": 0.54,
+          "p95_runs": [
+            0.584,
+            0.54,
+            0.44
+          ]
+        },
+        "r4 CodeSystem?search": {
+          "n": 8,
+          "p95_median": 18.195,
+          "p95_runs": [
+            17.045,
+            18.195,
+            22.372
+          ]
+        },
+        "r4 CodeSystem/read": {
+          "n": 3,
+          "p95_median": 12.009,
+          "p95_runs": [
+            11.76,
+            12.062,
+            12.009
+          ]
+        },
+        "r4 CodeSystem/$subsumes": {
+          "n": 1,
+          "p95_median": 0.25,
+          "p95_runs": [
+            0.25,
+            0.23,
+            0.28
+          ]
+        },
+        "r5": {
+          "n": 206,
+          "p95_median": 3.478,
+          "p95_runs": [
+            2.77,
+            3.478,
+            4.092
+          ]
+        },
+        "r5 metadata": {
+          "n": 3,
+          "p95_median": 14.275,
+          "p95_runs": [
+            12.803,
+            14.596,
+            14.275
+          ]
+        },
+        "r5 $cache-control": {
+          "n": 4,
+          "p95_median": 16.234,
+          "p95_runs": [
+            16.508,
+            16.234,
+            14.056
+          ]
+        },
+        "r5 ValueSet/$expand": {
+          "n": 25,
+          "p95_median": 149.618,
+          "p95_runs": [
+            149.364,
+            149.618,
+            151.25
+          ]
+        },
+        "r5 ValueSet?search": {
+          "n": 38,
+          "p95_median": 1.423,
+          "p95_runs": [
+            1.406,
+            1.532,
+            1.423
+          ]
+        },
+        "r5 CodeSystem/$validate-code": {
+          "n": 40,
+          "p95_median": 2.005,
+          "p95_runs": [
+            1.662,
+            2.579,
+            2.005
+          ]
+        },
+        "r5 CodeSystem?search": {
+          "n": 7,
+          "p95_median": 0.734,
+          "p95_runs": [
+            0.769,
+            0.734,
+            0.658
+          ]
+        },
+        "r5 CodeSystem/read": {
+          "n": 3,
+          "p95_median": 0.259,
+          "p95_runs": [
+            0.347,
+            0.218,
+            0.259
+          ]
+        },
+        "r5 ValueSet/$validate-code": {
+          "n": 83,
+          "p95_median": 2.595,
+          "p95_runs": [
+            2.449,
+            2.926,
+            2.595
+          ]
+        },
+        "r5 ValueSet/$batch-validate-code": {
+          "n": 1,
+          "p95_median": 0.44,
+          "p95_runs": [
+            0.44,
+            0.53,
+            0.42
+          ]
+        },
+        "r5 ValueSet/read": {
+          "n": 2,
+          "p95_median": 0.29,
+          "p95_runs": [
+            0.29,
+            0.395,
+            0.269
+          ]
+        }
+      },
+      "J": {
+        "all": {
+          "n": 3740,
+          "p95_ms": 4.572
+        },
+        "r4": {
+          "n": 3534,
+          "p95_ms": 4.594
+        },
+        "r4 metadata": {
+          "n": 40,
+          "p95_ms": 7.646
+        },
+        "r4 $cache-control": {
+          "n": 38,
+          "p95_ms": 3.494
+        },
+        "r4 CodeSystem/$validate-code": {
+          "n": 2197,
+          "p95_ms": 0.87
+        },
+        "r4 ValueSet/$expand": {
+          "n": 223,
+          "p95_ms": 43.091
+        },
+        "r4 ValueSet/$validate-code": {
+          "n": 483,
+          "p95_ms": 6.853
+        },
+        "r4 ValueSet/$batch-validate-code": {
+          "n": 48,
+          "p95_ms": 19.322
+        },
+        "r4 ValueSet?search": {
+          "n": 493,
+          "p95_ms": 0.29
+        },
+        "r4 CodeSystem?search": {
+          "n": 8,
+          "p95_ms": 11.906
+        },
+        "r4 CodeSystem/read": {
+          "n": 3,
+          "p95_ms": 7.248
+        },
+        "r4 CodeSystem/$subsumes": {
+          "n": 1,
+          "p95_ms": 0.22
+        },
+        "r5": {
+          "n": 206,
+          "p95_ms": 3.758
+        },
+        "r5 metadata": {
+          "n": 3,
+          "p95_ms": 12.279
+        },
+        "r5 $cache-control": {
+          "n": 4,
+          "p95_ms": 4.183
+        },
+        "r5 ValueSet/$expand": {
+          "n": 25,
+          "p95_ms": 140.79
+        },
+        "r5 ValueSet?search": {
+          "n": 38,
+          "p95_ms": 0.311
+        },
+        "r5 CodeSystem/$validate-code": {
+          "n": 40,
+          "p95_ms": 1.439
+        },
+        "r5 CodeSystem?search": {
+          "n": 7,
+          "p95_ms": 0.17
+        },
+        "r5 CodeSystem/read": {
+          "n": 3,
+          "p95_ms": 0.19
+        },
+        "r5 ValueSet/$validate-code": {
+          "n": 83,
+          "p95_ms": 2.506
+        },
+        "r5 ValueSet/$batch-validate-code": {
+          "n": 1,
+          "p95_ms": 0.47
+        },
+        "r5 ValueSet/read": {
+          "n": 2,
+          "p95_ms": 0.316
+        }
+      },
+      "strict_against_A": {
+        "r4": {
+          "match": 3534,
+          "same-skip": 207
+        },
+        "r5": {
+          "match": 206
+        }
+      }
+    },
+    "evaluation": {
+      "A": {
+        "all": {
+          "n": 208,
+          "p95_median": 13.358,
+          "p95_runs": [
+            13.358,
+            13.522,
+            13.308
+          ]
+        },
+        "r4": {
+          "n": 71,
+          "p95_median": 15.9,
+          "p95_runs": [
+            15.15,
+            15.9,
+            20.19
+          ]
+        },
+        "r4 metadata": {
+          "n": 6,
+          "p95_median": 11.192,
+          "p95_runs": [
+            8.963,
+            12.235,
+            11.192
+          ]
+        },
+        "r4 $cache-control": {
+          "n": 8,
+          "p95_median": 3.807,
+          "p95_runs": [
+            3.807,
+            3.688,
+            6.439
+          ]
+        },
+        "r4 CodeSystem/$validate-code": {
+          "n": 8,
+          "p95_median": 6.106,
+          "p95_runs": [
+            2.634,
+            6.106,
+            6.458
+          ]
+        },
+        "r4 CodeSystem?search": {
+          "n": 2,
+          "p95_median": 1.146,
+          "p95_runs": [
+            0.924,
+            1.146,
+            1.228
+          ]
+        },
+        "r4 ValueSet/$expand": {
+          "n": 20,
+          "p95_median": 19.507,
+          "p95_runs": [
+            19.507,
+            16.733,
+            23.773
+          ]
+        },
+        "r4 ValueSet/$validate-code": {
+          "n": 19,
+          "p95_median": 9.046,
+          "p95_runs": [
+            10.962,
+            9.046,
+            7.584
+          ]
+        },
+        "r4 ValueSet?search": {
+          "n": 6,
+          "p95_median": 1.002,
+          "p95_runs": [
+            1.002,
+            1.025,
+            0.943
+          ]
+        },
+        "r4 ValueSet/$batch-validate-code": {
+          "n": 2,
+          "p95_median": 21.973,
+          "p95_runs": [
+            15.324,
+            21.973,
+            45.517
+          ]
+        },
+        "r5": {
+          "n": 137,
+          "p95_median": 9.182,
+          "p95_runs": [
+            10.428,
+            8.272,
+            9.182
+          ]
+        },
+        "r5 metadata": {
+          "n": 7,
+          "p95_median": 16.625,
+          "p95_runs": [
+            16.546,
+            17.639,
+            16.625
+          ]
+        },
+        "r5 CodeSystem?search": {
+          "n": 5,
+          "p95_median": 31.964,
+          "p95_runs": [
+            35.906,
+            24.84,
+            31.964
+          ]
+        },
+        "r5 CodeSystem/read": {
+          "n": 2,
+          "p95_median": 9.844,
+          "p95_runs": [
+            9.844,
+            9.588,
+            10.417
+          ]
+        },
+        "r5 CodeSystem/$validate-code": {
+          "n": 27,
+          "p95_median": 1.051,
+          "p95_runs": [
+            0.859,
+            1.051,
+            2.231
+          ]
+        },
+        "r5 ValueSet/$validate-code": {
+          "n": 90,
+          "p95_median": 4.1,
+          "p95_runs": [
+            4.1,
+            4.19,
+            3.946
+          ]
+        },
+        "r5 ValueSet?search": {
+          "n": 1,
+          "p95_median": 1.78,
+          "p95_runs": [
+            1.78,
+            1.79,
+            1.69
+          ]
+        },
+        "r5 ValueSet/$expand": {
+          "n": 3,
+          "p95_median": 10.772,
+          "p95_runs": [
+            10.827,
+            10.772,
+            9.555
+          ]
+        },
+        "r5 $cache-control": {
+          "n": 2,
+          "p95_median": 3.68,
+          "p95_runs": [
+            3.68,
+            3.55,
+            3.767
+          ]
+        }
+      },
+      "C": {
+        "all": {
+          "n": 208,
+          "p95_median": 13.93,
+          "p95_runs": [
+            13.93,
+            14.523,
+            10.397
+          ]
+        },
+        "r4": {
+          "n": 71,
+          "p95_median": 20.29,
+          "p95_runs": [
+            14.56,
+            22.07,
+            20.29
+          ]
+        },
+        "r4 metadata": {
+          "n": 6,
+          "p95_median": 12.557,
+          "p95_runs": [
+            12.557,
+            12.877,
+            9.628
+          ]
+        },
+        "r4 $cache-control": {
+          "n": 8,
+          "p95_median": 3.849,
+          "p95_runs": [
+            3.716,
+            5.151,
+            3.849
+          ]
+        },
+        "r4 CodeSystem/$validate-code": {
+          "n": 8,
+          "p95_median": 7.904,
+          "p95_runs": [
+            3.838,
+            7.904,
+            8.226
+          ]
+        },
+        "r4 CodeSystem?search": {
+          "n": 2,
+          "p95_median": 1.25,
+          "p95_runs": [
+            1.099,
+            1.665,
+            1.25
+          ]
+        },
+        "r4 ValueSet/$expand": {
+          "n": 20,
+          "p95_median": 25.337,
+          "p95_runs": [
+            21.552,
+            26.378,
+            25.337
+          ]
+        },
+        "r4 ValueSet/$validate-code": {
+          "n": 19,
+          "p95_median": 7.927,
+          "p95_runs": [
+            7.832,
+            7.927,
+            9.162
+          ]
+        },
+        "r4 ValueSet?search": {
+          "n": 6,
+          "p95_median": 0.91,
+          "p95_runs": [
+            0.91,
+            0.83,
+            1.008
+          ]
+        },
+        "r4 ValueSet/$batch-validate-code": {
+          "n": 2,
+          "p95_median": 66.001,
+          "p95_runs": [
+            11.084,
+            69.118,
+            66.001
+          ]
+        },
+        "r5": {
+          "n": 137,
+          "p95_median": 9.452,
+          "p95_runs": [
+            10.586,
+            9.452,
+            6.82
+          ]
+        },
+        "r5 metadata": {
+          "n": 7,
+          "p95_median": 16.889,
+          "p95_runs": [
+            17.114,
+            16.889,
+            10.255
+          ]
+        },
+        "r5 CodeSystem?search": {
+          "n": 5,
+          "p95_median": 24.468,
+          "p95_runs": [
+            29.194,
+            24.084,
+            24.468
+          ]
+        },
+        "r5 CodeSystem/read": {
+          "n": 2,
+          "p95_median": 9.522,
+          "p95_runs": [
+            10.012,
+            9.225,
+            9.522
+          ]
+        },
+        "r5 CodeSystem/$validate-code": {
+          "n": 27,
+          "p95_median": 2.29,
+          "p95_runs": [
+            1.051,
+            2.462,
+            2.29
+          ]
+        },
+        "r5 ValueSet/$validate-code": {
+          "n": 90,
+          "p95_median": 3.936,
+          "p95_runs": [
+            3.936,
+            4.587,
+            3.734
+          ]
+        },
+        "r5 ValueSet?search": {
+          "n": 1,
+          "p95_median": 1.68,
+          "p95_runs": [
+            1.72,
+            1.68,
+            1.43
+          ]
+        },
+        "r5 ValueSet/$expand": {
+          "n": 3,
+          "p95_median": 10.836,
+          "p95_runs": [
+            11.117,
+            10.836,
+            5.892
+          ]
+        },
+        "r5 $cache-control": {
+          "n": 2,
+          "p95_median": 3.554,
+          "p95_runs": [
+            3.515,
+            3.745,
+            3.554
+          ]
+        }
+      },
+      "J": {
+        "all": {
+          "n": 208,
+          "p95_ms": 11.333
+        },
+        "r4": {
+          "n": 71,
+          "p95_ms": 14.31
+        },
+        "r4 metadata": {
+          "n": 6,
+          "p95_ms": 9.317
+        },
+        "r4 $cache-control": {
+          "n": 8,
+          "p95_ms": 3.718
+        },
+        "r4 CodeSystem/$validate-code": {
+          "n": 8,
+          "p95_ms": 3.439
+        },
+        "r4 CodeSystem?search": {
+          "n": 2,
+          "p95_ms": 0.458
+        },
+        "r4 ValueSet/$expand": {
+          "n": 20,
+          "p95_ms": 19.287
+        },
+        "r4 ValueSet/$validate-code": {
+          "n": 19,
+          "p95_ms": 7.585
+        },
+        "r4 ValueSet?search": {
+          "n": 6,
+          "p95_ms": 0.265
+        },
+        "r4 ValueSet/$batch-validate-code": {
+          "n": 2,
+          "p95_ms": 8.859
+        },
+        "r5": {
+          "n": 137,
+          "p95_ms": 6.882
+        },
+        "r5 metadata": {
+          "n": 7,
+          "p95_ms": 14.345
+        },
+        "r5 CodeSystem?search": {
+          "n": 5,
+          "p95_ms": 18.56
+        },
+        "r5 CodeSystem/read": {
+          "n": 2,
+          "p95_ms": 9.168
+        },
+        "r5 CodeSystem/$validate-code": {
+          "n": 27,
+          "p95_ms": 0.798
+        },
+        "r5 ValueSet/$validate-code": {
+          "n": 90,
+          "p95_ms": 4.019
+        },
+        "r5 ValueSet?search": {
+          "n": 1,
+          "p95_ms": 0.19
+        },
+        "r5 ValueSet/$expand": {
+          "n": 3,
+          "p95_ms": 7.056
+        },
+        "r5 $cache-control": {
+          "n": 2,
+          "p95_ms": 3.456
+        }
+      },
+      "strict_against_A": {
+        "r4": {
+          "match": 71
+        },
+        "r5": {
+          "match": 137
+        }
+      }
+    }
+  },
+  "historical_publisher_verdicts": {
+    "development": {
+      "total": 4294,
+      "mismatches": [],
+      "verdicts": {
+        "historical-body-unavailable": 58,
+        "match": 2943,
+        "mismatch": 739,
+        "body-truncated": 1,
+        "outside-replay-routing": 347,
+        "fhir-version-not-served": 206
+      }
+    },
+    "evaluation": {
+      "total": 246,
+      "mismatches": [],
+      "verdicts": {
+        "historical-body-unavailable": 13,
+        "match": 160,
+        "mismatch": 35,
+        "outside-replay-routing": 38
+      }
+    }
+  },
+  "rust_tests": {
+    "passed": 139,
+    "failed": 0
+  },
+  "source_patch_sha256": "ba9af17925695862653d0dd4307192ecec1d795ee0c194bed0a90d383449733b"
+}

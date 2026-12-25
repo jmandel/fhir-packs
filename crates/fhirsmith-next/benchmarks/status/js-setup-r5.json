@@ -1,0 +1,451 @@
+{
+  "js_checkout": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/task204/js",
+  "js_commit": "1add6c51ea924bd76a2da97d62327c68f084f85b",
+  "js_commit_subject": "Merge remote-tracking branch 'origin/main' into sqlite-v2-format-round2",
+  "js_branch": "sqlite-v2-format-round2",
+  "js_worktree_clean": true,
+  "node": "v24.16.0",
+  "release": "r5",
+  "rust_manifest": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/task258/bench-run/stage1/start-js-r5-cold-1/manifest.json",
+  "offline_preloads": [
+    "loopback-only.cjs",
+    "js_compat_offline_core.cjs",
+    "loopback-bind.cjs"
+  ],
+  "library_sources": [
+    "internal:lang",
+    "internal:country",
+    "internal:currency",
+    "internal:areacode",
+    "internal:mimetypes",
+    "internal:usstates",
+    "internal:urls",
+    "internal:hgvs",
+    "ucum:tx/data/ucum-essence.xml",
+    "cpt:00-CodeSystem-cpt-2023.db",
+    "loinc-v2!:01-loinc-2.83.db",
+    "rxnorm-v2!:02-rxnorm-03022026.db",
+    "snomed-v2:03-sct-intl-20250201.db",
+    "snomed-v2:04-sct-us-20250901.db",
+    "loinc-v2:05-loinc-2.82.db",
+    "loinc-v2:06-loinc-2.81.db",
+    "snomed-v2:07-sct-us-20230301.db",
+    "snomed-v2:08-sct-nl-20260930.db",
+    "snomed-v2:09-sct-uk-20261021.db",
+    "snomed-v2:10-sct-test-20250909.db",
+    "snomed-v2:11-sct-us-20240301.db",
+    "snomed-v2:12-sct-loinc-20261021.db",
+    "snomed-v2:13-sct-nl-20240930.db",
+    "snomed-v2:14-sct-be-20231115.db",
+    "snomed-v2:15-sct-ch-20230607.db",
+    "snomed-v2:16-sct-ch-20260607.db",
+    "snomed-v2:17-sct-au-20230731.db",
+    "snomed-v2:18-sct-es-20250510.db",
+    "snomed-v2:19-sct-se-20231130.db",
+    "snomed-v2:20-sct-dk-20250930.db",
+    "snomed-v2:21-sct-ips-20241216.db",
+    "snomed-v2:22-sct-intl-20240201.db",
+    "snomed-v2:23-sct-intl-20240801.db",
+    "snomed-v2!:24-sct-intl-20260701.db",
+    "snomed-v2:25-sct-us-20250301.db",
+    "snomed-v2:26-sct-us-20260901.db",
+    "ndc:27-ndc-20261117.db",
+    "icd11:28-icd11-2026-01-b.db",
+    "file:/home/jmandel/.fhir/packages/us.nlm.vsac#0.24.0/package/CodeSystem-CDCREC.json",
+    "file:/home/jmandel/hobby/fhirsmith-next/state/CodeSystem-CDCREC-1.3.json",
+    "npm:hl7.terminology.r5#7.5.0=tho",
+    "file:/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-icf-2001a.json",
+    "file:/home/jmandel/hobby/.agent-scratch/engine-pr-fixes/cut/tests/data/cs-icf-test.json",
+    "file:/home/jmandel/.fhir/packages/hl7.fhir.r5.core#5.0.0/package/ValueSet-ucum-common.json",
+    "file:/home/jmandel/hobby/.agent-scratch/suppdisk/loinc-supplement-uz.json",
+    "file:/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-iso3166.json",
+    "file:/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-iso3166-2.json",
+    "file:/home/jmandel/hobby/fhirsmith-next/state/CodeSystem-m49.json",
+    "file:/home/jmandel/hobby/.agent-scratch/fhirsmith-next/test-packages/fhir.tx.support.tests-0.1.0/CodeSystem-glp-base-da.json",
+    "file:/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-edqm.json",
+    "file:/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-atc.json",
+    "file:/home/jmandel/hobby/fhirsmith-next/state/CodeSystem-atc-2025.json",
+    "file:/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-usps.json",
+    "file:/home/jmandel/hobby/fhirsmith-next/state/CodeSystem-iso3166-2018.json",
+    "file:/home/jmandel/hobby/fhirsmith-next/state/dicom-2025.3.20250714/CodeSystem-DCM.json",
+    "file:/home/jmandel/hobby/fhirsmith-next/state/dicom-2025.3.20250714/ValueSet-dicom-cid-33-Modality.json",
+    "file:/home/jmandel/hobby/fhirsmith-next/state/dicom-2025.3.20250714/ValueSet-dicom-cid-402-AuditActiveParticipantRoleIDCode.json",
+    "file:/home/jmandel/hobby/fhirsmith-next/state/r5-vsac/vsac-2.16.840.1.113883.1.11.14914-20240606.json",
+    "file:/home/jmandel/hobby/fhirsmith-next/state/r5-vsac/vsac-2.16.840.1.113762.1.4.1021.103-20211113.json",
+    "file:/home/jmandel/hobby/fhirsmith-next/state/r5-vsac/vsac-2.16.840.1.113883.3.2074.1.1.3-20240606.json"
+  ],
+  "editions": [
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/cpt-2023-t1.db",
+      "js_source": "cpt:00-CodeSystem-cpt-2023.db",
+      "version": "2023",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/chaos-data/src/CodeSystem-cpt-2023.db",
+      "converted_from": {
+        "name": "CodeSystem-cpt-2023.db",
+        "size": 11276288,
+        "sha256": "8b2e3e1941a22d3edcc5d08eaca5a7ab9cce6b3809cf544f3ff302ec62179e51"
+      },
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/loinc-2.83.db",
+      "js_source": "loinc-v2!:01-loinc-2.83.db",
+      "version": "2.83",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/loinc-2.83.db",
+      "converted_from": null,
+      "unversioned_default_in_js": true
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/rxnorm-03022026.db",
+      "js_source": "rxnorm-v2!:02-rxnorm-03022026.db",
+      "version": "03022026",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/rxnorm-03022026.db",
+      "converted_from": null,
+      "unversioned_default_in_js": true
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-intl-20250201.db",
+      "js_source": "snomed-v2:03-sct-intl-20250201.db",
+      "version": "http://snomed.info/sct/900000000000207008/version/20250201",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-intl-20250201.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-us-20250901.db",
+      "js_source": "snomed-v2:04-sct-us-20250901.db",
+      "version": "http://snomed.info/sct/731000124108/version/20250901",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-us-20250901.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/loinc-2.82.db",
+      "js_source": "loinc-v2:05-loinc-2.82.db",
+      "version": "2.82",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/loinc-2.82.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/loinc-2.81.db",
+      "js_source": "loinc-v2:06-loinc-2.81.db",
+      "version": "2.81",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/loinc-2.81.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-us-20230301.db",
+      "js_source": "snomed-v2:07-sct-us-20230301.db",
+      "version": "http://snomed.info/sct/731000124108/version/20230301",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-us-20230301.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-nl-20260930.db",
+      "js_source": "snomed-v2:08-sct-nl-20260930.db",
+      "version": "http://snomed.info/sct/11000146104/version/20260930",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-nl-20260930.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-uk-20261021.db",
+      "js_source": "snomed-v2:09-sct-uk-20261021.db",
+      "version": "http://snomed.info/sct/83821000000107/version/20261021",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-uk-20261021.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-test-20250909.db",
+      "js_source": "snomed-v2:10-sct-test-20250909.db",
+      "version": "http://snomed.info/xsct/31000003106/version/20250909",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-test-20250909.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-us-20240301.db",
+      "js_source": "snomed-v2:11-sct-us-20240301.db",
+      "version": "http://snomed.info/sct/731000124108/version/20240301",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-us-20240301.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-loinc-20261021.db",
+      "js_source": "snomed-v2:12-sct-loinc-20261021.db",
+      "version": "http://snomed.info/sct/11010000107/version/20261021",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-loinc-20261021.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-nl-20240930.db",
+      "js_source": "snomed-v2:13-sct-nl-20240930.db",
+      "version": "http://snomed.info/sct/11000146104/version/20240930",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-nl-20240930.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-be-20231115.db",
+      "js_source": "snomed-v2:14-sct-be-20231115.db",
+      "version": "http://snomed.info/sct/11000172109/version/20231115",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-be-20231115.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-ch-20230607.db",
+      "js_source": "snomed-v2:15-sct-ch-20230607.db",
+      "version": "http://snomed.info/sct/2011000195101/version/20230607",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-ch-20230607.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-ch-20260607.db",
+      "js_source": "snomed-v2:16-sct-ch-20260607.db",
+      "version": "http://snomed.info/sct/2011000195101/version/20260607",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-ch-20260607.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-au-20230731.db",
+      "js_source": "snomed-v2:17-sct-au-20230731.db",
+      "version": "http://snomed.info/sct/32506021000036107/version/20230731",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-au-20230731.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-es-20250510.db",
+      "js_source": "snomed-v2:18-sct-es-20250510.db",
+      "version": "http://snomed.info/sct/449081005/version/20250510",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-es-20250510.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-se-20231130.db",
+      "js_source": "snomed-v2:19-sct-se-20231130.db",
+      "version": "http://snomed.info/sct/45991000052106/version/20231130",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-se-20231130.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-dk-20250930.db",
+      "js_source": "snomed-v2:20-sct-dk-20250930.db",
+      "version": "http://snomed.info/sct/554471000005108/version/20250930",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-dk-20250930.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-ips-20241216.db",
+      "js_source": "snomed-v2:21-sct-ips-20241216.db",
+      "version": "http://snomed.info/sct/827022005/version/20241216",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-ips-20241216.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-intl-20240201.db",
+      "js_source": "snomed-v2:22-sct-intl-20240201.db",
+      "version": "http://snomed.info/sct/900000000000207008/version/20240201",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-intl-20240201.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-intl-20240801.db",
+      "js_source": "snomed-v2:23-sct-intl-20240801.db",
+      "version": "http://snomed.info/sct/900000000000207008/version/20240801",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-intl-20240801.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-intl-20260701.db",
+      "js_source": "snomed-v2!:24-sct-intl-20260701.db",
+      "version": "http://snomed.info/sct/900000000000207008/version/20260701",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-intl-20260701.db",
+      "converted_from": null,
+      "unversioned_default_in_js": true
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-us-20250301.db",
+      "js_source": "snomed-v2:25-sct-us-20250301.db",
+      "version": "http://snomed.info/sct/731000124108/version/20250301",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-us-20250301.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-us-20260901.db",
+      "js_source": "snomed-v2:26-sct-us-20260901.db",
+      "version": "http://snomed.info/sct/731000124108/version/20260901",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/sct-us-20260901.db",
+      "converted_from": null,
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/ndc-20261117-t1.db",
+      "js_source": "ndc:27-ndc-20261117.db",
+      "version": "20261117",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/runs/task74/dl/ndc/ndc-20261117.db",
+      "converted_from": {
+        "name": "ndc-20261117.db",
+        "size": 439242752,
+        "sha256": "af053a818d8a812d66ae0f399a6630dbe3ff9630b5cd71512944cf7e3d3c010f"
+      },
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/icd11-mms-2026-01-t1.db",
+      "js_source": "icd11:28-icd11-2026-01-b.db",
+      "version": "2026-01",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/chaos-data/src/icd11-2026-01-b.db",
+      "converted_from": {
+        "name": "icd11-2026-01-b.db",
+        "size": 461045760,
+        "sha256": "4206b40cba8fba9d34b6fc6c1db8b1389ffedeaf6ef93341ace31b075feb3a4c"
+      },
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/icd11-icf-2026-01-t1.db",
+      "js_source": "icd11:28-icd11-2026-01-b.db",
+      "version": "2026-01",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/chaos-data/src/icd11-2026-01-b.db",
+      "converted_from": {
+        "name": "icd11-2026-01-b.db",
+        "size": 461045760,
+        "sha256": "4206b40cba8fba9d34b6fc6c1db8b1389ffedeaf6ef93341ace31b075feb3a4c"
+      },
+      "unversioned_default_in_js": false
+    },
+    {
+      "edition_file": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final/icd11-foundation-2026-01-t1.db",
+      "js_source": "icd11:28-icd11-2026-01-b.db",
+      "version": "2026-01",
+      "js_file": "/home/jmandel/hobby/.agent-scratch/chaos-data/src/icd11-2026-01-b.db",
+      "converted_from": {
+        "name": "icd11-2026-01-b.db",
+        "size": 461045760,
+        "sha256": "4206b40cba8fba9d34b6fc6c1db8b1389ffedeaf6ef93341ace31b075feb3a4c"
+      },
+      "unversioned_default_in_js": false
+    }
+  ],
+  "resources": [
+    {
+      "rust": "/home/jmandel/.fhir/packages/us.nlm.vsac#0.24.0/package/CodeSystem-CDCREC.json",
+      "js": "file:/home/jmandel/.fhir/packages/us.nlm.vsac#0.24.0/package/CodeSystem-CDCREC.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/fhirsmith-next/state/CodeSystem-CDCREC-1.3.json",
+      "js": "file:/home/jmandel/hobby/fhirsmith-next/state/CodeSystem-CDCREC-1.3.json"
+    },
+    {
+      "rust": "/home/jmandel/.fhir/packages/hl7.fhir.r5.core#5.0.0",
+      "js": "core package from the JS package cache"
+    },
+    {
+      "rust": "/home/jmandel/.fhir/packages/hl7.terminology.r5#7.5.0",
+      "js": "npm:hl7.terminology.r5#7.5.0=tho"
+    },
+    {
+      "rust": "/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-icf-2001a.json",
+      "js": "file:/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-icf-2001a.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/.agent-scratch/engine-pr-fixes/cut/tests/data/cs-icf-test.json",
+      "js": "file:/home/jmandel/hobby/.agent-scratch/engine-pr-fixes/cut/tests/data/cs-icf-test.json"
+    },
+    {
+      "rust": "/home/jmandel/.fhir/packages/hl7.fhir.r5.core#5.0.0/package/ValueSet-ucum-common.json",
+      "js": "file:/home/jmandel/.fhir/packages/hl7.fhir.r5.core#5.0.0/package/ValueSet-ucum-common.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/.agent-scratch/suppdisk/loinc-supplement-uz.json",
+      "js": "file:/home/jmandel/hobby/.agent-scratch/suppdisk/loinc-supplement-uz.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-iso3166.json",
+      "js": "file:/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-iso3166.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-iso3166-2.json",
+      "js": "file:/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-iso3166-2.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/fhirsmith-next/state/CodeSystem-m49.json",
+      "js": "file:/home/jmandel/hobby/fhirsmith-next/state/CodeSystem-m49.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/test-packages/fhir.tx.support.tests-0.1.0/CodeSystem-glp-base-da.json",
+      "js": "file:/home/jmandel/hobby/.agent-scratch/fhirsmith-next/test-packages/fhir.tx.support.tests-0.1.0/CodeSystem-glp-base-da.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-edqm.json",
+      "js": "file:/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-edqm.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-atc.json",
+      "js": "file:/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-atc.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/fhirsmith-next/state/CodeSystem-atc-2025.json",
+      "js": "file:/home/jmandel/hobby/fhirsmith-next/state/CodeSystem-atc-2025.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-usps.json",
+      "js": "file:/home/jmandel/hobby/.agent-scratch/chaos-data/tc/fhir.tx.support#1.0.4/package/CodeSystem-usps.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/fhirsmith-next/state/CodeSystem-iso3166-2018.json",
+      "js": "file:/home/jmandel/hobby/fhirsmith-next/state/CodeSystem-iso3166-2018.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/fhirsmith-next/state/dicom-2025.3.20250714/CodeSystem-DCM.json",
+      "js": "file:/home/jmandel/hobby/fhirsmith-next/state/dicom-2025.3.20250714/CodeSystem-DCM.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/fhirsmith-next/state/dicom-2025.3.20250714/ValueSet-dicom-cid-33-Modality.json",
+      "js": "file:/home/jmandel/hobby/fhirsmith-next/state/dicom-2025.3.20250714/ValueSet-dicom-cid-33-Modality.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/fhirsmith-next/state/dicom-2025.3.20250714/ValueSet-dicom-cid-402-AuditActiveParticipantRoleIDCode.json",
+      "js": "file:/home/jmandel/hobby/fhirsmith-next/state/dicom-2025.3.20250714/ValueSet-dicom-cid-402-AuditActiveParticipantRoleIDCode.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/fhirsmith-next/state/r5-vsac/vsac-2.16.840.1.113883.1.11.14914-20240606.json",
+      "js": "file:/home/jmandel/hobby/fhirsmith-next/state/r5-vsac/vsac-2.16.840.1.113883.1.11.14914-20240606.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/fhirsmith-next/state/r5-vsac/vsac-2.16.840.1.113762.1.4.1021.103-20211113.json",
+      "js": "file:/home/jmandel/hobby/fhirsmith-next/state/r5-vsac/vsac-2.16.840.1.113762.1.4.1021.103-20211113.json"
+    },
+    {
+      "rust": "/home/jmandel/hobby/fhirsmith-next/state/r5-vsac/vsac-2.16.840.1.113883.3.2074.1.1.3-20240606.json",
+      "js": "file:/home/jmandel/hobby/fhirsmith-next/state/r5-vsac/vsac-2.16.840.1.113883.3.2074.1.1.3-20240606.json"
+    }
+  ],
+  "known_configuration_differences": [
+    "JS serves one FHIR release per process; the Rust server serves /r4 and /r5 from one process.",
+    "JS uses its built-in providers for BCP 47, ISO 3166 countries, currencies, area codes, media types, US states, URIs and HGVS (internal:* sources) and its own tx/data/ucum-essence.xml; Rust uses its bundled tables and the registries named in its manifest.",
+    "JS loads the core package from its own package cache copy of hl7.fhir.r4.core#4.0.1 or hl7.fhir.r5.core#5.0.0, and THO 7.5.0 through an npm: source; Rust reads the same package versions from ~/.fhir/packages.",
+    "JS marks one LOINC, RxNorm and SNOMED edition as the unversioned default (the ! marker): the one the Rust manifest's default_code_system_versions names, else the first in manifest order, which is the edition Rust defaults to. Each server applies its own rule when a request names a module or partial version.",
+    "CPT, NDC and ICD-11 are tx-terminology/1 editions in the Rust manifest; JS reads them with its own providers (cpt:, ndc:, icd11:) from the FHIRsmith databases they were converted from (the edition's provenance sources, checked by sha256), so both serve the same release data, through different files. The JS NDC provider at this commit names the release 2026-11-17, the Rust edition 20261117.",
+    "The Rust manifest's global_supplements entries have no JS counterpart; JS loads the same supplement file as an ordinary resource.",
+    "The JS VSAC provider (internal:vsac) is not attached; the VSAC ValueSets the Rust manifest lists are loaded into JS as files, so both servers hold the same VSAC resources.",
+    "$closure is disabled in the JS configuration."
+  ]
+}

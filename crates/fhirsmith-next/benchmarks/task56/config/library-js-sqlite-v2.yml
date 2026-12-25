@@ -1,0 +1,20 @@
+base:
+  url: http://127.0.0.1:9
+
+implementations:
+  sqlite-v2: ./tx/sqlite-v2/implementation
+
+sources:
+  - internal:lang
+  - internal:country
+  - ucum:tx/data/ucum-essence.xml
+  - sqlite-v2:snomed!:sct-intl-20260701-lo.db
+  - sqlite-v2:loinc!:loinc-2.82.db
+  - sqlite-v2:rxnorm:rxnorm-03022026-disp.db
+  - npm:hl7.fhir.r4.core#4.0.1
+  - sqlite-v2:npm:hl7.terminology#7.0.1
+  - sqlite-v2:npm:hl7.fhir.us.core#6.1.0
+  - sqlite-v2:npm:us.nlm.vsac#0.24.0
+  - sqlite-v2:npm:hl7.fhir.uv.ips#2.0.0
+  - sqlite-v2:npm:us.cdc.phinvads#0.12.0
+  - sqlite-v2:npm:hl7.fhir.uv.ips#1.1.0

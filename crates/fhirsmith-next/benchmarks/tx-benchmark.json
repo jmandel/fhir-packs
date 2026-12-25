@@ -1,0 +1,2022 @@
+{
+  "method": "Round 0 cases, local replay; 5s warm-up and 30s per VU level",
+  "upstream_commit": "78bdffa769e21ac5d654f5dad412d1becf9d7e57",
+  "binary_sha256": "86f91741c5b51c74b18e3271bbefafc1db9e6fff1e6276ca205df7008e6d4239",
+  "iterations": 970811,
+  "cells": 54,
+  "edition_controls": [
+    "sct-intl-20260701-lo.db ancestor 723065009 773094000 0",
+    "sct-intl-20260701-lo.db ancestor 773094000 723065009 0",
+    "sct-intl-20260701-lo.db root 74732009 363698007 272673000 0",
+    "sct-intl-20260701-lo.db root 74732009 363698007 64033007 0",
+    "sct-intl-20260701-lo.db root 74732009 116676008 25723000 0",
+    "sct-intl-20250201-lo.db ancestor 723065009 773094000 1",
+    "sct-intl-20250201-lo.db ancestor 773094000 723065009 0",
+    "sct-intl-20250201-lo.db root 74732009 363698007 272673000 0",
+    "sct-intl-20250201-lo.db root 74732009 363698007 64033007 0",
+    "sct-intl-20250201-lo.db root 74732009 116676008 25723000 0"
+  ],
+  "untimed_pool_audit": {
+    "FS01": {
+      "queries": 1800,
+      "http_statuses": {
+        "400": 400,
+        "200": 1400
+      },
+      "inputs_failing_any_original_check": 400,
+      "assertion_failures": {
+        "status 200": 400,
+        "is Bundle": 400
+      },
+      "bad_query_parameters": {
+        "_count,_summary": 400
+      },
+      "error_messages": {
+        "Unsupported search parameter '_summary'": 400
+      }
+    },
+    "LK01": {
+      "queries": 16,
+      "http_statuses": {
+        "200": 16
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {}
+    },
+    "LK02": {
+      "queries": 16,
+      "http_statuses": {
+        "200": 16
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {}
+    },
+    "LK03": {
+      "queries": 279,
+      "http_statuses": {
+        "200": 279
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {}
+    },
+    "LK04": {
+      "queries": 16,
+      "http_statuses": {
+        "200": 16
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {}
+    },
+    "LK05": {
+      "queries": 16,
+      "http_statuses": {
+        "404": 16
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {}
+    },
+    "VC01": {
+      "queries": 2000,
+      "http_statuses": {
+        "200": 2000
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {},
+      "results": {
+        "True": 2000
+      }
+    },
+    "VC02": {
+      "queries": 2000,
+      "http_statuses": {
+        "200": 2000
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {},
+      "results": {
+        "True": 2000
+      }
+    },
+    "VC03": {
+      "queries": 16,
+      "http_statuses": {
+        "200": 16
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {},
+      "results": {
+        "True": 16
+      }
+    },
+    "EX01": {
+      "queries": 16,
+      "http_statuses": {
+        "200": 16
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {}
+    },
+    "EX02": {
+      "queries": 256,
+      "http_statuses": {
+        "200": 256
+      },
+      "inputs_failing_any_original_check": 1,
+      "assertion_failures": {
+        "has results": 1
+      }
+    },
+    "EX03": {
+      "queries": 16,
+      "http_statuses": {
+        "200": 16
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {}
+    },
+    "EX04": {
+      "queries": 116,
+      "http_statuses": {
+        "200": 116
+      },
+      "inputs_failing_any_original_check": 1,
+      "assertion_failures": {
+        "has results": 1
+      }
+    },
+    "EX05": {
+      "queries": 954,
+      "http_statuses": {
+        "200": 954
+      },
+      "inputs_failing_any_original_check": 6,
+      "assertion_failures": {
+        "has results": 6
+      }
+    },
+    "EX06": {
+      "queries": 39,
+      "http_statuses": {
+        "200": 39
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {}
+    },
+    "EX07": {
+      "queries": 16,
+      "http_statuses": {
+        "200": 16
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {}
+    },
+    "EX08": {
+      "queries": 16,
+      "http_statuses": {
+        "200": 16
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {}
+    },
+    "SS01": {
+      "queries": 775,
+      "http_statuses": {
+        "200": 775
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {},
+      "decision_pairs": {
+        "expected subsumes; returned subsumes": 299,
+        "expected subsumed-by; returned subsumed-by": 299,
+        "expected not-subsumed; returned not-subsumed": 125,
+        "expected equivalent; returned equivalent": 50,
+        "expected subsumes; returned not-subsumed": 1,
+        "expected subsumed-by; returned not-subsumed": 1
+      },
+      "decision_matches": 773,
+      "mismatches": [
+        {
+          "codeA": "773094000",
+          "codeB": "723065009",
+          "expected": "subsumes",
+          "returned": "not-subsumed"
+        },
+        {
+          "codeA": "723065009",
+          "codeB": "773094000",
+          "expected": "subsumed-by",
+          "returned": "not-subsumed"
+        }
+      ]
+    }
+  },
+  "environment": {
+    "host": "Linux-7.1.3-arch2-1-x86_64-with-glibc2.44",
+    "cpu": "AMD Ryzen 5 3600 6-Core Processor",
+    "logical_cpus": 12,
+    "mem_total_linux": "MemTotal:       65767768 kB",
+    "packages": [
+      {
+        "name": "hl7.fhir.r4.core",
+        "version": "4.0.1",
+        "members": 2378,
+        "sha256": "f7e50063f5285ed3dee34d06dcb68e5d084c97a77e7f3e04b7f013b35818f0ac"
+      },
+      {
+        "name": "hl7.terminology",
+        "version": "7.0.1",
+        "members": 3412,
+        "sha256": "25aaa302c4e3a1f90991a76ec71a28f33ac0a1d18dd0f502f7d6fc161e77ee51"
+      },
+      {
+        "name": "hl7.fhir.us.core",
+        "version": "6.1.0",
+        "members": 41,
+        "sha256": "690e2186c0610cdd86d44ca331543a4698a416f8d3ef86b2a365d0c466cbb8aa"
+      },
+      {
+        "name": "us.nlm.vsac",
+        "version": "0.24.0",
+        "members": 7881,
+        "sha256": "270ada5ab6fb2759fef075487f002336cb8ec940c5c6b34949a2a237a8261574"
+      },
+      {
+        "name": "hl7.fhir.uv.ips",
+        "version": "2.0.0",
+        "members": 36,
+        "sha256": "10e63a05e8fc1591e560c7732874423b74cf04f79ea636fa3c0fd7ac734b84c3"
+      },
+      {
+        "name": "us.cdc.phinvads",
+        "version": "0.12.0",
+        "members": 1967,
+        "sha256": "c975b9805d44bf50716bee5eb3db0babc23c88d38ccdeeb71013337eeab2b4be"
+      },
+      {
+        "name": "hl7.fhir.uv.ips",
+        "version": "1.1.0",
+        "members": 61,
+        "sha256": "cfebfb6e7cc0261fed7dbd3566ec9cb51e1f72ddb14320130d9c65be0f130e56"
+      }
+    ],
+    "native_editions": [
+      {
+        "filename": "sct-intl-20260701-lo.db",
+        "sha256": "e77868e2fbb7251885cad32ccecd386d5367cf57dafd5b2bda33ebcb5777f794"
+      },
+      {
+        "filename": "rxnorm-03022026-disp.db",
+        "sha256": "0c6eaa2f4a8d22fe25d47f9580e7fc62fe7355cf904aa3b2a741421f047a4765",
+        "words_sha256": "25e06e2a3fec5c3e885cf7eab9acceed118d14d5ea6d1749d67de16c1a9c5364"
+      },
+      {
+        "filename": "sct-us-20250901-lo.db",
+        "sha256": "1b73d00b13bb7188eef4c935198291bc326ce623c6b1380689f9bb9db865866a",
+        "words_sha256": "94fa42c2f931b776b61136271eacb51edfefcdb73c82aa72f54f11bd8375748e",
+        "ordinals_sha256": "4ebe2876d72e83e271a6bcd48a3be5d5f48d312de6d2fbba6d1693f15675f10f"
+      },
+      {
+        "filename": "loinc-2.82.db",
+        "sha256": "a8319ba9a6d61aaf8f3c1a34f4e563133d0114539f47cd7af7ddfafe8a7e57e1",
+        "ordinals_sha256": "5b3af3b2e5eb1aa6fac387649ad8489f07e0cc964b06f7c1b6d02264b3b61e23"
+      },
+      {
+        "filename": "sct-uk-20230412-lo.db",
+        "sha256": "367f2beb2f7eb306842114b069d60320c5096eb51bde9edd3d89449bfe28e186"
+      }
+    ]
+  },
+  "tests": [
+    {
+      "case": "FS01",
+      "description": "ValueSet and CodeSystem search",
+      "pool": "fhir-search/requests.json",
+      "pool_size": 1800,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "FS01",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:30:46.228Z",
+          "duration": {
+            "p50": 1.401041,
+            "p95": 7.13798875,
+            "p99": 8.748013100000005,
+            "avg": 3.896883158713053,
+            "min": 0.095651,
+            "max": 516.32864
+          },
+          "throughput": 216.50138273763991,
+          "error_rate": 0.23614532019704434,
+          "checks_pass": 9924,
+          "checks_fail": 3068,
+          "iterations": 6496
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "FS01",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:31:16.355Z",
+          "duration": {
+            "p50": 3.7046,
+            "p95": 14.99442425,
+            "p99": 23.794788750000002,
+            "avg": 5.385933959074469,
+            "min": 0.104568,
+            "max": 1158.622174
+          },
+          "throughput": 1618.7367487841173,
+          "error_rate": 0.22430830039525693,
+          "checks_pass": 75360,
+          "checks_fail": 21792,
+          "iterations": 48576
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "FS01",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:31:47.195Z",
+          "duration": {
+            "p50": 16.651057,
+            "p95": 30.4434245,
+            "p99": 39.79613320000004,
+            "avg": 18.127044638685355,
+            "min": 0.206311,
+            "max": 742.495477
+          },
+          "throughput": 2586.191217934976,
+          "error_rate": 0.21979795941531827,
+          "checks_pass": 123726,
+          "checks_fail": 34856,
+          "iterations": 79291
+        }
+      ]
+    },
+    {
+      "case": "LK01",
+      "description": "SNOMED lookup",
+      "pool": "snomed/codes.json",
+      "pool_size": 2000,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK01",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:32:22.411Z",
+          "duration": {
+            "p50": 3.830969,
+            "p95": 5.177240199999998,
+            "p99": 8.298378520000002,
+            "avg": 3.792241784107737,
+            "min": 2.172962,
+            "max": 18.673113
+          },
+          "throughput": 247.48986003519687,
+          "error_rate": 0,
+          "checks_pass": 14850,
+          "checks_fail": 0,
+          "iterations": 7425
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK01",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:33:56.592Z",
+          "duration": {
+            "p50": 14.20572,
+            "p95": 17.7596308,
+            "p99": 21.756080480000005,
+            "avg": 14.354268099780878,
+            "min": 4.586549,
+            "max": 38.118378
+          },
+          "throughput": 684.7181287093401,
+          "error_rate": 0,
+          "checks_pass": 41090,
+          "checks_fail": 0,
+          "iterations": 20545
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK01",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:34:26.750Z",
+          "duration": {
+            "p50": 80.65657,
+            "p95": 87.3468046,
+            "p99": 91.29058036,
+            "avg": 80.82229245032102,
+            "min": 15.498136,
+            "max": 113.71862
+          },
+          "throughput": 616.1439112813347,
+          "error_rate": 0,
+          "checks_pass": 37058,
+          "checks_fail": 0,
+          "iterations": 18529
+        }
+      ]
+    },
+    {
+      "case": "LK02",
+      "description": "LOINC lookup",
+      "pool": "loinc/codes.json",
+      "pool_size": 2000,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK02",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:35:01.814Z",
+          "duration": {
+            "p50": 4.108705,
+            "p95": 4.6473379999999995,
+            "p99": 5.46528644,
+            "avg": 3.6852626455395954,
+            "min": 2.266279,
+            "max": 22.694904
+          },
+          "throughput": 252.94141991746562,
+          "error_rate": 0,
+          "checks_pass": 15178,
+          "checks_fail": 0,
+          "iterations": 7589
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK02",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:35:31.891Z",
+          "duration": {
+            "p50": 15.3974405,
+            "p95": 23.909658749999995,
+            "p99": 30.297417609999997,
+            "avg": 15.884237216311293,
+            "min": 3.745557,
+            "max": 44.813017
+          },
+          "throughput": 615.7551043319953,
+          "error_rate": 0,
+          "checks_pass": 36956,
+          "checks_fail": 0,
+          "iterations": 18478
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK02",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:36:03.123Z",
+          "duration": {
+            "p50": 84.892867,
+            "p95": 93.24768949999999,
+            "p99": 97.31911709,
+            "avg": 85.28850106660222,
+            "min": 17.213011,
+            "max": 108.630224
+          },
+          "throughput": 583.5790849268002,
+          "error_rate": 0,
+          "checks_pass": 35104,
+          "checks_fail": 0,
+          "iterations": 17552
+        }
+      ]
+    },
+    {
+      "case": "LK03",
+      "description": "Package CodeSystem lookup",
+      "pool": "fhir-pkg/tuples.json",
+      "pool_size": 279,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK03",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:37:01.762Z",
+          "duration": {
+            "p50": 0.657705,
+            "p95": 3.1501948999999887,
+            "p99": 4.546357979999981,
+            "avg": 1.0164258486928213,
+            "min": 0.132831,
+            "max": 12.855175
+          },
+          "throughput": 840.2046530595284,
+          "error_rate": 0,
+          "checks_pass": 50414,
+          "checks_fail": 0,
+          "iterations": 25207
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK03",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:37:34.605Z",
+          "duration": {
+            "p50": 1.095724,
+            "p95": 4.559714,
+            "p99": 8.280101399999973,
+            "avg": 1.6038904679020176,
+            "min": 0.156245,
+            "max": 31.087264
+          },
+          "throughput": 5624.570619838413,
+          "error_rate": 0,
+          "checks_pass": 337498,
+          "checks_fail": 0,
+          "iterations": 168749
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK03",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:38:04.775Z",
+          "duration": {
+            "p50": 8.744416,
+            "p95": 16.139539,
+            "p99": 21.61535103999995,
+            "avg": 9.464900415185108,
+            "min": 0.511047,
+            "max": 41.567827
+          },
+          "throughput": 5155.547216188521,
+          "error_rate": 0,
+          "checks_pass": 309486,
+          "checks_fail": 0,
+          "iterations": 154743
+        }
+      ]
+    },
+    {
+      "case": "LK04",
+      "description": "RxNorm lookup",
+      "pool": "rxnorm/codes.json",
+      "pool_size": 2000,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK04",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:39:07.792Z",
+          "duration": {
+            "p50": 1.323134,
+            "p95": 2.5322907,
+            "p99": 4.6422693399999995,
+            "avg": 1.6365514022919498,
+            "min": 1.139356,
+            "max": 50.771484
+          },
+          "throughput": 555.5516383467058,
+          "error_rate": 0,
+          "checks_pass": 33334,
+          "checks_fail": 0,
+          "iterations": 16667
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK04",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:40:21.206Z",
+          "duration": {
+            "p50": 11.6461875,
+            "p95": 15.629268199999991,
+            "p99": 20.47382934,
+            "avg": 11.79148380097432,
+            "min": 2.132816,
+            "max": 70.460842
+          },
+          "throughput": 834.5300182593212,
+          "error_rate": 0,
+          "checks_pass": 50084,
+          "checks_fail": 0,
+          "iterations": 25042
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK04",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:40:53.693Z",
+          "duration": {
+            "p50": 68.103441,
+            "p95": 73.80541459999999,
+            "p99": 76.63680328000001,
+            "avg": 68.03223071021658,
+            "min": 13.272566,
+            "max": 90.066431
+          },
+          "throughput": 732.3679703476633,
+          "error_rate": 0,
+          "checks_pass": 44026,
+          "checks_fail": 0,
+          "iterations": 22013
+        }
+      ]
+    },
+    {
+      "case": "LK05",
+      "description": "Unknown SNOMED lookup",
+      "pool": "snomed/codes-nonexistent.json",
+      "pool_size": 2000,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK05",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:41:28.786Z",
+          "duration": {
+            "p50": 3.1508175,
+            "p95": 3.3906866499999997,
+            "p99": 3.903548600000007,
+            "avg": 2.810446012685401,
+            "min": 1.713552,
+            "max": 14.797832
+          },
+          "throughput": 341.5859337189734,
+          "error_rate": 0,
+          "checks_pass": 10248,
+          "checks_fail": 0,
+          "iterations": 10248
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK05",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:41:58.858Z",
+          "duration": {
+            "p50": 10.031743,
+            "p95": 17.8187744,
+            "p99": 23.406736399999993,
+            "avg": 10.755055485032559,
+            "min": 2.645306,
+            "max": 48.073919
+          },
+          "throughput": 916.2268492132598,
+          "error_rate": 0,
+          "checks_pass": 27493,
+          "checks_fail": 0,
+          "iterations": 27493
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "LK05",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:42:29.400Z",
+          "duration": {
+            "p50": 51.521854,
+            "p95": 56.44964339999999,
+            "p99": 59.444617560000005,
+            "avg": 51.532906111707874,
+            "min": 9.241298,
+            "max": 75.498144
+          },
+          "throughput": 966.8580887584852,
+          "error_rate": 0,
+          "checks_pass": 29049,
+          "checks_fail": 0,
+          "iterations": 29049
+        }
+      ]
+    },
+    {
+      "case": "VC01",
+      "description": "SNOMED implicit ValueSet validation",
+      "pool": "snomed/codes.json",
+      "pool_size": 2000,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "VC01",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:43:14.568Z",
+          "duration": {
+            "p50": 7.672018,
+            "p95": 11.0858595,
+            "p99": 14.753405240000001,
+            "avg": 8.09151054707658,
+            "min": 7.396577,
+            "max": 18.259312
+          },
+          "throughput": 121.39066065993471,
+          "error_rate": 0,
+          "checks_pass": 7286,
+          "checks_fail": 0,
+          "iterations": 3643
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "VC01",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:43:48.495Z",
+          "duration": {
+            "p50": 15.608335,
+            "p95": 20.2116486,
+            "p99": 22.96433964000003,
+            "avg": 15.871119873427226,
+            "min": 9.24775,
+            "max": 50.37786
+          },
+          "throughput": 622.3271759394554,
+          "error_rate": 0,
+          "checks_pass": 37354,
+          "checks_fail": 0,
+          "iterations": 18677
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "VC01",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:44:36.295Z",
+          "duration": {
+            "p50": 110.321662,
+            "p95": 184.51697,
+            "p99": 207.82330568,
+            "avg": 123.08303624063021,
+            "min": 20.7786,
+            "max": 274.219476
+          },
+          "throughput": 404.7374053287915,
+          "error_rate": 0,
+          "checks_pass": 24386,
+          "checks_fail": 0,
+          "iterations": 12193
+        }
+      ]
+    },
+    {
+      "case": "VC02",
+      "description": "SNOMED code and display",
+      "pool": "snomed/code-display.json",
+      "pool_size": 2000,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "VC02",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:45:11.432Z",
+          "duration": {
+            "p50": 12.483813,
+            "p95": 24.817722599999993,
+            "p99": 29.823826899999993,
+            "avg": 13.635815748613647,
+            "min": 7.672559,
+            "max": 57.537949
+          },
+          "throughput": 72.12513734286378,
+          "error_rate": 0,
+          "checks_pass": 4328,
+          "checks_fail": 0,
+          "iterations": 2164
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "VC02",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:45:58.036Z",
+          "duration": {
+            "p50": 15.8794985,
+            "p95": 20.478018499999997,
+            "p99": 23.127852200000017,
+            "avg": 16.093813375638135,
+            "min": 9.799263,
+            "max": 33.608789
+          },
+          "throughput": 613.2657045273949,
+          "error_rate": 0,
+          "checks_pass": 36812,
+          "checks_fail": 0,
+          "iterations": 18406
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "VC02",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:46:28.686Z",
+          "duration": {
+            "p50": 94.4753115,
+            "p95": 136.93766119999998,
+            "p99": 154.54778133,
+            "avg": 99.6323876780344,
+            "min": 22.743598,
+            "max": 200.651234
+          },
+          "throughput": 499.7259327838016,
+          "error_rate": 0,
+          "checks_pass": 30084,
+          "checks_fail": 0,
+          "iterations": 15042
+        }
+      ]
+    },
+    {
+      "case": "VC03",
+      "description": "SNOMED hierarchy membership",
+      "pool": "snomed/isa-entries.json",
+      "pool_size": 1831,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "VC03",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:47:03.778Z",
+          "duration": {
+            "p50": 12.602463,
+            "p95": 36.008202299999994,
+            "p99": 53.00952877,
+            "avg": 15.81717327161157,
+            "min": 2.41525,
+            "max": 306.26601
+          },
+          "throughput": 62.45630474933339,
+          "error_rate": 0,
+          "checks_pass": 3748,
+          "checks_fail": 0,
+          "iterations": 1874
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "VC03",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:47:34.379Z",
+          "duration": {
+            "p50": 15.891872,
+            "p95": 35.330644299999996,
+            "p99": 42.354556360000004,
+            "avg": 18.012653177717322,
+            "min": 2.607284,
+            "max": 76.797275
+          },
+          "throughput": 550.0966931071662,
+          "error_rate": 0,
+          "checks_pass": 33030,
+          "checks_fail": 0,
+          "iterations": 16515
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "VC03",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:48:04.544Z",
+          "duration": {
+            "p50": 87.26408599999999,
+            "p95": 110.04379829999999,
+            "p99": 118.17526586000005,
+            "avg": 88.70329940184651,
+            "min": 13.396581,
+            "max": 148.185783
+          },
+          "throughput": 561.728952179501,
+          "error_rate": 0,
+          "checks_pass": 33804,
+          "checks_fail": 0,
+          "iterations": 16902
+        }
+      ]
+    },
+    {
+      "case": "EX01",
+      "description": "SNOMED implicit paged expansion",
+      "pool": "snomed/snomed-expand.json",
+      "pool_size": 6576,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX01",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:48:39.794Z",
+          "duration": {
+            "p50": 28.890931,
+            "p95": 88.1637135,
+            "p99": 142.65085380000048,
+            "avg": 35.07146390252704,
+            "min": 2.656617,
+            "max": 215.071763
+          },
+          "throughput": 27.667582134720714,
+          "error_rate": 0,
+          "checks_pass": 1662,
+          "checks_fail": 0,
+          "iterations": 831
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX01",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:49:10.017Z",
+          "duration": {
+            "p50": 54.975401,
+            "p95": 166.28176399999998,
+            "p99": 524.7540173199998,
+            "avg": 72.3126850849403,
+            "min": 4.868743,
+            "max": 1223.875657
+          },
+          "throughput": 136.10987417068702,
+          "error_rate": 0,
+          "checks_pass": 8194,
+          "checks_fail": 0,
+          "iterations": 4097
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX01",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:49:40.871Z",
+          "duration": {
+            "p50": 538.965653,
+            "p95": 955.7763025999997,
+            "p99": 1241.41111644,
+            "avg": 569.1724274994368,
+            "min": 20.600572,
+            "max": 1779.289028
+          },
+          "throughput": 86.68222001934913,
+          "error_rate": 0,
+          "checks_pass": 5330,
+          "checks_fail": 0,
+          "iterations": 2665
+        }
+      ]
+    },
+    {
+      "case": "EX02",
+      "description": "SNOMED hierarchy filters",
+      "pool": "snomed/snomed-hierarchy.json",
+      "pool_size": 256,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX02",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:50:51.326Z",
+          "duration": {
+            "p50": 4.685474,
+            "p95": 23.315678799999958,
+            "p99": 89.97525147999998,
+            "avg": 8.376944871988393,
+            "min": 2.111533,
+            "max": 158.314478
+          },
+          "throughput": 114.82813661376868,
+          "error_rate": 0,
+          "checks_pass": 10323,
+          "checks_fail": 12,
+          "iterations": 3445
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX02",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:51:21.453Z",
+          "duration": {
+            "p50": 16.184282,
+            "p95": 83.18158184999989,
+            "p99": 297.2344434200004,
+            "avg": 34.15255033720666,
+            "min": 5.428824,
+            "max": 1864.183191
+          },
+          "throughput": 289.1722968197913,
+          "error_rate": 0,
+          "checks_pass": 26039,
+          "checks_fail": 37,
+          "iterations": 8692
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX02",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:51:51.810Z",
+          "duration": {
+            "p50": 148.4338715,
+            "p95": 278.08304744999975,
+            "p99": 435.3126079200004,
+            "avg": 171.8155926860404,
+            "min": 17.689436,
+            "max": 2519.228348
+          },
+          "throughput": 288.6273219898931,
+          "error_rate": 0,
+          "checks_pass": 26178,
+          "checks_fail": 42,
+          "iterations": 8740
+        }
+      ]
+    },
+    {
+      "case": "EX03",
+      "description": "SNOMED text search",
+      "pool": "snomed/filter-terms.json",
+      "pool_size": 141,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX03",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:52:26.975Z",
+          "duration": {
+            "p50": 36.966597,
+            "p95": 1426.0428682,
+            "p99": 1873.4507087,
+            "avg": 187.81965369374998,
+            "min": 16.357957,
+            "max": 2134.80179
+          },
+          "throughput": 5.3146704356614904,
+          "error_rate": 0,
+          "checks_pass": 320,
+          "checks_fail": 0,
+          "iterations": 160
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX03",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:53:03.730Z",
+          "duration": {
+            "p50": 114.8551215,
+            "p95": 11268.866665649999,
+            "p99": 14890.108303870004,
+            "avg": 1808.7712970156254,
+            "min": 47.973905,
+            "max": 16123.805877
+          },
+          "throughput": 5.232007356785712,
+          "error_rate": 0,
+          "checks_pass": 384,
+          "checks_fail": 0,
+          "iterations": 192
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX03",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:53:40.572Z",
+          "duration": {
+            "p50": 3271.29614,
+            "p95": 15329.548767099977,
+            "p99": 19433.24762229,
+            "avg": 5158.892273094156,
+            "min": 51.821623,
+            "max": 21959.065864
+          },
+          "throughput": 8.37541176916571,
+          "error_rate": 0,
+          "checks_pass": 616,
+          "checks_fail": 0,
+          "iterations": 308
+        }
+      ]
+    },
+    {
+      "case": "EX04",
+      "description": "VSAC expansion",
+      "pool": "vsac/vsac-entries.json",
+      "pool_size": 116,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX04",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:54:42.334Z",
+          "duration": {
+            "p50": 47.890765,
+            "p95": 172.20501249999998,
+            "p99": 239.27567773999843,
+            "avg": 65.36473705494505,
+            "min": 9.927181,
+            "max": 303.386242
+          },
+          "throughput": 15.134557814369423,
+          "error_rate": 0,
+          "checks_pass": 1359,
+          "checks_fail": 6,
+          "iterations": 455
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX04",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:55:15.006Z",
+          "duration": {
+            "p50": 88.212036,
+            "p95": 279.05092440000004,
+            "p99": 355.8695719999985,
+            "avg": 113.42102924762631,
+            "min": 16.139999,
+            "max": 648.474112
+          },
+          "throughput": 87.340158650432,
+          "error_rate": 0,
+          "checks_pass": 7880,
+          "checks_fail": 19,
+          "iterations": 2633
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX04",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:55:48.029Z",
+          "duration": {
+            "p50": 549.855334,
+            "p95": 783.4085298,
+            "p99": 1025.7396518499988,
+            "avg": 570.4959398055761,
+            "min": 32.060417,
+            "max": 1469.141125
+          },
+          "throughput": 86.45290184409708,
+          "error_rate": 0,
+          "checks_pass": 7939,
+          "checks_fail": 23,
+          "iterations": 2654
+        }
+      ]
+    },
+    {
+      "case": "EX05",
+      "description": "Intensional SNOMED expansion",
+      "pool": "snomed/snomed-intensional.json",
+      "pool_size": 954,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX05",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:56:23.126Z",
+          "duration": {
+            "p50": 7.2280435,
+            "p95": 26.38727725,
+            "p99": 56.13276715000044,
+            "avg": 10.799847497774472,
+            "min": 2.335441,
+            "max": 168.652957
+          },
+          "throughput": 89.8051670854222,
+          "error_rate": 0,
+          "checks_pass": 8072,
+          "checks_fail": 16,
+          "iterations": 2696
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX05",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:56:53.277Z",
+          "duration": {
+            "p50": 16.798227,
+            "p95": 67.67575639999995,
+            "p99": 302.6249574399995,
+            "avg": 30.499518776295645,
+            "min": 4.863817,
+            "max": 1968.385154
+          },
+          "throughput": 324.0253938459759,
+          "error_rate": 0,
+          "checks_pass": 29174,
+          "checks_fail": 61,
+          "iterations": 9745
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX05",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:57:23.627Z",
+          "duration": {
+            "p50": 148.7955875,
+            "p95": 252.20355800000002,
+            "p99": 502.2272521999982,
+            "avg": 165.91995703194831,
+            "min": 14.242216,
+            "max": 2297.379695
+          },
+          "throughput": 298.76492824190717,
+          "error_rate": 0,
+          "checks_pass": 27084,
+          "checks_fail": 54,
+          "iterations": 9046
+        }
+      ]
+    },
+    {
+      "case": "EX06",
+      "description": "Intensional RxNorm expansion",
+      "pool": "rxnorm/rxnorm-intensional.json",
+      "pool_size": 39,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX06",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:57:58.717Z",
+          "duration": {
+            "p50": 5.5442555,
+            "p95": 48.579221549999986,
+            "p99": 153.9712402099997,
+            "avg": 12.939227723602457,
+            "min": 1.906696,
+            "max": 182.384917
+          },
+          "throughput": 75.09081766578217,
+          "error_rate": 0,
+          "checks_pass": 6762,
+          "checks_fail": 0,
+          "iterations": 2254
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX06",
+          "vus": 10,
+          "timestamp": "2026-11-18T01:58:28.865Z",
+          "duration": {
+            "p50": 10.755222,
+            "p95": 99.57112975,
+            "p99": 260.956044,
+            "avg": 23.034379215873713,
+            "min": 2.275505,
+            "max": 505.589222
+          },
+          "throughput": 424.64343098592946,
+          "error_rate": 0,
+          "checks_pass": 38328,
+          "checks_fail": 0,
+          "iterations": 12776
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX06",
+          "vus": 50,
+          "timestamp": "2026-11-18T01:58:59.119Z",
+          "duration": {
+            "p50": 104.553902,
+            "p95": 203.08278429999964,
+            "p99": 385.41721420000005,
+            "avg": 119.23636096217784,
+            "min": 14.054352,
+            "max": 656.088282
+          },
+          "throughput": 415.9389731148643,
+          "error_rate": 0,
+          "checks_pass": 37677,
+          "checks_fail": 0,
+          "iterations": 12559
+        }
+      ]
+    },
+    {
+      "case": "EX07",
+      "description": "Multi-system text expansion",
+      "pool": "multi/multi-system-text.json",
+      "pool_size": 1702,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX07",
+          "vus": 1,
+          "timestamp": "2026-11-18T01:59:34.226Z",
+          "duration": {
+            "p50": 30.6470805,
+            "p95": 92.0618805,
+            "p99": 267.42929555000006,
+            "avg": 42.02069453682719,
+            "min": 4.916723,
+            "max": 496.64867
+          },
+          "throughput": 23.505483482557306,
+          "error_rate": 0,
+          "checks_pass": 2118,
+          "checks_fail": 0,
+          "iterations": 706
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX07",
+          "vus": 10,
+          "timestamp": "2026-11-18T02:00:04.372Z",
+          "duration": {
+            "p50": 96.090836,
+            "p95": 271.55527580000006,
+            "p99": 615.8124217999998,
+            "avg": 130.4655146938508,
+            "min": 20.35905,
+            "max": 6966.01
+          },
+          "throughput": 76.24011049640339,
+          "error_rate": 0,
+          "checks_pass": 6879,
+          "checks_fail": 0,
+          "iterations": 2293
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX07",
+          "vus": 50,
+          "timestamp": "2026-11-18T02:01:30.113Z",
+          "duration": {
+            "p50": 639.598503,
+            "p95": 864.4227092,
+            "p99": 1196.91668764,
+            "avg": 663.042542441342,
+            "min": 54.805837,
+            "max": 8774.26148
+          },
+          "throughput": 73.38139617434908,
+          "error_rate": 0,
+          "checks_pass": 6879,
+          "checks_fail": 0,
+          "iterations": 2293
+        }
+      ]
+    },
+    {
+      "case": "EX08",
+      "description": "Combined SNOMED filters",
+      "pool": "snomed/snomed-combined.json",
+      "pool_size": 1920,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX08",
+          "vus": 1,
+          "timestamp": "2026-11-18T02:03:51.905Z",
+          "duration": {
+            "p50": 83.562681,
+            "p95": 283.87144119999994,
+            "p99": 340.14768680000003,
+            "avg": 104.20887033564017,
+            "min": 31.91156,
+            "max": 481.499864
+          },
+          "throughput": 9.567306050686765,
+          "error_rate": 0,
+          "checks_pass": 867,
+          "checks_fail": 0,
+          "iterations": 289
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX08",
+          "vus": 10,
+          "timestamp": "2026-11-18T02:04:22.371Z",
+          "duration": {
+            "p50": 188.895825,
+            "p95": 962.663438,
+            "p99": 1178.3899383999978,
+            "avg": 263.6479517563543,
+            "min": 48.100047,
+            "max": 1370.170492
+          },
+          "throughput": 37.60057765417478,
+          "error_rate": 0,
+          "checks_pass": 3423,
+          "checks_fail": 0,
+          "iterations": 1141
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "EX08",
+          "vus": 50,
+          "timestamp": "2026-11-18T02:04:54.405Z",
+          "duration": {
+            "p50": 1270.2941665,
+            "p95": 2154.9116885,
+            "p99": 2489.676580100001,
+            "avg": 1339.7597813019026,
+            "min": 93.524418,
+            "max": 2614.932881
+          },
+          "throughput": 36.20978989977099,
+          "error_rate": 0,
+          "checks_pass": 3468,
+          "checks_fail": 0,
+          "iterations": 1156
+        }
+      ]
+    },
+    {
+      "case": "SS01",
+      "description": "SNOMED subsumption",
+      "pool": "subsumes/snomed-subsumes.json",
+      "pool_size": 775,
+      "preflight": {
+        "status": "pass"
+      },
+      "cells": [
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "SS01",
+          "vus": 1,
+          "timestamp": "2026-11-18T02:05:29.493Z",
+          "duration": {
+            "p50": 2.899956,
+            "p95": 3.4178206999999996,
+            "p99": 3.8367560999999992,
+            "avg": 2.7290307225230386,
+            "min": 1.753774,
+            "max": 8.757154
+          },
+          "throughput": 350.87966026633364,
+          "error_rate": 0,
+          "checks_pass": 21054,
+          "checks_fail": 0,
+          "iterations": 10527
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "SS01",
+          "vus": 10,
+          "timestamp": "2026-11-18T02:05:59.573Z",
+          "duration": {
+            "p50": 9.478982,
+            "p95": 11.2472812,
+            "p99": 12.298482039999998,
+            "avg": 9.491281497256033,
+            "min": 3.364395,
+            "max": 16.808411
+          },
+          "throughput": 1038.4376255362056,
+          "error_rate": 0,
+          "checks_pass": 62318,
+          "checks_fail": 0,
+          "iterations": 31159
+        },
+        {
+          "run": "local",
+          "server": "fhirsmith-next",
+          "test": "SS01",
+          "vus": 50,
+          "timestamp": "2026-11-18T02:06:29.690Z",
+          "duration": {
+            "p50": 52.894307,
+            "p95": 57.308791,
+            "p99": 59.66562439999997,
+            "avg": 53.103113994643394,
+            "min": 8.0429,
+            "max": 74.469817
+          },
+          "throughput": 938.2786873127101,
+          "error_rate": 0,
+          "checks_pass": 56382,
+          "checks_fail": 0,
+          "iterations": 28191
+        }
+      ]
+    },
+    {
+      "case": "CM01",
+      "description": "SNOMED replacement translation",
+      "pool": "conceptmap/snomed-replacedby.json",
+      "pool_size": 228,
+      "preflight": {
+        "status": "skip",
+        "reason": "operation not supported"
+      },
+      "cells": []
+    },
+    {
+      "case": "CM02",
+      "description": "Package ConceptMap translation",
+      "pool": "conceptmap/cm-packages.json",
+      "pool_size": 430,
+      "preflight": {
+        "status": "skip",
+        "reason": "operation not supported"
+      },
+      "cells": []
+    }
+  ],
+  "pinned_expansion_controls": {
+    "artifact": "ex-indep/pinned.log",
+    "observations": [
+      {
+        "edition": "rxnorm-03022026-disp",
+        "filter": "triptan",
+        "total": 0,
+        "returned": 0
+      },
+      {
+        "edition": "rxnorm-03022026-disp",
+        "filter": "sumatriptan",
+        "total": 76,
+        "returned": 10
+      },
+      {
+        "edition": "sct-intl-20260701-lo",
+        "filter": "363698007=272673000",
+        "total": 0,
+        "returned": 0
+      },
+      {
+        "edition": "sct-intl-20260701-lo",
+        "filter": "363698007=64033007",
+        "total": 0,
+        "returned": 0
+      },
+      {
+        "edition": "sct-intl-20260701-lo",
+        "filter": "116676008=25723000",
+        "total": 0,
+        "returned": 0
+      },
+      {
+        "edition": "sct-intl-20250201-lo",
+        "filter": "363698007=272673000",
+        "total": 0,
+        "returned": 0
+      },
+      {
+        "edition": "sct-intl-20250201-lo",
+        "filter": "363698007=64033007",
+        "total": 0,
+        "returned": 0
+      },
+      {
+        "edition": "sct-intl-20250201-lo",
+        "filter": "116676008=25723000",
+        "total": 0,
+        "returned": 0
+      }
+    ]
+  },
+  "fs01_retest": {
+    "case": "FS01",
+    "candidate_sha256": "78c95ef06d413358e653ee89bba70450613b53845bd114ee5c64391a2584f0a0",
+    "artifact_directory": "healthsamurai-fs01-retest",
+    "manifest_sha256": "ae0ae637fa77b17f07ccc2d5421664dcc44a2ec595c72ae30692479cbf606dbb",
+    "preflight": {
+      "status": "pass"
+    },
+    "cells": [
+      {
+        "run": "retest",
+        "server": "fhirsmith-next",
+        "test": "FS01",
+        "vus": 1,
+        "timestamp": "2026-11-18T02:20:39.692Z",
+        "duration": {
+          "p50": 2.010989,
+          "p95": 6.9817051999999995,
+          "p99": 8.603529579999998,
+          "avg": 3.6967758062842906,
+          "min": 0.302884,
+          "max": 468.145215
+        },
+        "throughput": 224.89691070358612,
+        "error_rate": 0,
+        "checks_pass": 13494,
+        "checks_fail": 0,
+        "iterations": 6747
+      },
+      {
+        "run": "retest",
+        "server": "fhirsmith-next",
+        "test": "FS01",
+        "vus": 10,
+        "timestamp": "2026-11-18T02:21:10.027Z",
+        "duration": {
+          "p50": 3.2331085,
+          "p95": 8.908007999999999,
+          "p99": 13.303250810000009,
+          "avg": 4.499295610428416,
+          "min": 0.296592,
+          "max": 675.413503
+        },
+        "throughput": 1857.1713619201046,
+        "error_rate": 0,
+        "checks_pass": 112308,
+        "checks_fail": 0,
+        "iterations": 56154
+      },
+      {
+        "run": "retest",
+        "server": "fhirsmith-next",
+        "test": "FS01",
+        "vus": 50,
+        "timestamp": "2026-11-18T02:21:40.468Z",
+        "duration": {
+          "p50": 18.824914,
+          "p95": 30.806173299999987,
+          "p99": 39.24737269999999,
+          "avg": 20.077957394360674,
+          "min": 0.621768,
+          "max": 850.768133
+        },
+        "throughput": 2339.0757469948167,
+        "error_rate": 0,
+        "checks_pass": 141718,
+        "checks_fail": 0,
+        "iterations": 70859
+      }
+    ],
+    "full_pool": {
+      "queries": 1800,
+      "http_statuses": {
+        "200": 1800
+      },
+      "inputs_failing_any_original_check": 0,
+      "assertion_failures": {},
+      "bad_query_parameters": {},
+      "error_messages": {}
+    },
+    "full_pool_checks": {
+      "assertions": 3600,
+      "failed": 0
+    }
+  },
+  "concept_map_retest": {
+    "candidate_sha256": "d68f0b9a090d8e3468bb346871a687aec59ae5ab5d84ae0b622aef53bb4b94c2",
+    "known_snomed": {
+      "query": {
+        "url": "http://snomed.info/sct?fhir_cm=900000000000526001",
+        "system": "http://snomed.info/sct",
+        "code": "225983005",
+        "target": "http://snomed.info/sct"
+      },
+      "expected": [
+        [
+          "http://snomed.info/sct",
+          "441207001",
+          "equivalent"
+        ]
+      ],
+      "returned": [
+        [
+          "http://snomed.info/sct",
+          "441207001",
+          "equivalent"
+        ]
+      ],
+      "correct": true
+    },
+    "artifact_directory": "healthsamurai-cm-retest",
+    "package_inventory": [
+      {
+        "name": "hl7.fhir.r4.core",
+        "version": "4.0.1",
+        "files": 2458,
+        "concept_maps": 80,
+        "sha256": "ea0ec3e0ca1a473a2184c50f393ce19dcaff94800bd63046f7f7651be7333ee9"
+      },
+      {
+        "name": "hl7.terminology",
+        "version": "7.0.1",
+        "files": 3412,
+        "concept_maps": 0,
+        "sha256": "25aaa302c4e3a1f90991a76ec71a28f33ac0a1d18dd0f502f7d6fc161e77ee51"
+      },
+      {
+        "name": "hl7.fhir.us.core",
+        "version": "6.1.0",
+        "files": 41,
+        "concept_maps": 0,
+        "sha256": "690e2186c0610cdd86d44ca331543a4698a416f8d3ef86b2a365d0c466cbb8aa"
+      },
+      {
+        "name": "us.nlm.vsac",
+        "version": "0.24.0",
+        "files": 7881,
+        "concept_maps": 0,
+        "sha256": "270ada5ab6fb2759fef075487f002336cb8ec940c5c6b34949a2a237a8261574"
+      },
+      {
+        "name": "hl7.fhir.uv.ips",
+        "version": "2.0.0",
+        "files": 36,
+        "concept_maps": 0,
+        "sha256": "10e63a05e8fc1591e560c7732874423b74cf04f79ea636fa3c0fd7ac734b84c3"
+      },
+      {
+        "name": "us.cdc.phinvads",
+        "version": "0.12.0",
+        "files": 1967,
+        "concept_maps": 0,
+        "sha256": "c975b9805d44bf50716bee5eb3db0babc23c88d38ccdeeb71013337eeab2b4be"
+      },
+      {
+        "name": "hl7.fhir.uv.ips",
+        "version": "1.1.0",
+        "files": 65,
+        "concept_maps": 4,
+        "sha256": "829e938aecb9a057701a026527c0ba6aa47f4c345a869aff6e565cb1a343ce81"
+      }
+    ],
+    "tests": [
+      {
+        "case": "CM01",
+        "preflight": {
+          "status": "pass"
+        },
+        "cells": [
+          {
+            "run": "retest",
+            "server": "fhirsmith-next",
+            "test": "CM01",
+            "vus": 1,
+            "timestamp": "2026-11-18T02:59:09.132Z",
+            "duration": {
+              "p50": 0.251785,
+              "p95": 0.299073,
+              "p99": 0.3293628000000003,
+              "avg": 0.24633358970114153,
+              "min": 0.109827,
+              "max": 1.833652
+            },
+            "throughput": 2637.7874008379126,
+            "error_rate": 0,
+            "checks_pass": 156126,
+            "checks_fail": 2144,
+            "iterations": 79135
+          },
+          {
+            "run": "retest",
+            "server": "fhirsmith-next",
+            "test": "CM01",
+            "vus": 10,
+            "timestamp": "2026-11-18T02:59:39.385Z",
+            "duration": {
+              "p50": 0.3134855,
+              "p95": 3.45445675,
+              "p99": 5.846976050000003,
+              "avg": 0.62117900158833,
+              "min": 0.124514,
+              "max": 19.146766
+            },
+            "throughput": 13513.63793606824,
+            "error_rate": 0,
+            "checks_pass": 800412,
+            "checks_fail": 10500,
+            "iterations": 405456
+          },
+          {
+            "run": "retest",
+            "server": "fhirsmith-next",
+            "test": "CM01",
+            "vus": 50,
+            "timestamp": "2026-11-18T03:00:09.742Z",
+            "duration": {
+              "p50": 2.38293,
+              "p95": 5.8009705,
+              "p99": 12.948186699999997,
+              "avg": 2.875085470059907,
+              "min": 0.181142,
+              "max": 28.010631
+            },
+            "throughput": 16495.763743192758,
+            "error_rate": 0,
+            "checks_pass": 977080,
+            "checks_fail": 12862,
+            "iterations": 494971
+          }
+        ],
+        "source_oracle": {
+          "queries": 228,
+          "expected_positive": 222,
+          "expected_negative": 6,
+          "correct_decision_and_targets": 228,
+          "positive_assertion_fail": 6,
+          "returned_coded_matches": 222,
+          "expected_coded_matches": 222
+        }
+      },
+      {
+        "case": "CM02",
+        "preflight": {
+          "status": "pass"
+        },
+        "cells": [
+          {
+            "run": "retest",
+            "server": "fhirsmith-next",
+            "test": "CM02",
+            "vus": 1,
+            "timestamp": "2026-11-18T03:00:44.874Z",
+            "duration": {
+              "p50": 0.213322,
+              "p95": 0.258898,
+              "p99": 0.28543270000000015,
+              "avg": 0.21186693663905334,
+              "min": 0.099989,
+              "max": 3.341467
+            },
+            "throughput": 2865.051698872578,
+            "error_rate": 0,
+            "checks_pass": 170686,
+            "checks_fail": 1218,
+            "iterations": 85952
+          },
+          {
+            "run": "retest",
+            "server": "fhirsmith-next",
+            "test": "CM02",
+            "vus": 10,
+            "timestamp": "2026-11-18T03:01:15.277Z",
+            "duration": {
+              "p50": 0.251003,
+              "p95": 0.49984704999999957,
+              "p99": 1.0114408999999827,
+              "avg": 0.29031710930685856,
+              "min": 0.095219,
+              "max": 4.864049
+            },
+            "throughput": 24214.149168857315,
+            "error_rate": 0,
+            "checks_pass": 1442668,
+            "checks_fail": 10196,
+            "iterations": 726432
+          },
+          {
+            "run": "retest",
+            "server": "fhirsmith-next",
+            "test": "CM02",
+            "vus": 50,
+            "timestamp": "2026-11-18T03:01:45.882Z",
+            "duration": {
+              "p50": 1.100826,
+              "p95": 3.0158118999999988,
+              "p99": 4.51781842,
+              "avg": 1.3185414365766894,
+              "min": 0.10608,
+              "max": 23.879993
+            },
+            "throughput": 32768.03549669415,
+            "error_rate": 0,
+            "checks_pass": 1952315,
+            "checks_fail": 13883,
+            "iterations": 983099
+          }
+        ],
+        "source_oracle": {
+          "queries": 430,
+          "expected_positive": 424,
+          "expected_negative": 6,
+          "correct_decision_and_targets": 430,
+          "positive_assertion_fail": 6,
+          "returned_coded_matches": 430,
+          "expected_coded_matches": 430
+        }
+      }
+    ]
+  },
+  "source_adjudication": {
+    "status": "pass",
+    "candidate_sha256": "2644ba807a30053b8a2fc7f642c0b315cc1b78125a5a6dfbb27314e2bea0380a",
+    "source_binding": "verified local launch",
+    "fixture_sha256": "9dda289e411ff809fd6eefc9063a94fa3cca52c43ad857f0a2d17b86c1ca230e",
+    "response_ledger_sha256": "afc82f62794b1f826e078421c1f885c80c4711125771a3754ab4af1016ad0810",
+    "families": {
+      "EX02": {
+        "expected_inputs": 256,
+        "missing": 0,
+        "pass": 256,
+        "raw_inputs_failing": 1,
+        "reference_disagreements": 0,
+        "source_supported_raw_negatives": 1,
+        "unverified": 0
+      },
+      "EX04": {
+        "expected_inputs": 116,
+        "missing": 0,
+        "pass": 116,
+        "raw_inputs_failing": 1,
+        "reference_disagreements": 0,
+        "source_supported_raw_negatives": 1,
+        "unverified": 0
+      },
+      "EX05": {
+        "expected_inputs": 954,
+        "missing": 0,
+        "pass": 954,
+        "raw_inputs_failing": 6,
+        "reference_disagreements": 0,
+        "source_supported_raw_negatives": 6,
+        "unverified": 0
+      },
+      "CM01": {
+        "expected_inputs": 228,
+        "missing": 0,
+        "pass": 228,
+        "raw_inputs_failing": 6,
+        "reference_disagreements": 0,
+        "source_supported_raw_negatives": 6,
+        "unverified": 0
+      },
+      "CM02": {
+        "expected_inputs": 430,
+        "missing": 0,
+        "pass": 430,
+        "raw_inputs_failing": 6,
+        "reference_disagreements": 0,
+        "source_supported_raw_negatives": 6,
+        "unverified": 0
+      }
+    },
+    "timing_attribution": {
+      "original matrix": "unverified for this timing executable",
+      "FS01 retest": "unverified for this timing executable",
+      "CM retest": "unverified for this timing executable"
+    }
+  }
+}

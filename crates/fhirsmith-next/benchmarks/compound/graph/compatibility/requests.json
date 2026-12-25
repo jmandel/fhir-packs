@@ -1,0 +1,332 @@
+[
+ {
+  "id": "valid-decimal-equal",
+  "body": {
+   "resourceType": "Parameters",
+   "parameter": [
+    {
+     "name": "valueSet",
+     "resource": {
+      "resourceType": "ValueSet",
+      "compose": {
+       "include": [
+        {
+         "system": "http://snomed.info/sct",
+         "filter": [
+          {
+           "property": "constraint",
+           "op": "=",
+           "value": "371145003 : 1142135004 = #2"
+          }
+         ],
+         "version": "http://snomed.info/sct/900000000000207008/version/20260701"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "count",
+     "valueInteger": 1000
+    }
+   ]
+  }
+ },
+ {
+  "id": "valid-decimal-miss",
+  "body": {
+   "resourceType": "Parameters",
+   "parameter": [
+    {
+     "name": "valueSet",
+     "resource": {
+      "resourceType": "ValueSet",
+      "compose": {
+       "include": [
+        {
+         "system": "http://snomed.info/sct",
+         "filter": [
+          {
+           "property": "constraint",
+           "op": "=",
+           "value": "371145003 : 1142135004 = #3"
+          }
+         ],
+         "version": "http://snomed.info/sct/900000000000207008/version/20260701"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "count",
+     "valueInteger": 1000
+    }
+   ]
+  }
+ },
+ {
+  "id": "valid-decimal-greater",
+  "body": {
+   "resourceType": "Parameters",
+   "parameter": [
+    {
+     "name": "valueSet",
+     "resource": {
+      "resourceType": "ValueSet",
+      "compose": {
+       "include": [
+        {
+         "system": "http://snomed.info/sct",
+         "filter": [
+          {
+           "property": "constraint",
+           "op": "=",
+           "value": "371145003 : 1142135004 > #1"
+          }
+         ],
+         "version": "http://snomed.info/sct/900000000000207008/version/20260701"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "count",
+     "valueInteger": 1000
+    }
+   ]
+  }
+ },
+ {
+  "id": "malformed-single",
+  "body": {
+   "resourceType": "Parameters",
+   "parameter": [
+    {
+     "name": "valueSet",
+     "resource": {
+      "resourceType": "ValueSet",
+      "compose": {
+       "include": [
+        {
+         "system": "http://snomed.info/sct",
+         "filter": [
+          {
+           "property": "constraint",
+           "op": "=",
+           "value": "371145003 : 1142135004 = 48176007"
+          }
+         ],
+         "version": "http://snomed.info/sct/900000000000207008/version/20260701"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "count",
+     "valueInteger": 1000
+    }
+   ]
+  }
+ },
+ {
+  "id": "malformed-multiple",
+  "body": {
+   "resourceType": "Parameters",
+   "parameter": [
+    {
+     "name": "valueSet",
+     "resource": {
+      "resourceType": "ValueSet",
+      "compose": {
+       "include": [
+        {
+         "system": "http://snomed.info/sct",
+         "filter": [
+          {
+           "property": "constraint",
+           "op": "=",
+           "value": "371145003 : 1142135004 = (138875005 OR 48176007)"
+          }
+         ],
+         "version": "http://snomed.info/sct/900000000000207008/version/20260701"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "count",
+     "valueInteger": 1000
+    }
+   ]
+  }
+ },
+ {
+  "id": "malformed-no-collision",
+  "body": {
+   "resourceType": "Parameters",
+   "parameter": [
+    {
+     "name": "valueSet",
+     "resource": {
+      "resourceType": "ValueSet",
+      "compose": {
+       "include": [
+        {
+         "system": "http://snomed.info/sct",
+         "filter": [
+          {
+           "property": "constraint",
+           "op": "=",
+           "value": "371145003 : 1142135004 = 14679004"
+          }
+         ],
+         "version": "http://snomed.info/sct/900000000000207008/version/20260701"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "count",
+     "valueInteger": 1000
+    }
+   ]
+  }
+ },
+ {
+  "id": "unrelated-concept-literal",
+  "body": {
+   "resourceType": "Parameters",
+   "parameter": [
+    {
+     "name": "valueSet",
+     "resource": {
+      "resourceType": "ValueSet",
+      "compose": {
+       "include": [
+        {
+         "system": "http://snomed.info/sct",
+         "filter": [
+          {
+           "property": "constraint",
+           "op": "=",
+           "value": "10075000 : 260686004 = #2"
+          }
+         ],
+         "version": "http://snomed.info/sct/900000000000207008/version/20260701"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "count",
+     "valueInteger": 1000
+    }
+   ]
+  }
+ },
+ {
+  "id": "valid-concept",
+  "body": {
+   "resourceType": "Parameters",
+   "parameter": [
+    {
+     "name": "valueSet",
+     "resource": {
+      "resourceType": "ValueSet",
+      "compose": {
+       "include": [
+        {
+         "system": "http://snomed.info/sct",
+         "filter": [
+          {
+           "property": "constraint",
+           "op": "=",
+           "value": "10075000 : 260686004 = 360270004"
+          }
+         ],
+         "version": "http://snomed.info/sct/900000000000207008/version/20260701"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "count",
+     "valueInteger": 1000
+    }
+   ]
+  }
+ },
+ {
+  "id": "same-group-wrong-type",
+  "body": {
+   "resourceType": "Parameters",
+   "parameter": [
+    {
+     "name": "valueSet",
+     "resource": {
+      "resourceType": "ValueSet",
+      "compose": {
+       "include": [
+        {
+         "system": "http://snomed.info/sct",
+         "filter": [
+          {
+           "property": "constraint",
+           "op": "=",
+           "value": "371145003 : {1142135004 = 48176007}"
+          }
+         ],
+         "version": "http://snomed.info/sct/900000000000207008/version/20260701"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "count",
+     "valueInteger": 1000
+    }
+   ]
+  }
+ },
+ {
+  "id": "cardinality-wrong-type",
+  "body": {
+   "resourceType": "Parameters",
+   "parameter": [
+    {
+     "name": "valueSet",
+     "resource": {
+      "resourceType": "ValueSet",
+      "compose": {
+       "include": [
+        {
+         "system": "http://snomed.info/sct",
+         "filter": [
+          {
+           "property": "constraint",
+           "op": "=",
+           "value": "371145003 : [1..1] 1142135004 = 48176007"
+          }
+         ],
+         "version": "http://snomed.info/sct/900000000000207008/version/20260701"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "count",
+     "valueInteger": 1000
+    }
+   ]
+  }
+ }
+]

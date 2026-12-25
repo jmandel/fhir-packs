@@ -1,0 +1,261 @@
+[
+  {
+    "id": "backend-hierarchy-boundary",
+    "suite": "backend",
+    "kind": "workflow",
+    "intent": "Check the three membership boundaries of an is-a binding: the root, a descendant, and an active concept outside the subtree.",
+    "source": "SNOMED CT International, module 900000000000207008, release 20260701 (sct-intl-20260701-lo.db, active concept and English designation records). A recursive walk of active child-to-parent 116680003 relationships reaches 73211009 (diabetes mellitus) from 44054006 (type 2 diabetes mellitus), and does not reach it from 195967001 (asthma). The is-a selection includes its root.",
+    "scope": {
+      "resourceType": "ValueSet",
+      "status": "active",
+      "url": "urn:example:fhirsmith-workload:diabetes-subtree",
+      "version": "1",
+      "compose": {
+        "include": [
+          {
+            "system": "http://snomed.info/sct",
+            "version": "http://snomed.info/sct/900000000000207008/version/20260701",
+            "filter": [
+              {
+                "property": "concept",
+                "op": "is-a",
+                "value": "73211009"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "op": "validate",
+        "expect": {
+          "result": true
+        },
+        "coding": [
+          "http://snomed.info/sct",
+          "73211009"
+        ]
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": true
+        },
+        "coding": [
+          "http://snomed.info/sct",
+          "44054006"
+        ]
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": false
+        },
+        "coding": [
+          "http://snomed.info/sct",
+          "195967001"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "backend-inline-definition-swap",
+    "suite": "backend",
+    "kind": "workflow",
+    "intent": "Replace the inline definition while keeping its canonical and version. Exercise both directions of membership and reinstate the first definition.",
+    "source": "RxNorm 03022026 (rxnorm-03022026-disp.db, active concepts). These are three distinct active ingredient concepts (1191 aspirin, 161 acetaminophen, 5640 ibuprofen). The two inline definitions intentionally share their URL and version.",
+    "scope": {
+      "resourceType": "ValueSet",
+      "status": "active",
+      "url": "urn:example:fhirsmith-workload:ingredient-formulary",
+      "version": "1",
+      "compose": {
+        "include": [
+          {
+            "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+            "version": "03022026",
+            "concept": [
+              {
+                "code": "1191"
+              },
+              {
+                "code": "161"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "op": "validate",
+        "expect": {
+          "result": true
+        },
+        "coding": [
+          "http://www.nlm.nih.gov/research/umls/rxnorm",
+          "1191"
+        ]
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": false
+        },
+        "coding": [
+          "http://www.nlm.nih.gov/research/umls/rxnorm",
+          "5640"
+        ]
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": false
+        },
+        "coding": [
+          "http://www.nlm.nih.gov/research/umls/rxnorm",
+          "1191"
+        ],
+        "scope": {
+          "resourceType": "ValueSet",
+          "status": "active",
+          "url": "urn:example:fhirsmith-workload:ingredient-formulary",
+          "version": "1",
+          "compose": {
+            "include": [
+              {
+                "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+                "version": "03022026",
+                "concept": [
+                  {
+                    "code": "161"
+                  },
+                  {
+                    "code": "5640"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": true
+        },
+        "coding": [
+          "http://www.nlm.nih.gov/research/umls/rxnorm",
+          "5640"
+        ],
+        "scope": {
+          "resourceType": "ValueSet",
+          "status": "active",
+          "url": "urn:example:fhirsmith-workload:ingredient-formulary",
+          "version": "1",
+          "compose": {
+            "include": [
+              {
+                "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+                "version": "03022026",
+                "concept": [
+                  {
+                    "code": "161"
+                  },
+                  {
+                    "code": "5640"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": true
+        },
+        "coding": [
+          "http://www.nlm.nih.gov/research/umls/rxnorm",
+          "1191"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "backend-known-code-binding",
+    "suite": "backend",
+    "kind": "workflow",
+    "intent": "Look up a known laboratory observation and check its binding. Contrast with a valid document code from the same edition that falls outside the binding.",
+    "source": "NLM VSAC FHIR API, instance read on 2026-11-19. CommonLOINCLabCodes (OID 2.16.840.1.113762.1.4.1267.17), business version 20260403. Its single authored LOINC include enumerates 18,562 distinct codes. LOINC 2.82 (loinc-2.82.db, concept and active English designations). The source include contains 2823-3 but omits 11506-3. Both concepts are active LOINC codes and the latter is “Progress note”. Unversioned resolution must also include 1-8 and omit 32788-2, two decisions that distinguish the API version from the earlier snapshot.",
+    "scope_url": "http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113762.1.4.1267.17",
+    "steps": [
+      {
+        "op": "lookup",
+        "expect": {
+          "displays": [
+            "Potassium [Moles/volume] in Serum or Plasma"
+          ]
+        },
+        "coding": [
+          "http://loinc.org",
+          "2823-3"
+        ]
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": true
+        },
+        "coding": [
+          "http://loinc.org",
+          "2823-3"
+        ]
+      },
+      {
+        "op": "lookup",
+        "expect": {
+          "displays": [
+            "Progress note"
+          ]
+        },
+        "coding": [
+          "http://loinc.org",
+          "11506-3"
+        ]
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": false
+        },
+        "coding": [
+          "http://loinc.org",
+          "11506-3"
+        ]
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": true
+        },
+        "coding": [
+          "http://loinc.org",
+          "1-8"
+        ]
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": false
+        },
+        "coding": [
+          "http://loinc.org",
+          "32788-2"
+        ]
+      }
+    ]
+  }
+]

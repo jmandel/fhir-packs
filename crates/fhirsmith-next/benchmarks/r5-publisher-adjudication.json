@@ -1,0 +1,5013 @@
+{
+  "cohort": "silfhirprofileig@medication-administration-profile~savannahghi",
+  "counts": {
+    "calls": 206,
+    "matches": {
+      "recorded_production": 170,
+      "recorded_limited": 192,
+      "recorded_pinned": 165,
+      "recorded_pinned_limited": 193,
+      "production_pinned": 192,
+      "limited_pinned_limited": 194,
+      "production_limited": 174,
+      "pinned_pinned_limited": 173
+    },
+    "classes": {
+      "discovery": 3,
+      "recorded-match": 170,
+      "catalog": 1,
+      "edition": 22,
+      "pinned-behavior": 5,
+      "active-designations": 3,
+      "profile-and-total": 2
+    }
+  },
+  "artifacts": {
+    "production": "final-integrated-r5/candidate",
+    "limited": "r5-edition-differential/historical-candidate",
+    "pinned": "r5-reference-01/pinned",
+    "pinned_limited": "r5-edition-differential/historical-pinned",
+    "recorded": "final-integrated-r5/reference",
+    "candidate_sha256": "8ba699b193fc277834974e4e1dafec0660fc0e8584f3b595b4e36b9c03e6149c"
+  },
+  "inactive_designation_controls": [
+    {
+      "edition": "20250201",
+      "code": "183932001",
+      "term_sha256": "40aa0834cee15735a920ce90e12dbd861da75e2e5b5f6b76d87dee49593064b4",
+      "active": [
+        0
+      ]
+    },
+    {
+      "edition": "20250201",
+      "code": "387458008",
+      "term_sha256": "16d26809c05cc1d9c373516533b55247a8ec65a3b7c889f8fdc7ecf69686a417",
+      "active": [
+        0
+      ]
+    },
+    {
+      "edition": "20260701",
+      "code": "183932001",
+      "term_sha256": "40aa0834cee15735a920ce90e12dbd861da75e2e5b5f6b76d87dee49593064b4",
+      "active": [
+        0
+      ]
+    },
+    {
+      "edition": "20260701",
+      "code": "387458008",
+      "term_sha256": "16d26809c05cc1d9c373516533b55247a8ec65a3b7c889f8fdc7ecf69686a417",
+      "active": [
+        0
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "seq": 1,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#1",
+      "operation": "metadata",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": false,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": false,
+        "production_pinned": false,
+        "limited_pinned_limited": false,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "discovery",
+      "reason": "CapabilityStatement describes a different server instance"
+    },
+    {
+      "seq": 2,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#2",
+      "operation": "metadata",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": false,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": false,
+        "production_pinned": false,
+        "limited_pinned_limited": false,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "discovery",
+      "reason": "Terminology capabilities describe the installed catalog"
+    },
+    {
+      "seq": 3,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#3",
+      "operation": "$cache-control",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 4,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#4",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 5,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#5",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 6,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#6",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 7,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#7",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 8,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#8",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 9,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#9",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 10,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#10",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 11,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#11",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 12,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#12",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 13,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#13",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 14,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#14",
+      "operation": "metadata",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": false,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": false,
+        "production_pinned": false,
+        "limited_pinned_limited": false,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "discovery",
+      "reason": "CapabilityStatement describes a different server instance"
+    },
+    {
+      "seq": 15,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#15",
+      "operation": "$cache-control",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 16,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#16",
+      "operation": "CodeSystem?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 17,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#17",
+      "operation": "CodeSystem/read",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 18,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#18",
+      "operation": "CodeSystem?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": false,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": false,
+        "production_pinned": false,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "catalog",
+      "reason": "LOINC search lists the installed editions, including historical 2.77 in the recording"
+    },
+    {
+      "seq": 19,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#19",
+      "operation": "CodeSystem/read",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 404,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": false,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": false
+      },
+      "class": "recorded-match",
+      "reason": "Installed LOINC 2.82 read matches recording"
+    },
+    {
+      "seq": 20,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#20",
+      "operation": "CodeSystem?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 21,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#21",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 22,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#22",
+      "operation": "CodeSystem?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 23,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#23",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 24,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#24",
+      "operation": "CodeSystem?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 25,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#25",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 26,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#26",
+      "operation": "CodeSystem?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 27,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#27",
+      "operation": "CodeSystem/read",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 28,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#28",
+      "operation": "CodeSystem?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 29,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#29",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 30,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#30",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 31,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#31",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 32,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#32",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 33,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#33",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 34,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#34",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 35,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#35",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 36,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#36",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 37,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#37",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 38,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#38",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 39,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#39",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 40,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#40",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 41,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#41",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 42,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#42",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 43,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#43",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 44,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#44",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 45,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#45",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 46,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#46",
+      "operation": "ValueSet/$batch-validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 47,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#47",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 48,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#48",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 49,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#49",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 50,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#50",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 51,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#51",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 52,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#52",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 53,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#53",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 54,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#54",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 55,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#55",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 56,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#56",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 57,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#57",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 58,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#58",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 59,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#59",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 60,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#60",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 61,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#61",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 62,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#62",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 63,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#63",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 64,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#64",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 65,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#65",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 66,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#66",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 67,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#67",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 68,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#68",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 69,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#69",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 70,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#70",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 71,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#71",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 72,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#72",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 73,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#73",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 74,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#74",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 75,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#75",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 76,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#76",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 77,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#77",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 78,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#78",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 79,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#79",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 80,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#80",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 81,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#81",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 82,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#82",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 83,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#83",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 84,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#84",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 85,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#85",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 86,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#86",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 87,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#87",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 88,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#88",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 89,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#89",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 90,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#90",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": false,
+        "production_pinned": false,
+        "limited_pinned_limited": false,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "DICOM package returns recorded resource or search membership"
+    },
+    {
+      "seq": 91,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#91",
+      "operation": "ValueSet/read",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 404,
+        "pinned_limited": 404,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": false,
+        "production_pinned": false,
+        "limited_pinned_limited": false,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "DICOM package returns recorded resource or search membership"
+    },
+    {
+      "seq": 92,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#92",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 93,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#93",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 94,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#94",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 95,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#95",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 96,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#96",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 97,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#97",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 98,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#98",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 99,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#99",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 100,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#100",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 101,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#101",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 102,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#102",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 103,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#103",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 104,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#104",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 105,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#105",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 106,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#106",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 107,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#107",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 108,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#108",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 109,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#109",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 110,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#110",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 111,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#111",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 112,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#112",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 113,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#113",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 114,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#114",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 115,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#115",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 116,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#116",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 117,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#117",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 118,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#118",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 119,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#119",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 120,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#120",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 121,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#121",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 122,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#122",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 123,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#123",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 124,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#124",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 125,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#125",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 126,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#126",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 127,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#127",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 128,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#128",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 129,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#129",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 130,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#130",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 131,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#131",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 132,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#132",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Diagnostic names the resolved terminology version"
+    },
+    {
+      "seq": 133,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#133",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Diagnostic names the resolved terminology version"
+    },
+    {
+      "seq": 134,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#134",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 135,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#135",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 136,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#136",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 137,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#137",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 138,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#138",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": false,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": false,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "pinned-behavior",
+      "reason": "Missing contact-point CodeSystem makes inferSystem indeterminate (422)"
+    },
+    {
+      "seq": 139,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#139",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": false,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": false,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "pinned-behavior",
+      "reason": "Missing contact-point CodeSystem makes inferSystem indeterminate (422)"
+    },
+    {
+      "seq": 140,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#140",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 141,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#141",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 142,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#142",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 143,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#143",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 144,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#144",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Diagnostic names the resolved terminology version"
+    },
+    {
+      "seq": 145,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#145",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 146,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#146",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 147,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#147",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Diagnostic names the resolved terminology version"
+    },
+    {
+      "seq": 148,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#148",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Resolved terminology version changes"
+    },
+    {
+      "seq": 149,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#149",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Resolved terminology version changes"
+    },
+    {
+      "seq": 150,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#150",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Resolved terminology version changes"
+    },
+    {
+      "seq": 151,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#151",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": false,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": false,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "pinned-behavior",
+      "reason": "Recorded failed validation additionally echoes inactive and DISCOURAGED status"
+    },
+    {
+      "seq": 152,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#152",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Resolved terminology version changes"
+    },
+    {
+      "seq": 153,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#153",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 154,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#154",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Resolved terminology version changes"
+    },
+    {
+      "seq": 155,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#155",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Resolved terminology version changes"
+    },
+    {
+      "seq": 156,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#156",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Resolved terminology version changes"
+    },
+    {
+      "seq": 157,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#157",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 158,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#158",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 159,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#159",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Diagnostic names the resolved terminology version"
+    },
+    {
+      "seq": 160,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#160",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Coding in returned CodeableConcept echoes the resolved terminology version"
+    },
+    {
+      "seq": 161,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#161",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Coding in returned CodeableConcept echoes the resolved terminology version"
+    },
+    {
+      "seq": 162,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#162",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Resolved terminology version changes"
+    },
+    {
+      "seq": 163,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#163",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Diagnostic names the resolved terminology version"
+    },
+    {
+      "seq": 164,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#164",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Coding in returned CodeableConcept echoes the resolved terminology version"
+    },
+    {
+      "seq": 165,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#165",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Resolved terminology version changes"
+    },
+    {
+      "seq": 166,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#166",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Coding in returned CodeableConcept echoes the resolved terminology version"
+    },
+    {
+      "seq": 167,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#167",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 168,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#168",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": false,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": false,
+        "limited_pinned_limited": false,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "active-designations",
+      "reason": "Wrong-display suggestions omit an inactive SNOMED designation; edition also changes"
+    },
+    {
+      "seq": 169,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#169",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Diagnostic names the resolved terminology version"
+    },
+    {
+      "seq": 170,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#170",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Diagnostic names the resolved terminology version"
+    },
+    {
+      "seq": 171,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#171",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "edition",
+      "reason": "Resolved terminology version changes"
+    },
+    {
+      "seq": 172,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#172",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 173,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#173",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": false,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": false,
+        "limited_pinned_limited": false,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "active-designations",
+      "reason": "Wrong-display suggestions omit an inactive SNOMED designation; edition also changes"
+    },
+    {
+      "seq": 174,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#174",
+      "operation": "ValueSet/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": false,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": false,
+        "limited_pinned_limited": false,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "active-designations",
+      "reason": "Wrong-display suggestions omit an inactive SNOMED designation; edition also changes"
+    },
+    {
+      "seq": 175,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#175",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 176,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#176",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 177,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#177",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 178,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#178",
+      "operation": "ValueSet?search",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": false,
+        "production_pinned": false,
+        "limited_pinned_limited": false,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "DICOM package returns recorded resource or search membership"
+    },
+    {
+      "seq": 179,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#179",
+      "operation": "ValueSet/read",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 404,
+        "pinned_limited": 404,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": false,
+        "production_pinned": false,
+        "limited_pinned_limited": false,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "DICOM package returns recorded resource or search membership"
+    },
+    {
+      "seq": 180,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#180",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": false,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": false,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "pinned-behavior",
+      "reason": "Pinned ICD-11 emits entity IDs and separate classificationCode properties"
+    },
+    {
+      "seq": 181,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#181",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 182,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#182",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": false,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": false,
+        "limited_pinned_limited": false,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "profile-and-total",
+      "reason": "Same-edition page matches; candidate adds exact total and installed supplement provenance"
+    },
+    {
+      "seq": 183,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#183",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 184,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#184",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": false,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": false,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "pinned-behavior",
+      "reason": "Pinned ICD-11 emits entity IDs and separate classificationCode properties"
+    },
+    {
+      "seq": 185,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#185",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 186,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#186",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": false,
+        "recorded_limited": false,
+        "recorded_pinned": false,
+        "recorded_pinned_limited": true,
+        "production_pinned": false,
+        "limited_pinned_limited": false,
+        "production_limited": false,
+        "pinned_pinned_limited": false
+      },
+      "class": "profile-and-total",
+      "reason": "Same-edition page matches; candidate adds exact total and installed supplement provenance"
+    },
+    {
+      "seq": 187,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#187",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 188,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#188",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 189,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#189",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 190,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#190",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 191,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#191",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 192,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#192",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 193,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#193",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 194,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#194",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 195,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#195",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 196,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#196",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 197,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#197",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 198,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#198",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 199,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#199",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 200,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#200",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 201,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#201",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 202,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#202",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 203,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#203",
+      "operation": "CodeSystem/$validate-code",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 204,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#204",
+      "operation": "ValueSet/$expand",
+      "status": {
+        "production": 422,
+        "limited": 422,
+        "pinned": 422,
+        "pinned_limited": 422,
+        "recorded": 422
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 205,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#205",
+      "operation": "$cache-control",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    },
+    {
+      "seq": 206,
+      "id": "silfhirprofileig@medication-administration-profile~savannahghi#206",
+      "operation": "$cache-control",
+      "status": {
+        "production": 200,
+        "limited": 200,
+        "pinned": 200,
+        "pinned_limited": 200,
+        "recorded": 200
+      },
+      "comparison": {
+        "recorded_production": true,
+        "recorded_limited": true,
+        "recorded_pinned": true,
+        "recorded_pinned_limited": true,
+        "production_pinned": true,
+        "limited_pinned_limited": true,
+        "production_limited": true,
+        "pinned_pinned_limited": true
+      },
+      "class": "recorded-match",
+      "reason": "Recorded status and body match"
+    }
+  ]
+}

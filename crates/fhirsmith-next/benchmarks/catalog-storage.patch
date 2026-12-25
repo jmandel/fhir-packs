@@ -1,0 +1,740 @@
+diff --git a/benchmarks/CATALOG-STORAGE-REPRO.md b/benchmarks/CATALOG-STORAGE-REPRO.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..89c80004ba31420eaa1cdea5fa3a30b5e0a4d7f9
+--- /dev/null
++++ b/benchmarks/CATALOG-STORAGE-REPRO.md
+@@ -0,0 +1,23 @@
++# Installed-resource catalog benchmark
++
++The two experimental Rust binaries compare the eager R4 catalog with immutable SQLite-backed resource resolution, with and without decoding and re-serializing full resources. This is a Linux in-process experiment. It requires Rust, SQLite, and Python 3.11 or later. Relative package and output paths resolve against the current working directory.
++
++Apply the patch from the repository root, then build both probes.
++
++```sh
++git apply benchmarks/catalog-storage.patch
++cargo build --release --bin catalog_probe --bin catalog_wire
++```
++
++Run the synthetic smoke test or supply a locally installed package. Choose a new directory on disk-backed scratch for each run. Each invocation writes its own private copies of the input and database, the complete query collection, per-process timings and parity summary.
++
++```sh
++python3 tools/catalog_storage_bench.py --out "$SMOKE_RESULTS_DIR" --reps 1 --rounds 2
++python3 tools/catalog_storage_bench.py --package "$PACKAGE_DIR" --out "$RESULTS_DIR"
++```
++
++The general driver selects loose `ValueSet-*.json` files from the package directory or its `package/` subdirectory. It verifies complete bodies, source order and assigned REST IDs before running the probes. The original storage study's production-mirror population comprised 40,267 installed ValueSet versions across 18,176 canonicals. Its query recipe generates 167 inputs with a fixed seed. On a different package the driver adapts the sample and the deep-page offsets.
++
++Each process performs one first-use sweep and five warm sweeps by default. The driver rotates the eager, decoded SQLite and SHA-verified SQLite process order over three repetitions, then runs three supplemental serialized-response processes. Before each run it requests file-cache eviction from Linux for its private files. The timings include producing the output bytes. Each sample records a hash outside the timed region, and the driver checks the total and the ordered output across all arms. Per-process counters distinguish actual storage reads and ready/warm RSS. The SQLite variant verified at startup checks the full database, while the other SQLite variants assume verification at installation. `summary.json` reports medians of per-process p95s and `authored-check.json` reports verified definitions and ID substitutions.
++
++The compiler takes an ordinary R4 resources manifest and one or more resource kinds. The resulting catalog freezes the installed release's canonical choice and preserves complete authored resources. A production overlay, operation-time version policy, filtered search, R5 conversion, and clinical terminology computation require independent verification. The timing results cover installed-resource retrieval and presentation.
+diff --git a/src/bin/catalog/common.rs b/src/bin/catalog/common.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..0a1ba8310b61f3cbe08d78fa38352055efe56e2e
+--- /dev/null
++++ b/src/bin/catalog/common.rs
+@@ -0,0 +1,45 @@
++//! Shared input schema and Linux process counters for the catalog probes.
++use serde::Deserialize;
++use serde_json::{Value, json};
++use std::{fs, io, path::Path};
++
++#[derive(Deserialize)]
++pub struct Query {
++    pub op: String,
++    pub kind: String,
++    #[serde(default)]
++    pub url: String,
++    #[serde(default)]
++    pub version: String,
++    #[serde(default)]
++    pub id: String,
++    #[serde(default)]
++    pub offset: usize,
++    #[serde(default)]
++    pub count: usize,
++}
++
++pub fn immutable_uri(path: &Path) -> io::Result<String> {
++    let absolute = path.canonicalize()?;
++    let mut uri = url::Url::from_file_path(absolute)
++        .map_err(|_| io::Error::other("invalid database path"))?;
++    uri.set_query(Some("mode=ro&immutable=1"));
++    Ok(uri.into())
++}
++
++pub fn process_metrics() -> io::Result<Value> {
++    let status = fs::read_to_string("/proc/self/status")?;
++    let io = fs::read_to_string("/proc/self/io")?;
++    let counter = |text: &str, key: &str| -> io::Result<u64> {
++        text.lines()
++            .find(|line| line.starts_with(key))
++            .and_then(|line| line.split_whitespace().nth(1))
++            .and_then(|field| field.parse().ok())
++            .ok_or_else(|| io::Error::other(format!("missing process counter {key}")))
++    };
++    Ok(json!({
++        "rss_kib": counter(&status, "VmRSS:")?,
++        "peak_rss_kib": counter(&status, "VmHWM:")?,
++        "read_bytes": counter(&io, "read_bytes:")?,
++    }))
++}
+diff --git a/src/bin/catalog_probe.rs b/src/bin/catalog_probe.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..362d5c80c92f78fd28b2dedf6e2e4c563b91154b
+--- /dev/null
++++ b/src/bin/catalog_probe.rs
+@@ -0,0 +1,282 @@
++//! Compile installed resources and compare eager, decoded and hash-verified retrieval.
++#[path = "catalog/common.rs"]
++mod common;
++use common::{Query, immutable_uri, process_metrics};
++#[allow(dead_code)]
++#[path = "../manifest.rs"]
++mod manifest;
++
++use fhirsmith_next::View;
++use rusqlite::{Connection, OptionalExtension, params};
++use serde_json::{Value, json};
++use sha2::{Digest, Sha256};
++use std::{
++    collections::HashSet,
++    error::Error,
++    fs,
++    io::{BufReader, Read},
++    path::Path,
++    time::Instant,
++};
++
++type Result<T> = std::result::Result<T, Box<dyn Error>>;
++
++fn eager(path: &Path) -> Result<View> {
++    let (_, catalogs) = manifest::Manifest::load(path)?;
++    Ok(catalogs[0].view(Vec::new(), &json!({})))
++}
++
++fn field<'a>(value: &'a Value, key: &str) -> &'a str {
++    value[key].as_str().unwrap_or("")
++}
++
++fn ms(t: Instant) -> f64 {
++    t.elapsed().as_secs_f64() * 1000.
++}
++
++fn digest(path: &Path) -> Result<String> {
++    let mut input = BufReader::new(fs::File::open(path)?);
++    let mut buf = [0; 65536];
++    let mut sum = Sha256::new();
++    loop {
++        let n = input.read(&mut buf)?;
++        if n == 0 {
++            break;
++        }
++        sum.update(&buf[..n]);
++    }
++    Ok(format!("{:x}", sum.finalize()))
++}
++
++fn compile(input: &Path, out: &Path, kinds: &[String]) -> Result<()> {
++    if out.exists() {
++        return Err("destination exists".into());
++    }
++    let timer = Instant::now();
++    let v = eager(input)?;
++    let loaded = ms(timer);
++    let mut db = Connection::open(out)?;
++    db.execute_batch("
++        PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; PRAGMA user_version=1;
++        CREATE TABLE entry(rid INTEGER PRIMARY KEY,kind TEXT NOT NULL,ord INTEGER NOT NULL,url TEXT,version TEXT NOT NULL,logical_id TEXT NOT NULL);
++        CREATE TABLE body(rid INTEGER PRIMARY KEY,payload BLOB NOT NULL);
++        CREATE TABLE totals(kind TEXT PRIMARY KEY,n INTEGER NOT NULL) WITHOUT ROWID;
++        CREATE TABLE latest(kind TEXT NOT NULL,url TEXT NOT NULL,rid INTEGER NOT NULL,PRIMARY KEY(kind,url)) WITHOUT ROWID;
++        CREATE UNIQUE INDEX canonical_version ON entry(kind,url,version) WHERE url IS NOT NULL;")?;
++    let tx = db.transaction()?;
++    let mut n = 0;
++    for kind in kinds {
++        let mut seen = HashSet::new();
++        let mut slot = 0usize;
++        loop {
++            let (total, page) = v.rest_page_candidates(
++                kind,
++                None,
++                None,
++                true,
++                slot,
++                200,
++                |_| true,
++                |body| json!({"source":body}),
++            );
++            if page.is_empty() {
++                assert_eq!(slot, total);
++                break;
++            }
++            for entry in page {
++                let src = &entry["source"];
++                let url = src["url"].as_str();
++                let pub_id = field(&entry, "id");
++                tx.execute(
++                    "INSERT INTO entry VALUES (?,?,?,?,?,?)",
++                    params![n + 1, kind, slot, url, field(src, "version"), pub_id],
++                )?;
++                tx.execute(
++                    "INSERT INTO body VALUES (?,?)",
++                    params![n + 1, serde_json::to_vec(src)?],
++                )?;
++                if let Some(u) = url {
++                    seen.insert(u.to_owned());
++                }
++                slot += 1;
++                n += 1;
++            }
++        }
++        tx.execute("INSERT INTO totals VALUES (?,?)", params![kind, slot])?;
++        for u in seen {
++            if let Some(body) = v.resolve(kind, &u, None) {
++                let added = tx.execute(
++                    "INSERT INTO latest SELECT kind, url, rid FROM entry WHERE kind=? AND url=? AND version=?",
++                    params![kind, u, field(&body, "version")],
++                )?;
++                assert_eq!(added, 1);
++            }
++        }
++    }
++    tx.execute_batch("CREATE UNIQUE INDEX logical_id ON entry(kind,logical_id); CREATE UNIQUE INDEX source_order ON entry(kind,ord); CREATE INDEX history ON entry(kind,url,ord); ANALYZE;")?;
++    tx.commit()?;
++    drop(db);
++    println!(
++        "{}",
++        json!({"entries":n,"load_ms":loaded,"total_ms":ms(timer),"bytes":fs::metadata(out)?.len(),"os":process_metrics()?})
++    );
++    Ok(())
++}
++
++enum Backend {
++    Eager(View),
++    Sql(Connection),
++}
++
++impl Backend {
++    fn execute(&self, q: &Query) -> Result<(usize, Vec<Value>)> {
++        match self {
++            Self::Eager(v) => {
++                if matches!(q.op.as_str(), "exact" | "latest") {
++                    let val = v.resolve(
++                        &q.kind,
++                        &q.url,
++                        (q.op == "exact").then_some(q.version.as_str()),
++                    );
++                    Ok((usize::from(val.is_some()), val.into_iter().collect()))
++                } else {
++                    let is_id = q.op == "id";
++                    let is_url = q.op == "history";
++                    Ok(v.rest_page_candidates(
++                        &q.kind,
++                        is_id.then_some(q.id.as_str()),
++                        is_url.then_some(q.url.as_str()),
++                        !is_id && !is_url,
++                        q.offset,
++                        q.count,
++                        |_| true,
++                        Value::clone,
++                    ))
++                }
++            }
++            Self::Sql(c) => {
++                let fetch = |sql: &str, params: &[&dyn rusqlite::ToSql]| -> Result<Option<Value>> {
++                    let raw = c
++                        .prepare_cached(sql)?
++                        .query_row(params, |r| r.get::<_, Vec<u8>>(0))
++                        .optional()?;
++                    raw.map(|v| Ok(serde_json::from_slice(&v)?)).transpose()
++                };
++                if q.op == "exact" || q.op == "latest" {
++                    let one = if q.op == "exact" {
++                        fetch(
++                            "SELECT b.payload FROM entry e JOIN body b USING(rid) WHERE e.kind=? AND e.url=? AND e.version=?",
++                            &[&q.kind, &q.url, &q.version],
++                        )?
++                    } else {
++                        fetch(
++                            "SELECT b.payload FROM latest l JOIN body b USING(rid) WHERE l.kind=? AND l.url=?",
++                            &[&q.kind, &q.url],
++                        )?
++                    };
++                    return Ok((usize::from(one.is_some()), one.into_iter().collect()));
++                }
++                let (cond, args): (&str, Vec<&dyn rusqlite::ToSql>) = match q.op.as_str() {
++                    "id" => ("e.kind=? AND e.logical_id=?", vec![&q.kind, &q.id]),
++                    "history" => ("e.kind=? AND e.url=?", vec![&q.kind, &q.url]),
++                    _ => ("e.kind=?", vec![&q.kind]),
++                };
++                let total = if q.op == "id" || q.op == "history" {
++                    c.prepare_cached(&format!("SELECT COUNT(*) FROM entry e WHERE {cond}"))?
++                        .query_row(args.as_slice(), |r| r.get(0))?
++                } else {
++                    c.prepare_cached("SELECT n FROM totals WHERE kind=?")?
++                        .query_row([&q.kind], |r| r.get(0))
++                        .optional()?
++                        .unwrap_or(0)
++                };
++                if q.count == 0 {
++                    return Ok((total, Vec::new()));
++                }
++                // Dense per-kind ordinals allow seek pagination on the all-resource collection.
++                let mut args = args;
++                let end = q.offset.saturating_add(q.count);
++                let sql = if q.op == "page" {
++                    args.push(&q.offset);
++                    args.push(&end);
++                    format!(
++                        "SELECT e.logical_id,b.payload FROM entry e JOIN body b USING(rid) WHERE {cond} AND e.ord>=? AND e.ord<? ORDER BY e.ord"
++                    )
++                } else {
++                    args.push(&q.count);
++                    args.push(&q.offset);
++                    format!(
++                        "SELECT e.logical_id,b.payload FROM entry e JOIN body b USING(rid) WHERE {cond} ORDER BY e.ord LIMIT ? OFFSET ?"
++                    )
++                };
++                let mut st = c.prepare_cached(&sql)?;
++                let mut rows = st.query(args.as_slice())?;
++                let mut out = vec![];
++                while let Some(r) = rows.next()? {
++                    let mut v: Value = serde_json::from_slice(r.get_ref(1)?.as_blob()?)?;
++                    v["id"] = r.get::<_, String>(0)?.into();
++                    out.push(v)
++                }
++                Ok((total, out))
++            }
++        }
++    }
++}
++
++fn run(a: &[String]) -> Result<()> {
++    let path = Path::new(&a[2]);
++    let queries: Vec<Query> = serde_json::from_slice(&fs::read(&a[3])?)?;
++    let runs: usize = a[4].parse()?;
++    let before = process_metrics()?;
++    let start = Instant::now();
++    let store = if a[1] == "eager" {
++        Backend::Eager(eager(path)?)
++    } else {
++        if a[1] == "verified" {
++            assert_eq!(digest(path)?, a[5]);
++        }
++        let c = Connection::open_with_flags(
++            immutable_uri(path)?,
++            rusqlite::OpenFlags::SQLITE_OPEN_URI | rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
++        )?;
++        c.execute_batch("PRAGMA cache_size=-16384; PRAGMA mmap_size=0;")?;
++        let _: usize = c.query_row("SELECT count(*) FROM totals", [], |r| r.get(0))?;
++        Backend::Sql(c)
++    };
++    let open_ms = ms(start);
++    let ready = process_metrics()?;
++    let mut samples = vec![];
++    for round in 0..runs {
++        for (i, q) in queries.iter().enumerate() {
++            let start = Instant::now();
++            let (total, values) = store.execute(q)?;
++            let raw = serde_json::to_vec(&(total, &values))?;
++            let micros = start.elapsed().as_secs_f64() * 1e6;
++            // Identity checks occur outside query timing.
++            let hash = format!("{:x}", Sha256::digest(&raw));
++            samples.push(json!({"i":i,"op":q.op,"round":round,"us":micros,"bytes":raw.len(),"total":total,"sha256":hash}));
++        }
++    }
++    println!(
++        "{}",
++        json!({"backend":a[1],"before":before,"open_ms":open_ms,"ready":ready,"after":process_metrics()?,"samples":samples})
++    );
++    Ok(())
++}
++
++fn main() -> Result<()> {
++    let a = std::env::args().collect::<Vec<_>>();
++    let valid = match a.get(1).map(String::as_str) {
++        Some("compile") => a.len() >= 5,
++        Some("eager" | "sqlite") => a.len() == 5,
++        Some("verified") => a.len() == 6,
++        _ => false,
++    };
++    if !valid {
++        return Err("usage: catalog_probe compile MANIFEST DATABASE RESOURCE_KIND... | eager MANIFEST QUERIES ROUNDS | sqlite DATABASE QUERIES ROUNDS | verified DATABASE QUERIES ROUNDS SHA256".into());
++    }
++    if a[1] == "compile" {
++        return compile(Path::new(&a[2]), Path::new(&a[3]), &a[4..]);
++    }
++    run(&a)
++}
+diff --git a/src/bin/catalog_wire.rs b/src/bin/catalog_wire.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..8d340474ea4bce96e0e7dd6ce86791d276ca6d56
+--- /dev/null
++++ b/src/bin/catalog_wire.rs
+@@ -0,0 +1,124 @@
++//! Serve selected installed JSON bytes, splicing the assigned REST ID when necessary.
++#[path = "catalog/common.rs"]
++mod common;
++use common::{Query, immutable_uri, process_metrics};
++use rusqlite::{Connection, OpenFlags, OptionalExtension, ToSql, params};
++use serde_json::json;
++use sha2::{Digest, Sha256};
++use std::{error::Error, fs, time::Instant};
++type Result<T> = std::result::Result<T, Box<dyn Error>>;
++
++fn execute(c: &Connection, q: &Query) -> Result<(usize, Vec<u8>)> {
++    if matches!(q.op.as_str(), "exact" | "latest") {
++        let (sql, args): (&str, Vec<&dyn ToSql>) = if q.op == "exact" {
++            (
++                "SELECT b.payload FROM entry e JOIN body b USING(rid) WHERE e.kind=? AND e.url=? AND e.version=?",
++                vec![&q.kind, &q.url, &q.version],
++            )
++        } else {
++            (
++                "SELECT b.payload FROM latest l JOIN body b USING(rid) WHERE l.kind=? AND l.url=?",
++                vec![&q.kind, &q.url],
++            )
++        };
++        let mut s = c.prepare_cached(sql)?;
++        let mut rows = s.query(args.as_slice())?;
++        if let Some(r) = rows.next()? {
++            let data = r.get_ref(0)?.as_blob()?;
++            let mut out = Vec::with_capacity(data.len() + 6);
++            out.extend_from_slice(b"[1,[");
++            out.extend_from_slice(data);
++            out.extend_from_slice(b"]]");
++            return Ok((1, out));
++        }
++        return Ok((0, b"[0,[]]".to_vec()));
++    }
++    let (cond, mut args): (&str, Vec<&dyn ToSql>) = match q.op.as_str() {
++        "id" => ("e.kind=? AND e.logical_id=?", vec![&q.kind, &q.id]),
++        "history" => ("e.kind=? AND e.url=?", vec![&q.kind, &q.url]),
++        _ => ("e.kind=?", vec![&q.kind]),
++    };
++    let total: usize = if matches!(q.op.as_str(), "id" | "history") {
++        c.prepare_cached(&format!("SELECT COUNT(*) FROM entry e WHERE {cond}"))?
++            .query_row(args.as_slice(), |r| r.get(0))?
++    } else {
++        c.prepare_cached("SELECT n FROM totals WHERE kind=?")?
++            .query_row([&q.kind], |r| r.get(0))
++            .optional()?
++            .unwrap_or(0)
++    };
++    let mut out = format!("[{total},[").into_bytes();
++    if q.count > 0 {
++        let end = q.offset.saturating_add(q.count);
++        let tail = if q.op == "page" {
++            args.push(&q.offset);
++            args.push(&end);
++            " AND e.ord>=? AND e.ord<? ORDER BY e.ord"
++        } else {
++            args.push(&q.count);
++            args.push(&q.offset);
++            " ORDER BY e.ord LIMIT ? OFFSET ?"
++        };
++        let sql = format!(
++            "SELECT b.payload,p.lo,p.hi,p.replacement FROM entry e JOIN body b USING(rid) LEFT JOIN fix.patch p USING(rid) WHERE {cond}{tail}"
++        );
++        let mut s = c.prepare_cached(&sql)?;
++        let mut rows = s.query(args.as_slice())?;
++        let mut comma = false;
++        while let Some(r) = rows.next()? {
++            if comma {
++                out.push(b',')
++            }
++            comma = true;
++            let data = r.get_ref(0)?.as_blob()?;
++            if let Some(lo) = r.get::<_, Option<usize>>(1)? {
++                let hi = r.get::<_, usize>(2)?;
++                out.extend_from_slice(&data[..lo]);
++                out.extend_from_slice(r.get_ref(3)?.as_blob()?);
++                out.extend_from_slice(&data[hi..])
++            } else {
++                out.extend_from_slice(data)
++            }
++        }
++    }
++    out.extend_from_slice(b"]]");
++    Ok((total, out))
++}
++
++fn main() -> Result<()> {
++    let a = std::env::args().collect::<Vec<_>>();
++    if a.len() != 5 {
++        return Err("usage: catalog_wire DATABASE ID_SIDECAR QUERIES ROUNDS".into());
++    }
++    let qs: Vec<Query> = serde_json::from_slice(&fs::read(&a[3])?)?;
++    let n = a[4].parse::<usize>()?;
++    let before = process_metrics()?;
++    let clock = Instant::now();
++    let c = Connection::open_with_flags(
++        immutable_uri(std::path::Path::new(&a[1]))?,
++        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
++    )?;
++    c.execute(
++        "ATTACH DATABASE ? AS fix",
++        params![immutable_uri(std::path::Path::new(&a[2]))?],
++    )?;
++    c.execute_batch("PRAGMA cache_size=-16384; PRAGMA mmap_size=0;")?;
++    let _: usize = c.query_row("SELECT count(*) FROM totals", [], |r| r.get(0))?;
++    let open_ms = clock.elapsed().as_secs_f64() * 1000.;
++    let ready = process_metrics()?;
++    let mut samples = vec![];
++    for round in 0..n {
++        for (i, q) in qs.iter().enumerate() {
++            let t = Instant::now();
++            let (total, raw) = execute(&c, q)?;
++            let us = t.elapsed().as_secs_f64() * 1e6;
++            let hash = format!("{:x}", Sha256::digest(&raw));
++            samples.push(json!({"i":i,"op":q.op,"round":round,"us":us,"bytes":raw.len(),"total":total,"sha256":hash}));
++        }
++    }
++    println!(
++        "{}",
++        json!({"backend":"wire","before":before,"open_ms":open_ms,"ready":ready,"after":process_metrics()?,"samples":samples})
++    );
++    Ok(())
++}
+diff --git a/tools/catalog_storage_bench.py b/tools/catalog_storage_bench.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..75a95e1d4bb4716c9be62b2194836865f57e6faf
+--- /dev/null
++++ b/tools/catalog_storage_bench.py
+@@ -0,0 +1,236 @@
++"""Reproduce the Linux R4 installed-ValueSet catalog experiment. See --help."""
++import argparse
++import hashlib
++import json
++import math
++import os
++import random
++import shutil
++import sqlite3
++import statistics
++import subprocess
++import time
++from collections import defaultdict
++from pathlib import Path
++
++
++def dump(path, value):
++    path.write_text(json.dumps(value, indent=2) + "\n")
++
++
++def file_hash(path):
++    with path.open("rb") as stream:
++        return hashlib.file_digest(stream, "sha256").digest()
++
++
++def prepare_package(package, output):
++    private = output / "package"
++    private.mkdir()
++    if package:
++        source = package / "package" if (package / "package").is_dir() else package
++        for path in sorted(source.glob("ValueSet-*.json")):
++            shutil.copyfile(path, private / path.name)
++    else:
++        for i in range(5):
++            # Exercise version collisions, a missing logical ID, and non-ASCII text.
++            body = {
++                "resourceType": "ValueSet", "url": f"urn:demo:{i // 2}",
++                "version": str(i % 2 + 1), "status": "active", "title": "Démo",
++                "compose": {"include": [{"system": "urn:demo:cs", "concept": [{"code": str(i)}]}]},
++            }
++            if i % 2 == 0:
++                body["id"] = "shared"
++            dump(private / f"ValueSet-{i}.json", body)
++    files = sorted(private.glob("ValueSet-*.json"))
++    if not files:
++        raise ValueError("package contains no ValueSet-*.json resources")
++    digest = hashlib.sha256()
++    for path in files:
++        digest.update(path.name.encode() + b"\0" + file_hash(path))
++    manifest = output / "manifest.json"
++    dump(manifest, {"resources": [{"path": str(private), "sha256": digest.hexdigest()}]})
++    return manifest, files
++
++
++def id_patch(raw, logical_id):
++    """Locate the original top-level ID, preserving every other serialized byte."""
++    text = raw.decode()
++    decoder = json.JSONDecoder()
++    encoded_id = json.dumps(logical_id, ensure_ascii=False).encode()
++    index = 1
++    while text[index] != "}":
++        if text[index] == ",":
++            index += 1
++        key, index = decoder.raw_decode(text, index)
++        if text[index] != ":":
++            raise ValueError("invalid compact object")
++        start = index + 1
++        value, index = decoder.raw_decode(text, start)
++        if key == "id":
++            if value == logical_id:
++                return None
++            return len(text[:start].encode()), len(text[:index].encode()), encoded_id
++    comma = b"," if len(raw) > 2 else b""
++    return len(raw) - 1, len(raw) - 1, comma + b'"id":' + encoded_id
++
++
++def prepare_sidecar(db, files, sidecar):
++    # The installed resolver exposes the last binding of each canonical/version pair.
++    winners = {}
++    for path in files:
++        resource = json.loads(path.read_bytes())
++        if not isinstance(resource.get("url"), str):
++            raise ValueError(f"expected a canonical ValueSet in {path.name}")
++        winners[resource["url"], resource.get("version", "")] = path
++    authored = sorted(winners.values())
++    rows = db.execute(
++        "SELECT e.rid,e.logical_id,b.payload FROM entry e JOIN body b USING(rid) ORDER BY e.ord"
++    )
++    patched = 0
++    with sqlite3.connect(sidecar) as fixes:
++        fixes.execute("CREATE TABLE patch(rid INTEGER PRIMARY KEY,lo INTEGER,hi INTEGER,replacement BLOB)")
++        for source, (rid, logical_id, raw) in zip(authored, rows, strict=True):
++            expected = json.loads(source.read_bytes())
++            if expected != json.loads(raw):
++                raise ValueError(f"authored body/order mismatch in {source.name}")
++            change = id_patch(raw, logical_id)
++            rendered = raw
++            if change:
++                lo, hi, replacement = change
++                fixes.execute("INSERT INTO patch VALUES (?,?,?,?)", (rid, lo, hi, replacement))
++                rendered = raw[:lo] + replacement + raw[hi:]
++                patched += 1
++            expected["id"] = logical_id
++            if json.loads(rendered) != expected:
++                raise ValueError(f"REST ID substitution mismatch in {source.name}")
++    return {"authored_versions": len(authored), "rewritten_ids": patched}
++
++
++def make_queries(db):
++    rows = db.execute("SELECT rid,url,version,logical_id FROM entry ORDER BY ord").fetchall()
++    histories = db.execute(
++        "SELECT url,count(*) FROM entry GROUP BY url ORDER BY count(*),url"
++    ).fetchall()
++    rng = random.Random(20261118)
++    chosen = set()
++    queries = []
++    for op in ("exact", "latest", "id"):
++        n = 0
++        # Keep first-use terms distinct on a full package and cover every operation on small packages.
++        if len(histories) < 120:
++            chosen.clear()
++        for _, url, version, rest_id in rng.sample(rows, min(len(rows), 100)):
++            if url in chosen:
++                continue
++            chosen.add(url)
++            queries.append(dict(op=op, url=url, version=version, id=rest_id, count=1))
++            n += 1
++            if n == 40:
++                break
++        queries.append(dict(op=op, url="urn:missing-20261118", version="0", id="missing-20261118", count=1))
++    sizes = [histories[int(len(histories) * p)] for p in (0, .25, .5, .75, .9, .95, .99)]
++    for url, count in histories[-10:] + sizes:
++        queries.append(dict(op="history", url=url, count=count))
++    queries.extend(dict(op="count") for _ in range(15))
++    last = len(rows)
++    mid = min(20_000, last // 2)
++    deep = min(39_000, max(0, last - 25))
++    pages = [(0, 1), (0, 25), (100, 25), (1_000, 25), (10_000, 25), (mid, 25),
++             (deep, 25), (max(0, last - 7), 25), (last, 25), (mid, 100), (deep, 100), (mid, 1_000)]
++    queries.extend(dict(op="page", offset=offset, count=count) for offset, count in pages)
++    rng.shuffle(queries)
++    return [dict(q, kind="ValueSet") for q in queries]
++
++
++def evict(files):
++    for path in files:
++        with path.open("rb") as stream:
++            os.posix_fadvise(stream.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
++
++
++def run(args, output):
++    with output.open("w") as log:
++        subprocess.run(args, stdout=log, check=True)
++    return json.loads(output.read_text())
++
++
++def summarize(results, queries):
++    checks = {}
++    arms = defaultdict(list)
++    for result in results:
++        arms[result["backend"]].append(result)
++        for row in result["samples"]:
++            identity = (row["total"], row["bytes"], row["sha256"])
++            if checks.setdefault(row["i"], identity) != identity:
++                raise ValueError(f"ordered answer mismatch for query {row['i']}")
++    summary = {}
++    for arm, repetitions in arms.items():
++        p95 = defaultdict(list)
++        for rep in repetitions:
++            by_pattern = defaultdict(list)
++            for row in rep["samples"]:
++                phase = "first" if row["round"] == 0 else "warm"
++                op = row["op"]
++                if op == "page":
++                    op += str(queries[row["i"]]["count"])
++                by_pattern[phase + "_" + op].append(row["us"])
++            for label, values in by_pattern.items():
++                p95[label].append(sorted(values)[math.ceil(.95 * len(values)) - 1])
++        summary[arm] = {
++            "median_open_ms": statistics.median(rep["open_ms"] for rep in repetitions),
++            "median_ready_rss_kib": statistics.median(rep["ready"]["rss_kib"] for rep in repetitions),
++            "median_warm_rss_kib": statistics.median(rep["after"]["rss_kib"] for rep in repetitions),
++            "median_per_process_p95_us": {label: statistics.median(xs) for label, xs in p95.items()},
++        }
++    return {"unique_queries": len(checks), "matched_observations": sum(len(r["samples"]) for r in results), "arms": summary}
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--package", type=Path, help="package containing canonical ValueSet-*.json files; omit for synthetic smoke")
++    parser.add_argument("--out", type=Path, required=True, help="new directory for the private package, SQLite artifacts, and results")
++    parser.add_argument("--bin-dir", type=Path, default=Path(os.getenv("CARGO_TARGET_DIR", "target")) / "release")
++    parser.add_argument("--reps", type=int, default=3)
++    parser.add_argument("--rounds", type=int, default=6)
++    args = parser.parse_args()
++    if args.reps < 1 or args.rounds < 1:
++        parser.error("--reps and --rounds must be positive")
++    output = args.out.resolve()
++    output.mkdir(parents=True)
++    manifest, files = prepare_package(args.package, output)
++    probe = args.bin_dir.resolve() / "catalog_probe"
++    wire = args.bin_dir.resolve() / "catalog_wire"
++    archive = output / "resources.sqlite"
++    sidecar = output / "rest-ids.sqlite"
++    evict(files)
++    run([probe, "compile", manifest, archive, "ValueSet"], output / "compiler.json")
++    digest = file_hash(archive).hex()
++    start = time.perf_counter()
++    with sqlite3.connect(archive.as_uri() + "?mode=ro&immutable=1", uri=True) as db:
++        proof = prepare_sidecar(db, files, sidecar)
++        queries = make_queries(db)
++    proof["audit_and_id_sidecar_seconds"] = time.perf_counter() - start
++    dump(output / "authored-check.json", proof)
++    query_path = output / "queries.json"
++    dump(query_path, queries)
++    results = []
++    orders = [("eager", "sqlite", "verified"), ("verified", "sqlite", "eager"), ("sqlite", "eager", "verified")]
++    paired = [(rep, arm) for rep in range(args.reps) for arm in orders[rep % len(orders)]]
++    supplemental = [(rep, "wire") for rep in range(args.reps)]
++    for rep, arm in paired + supplemental:
++        evict(files if arm == "eager" else [archive, sidecar] if arm == "wire" else [archive])
++        if arm == "wire":
++            command = [wire, archive, sidecar, query_path, str(args.rounds)]
++        else:
++            path = manifest if arm == "eager" else archive
++            command = [probe, arm, path, query_path, str(args.rounds)]
++            if arm == "verified":
++                command.append(digest)
++        results.append(run(command, output / f"{rep}-{arm}.json"))
++    report = summarize(results, queries)
++    dump(output / "summary.json", report)
++    print(f"{report['matched_observations']} matched answers across {report['unique_queries']} inputs. See {output / 'summary.json'}")
++
++
++if __name__ == "__main__":
++    main()

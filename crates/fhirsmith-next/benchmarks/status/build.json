@@ -1,0 +1,12 @@
+{
+  "binary_sha256": "162535c5419e2e640dc2652e3fe126c7354996380af9336bd0864329c5c51a61",
+  "commit": "5f68cec0f06ad3eac0c8c82bcab57432cef115a6",
+  "branch": "main",
+  "src_tree": "52e2cc1e3b152764e3b4ea4b93ddc7c66f0d7ff6",
+  "src_matches_commit": true,
+  "manifest": "config/replay.t1.local.json",
+  "editions_dir": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/editions-r4dev-final",
+  "run_dir": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/task147",
+  "replay_capture_dir": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/task258/bench-summary/stage1_startup_replay.json",
+  "official_run_dir": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/task147/official/t257"
+}

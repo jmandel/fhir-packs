@@ -1,0 +1,76 @@
+{
+  "EX03": {
+    "distinctWireInputs": 282,
+    "distinctTerms": 141,
+    "wordCounts": {
+      "1": 282
+    },
+    "pageSizes": {
+      "20": 141,
+      "100": 141
+    },
+    "offset": 0,
+    "traceBits": {
+      "0": 282
+    }
+  },
+  "EX07": {
+    "distinctWireInputs": 1702,
+    "distinctTerms": 765,
+    "wordCounts": {
+      "1": 1702
+    },
+    "pageSizes": {
+      "10": 765,
+      "200": 765,
+      "400": 172
+    },
+    "offset": 0,
+    "systems": {
+      "SCT+RxNorm": 232,
+      "SCT+LOINC+RxNorm": 516,
+      "SCT+LOINC": 900,
+      "LOINC+RxNorm": 54
+    },
+    "traceBits": {
+      "0": 1702
+    }
+  },
+  "EX08": {
+    "distinctWireInputs": 1920,
+    "distinctTerms": 27,
+    "wordCounts": {
+      "1": 1800,
+      "2": 120
+    },
+    "pageSizes": {
+      "10": 640,
+      "25": 640,
+      "50": 640
+    },
+    "offset": 0,
+    "scopeTermCombinations": 640,
+    "properties": {
+      "116676008": 741,
+      "363698007": 816,
+      "127489000": 141,
+      "411116001": 87,
+      "260686004": 99,
+      "246075003": 36
+    },
+    "twoWordTerms": {
+      "only product": 33,
+      "dose form": 33,
+      "oral dose": 21,
+      "oral tablet": 3,
+      "parenteral dose": 12,
+      "injection solution": 3,
+      "malignant neoplasm": 15
+    },
+    "traceBits": {
+      "48": 1800,
+      "32": 120
+    }
+  },
+  "upstreamRevision": "78bdffa769e21ac5d654f5dad412d1becf9d7e57"
+}

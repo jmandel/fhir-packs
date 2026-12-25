@@ -1,0 +1,514 @@
+[
+  {
+    "id": "agent-glucose-specimen",
+    "suite": "agent",
+    "kind": "workflow",
+    "intent": "Resolve an ambiguous glucose search to a urine mass concentration. Check the chosen code and reject the similar serum measurement under a urine-only binding.",
+    "source": "LOINC 2.82 (loinc-2.82.db, concept and active English designations). The four scoped observations differ by specimen or unit. 2350-7 is urine, 2345-7 is serum/plasma, both mass/volume.",
+    "scope": {
+      "resourceType": "ValueSet",
+      "status": "active",
+      "url": "urn:example:fhirsmith-workload:glucose-observations",
+      "version": "1",
+      "compose": {
+        "include": [
+          {
+            "system": "http://loinc.org",
+            "version": "2.82",
+            "concept": [
+              {
+                "code": "2345-7"
+              },
+              {
+                "code": "2339-0"
+              },
+              {
+                "code": "2350-7"
+              },
+              {
+                "code": "14749-6"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "target": [
+      "http://loinc.org",
+      "2350-7"
+    ],
+    "steps": [
+      {
+        "op": "expand",
+        "filter": "glucose",
+        "count": 10,
+        "offset": 0,
+        "expect": {
+          "rows": [
+            [
+              "http://loinc.org",
+              "2345-7"
+            ],
+            [
+              "http://loinc.org",
+              "2339-0"
+            ],
+            [
+              "http://loinc.org",
+              "2350-7"
+            ],
+            [
+              "http://loinc.org",
+              "14749-6"
+            ]
+          ]
+        }
+      },
+      {
+        "op": "expand",
+        "filter": "glucose urine",
+        "count": 10,
+        "offset": 0,
+        "expect": {
+          "target": true
+        }
+      },
+      {
+        "op": "select"
+      },
+      {
+        "op": "lookup",
+        "expect": {
+          "displays": [
+            "Glucose [Mass/volume] in Urine"
+          ]
+        }
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": true
+        },
+        "scope": {
+          "resourceType": "ValueSet",
+          "status": "active",
+          "url": "urn:example:fhirsmith-workload:urine-glucose-mass-only",
+          "version": "1",
+          "compose": {
+            "include": [
+              {
+                "system": "http://loinc.org",
+                "version": "2.82",
+                "concept": [
+                  {
+                    "code": "2350-7"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": false
+        },
+        "coding": [
+          "http://loinc.org",
+          "2345-7"
+        ],
+        "scope": {
+          "resourceType": "ValueSet",
+          "status": "active",
+          "url": "urn:example:fhirsmith-workload:urine-glucose-mass-only",
+          "version": "1",
+          "compose": {
+            "include": [
+              {
+                "system": "http://loinc.org",
+                "version": "2.82",
+                "concept": [
+                  {
+                    "code": "2350-7"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "agent-hba1c-hplc",
+    "suite": "agent",
+    "kind": "workflow",
+    "intent": "Search a large laboratory binding by abbreviation, refine by method, and confirm the selected HPLC observation.",
+    "source": "NLM VSAC FHIR API, instance read on 2026-11-19. CommonLOINCLabCodes (OID 2.16.840.1.113762.1.4.1267.17), business version 20260403. Its single authored LOINC include enumerates 18,562 distinct codes. LOINC 2.82 (loinc-2.82.db, concept and active English designations). The binding contains 4548-4 (method unspecified) and 17856-6 (HPLC). An active designation for 17856-6 is “HbA1c MFr Bld HPLC”.",
+    "scope_url": "http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113762.1.4.1267.17|20260403",
+    "target": [
+      "http://loinc.org",
+      "17856-6"
+    ],
+    "steps": [
+      {
+        "op": "expand",
+        "filter": "HbA1c",
+        "count": 10,
+        "offset": 0,
+        "expect": {
+          "empty": false
+        }
+      },
+      {
+        "op": "expand",
+        "filter": "HbA1c HPLC",
+        "count": 10,
+        "offset": 0,
+        "expect": {
+          "target": true
+        }
+      },
+      {
+        "op": "select"
+      },
+      {
+        "op": "lookup",
+        "expect": {
+          "displays": [
+            "Hemoglobin A1c/Hemoglobin.total in Blood by HPLC"
+          ]
+        }
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "agent-heart-attack-synonym",
+    "suite": "agent",
+    "kind": "workflow",
+    "intent": "Resolve the patient-facing synonym “heart attack” within a cardiovascular problem list and confirm the preferred terminology display.",
+    "source": "SNOMED CT International, module 900000000000207008, release 20260701 (sct-intl-20260701-lo.db, active concept and English designation records). The active concept 22298006 has the English designation “Heart attack” and preferred display “Myocardial infarction”.",
+    "scope": {
+      "resourceType": "ValueSet",
+      "status": "active",
+      "url": "urn:example:fhirsmith-workload:cardiovascular-problems",
+      "version": "1",
+      "compose": {
+        "include": [
+          {
+            "system": "http://snomed.info/sct",
+            "version": "http://snomed.info/sct/900000000000207008/version/20260701",
+            "concept": [
+              {
+                "code": "22298006"
+              },
+              {
+                "code": "57054005"
+              },
+              {
+                "code": "1755008"
+              },
+              {
+                "code": "84114007"
+              },
+              {
+                "code": "6374002"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "target": [
+      "http://snomed.info/sct",
+      "22298006"
+    ],
+    "steps": [
+      {
+        "op": "expand",
+        "filter": "heart attack",
+        "count": 10,
+        "offset": 0,
+        "expect": {
+          "target": true
+        }
+      },
+      {
+        "op": "select"
+      },
+      {
+        "op": "lookup",
+        "expect": {
+          "displays": [
+            "Myocardial infarction"
+          ]
+        }
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "agent-aspirin-two-systems",
+    "suite": "agent",
+    "kind": "workflow",
+    "intent": "Find aspirin across substance and medication terminologies, select the RxNorm ingredient, and confirm it against a medication-only binding.",
+    "source": "SNOMED CT International, module 900000000000207008, release 20260701 (sct-intl-20260701-lo.db, active concept and English designation records). RxNorm 03022026 (rxnorm-03022026-disp.db, active concepts). The scoped SNOMED substance 387458008 has preferred display “Aspirin”; RxNorm ingredient 1191 has preferred display “aspirin”.",
+    "scope": {
+      "resourceType": "ValueSet",
+      "status": "active",
+      "url": "urn:example:fhirsmith-workload:drug-and-substance-picks",
+      "version": "1",
+      "compose": {
+        "include": [
+          {
+            "system": "http://snomed.info/sct",
+            "version": "http://snomed.info/sct/900000000000207008/version/20260701",
+            "concept": [
+              {
+                "code": "387458008"
+              },
+              {
+                "code": "22298006"
+              }
+            ]
+          },
+          {
+            "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+            "version": "03022026",
+            "concept": [
+              {
+                "code": "1191"
+              },
+              {
+                "code": "5640"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "target": [
+      "http://www.nlm.nih.gov/research/umls/rxnorm",
+      "1191"
+    ],
+    "steps": [
+      {
+        "op": "expand",
+        "filter": "aspirin",
+        "count": 10,
+        "offset": 0,
+        "expect": {
+          "rows": [
+            [
+              "http://snomed.info/sct",
+              "387458008"
+            ],
+            [
+              "http://www.nlm.nih.gov/research/umls/rxnorm",
+              "1191"
+            ]
+          ]
+        }
+      },
+      {
+        "op": "select"
+      },
+      {
+        "op": "lookup",
+        "expect": {
+          "displays": [
+            "aspirin"
+          ]
+        }
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": true
+        },
+        "scope": {
+          "resourceType": "ValueSet",
+          "status": "active",
+          "url": "urn:example:fhirsmith-workload:rx-ingredients",
+          "version": "1",
+          "compose": {
+            "include": [
+              {
+                "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+                "version": "03022026",
+                "concept": [
+                  {
+                    "code": "1191"
+                  },
+                  {
+                    "code": "5640"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "op": "validate",
+        "expect": {
+          "result": false
+        },
+        "coding": [
+          "http://snomed.info/sct",
+          "387458008"
+        ],
+        "scope": {
+          "resourceType": "ValueSet",
+          "status": "active",
+          "url": "urn:example:fhirsmith-workload:rx-ingredients",
+          "version": "1",
+          "compose": {
+            "include": [
+              {
+                "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+                "version": "03022026",
+                "concept": [
+                  {
+                    "code": "1191"
+                  },
+                  {
+                    "code": "5640"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "agent-abstain-electrolytes",
+    "suite": "agent",
+    "kind": "workflow",
+    "intent": "Look for troponin in a deliberately restricted electrolyte binding. Abstain when its candidate page is empty.",
+    "source": "LOINC 2.82 (loinc-2.82.db, concept and active English designations). The complete authored scope consists of serum/plasma sodium 2951-2, potassium 2823-3, and chloride 2075-0. None of these observations is a troponin assay.",
+    "scope": {
+      "resourceType": "ValueSet",
+      "status": "active",
+      "url": "urn:example:fhirsmith-workload:serum-electrolytes",
+      "version": "1",
+      "compose": {
+        "include": [
+          {
+            "system": "http://loinc.org",
+            "version": "2.82",
+            "concept": [
+              {
+                "code": "2823-3"
+              },
+              {
+                "code": "2951-2"
+              },
+              {
+                "code": "2075-0"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "steps": [
+      {
+        "op": "expand",
+        "filter": "troponin",
+        "count": 10,
+        "offset": 0,
+        "expect": {
+          "empty": true
+        }
+      },
+      {
+        "op": "abstain",
+        "expect": {
+          "empty": true
+        }
+      }
+    ]
+  },
+  {
+    "id": "agent-exploratory-or",
+    "suite": "agent",
+    "kind": "exploratory",
+    "intent": "Express a disjunction literally in a single text filter: sodium OR potassium. Score whether this search interface supports that intent. This is a usability probe of optional search syntax.",
+    "source": "LOINC 2.82 (loinc-2.82.db, concept and active English designations). In the three-member electrolyte scope, the intended logical union is exactly serum/plasma sodium 2951-2 and potassium 2823-3.",
+    "scope": {
+      "resourceType": "ValueSet",
+      "status": "active",
+      "url": "urn:example:fhirsmith-workload:serum-electrolytes",
+      "version": "1",
+      "compose": {
+        "include": [
+          {
+            "system": "http://loinc.org",
+            "version": "2.82",
+            "concept": [
+              {
+                "code": "2823-3"
+              },
+              {
+                "code": "2951-2"
+              },
+              {
+                "code": "2075-0"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "target": [
+      "http://loinc.org",
+      "2823-3"
+    ],
+    "steps": [
+      {
+        "op": "expand",
+        "filter": "sodium OR potassium",
+        "count": 10,
+        "offset": 0,
+        "expect": {
+          "rows": [
+            [
+              "http://loinc.org",
+              "2951-2"
+            ],
+            [
+              "http://loinc.org",
+              "2823-3"
+            ]
+          ]
+        }
+      },
+      {
+        "op": "select"
+      },
+      {
+        "op": "lookup",
+        "expect": {
+          "displays": [
+            "Potassium [Moles/volume] in Serum or Plasma"
+          ]
+        }
+      }
+    ]
+  }
+]

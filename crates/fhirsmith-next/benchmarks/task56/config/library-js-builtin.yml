@@ -1,0 +1,17 @@
+base:
+  url: http://127.0.0.1:9
+
+sources:
+  - internal:lang
+  - internal:country
+  - ucum:tx/data/ucum-essence.xml
+  - snomed!:sct_intl_20260701-21.cache
+  - loinc!:Loinc_2.82-ti.db
+  - rxnorm:rxnorm_03022026-ti.db
+  - npm:hl7.fhir.r4.core#4.0.1
+  - npm:hl7.terminology#7.0.1
+  - npm:hl7.fhir.us.core#6.1.0
+  - npm:us.nlm.vsac#0.24.0
+  - npm:hl7.fhir.uv.ips#2.0.0
+  - npm:us.cdc.phinvads#0.12.0
+  - npm:hl7.fhir.uv.ips#1.1.0

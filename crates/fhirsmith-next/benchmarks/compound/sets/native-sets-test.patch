@@ -1,0 +1,73 @@
+diff --git a/tests/editions.rs b/tests/editions.rs
+index f0a279a..f831789 100644
+--- a/tests/editions.rs
++++ b/tests/editions.rs
+@@ -1088,3 +1088,68 @@ fn expansion_prefers_native_english_display_over_supplement_copy() {
+         }
+     }
+ }
++
++#[test]
++#[ignore = "requires the pinned International SNOMED edition"]
++fn large_inline_list_intersects_open_imports_in_authored_order() {
++    use fhirsmith_next::{Catalog, engine::execute_release, release::Release};
++    use std::sync::Arc;
++    let system = fhirsmith_next::edition::SCT;
++    let catalog =
++        Arc::new(Catalog::load(vec![edition_path("sct-intl-20250201-lo")], vec![]).unwrap());
++    let hierarchy = |code: &str| {
++        json!({
++            "system":system, "filter":[{"property":"concept","op":"is-a","value":code}]
++        })
++    };
++    let mut codes = vec![
++        json!({"code":"73211009","display":"Authored diabetes"}),
++        json!({"code":"46635009","display":"Excluded type 1"}),
++        json!({"code":"71388002","display":"Authored procedure"}),
++        json!({"code":"unknown-test-code"}),
++    ];
++    // Both cardinality and duplicates matter at the previous 256-row boundary.
++    codes.extend((0..260).map(|_| json!({"code":"73211009","display":"later duplicate"})));
++    let list = json!({"resourceType":"ValueSet","id":"ls","compose":{"include":[{"system":system,"concept":codes}]}});
++    let filter = json!({"resourceType":"ValueSet","id":"allowed","compose":{
++       "include":[hierarchy("404684003"),hierarchy("71388002")],"exclude":[hierarchy("46635009")]}});
++    for release in [Release::R4, Release::R5] {
++        for imports in [json!(["#allowed", "#ls"]), json!(["#ls", "#allowed"])] {
++            let root = json!({"resourceType":"ValueSet","contained":[list,filter],"compose":{"include":[{"valueSet":imports}]}});
++            for (offset, count) in [(0, 2), (1, 1), (0, 0), (5, 1)] {
++                let p = json!({"resourceType":"Parameters","parameter":[
++                    {"name":"valueSet","resource":root},{"name":"offset","valueInteger":offset},{"name":"count","valueInteger":count}]});
++                let out =
++                    execute_release(release, &catalog.view(vec![], &p), "ValueSet", "expand", &p)
++                        .unwrap();
++                let expansion = &out["expansion"];
++                assert_eq!(expansion["total"], 2);
++                let actual: Vec<_> = expansion["contains"]
++                    .as_array()
++                    .into_iter()
++                    .flatten()
++                    .map(|r| (r["code"].as_str().unwrap(), r["display"].as_str().unwrap()))
++                    .collect();
++                // Native preferred labels win over authored display overrides.
++                let expected = [("73211009", "Diabetes mellitus"), ("71388002", "Procedure")];
++                assert_eq!(
++                    actual,
++                    expected
++                        .iter()
++                        .copied()
++                        .skip(offset)
++                        .take(count)
++                        .collect::<Vec<_>>()
++                );
++                assert!(
++                    out["contained"]
++                        .as_array()
++                        .unwrap()
++                        .iter()
++                        .any(|r| r["resourceType"] == "OperationOutcome"
++                            && r.to_string().contains("unknown-test-code"))
++                );
++            }
++        }
++    }
++}

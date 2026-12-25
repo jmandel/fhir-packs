@@ -1,0 +1,1455 @@
+--- a/src/catalog/rest.rs
++++ b/src/catalog/rest.rs
+@@ -54,6 +54,7 @@
+ pub(super) struct RestTable {
+     rows: Vec<Row>,
+     by_id: HashMap<String, usize>,
++    by_url: HashMap<String, Vec<usize>>,
+     by_identity: HashMap<(String, String), usize>,
+ }
+ 
+@@ -104,6 +105,9 @@
+             for (i, row) in table.rows.iter().enumerate() {
+                 let r = row.body.resource();
+                 table.by_id.insert(row.id.clone(), i);
++                if let Some(url) = r["url"].as_str() {
++                    table.by_url.entry(url.to_owned()).or_default().push(i);
++                }
+                 table.by_identity.insert(
+                     (
+                         Indexed::binding_key(r).into_owned(),
+@@ -138,11 +142,35 @@
+         exact_id: Option<&str>,
+         offset: usize,
+         count: usize,
++        matches: impl FnMut(&Value) -> bool,
++        project: impl FnMut(&Value) -> Value,
++    ) -> (usize, Vec<Value>) {
++        self.rest_page_candidates(kind, exact_id, None, false, offset, count, matches, project)
++    }
++
++    /// Select installed candidates from the canonical index when the caller has an
++    /// exact URL constraint. Private rows still go through normal shadow resolution.
++    pub fn rest_page_candidates(
++        &self,
++        kind: &str,
++        exact_id: Option<&str>,
++        canonical_url: Option<&str>,
++        select_all: bool,
++        offset: usize,
++        count: usize,
+         mut matches: impl FnMut(&Value) -> bool,
+         mut project: impl FnMut(&Value) -> Value,
+     ) -> (usize, Vec<Value>) {
+         let empty = RestTable::default();
+         let table = self.catalog.rest.get(kind).unwrap_or(&empty);
++        if self.extra.is_empty() && select_all {
++            let page = table.rows.iter().skip(offset).take(count).map(|row| {
++                let mut value = project(row.body.resource());
++                value["id"] = row.id.as_str().into();
++                value
++            }).collect();
++            return (table.rows.len(), page);
++        }
+         let mut total = 0;
+         let mut page = Vec::new();
+         let mut collect = |r: &Value, id: &str| {
+@@ -207,9 +235,18 @@
+                 collect(r, id);
+             }
+         } else {
+-            for (i, row) in table.rows.iter().enumerate() {
+-                if !hidden.contains(&i) {
+-                    collect(row.body.resource(), &row.id);
++            if let Some(url) = canonical_url {
++                for &i in table.by_url.get(url).into_iter().flatten() {
++                    if !hidden.contains(&i) {
++                        let row = &table.rows[i];
++                        collect(row.body.resource(), &row.id);
++                    }
++                }
++            } else {
++                for (i, row) in table.rows.iter().enumerate() {
++                    if !hidden.contains(&i) {
++                        collect(row.body.resource(), &row.id);
++                    }
+                 }
+             }
+             for (r, id) in extra.iter().rev() {
+--- a/src/catalog.rs
++++ b/src/catalog.rs
+@@ -748,13 +748,13 @@
+         }
+         Ok(())
+     }
+-    fn find_resource(
++    fn find_resource_arc(
+         &self,
+         kind: &str,
+         url: &str,
+         ver: Option<&str>,
+         base_only: bool,
+-    ) -> Option<&Indexed> {
++    ) -> Option<&Arc<Indexed>> {
+         let mut chosen: Option<&Arc<Indexed>> = None;
+         let mut winner_inline = false;
+         for r in self.candidates(kind, url) {
+@@ -793,7 +793,16 @@
+             }
+         }
+         // Identify the selected Arc in the borrowed library so the return lifetime depends only on self.
+-        chosen.map(Arc::as_ref)
++        chosen
++    }
++    fn find_resource(&self, kind:&str, url:&str, ver:Option<&str>, base_only:bool) -> Option<&Indexed> {
++        self.find_resource_arc(kind,url,ver,base_only).map(Arc::as_ref)
++    }
++    // Select the same generation, version and request override as resolve().
++    pub(crate) fn value_set_handle(&self,url:&str, version:Option<&str>) -> Option<Arc<Indexed>> {
++        let (url,version)=split_url(url,version);
++        let version=version.or_else(||self.hint("default-valueset-version",url)).or_else(||self.hint("default-canonical-version",url));
++        self.find_resource_arc("ValueSet",url,version,false).cloned()
+     }
+     fn resource(&self, kind: &str, url: &str, version: Option<&str>) -> Option<&Indexed> {
+         let (url, v) = split_url(url, version);
+@@ -898,15 +907,19 @@
+         }
+         self.resource(kind, url, version).map(|r| &r.resource)
+     }
+-    fn resolved_provider_metadata(&self, system: &str, version: Option<&str>) -> Option<Value> {
++    fn resolved_provider_metadata(&self, system: &str, version: Option<&str>) -> Option<std::borrow::Cow<'_, Value>> {
+         self.specialized(system, version)
+-            .map(|source| source.meta.clone())
++            .map(|source| std::borrow::Cow::Borrowed(&source.meta))
+             .or_else(|| {
+                 (procedural(system) && self.version(system, version).is_ok())
+-                    .then(|| proc_meta(system))
++                    .then(|| std::borrow::Cow::Owned(proc_meta(system)))
+             })
+     }
+     pub fn resolve(&self, kind: &str, url: &str, version: Option<&str>) -> Option<Value> {
++        self.resolve_borrowed(kind, url, version).map(std::borrow::Cow::into_owned)
++    }
++
++    pub(crate) fn resolve_borrowed(&self, kind: &str, url: &str, version: Option<&str>) -> Option<std::borrow::Cow<'_, Value>> {
+         let (url, mut version) = split_url(url, version);
+         if version.is_none() {
+             if kind == "ValueSet" {
+@@ -922,14 +935,14 @@
+             }
+         }
+         if let Some(r) = self.resource(kind, url, version) {
+-            return Some(r.resource.clone());
++            return Some(std::borrow::Cow::Borrowed(&r.resource));
+         }
+         if kind == "ValueSet" {
+             for index in self.catalog.stored_valuesets.get(url).into_iter().flatten() {
+                 if let Ok(e) = self.edition(&self.catalog.editions[*index])
+                     && let Ok(Some(r)) = e.stored_value_set(url, version)
+                 {
+-                    return Some(r);
++                    return Some(std::borrow::Cow::Owned(r));
+                 }
+             }
+         }
+@@ -1840,7 +1853,7 @@
+             .extra
+             .iter()
+             .any(|r| std::ptr::eq(r.as_ref(), resource))
+-            || &resource.resource != value_set
++            || (!std::ptr::eq(&resource.resource,value_set) && &resource.resource != value_set)
+         {
+             return Ok(None);
+         }
+@@ -2006,6 +2019,19 @@
+             }
+         }
+         Ok(())
++    }
++
++    pub(crate) fn expansion_bulk(&self, sys: &str, v: Option<&str>, codes: &[String], flat: bool) -> Result<HashMap<String,Value>,TxError> {
++        if flat && self.langs.is_empty() && matches!(sys,SCT|crate::edition::LOINC|crate::edition::RXN) {
++            self.check()?;
++            let version=self.version(sys,v)?;
++            if let Some(s)=self.specialized(sys,nonempty(&version))
++                && self.layers(sys,field(&s.meta,"version")).is_empty()
++                && let Some(rows)=self.edition(s)?.bulk_flat_expansion(codes).map_err(edition_error)? {
++                return Ok(rows);
++            }
++        }
++        self.bulk(sys,v,codes)
+     }
+     pub fn bulk(
+         &self,
+--- a/src/edition/ecl/refine.rs
++++ b/src/edition/ecl/refine.rs
+@@ -279,6 +279,14 @@
+     }
+ }
+ pub(super) fn each(
++    ed: &Edition,
++    ids: &Set,
++    reverse: bool,
++    visit: impl FnMut(Id, &[Relation]) -> Result<()>,
++) -> Result<()> {
++    crate::edition::typed::Provider(ed).relationships(ids,reverse,visit)
++}
++pub(in crate::edition) fn relations_sql(
+     ed: &Edition,
+     ids: &Set,
+     reverse: bool,
+--- a/src/edition/ecl.rs
++++ b/src/edition/ecl.rs
+@@ -2,7 +2,8 @@
+ mod meta;
+ mod refine;
+ use super::{Edition, Id, Result, Set, err};
+-use refine::{Plan, Refinement, Relation};
++use refine::{Plan, Refinement};
++pub(super) use refine::{Relation, relations_sql};
+ use rusqlite::params;
+ 
+ #[derive(Debug)]
+@@ -402,18 +403,7 @@
+         Expr::Dot(f, a) => {
+             let focus = eval(ed, f)?;
+             let names = refine::names(ed, a)?;
+-            let mut out = Set::new();
+-            refine::each(ed, &focus, false, |_, rels| {
+-                for r in rels {
+-                    if names.as_ref().is_none_or(|ns| ns.contains(&r.name))
+-                        && let refine::Target::Id(id) = r.target
+-                    {
+-                        out.insert(id);
+-                    }
+-                }
+-                Ok(())
+-            })?;
+-            Ok(out)
++            ed.sql_dot_targets(&focus,names.as_ref())
+         }
+     }
+ }
+--- a/src/edition/facts.rs
++++ b/src/edition/facts.rs
+@@ -1,3 +1,4 @@
++use super::typed::{Projection, Provider};
+ use super::{Edition, Id, LOINC, RXN, Result, SCT, err};
+ use rusqlite::params;
+ use serde_json::{Value, json};
+@@ -83,25 +84,14 @@
+             return self.cpt_bulk(codes);
+         }
+         let mut inactive = Vec::new();
+-        let mut stmt = self.db.prepare_cached(
+-            "SELECT code,display,active FROM concept WHERE code IN (SELECT value FROM json_each(?))"
+-        ).map_err(err)?;
+         for chunk in codes.chunks(256) {
+             self.check_control()?;
+-            let mut rows = stmt
+-                .query([serde_json::to_string(chunk).unwrap()])
+-                .map_err(err)?;
+-            while let Some(row) = rows.next().map_err(err)? {
+-                let code: String = row.get(0).map_err(err)?;
+-                if row.get::<_, bool>(2).map_err(err)? {
+-                    let mut fact = json!({"code":code, "inactive":false});
+-                    if let Some(display) = row.get::<_, Option<String>>(1).map_err(err)? {
+-                        fact["display"] = display.into();
+-                    }
+-                    result.insert(code, fact);
+-                } else {
+-                    inactive.push(code);
+-                }
++            for row in Provider(self).core(chunk, Projection::Validation)? {
++                if row.active {
++                    let mut fact = json!({"code":row.code, "inactive":false});
++                    if let Some(display) = row.display { fact["display"] = display.into(); }
++                    result.insert(row.code, fact);
++                } else { inactive.push(row.code); }
+             }
+         }
+         inactive.extend(
+@@ -134,20 +124,11 @@
+         for chunk in codes.chunks(256) {
+             self.check_control()?;
+             let mut facts: HashMap<Id, Value> = HashMap::new();
+-            let mut stmt=self.db.prepare_cached("SELECT concept_id,code,display,definition,active FROM concept WHERE code IN (SELECT value FROM json_each(?))").map_err(err)?;
+-            let mut rows = stmt
+-                .query([serde_json::to_string(chunk).unwrap()])
+-                .map_err(err)?;
+-            while let Some(r) = rows.next().map_err(err)? {
+-                let id = r.get(0).map_err(err)?;
+-                let mut row = json!({"code":r.get::<_,String>(1).map_err(err)?,"inactive":!r.get::<_,bool>(4).map_err(err)?,"property":[],"designation":[]});
+-                if let Some(display) = r.get::<_, Option<String>>(2).map_err(err)? {
+-                    row["display"] = json!(display)
+-                }
+-                if let Some(def) = r.get::<_, Option<String>>(3).map_err(err)? {
+-                    row["definition"] = json!(def)
+-                }
+-                facts.insert(id, row);
++            for r in Provider(self).core(chunk, Projection::Full)? {
++                let mut row = json!({"code":r.code,"inactive":!r.active,"property":[],"designation":[]});
++                if let Some(display) = r.display { row["display"] = display.into(); }
++                if let Some(def) = r.definition { row["definition"] = def.into(); }
++                facts.insert(r.id, row);
+             }
+             if facts.is_empty() {
+                 continue;
+--- a/src/edition/ranked_cache.rs
++++ b/src/edition/ranked_cache.rs
+@@ -1,4 +1,4 @@
+-//! Complete unrestricted SNOMED search identities, shared only by readers of one immutable source.
++//! Complete unrestricted native search identities, shared only by readers of one immutable source.
+ use super::{Id, Result};
+ use std::{
+     collections::VecDeque,
+@@ -6,14 +6,15 @@
+     time::Duration,
+ };
+ 
+-const MAX_BYTES: usize = 4 * 1024 * 1024;
+-const MAX_ENTRIES: usize = 64;
+-const MAX_FLIGHTS: usize = 8;
++const MAX_BYTES: usize = 16 * 1024 * 1024;
++const MAX_ENTRIES: usize = 2048;
++const MAX_FLIGHTS: usize = 32;
+ 
+ #[derive(PartialEq, Eq, Clone)]
+ struct Key {
+     text: String,
+     language: String,
++    active_only: bool,
+ }
+ struct Entry {
+     key: Key,
+@@ -42,6 +43,7 @@
+     }
+ }
+ impl RankedCache {
++    #[cfg(test)]
+     pub(super) fn get_or_search(
+         &self,
+         text: &str,
+@@ -49,6 +51,16 @@
+         check: impl Fn() -> Result<()>,
+         search: impl FnOnce() -> Result<Vec<Id>>,
+     ) -> Result<Arc<[Id]>> {
++        self.get_or_search_scoped(text,language,false,check,search)
++    }
++    pub(super) fn get_or_search_scoped(
++        &self,
++        text: &str,
++        language: Option<&str>,
++        active_only: bool,
++        check: impl Fn() -> Result<()>,
++        search: impl FnOnce() -> Result<Vec<Id>>,
++    ) -> Result<Arc<[Id]>> {
+         let language = language.unwrap_or("en");
+         if text.len() > 256 || language.len() > 64 {
+             return search().map(Arc::from);
+@@ -56,19 +68,24 @@
+         let key = Key {
+             text: text.to_owned(),
+             language: language.to_owned(),
++            active_only,
+         };
+         let mut state = self.state.lock().unwrap();
++        let mut joined = false;
+         loop {
+             check()?;
+             if let Some(i) = state.entries.iter().position(|e| e.key == key) {
+                 let entry = state.entries.remove(i).unwrap();
+                 let ids = entry.ids.clone();
+                 state.entries.push_back(entry);
++                super::typed::mark(12,1);
++                if joined {super::typed::mark(14,1);}
+                 return Ok(ids);
+             }
+             if state.flights.len() < MAX_FLIGHTS && !state.flights.contains(&key) {
+                 break;
+             }
++            joined |= state.flights.contains(&key);
+             state = self
+                 .changed
+                 .wait_timeout(state, Duration::from_millis(50))
+@@ -78,6 +95,7 @@
+         state.flights.push(key.clone());
+         drop(state);
+         let _flight = Flight(self, key.clone());
++        super::typed::mark(13,1);
+         let ids: Arc<[Id]> = search()?.into();
+         let bytes = std::mem::size_of::<Entry>()
+             + text.len()
+--- /dev/null
++++ b/src/edition/typed.rs
+@@ -0,0 +1,218 @@
++//! Experimental edition-bound execution contract. Local IDs must never be used
++//! outside the immutable source which allocated them. The view above this module
++//! owns overlay, import, version, procedural/open and wire-format semantics.
++use super::{Edition, Id, Result, Set, ecl, err};
++use rusqlite::OptionalExtension;
++use serde_json::Value;
++use std::{cell::RefCell, collections::HashMap};
++
++#[derive(Clone, Copy)]
++pub(super) enum Projection {
++    Validation,
++    Full,
++}
++
++pub(super) struct Core {
++    pub id: Id,
++    pub code: String,
++    pub display: Option<String>,
++    pub definition: Option<String>,
++    pub active: bool,
++}
++
++#[derive(Default)]
++struct Request {
++    ids: HashMap<String, HashMap<String, Id>>,
++    report: Option<[usize; 15]>,
++}
++
++thread_local! { static REQUEST: RefCell<Option<Request>> = const { RefCell::new(None) }; }
++
++pub struct RequestScope;
++impl RequestScope {
++    pub fn start(diagnostics: bool) -> Self {
++        REQUEST.with_borrow_mut(|s| {
++            *s = Some(Request {
++                report: diagnostics.then_some([0; 15]),
++                ..Default::default()
++            })
++        });
++        Self
++    }
++    pub fn report(&self) -> Option<String> {
++        REQUEST.with_borrow(|slot| {
++            slot.as_ref()?.report.map(|r| {
++                [
++                    "resolve",
++                    "codes",
++                    "core",
++                    "reuse",
++                    "hierarchy",
++                    "membership",
++                    "window",
++                    "relations",
++                    "sql_fallback",
++                    "flat_sql",
++                    "posting_sql",
++                    "dot_sql",
++                    "ranked_hit","ranked_build","ranked_join",
++                ]
++                .iter()
++                .zip(r)
++                .map(|(k, v)| format!("{k}={v}"))
++                .collect::<Vec<_>>()
++                .join(",")
++            })
++        })
++    }
++}
++impl Drop for RequestScope {
++    fn drop(&mut self) {
++        REQUEST.with_borrow_mut(|s| *s = None);
++    }
++}
++
++pub(super) fn mark(index: usize, n: usize) {
++    REQUEST.with_borrow_mut(|s| {
++        if let Some(r) = s.as_mut().and_then(|x| x.report.as_mut()) {
++            r[index] += n;
++        }
++    });
++}
++pub(super) struct Provider<'a>(pub &'a Edition);
++
++impl Provider<'_> {
++    // Pooled readers of the same immutable file share identities inside this request.
++    fn known(&self, code: &str) -> Option<Id> {
++        let scope = self.0.db.path()?;
++        REQUEST.with_borrow(|s| s.as_ref()?.ids.get(scope)?.get(code).copied())
++    }
++    fn remember(&self, records: impl Iterator<Item = (String, Id)>) {
++        let Some(scope) = self.0.db.path() else {
++            return;
++        };
++        REQUEST.with_borrow_mut(|s| {
++            let Some(req) = s.as_mut() else { return };
++            if !req.ids.contains_key(scope) {
++                req.ids.insert(scope.into(), HashMap::new());
++            }
++            let ids = req.ids.get_mut(scope).unwrap();
++            let remaining = 16384_usize.saturating_sub(ids.len());
++            ids.extend(records.take(remaining));
++        });
++    }
++    pub fn resolve(&self, code: &str) -> Result<Option<Id>> {
++        mark(0, 1);
++        if let Some(id) = self.known(code) {
++            mark(3, 1);
++            return Ok(Some(id));
++        }
++        let id = self
++            .0
++            .db
++            .prepare_cached("SELECT concept_id FROM concept WHERE code=?")
++            .map_err(err)?
++            .query_row([code], |r| r.get(0))
++            .optional()
++            .map_err(err)?;
++        if let Some(id) = id {
++            self.remember(std::iter::once_with(|| (code.into(), id)));
++        }
++        Ok(id)
++    }
++    // Rows absent from the edition are omitted. Preserve input order and repeats.
++    pub fn codes(&self, ids: &[Id]) -> Result<Vec<String>> {
++        mark(1, 1);
++        if ids.is_empty() {
++            return Ok(Vec::new());
++        }
++        let mut stmt = self.0.db.prepare_cached("SELECT c.code,c.concept_id FROM json_each(?) j JOIN concept c ON c.concept_id=j.value ORDER BY j.key").map_err(err)?;
++        let pairs = stmt
++            .query_map([serde_json::to_string(ids).unwrap()], |r| {
++                Ok((r.get::<_, String>(0)?, r.get::<_, Id>(1)?))
++            })
++            .map_err(err)?
++            .collect::<rusqlite::Result<Vec<_>>>()
++            .map_err(err)?;
++        self.remember(pairs.iter().cloned());
++        Ok(pairs.into_iter().map(|(code, _)| code).collect())
++    }
++    // A set read: order is unspecified; recover page order from the selection.
++    pub fn core(&self, codes: &[String], project: Projection) -> Result<Vec<Core>> {
++        mark(2, 1);
++        let known: Option<Vec<Id>> = codes.iter().map(|code| self.known(code)).collect();
++        let (key, values) = if let Some(ids) = known {
++            mark(3, ids.len());
++            ("concept_id", serde_json::to_string(&ids).unwrap())
++        } else {
++            ("code", serde_json::to_string(codes).unwrap())
++        };
++        let def = match project {
++            Projection::Full => "definition",
++            Projection::Validation => "NULL",
++        };
++        let sql = format!(
++            "SELECT concept_id,code,display,{def},active FROM concept WHERE {key} IN (SELECT value FROM json_each(?))"
++        );
++        let mut stmt = self.0.db.prepare_cached(&sql).map_err(err)?;
++        let rows = stmt
++            .query_map([values], |r| {
++                Ok(Core {
++                    id: r.get(0)?,
++                    code: r.get(1)?,
++                    display: r.get(2)?,
++                    definition: r.get(3)?,
++                    active: r.get(4)?,
++                })
++            })
++            .map_err(err)?
++            .collect::<rusqlite::Result<Vec<_>>>()
++            .map_err(err)?;
++        if key == "code" {
++            self.remember(rows.iter().map(|r| (r.code.clone(), r.id)));
++        }
++        Ok(rows)
++    }
++    pub fn hierarchy(&self, parent: Id, child: Id) -> Result<bool> {
++        mark(4, 1);
++        self.0.sql_descendant_contains(parent, child)
++    }
++    pub fn membership(&self, code: &str, filters: &[Value], point: bool) -> Result<bool> {
++        mark(5, 1);
++        self.0.sql_matches_native(code, filters, point)
++    }
++    pub fn window(
++        &self,
++        filters: &[Value],
++        active: bool,
++        text: Option<&str>,
++        offset: usize,
++        count: usize,
++        lang: Option<&str>,
++    ) -> Result<(usize, Vec<String>)> {
++        mark(6, 1);
++        if let Some(page) = self
++            .0
++            .sql_posting_window(filters, active, text, offset, count)?
++        {
++            return Ok(page);
++        }
++
++        self.0
++            .sql_page_in_language(filters, active, text, offset, count, lang)
++    }
++    // Grouped relations include typed literal targets and directed ID targets.
++    // The callback receives every requested ID once, including empty groups.
++    pub fn relationships(
++        &self,
++        ids: &Set,
++        reverse: bool,
++        visit: impl FnMut(Id, &[ecl::Relation]) -> Result<()>,
++    ) -> Result<()> {
++        mark(7, 1);
++        ecl::relations_sql(self.0, ids, reverse, visit)
++    }
++}
++pub(super) fn fallback() {
++    mark(8, 1);
++}
+--- /dev/null
++++ b/src/edition/typed_bulk.rs
+@@ -0,0 +1,184 @@
++//! SQLite implementation of projected reads, set windows and ECL targets.
++use super::{Edition, Id, LOINC, RXN, Result, SCT, Set, bitmap, err, typed};
++use rusqlite::params;
++use serde_json::{Value, json};
++use std::collections::{HashMap, HashSet};
++
++impl Edition {
++    pub(crate) fn bulk_flat_expansion(
++        &self,
++        codes: &[String],
++    ) -> Result<Option<HashMap<String, Value>>> {
++        if !matches!(self.system.as_str(), LOINC | SCT | RXN)
++            || self.props.contains_key("notSelectable")
++            || self.props.contains_key("status")
++            || (self.system == SCT && codes.iter().any(|code| code.contains([':', '+'])))
++        {
++            return Ok(None);
++        }
++        let code_query = "SELECT c.concept_id,c.code,c.display,c.active FROM concept c WHERE c.code IN (SELECT value FROM json_each(?1))";
++        // LOINC STATUS is always part of a plain expansion when other than active.
++        // Use first typed literal in provider order, preserving its original spelling.
++        let status_pid = (self.system == LOINC)
++            .then(|| self.props.get("STATUS"))
++            .flatten();
++        if status_pid.is_some_and(|(_, kind)| kind != "literal") {
++            return Ok(None);
++        }
++        let sql = if status_pid.is_some() {
++            "SELECT c.concept_id,c.code,c.display,c.active,(SELECT cast(l.value AS text) FROM concept_literal l WHERE l.concept_id=c.concept_id AND l.property_id=?2 AND l.active=1 ORDER BY l.value LIMIT 1) FROM concept c WHERE c.code IN (SELECT value FROM json_each(?1))"
++        } else {
++            code_query
++        };
++        let mut stmt = self.db.prepare_cached(sql).map_err(err)?;
++        let mut out = HashMap::new();
++        for chunk in codes.chunks(512) {
++            self.check_control()?;
++            let keys = serde_json::to_string(chunk).unwrap();
++            let mut rows = match status_pid {
++                Some((pid, _)) => stmt.query(params![keys, pid]),
++                None => stmt.query([keys]),
++            }
++            .map_err(err)?;
++            typed::mark(9, 1);
++            while let Some(row) = rows.next().map_err(err)? {
++                let code: String = row.get(1).map_err(err)?;
++                let mut v = json!({"code":code,"inactive": !row.get::<_,bool>(3).map_err(err)?});
++                if let Some(display) = row.get::<_, Option<String>>(2).map_err(err)? {
++                    v["display"] = display.into();
++                }
++                if status_pid.is_some()
++                    && let Some(status) = row.get::<_, Option<String>>(4).map_err(err)?
++                {
++                    v["property"] = json!([{"code":"STATUS","valueString":status}]);
++                }
++                out.insert(code, v);
++            }
++        }
++        Ok(Some(out))
++    }
++
++    // Without an independent walk order, the native edition declares ascending
++    // concept ID order for equality selections. Stream its immutable posting.
++    pub(super) fn sql_posting_window(
++        &self,
++        filters: &[Value],
++        active: bool,
++        text: Option<&str>,
++        offset: usize,
++        count: usize,
++    ) -> Result<Option<(usize, Vec<String>)>> {
++        if self.system != RXN || self.walk.is_some() || text.is_some_and(|t| !t.is_empty()) {
++            return Ok(None);
++        }
++        let [f] = filters else { return Ok(None) };
++        if f["op"] != "=" {
++            return Ok(None);
++        }
++        let (Some(p), Some(val)) = (f["property"].as_str(), f["value"].as_str()) else {
++            return Ok(None);
++        };
++        let normalized = p.to_ascii_uppercase();
++        let prop = if matches!(normalized.as_str(), "TTY" | "SAB" | "STY") {
++            normalized.as_str()
++        } else {
++            p
++        };
++        let Some((pid, kind)) = self.props.get(prop) else {
++            return Ok(None);
++        };
++        // Some conceptual fields use aliases and derived predicates. Only use
++        // literal equality and stored RxNorm edge targets whose ID is unambiguous.
++        let mut stmt = self
++            .db
++            .prepare_cached(
++                "SELECT data FROM concept_set WHERE kind=5 AND property_id=?1 AND value=?2",
++            )
++            .map_err(err)?;
++        let value = if kind == "concept" {
++            let Some(id) =
++                typed::Provider(self).resolve(val.strip_prefix("CUI:").unwrap_or(val))?
++            else {
++                return Ok(Some((0, vec![])));
++            };
++            rusqlite::types::Value::Integer(id.into())
++        } else if matches!(prop, "TTY" | "SAB" | "STY") {
++            rusqlite::types::Value::Text(val.into())
++        } else {
++            return Ok(None);
++        };
++        self.check_control()?;
++        let mut rows = stmt.query(params![pid, value]).map_err(err)?;
++        typed::mark(10, 1);
++        let Some(row) = rows.next().map_err(err)? else {
++            return Ok(Some((0, vec![])));
++        };
++        let blob = row
++            .get_ref(0)
++            .map_err(err)?
++            .as_blob()
++            .map_err(|e| e.to_string())?;
++        let last = if active { self.active } else { self.total } as Id;
++        let end = offset.saturating_add(count);
++        let mut total = 0usize;
++        let mut result = Vec::new();
++        bitmap::checked_ranges(
++            blob,
++            || {
++                self.check_control()
++                    .map_err(|_| "Terminology request cancelled or timed out")
++            },
++            |lo, hi| {
++                let hi = hi.min(last);
++                if lo > hi {
++                    return;
++                }
++                let next = total + (hi - lo + 1) as usize;
++                let start = offset.max(total);
++                let stop = end.min(next);
++                if start < stop {
++                    result.extend((lo + (start - total) as Id)..=(lo + (stop - total - 1) as Id));
++                }
++                total = next;
++            },
++        )?;
++        Ok(Some((total, typed::Provider(self).codes(&result)?)))
++    }
++
++    pub(super) fn sql_dot_targets(
++        &self,
++        source: &Set,
++        properties: Option<&HashSet<i64>>,
++    ) -> Result<Set> {
++        let cond = if properties.is_some() {
++            "AND l.property_id IN (SELECT value FROM json_each(?2))"
++        } else {
++            ""
++        };
++        let sql = format!(
++            "SELECT DISTINCT l.target_id FROM json_each(?1) j CROSS JOIN concept_link l ON l.source_id=j.value JOIN property_def p USING(property_id) WHERE l.active=1 AND p.code GLOB '[0-9]*' AND p.code!='116680003' {cond}"
++        );
++        let mut stmt = self.db.prepare_cached(&sql).map_err(err)?;
++        let names = properties.map(|p| serde_json::to_string(p).unwrap());
++        let mut result = Set::new();
++        let mut iter = source.iter().copied();
++        loop {
++            let chunk: Vec<_> = iter.by_ref().take(512).collect();
++            if chunk.is_empty() {
++                break;
++            }
++            self.check_control()?;
++            let keys = serde_json::to_string(&chunk).unwrap();
++            let mut rows = match &names {
++                Some(p) => stmt.query(params![keys, p]),
++                None => stmt.query([keys]),
++            }
++            .map_err(err)?;
++            typed::mark(11, 1);
++            while let Some(row) = rows.next().map_err(err)? {
++                result.insert(row.get(0).map_err(err)?);
++            }
++        }
++        Ok(result)
++    }
++}
+--- a/src/edition.rs
++++ b/src/edition.rs
+@@ -6,6 +6,8 @@
+ mod ecl;
+ mod expression;
+ mod facts;
++pub mod typed;
++mod typed_bulk;
+ mod filters;
+ mod icd11;
+ pub const ICD11_MMS: &str = "http://id.who.int/icd/release/11/mms";
+@@ -212,12 +214,7 @@
+         self.db.query_row("SELECT EXISTS(SELECT 1 FROM designation d JOIN concept c USING(concept_id) WHERE c.code=? AND d.active=0 AND d.term=? COLLATE NOCASE)",params![code,term],|r|r.get(0)).map_err(err)
+     }
+     fn id(&self, code: &str) -> Result<Option<Id>> {
+-        self.db
+-            .prepare_cached("SELECT concept_id FROM concept WHERE code=?")
+-            .map_err(err)?
+-            .query_row([code], |r| r.get(0))
+-            .optional()
+-            .map_err(err)
++        typed::Provider(self).resolve(code)
+     }
+     fn posting(&self, kind: i64, pid: i64, value: &dyn ToSql) -> Result<Set> {
+         let mut stmt = self
+@@ -265,6 +262,9 @@
+     }
+ 
+     fn descendant_contains(&self, parent: Id, child: Id) -> Result<bool> {
++        typed::Provider(self).hierarchy(parent,child)
++    }
++    fn sql_descendant_contains(&self, parent: Id, child: Id) -> Result<bool> {
+         crate::timing::measure(
+             |t| &mut t.probe,
+             || {
+@@ -854,6 +854,14 @@
+         filters: &[Value],
+         point: bool,
+     ) -> Result<bool> {
++        typed::Provider(self).membership(code,filters,point)
++    }
++    pub(crate) fn sql_matches_native(
++        &self,
++        code: &str,
++        filters: &[Value],
++        point: bool,
++    ) -> Result<bool> {
+         self.check_control()?;
+         if self.system == ICD11_MMS {
+             return Ok(!self.icd_filter_codes(&[code.into()], filters)?.is_empty());
+@@ -870,6 +878,12 @@
+             return Ok(false);
+         };
+         for f in filters {
++            // ECL '*' is the persisted whole-edition universe. A resolved
++            // native ID has already established membership, including inactivity.
++            if self.system == SCT && f["property"] == "constraint" && f["op"] == "="
++                && f["value"].as_str().is_some_and(|v| v.trim() == "*") {
++                continue;
++            }
+             if self.expressions_filter(f) {
+                 continue;
+             }
+@@ -890,21 +904,14 @@
+                 if inside == (f["op"] == "is-not-a") {
+                     return Ok(false);
+                 }
+-            } else if !self.filter_contains(f, id)? {
++            } else if { typed::fallback(); !self.filter_contains(f, id)? } {
+                 return Ok(false);
+             }
+         }
+         Ok(true)
+     }
+     fn codes(&self, ids: &[Id]) -> Result<Vec<String>> {
+-        if ids.is_empty() {
+-            return Ok(vec![]);
+-        }
+-        let mut q=self.db.prepare_cached("SELECT c.code FROM json_each(?) j JOIN concept c ON c.concept_id=j.value ORDER BY j.key").map_err(err)?;
+-        let rows = q
+-            .query_map([serde_json::to_string(ids).unwrap()], |r| r.get(0))
+-            .map_err(err)?;
+-        rows.collect::<rusqlite::Result<_>>().map_err(err)
++        typed::Provider(self).codes(ids)
+     }
+     pub(crate) fn text_languages(&self) -> Result<HashSet<String>> {
+         self.check_control()?;
+@@ -1056,6 +1063,17 @@
+         Ok(Some((total, self.codes(&page)?)))
+     }
+     pub fn page_in_language(
++        &self,
++        filters: &[Value],
++        active_only: bool,
++        text: Option<&str>,
++        offset: usize,
++        count: usize,
++        lang: Option<&str>,
++    ) -> Result<(usize, Vec<String>)> {
++        typed::Provider(self).window(filters, active_only,text,offset,count,lang)
++    }
++    pub fn sql_page_in_language(
+         &self,
+         filters: &[Value],
+         active_only: bool,
+@@ -1181,23 +1199,14 @@
+         }
+         // The implicit whole-system SNOMED ValueSet carries wildcard ECL. Match
+         // this exact unrestricted clause before compiling its all-concept bitmap.
+-        let unrestricted = filters.is_empty()
+-            || matches!(filters, [f] if f["property"] == "constraint" && f["op"] == "=" && f["value"] == "*");
+-        if self.system == SCT
+-            && self.word_index.is_none()
+-            && unrestricted
+-            && let Some(text) = text
+-        {
+-            // SNOMED text search excludes inactive concepts in both activeOnly modes.
+-            let ids = self.ranked_cache.get_or_search(
+-                text,
+-                lang,
+-                || self.check_control(),
+-                || self.ranked_search(text, lang),
+-            )?;
+-            let start = offset.min(ids.len());
+-            let end = start.saturating_add(count).min(ids.len());
+-            return Ok((ids.len(), self.codes(&ids[start..end])?));
++        let unrestricted = filters.is_empty() || (self.system == SCT &&
++            matches!(filters,[f] if f["property"]=="constraint" && f["op"]=="=" && f["value"]=="*"));
++        if unrestricted && let Some(text)=text {
++            let ids=self.ranked_cache.get_or_search_scoped(text,lang,active_only,
++                ||self.check_control(), ||self.ranked_search_within(text,lang,None,active_only))?;
++            let start=offset.min(ids.len());
++            let end=start.saturating_add(count).min(ids.len());
++            return Ok((ids.len(),self.codes(&ids[start..end])?));
+         }
+         let mut result: Option<std::sync::Arc<Set>> = None;
+         for f in filters.iter().filter(|f| !self.expressions_filter(f)) {
+--- a/src/engine/compose.rs
++++ b/src/engine/compose.rs
+@@ -1,4 +1,40 @@
+ use super::*;
++use std::sync::Arc;
++use std::ops::Deref;
++use std::cell::OnceCell;
++
++/// The exact resource selected by the view, including its version and overlays.
++/// Retain the complete annotation-bearing source until projection at the wire.
++#[derive(Clone)]
++pub(super) enum Definition {
++    Catalog(Arc<crate::Indexed>),
++    Inline(Arc<Value>),
++}
++impl Definition {
++    fn owned(v:Value)->Self { Self::Inline(Arc::new(v)) }
++}
++impl Deref for Definition {
++    type Target=Value;
++    fn deref(&self)->&Value { match self { Self::Catalog(row)=>&row.resource, Self::Inline(row)=>row.as_ref() } }
++}
++pub(super) struct ConceptList {
++    definition: Definition,
++    kind: &'static str,
++    clause: usize,
++    codes: OnceCell<HashSet<String>>,
++}
++impl Deref for ConceptList {
++    type Target=[Value];
++    fn deref(&self)->&[Value] {
++        list(&self.definition["compose"][self.kind][self.clause], "concept")
++    }
++}
++impl ConceptList {
++    pub fn listed(&self)->&HashSet<String> {
++        self.codes.get_or_init(|| self.iter().filter_map(|v|field(v,"code").map(str::to_owned)).collect())
++    }
++}
++
+ 
+ #[derive(Clone, Debug, Eq, Hash, PartialEq)]
+ pub(super) struct Key {
+@@ -37,8 +73,7 @@
+     pub applied_version_rule: Option<(&'static str, String)>,
+     unresolved: Option<TxError>,
+     pub filters: Vec<Value>,
+-    pub concepts: Vec<Value>,
+-    pub listed: HashSet<String>,
++    pub concepts: ConceptList,
+     pub imports: Vec<Rc<Node>>,
+ }
+ 
+@@ -150,18 +185,18 @@
+     }
+     Some(vs)
+ }
+-fn definition(view: &View, url: &str, version: Option<&str>, parent: &Value) -> Tx<Value> {
++fn definition(view: &View, url: &str, version: Option<&str>, parent: &Value) -> Tx<Definition> {
+     if let Some(id) = url.strip_prefix('#') {
+         return list(parent, "contained")
+             .iter()
+             .find(|r| r["resourceType"] == "ValueSet" && r["id"] == id)
+-            .cloned()
++            .cloned().map(Definition::owned)
+             .ok_or_else(|| missing(format!("Unknown contained ValueSet {url}")));
+     }
+     if url.contains("?fhir_vs=")
+-        && let Some(v) = view
+-            .resolve("ValueSet", url, version)
+-            .or_else(|| resolved_implicit(view, url, version))
++        && let Some(v) = view.value_set_handle(url,version).map(Definition::Catalog)
++            .or_else(|| view.resolve("ValueSet",url,version).map(Definition::owned))
++            .or_else(|| resolved_implicit(view, url, version).map(Definition::owned))
+     {
+         return Ok(v);
+     }
+@@ -169,8 +204,9 @@
+         .split_once('|')
+         .map_or((url, version), |(u, v)| (u, Some(v)));
+     view.check_release_comparison("ValueSet", url, version)?;
+-    view.resolve("ValueSet", url, version)
+-        .or_else(|| resolved_implicit(view, url, version))
++    view.value_set_handle(url,version).map(Definition::Catalog)
++        .or_else(|| view.resolve("ValueSet",url,version).map(Definition::owned))
++        .or_else(|| resolved_implicit(view, url, version).map(Definition::owned))
+         .ok_or_else(|| {
+             let target = version.map_or_else(|| url.to_owned(), |v| format!("{url}|{v}"));
+             TxError::new(
+@@ -289,9 +325,9 @@
+         .or_else(|| field(vs, "language"))
+ }
+ 
+-pub(super) fn root(view: &View, p: &Value, validation: bool) -> Tx<(Value, Rc<Node>)> {
++pub(super) fn root(view: &View, p: &Value, validation: bool) -> Tx<(Definition, Rc<Node>)> {
+     let vs = match arg(p, "valueSet") {
+-        Some(v) => v.clone(),
++        Some(v) => Definition::owned(v.clone()),
+         None => definition(
+             view,
+             string(p, "url")
+@@ -329,7 +365,7 @@
+ 
+ fn compile(
+     view: &View,
+-    vs: &Value,
++    vs: &Definition,
+     container: &Value,
+     path: &mut Vec<String>,
+     inherited_layers: &[String],
+@@ -746,12 +782,7 @@
+                     applied_version_rule,
+                     unresolved,
+                     filters,
+-                    concepts: list(c, "concept").to_vec(),
+-                    listed: list(c, "concept")
+-                        .iter()
+-                        .filter_map(|v| field(v, "code"))
+-                        .map(str::to_owned)
+-                        .collect(),
++                    concepts: ConceptList { definition:vs.clone(),kind:key,clause:index,codes:OnceCell::new() },
+                     imports,
+                 });
+             }
+@@ -994,7 +1025,7 @@
+                 return Err(e.clone());
+             }
+             if !self.concepts.is_empty()
+-                && !self.listed.contains(&k.code)
++                && !self.concepts.listed().contains(&k.code)
+                 && !(!view.case_sensitive(s, version)
+                     && self
+                         .concepts
+--- a/src/engine/expand/intersection.rs
++++ b/src/engine/expand/intersection.rs
+@@ -77,7 +77,7 @@
+             // listed candidates. Later imports contribute no display annotations.
+             let mut positions: Vec<_> = self
+                 .listed
+-                .listed
++                .concepts.listed()
+                 .iter()
+                 .filter_map(|code| base.traversal_position(code))
+                 .collect();
+--- a/src/engine/expand.rs
++++ b/src/engine/expand.rs
+@@ -316,6 +316,9 @@
+ }
+ 
+ fn fact_groups(view: &View, rows: &[Member]) -> Tx<HashMap<Key, Value>> {
++    fact_groups_projection(view,rows,false)
++}
++fn fact_groups_projection(view: &View, rows: &[Member], flat: bool) -> Tx<HashMap<Key, Value>> {
+     let mut groups: HashMap<(usize, &str, &str), (&View, Vec<String>)> = HashMap::new();
+     for m in rows {
+         let bound = m.source.as_deref().unwrap_or(view);
+@@ -329,7 +332,7 @@
+     for ((_, system, version), (bound, codes)) in groups {
+         for chunk in codes.chunks(512) {
+             bound.check()?;
+-            let group = match bound.bulk(system, ver(version), chunk) {
++            let group = match bound.expansion_bulk(system, ver(version), chunk, flat) {
+                 Ok(facts) => facts,
+                 // A complete stored expansion carries its own display and
+                 // designations even when the underlying edition is unavailable.
+@@ -849,7 +852,7 @@
+ 
+ pub(super) fn expand(view: &View, p: &Value) -> Tx<Value> {
+     let view = view.for_expansion();
+-    let (mut vs, node) = root(&view, p, false)?;
++    let (vs, node) = root(&view, p, false)?;
+     let offset = number(p, "offset", 0)?;
+     // Publisher uses -1 for an unpaged expansion, still subject to the server limit.
+     let unpaged =
+@@ -1227,7 +1230,7 @@
+     let show_des = flag(p, "includeDesignations") || arg(p, "designation").is_some();
+     let selectors: Vec<_> = values(p, "designation").filter_map(Value::as_str).collect();
+     for chunk in page.members.chunks(512) {
+-        let facts = fact_groups(&node.view, chunk)?;
++        let facts = fact_groups_projection(&node.view,chunk,!hierarchy && !show_des && props.is_empty())?;
+         for m in chunk {
+             let f = facts.get(&m.key).unwrap_or(&Value::Null);
+             for supplement in list(f, "_usedSupplements") {
+@@ -1596,22 +1599,13 @@
+     if !contains.is_empty() {
+         exp["contains"] = contains.into()
+     }
+-    vs["expansion"] = exp;
+-    vs.as_object_mut().unwrap().remove("id");
+-    if !flag(p, "includeDefinition") {
+-        for field in [
+-            "compose",
+-            "purpose",
+-            "description",
+-            "copyright",
+-            "publisher",
+-            "extension",
+-            "text",
+-            "contained",
+-        ] {
+-            vs.as_object_mut().unwrap().remove(field);
+-        }
+-    }
++    // Only copy fields actually returned. This avoids materializing the large
++    // compose arrays merely to remove them on default expansion responses.
++    let include_definition = flag(p, "includeDefinition");
++    let keep = |key: &str| key != "id" && key!="expansion" && (include_definition ||
++        !matches!(key, "compose"|"purpose"|"description"|"copyright"|"publisher"|"extension"|"text"|"contained"));
++    let mut vs=Value::Object(vs.as_object().unwrap().iter().filter(|(key,_)|keep(key)).map(|(k,v)|(k.clone(),v.clone())).collect());
++    vs["expansion"]=exp;
+     missing.attach(&mut vs)?;
+     Ok(vs)
+ }
+--- a/src/engine/validate.rs
++++ b/src/engine/validate.rs
+@@ -79,8 +79,8 @@
+             .with_terminology("invalid-code", "")
+     })?;
+     let metadata = view
+-        .resolve("CodeSystem", s, ver(&version))
+-        .unwrap_or(Value::Null);
++        .resolve_borrowed("CodeSystem", s, ver(&version));
++    let metadata = metadata.as_deref().unwrap_or(&Value::Null);
+     let mut parts = vec![part(
+         "name",
+         "valueString",
+@@ -1501,7 +1501,7 @@
+ fn might_include_unavailable_coding(node: &Node, system: &str, code: &str) -> bool {
+     node.includes.iter().any(|clause| {
+         (clause.system.as_deref() == Some(system)
+-            && (clause.listed.is_empty() || clause.listed.contains(code)))
++            && (clause.concepts.listed().is_empty() || clause.concepts.listed().contains(code)))
+             || clause
+                 .imports
+                 .iter()
+@@ -1572,7 +1572,7 @@
+             n.includes.iter().position(|clause| {
+                 clause.system.as_deref() == Some(system)
+                     && ver(&clause.version) == version
+-                    && clause.listed.contains(code)
++                    && clause.concepts.listed().contains(code)
+                     && clause.filters.is_empty()
+                     && clause.imports.is_empty()
+             })
+--- /dev/null
++++ b/src/http/encoded.rs
+@@ -0,0 +1,143 @@
++//! Bounded cache of positive, immutable catalog GET responses. Each installed
++//! router owns the cache for the lifetime of its immutable release catalogs.
++use super::{CACHE_HEADER, Route};
++use axum::{
++    body::Bytes,
++    http::{HeaderMap, Method, Uri},
++};
++use std::collections::{HashMap, VecDeque};
++use std::hash::{BuildHasher, RandomState};
++use std::sync::Mutex;
++
++const SHARDS: usize = 16;
++const MAX_KEYS: usize = 512;
++const MAX_BYTES: usize = 4 * 1024 * 1024;
++const MAX_RESPONSE: usize = 256 * 1024;
++
++#[derive(Default)]
++struct Shard {
++    rows: HashMap<String, Bytes>,
++    order: VecDeque<String>,
++    charged: usize,
++}
++
++#[derive(Default)]
++pub(super) struct Encoded {
++    shards: [Mutex<Shard>; SHARDS],
++    hash: RandomState,
++}
++
++pub(super) fn key<'u>(
++    method: &Method,
++    route: &Route,
++    uri: &'u Uri,
++    query: &[(String, String)],
++    headers: &HeaderMap,
++) -> Option<&'u str> {
++    if *method != Method::GET
++        || [
++            CACHE_HEADER,
++            "accept-language",
++            "content-language",
++            "x-fhirsmith-provider",
++            "x-fhirsmith-timing",
++            "authorization",
++            "cookie",
++        ]
++        .iter()
++        .any(|key| headers.contains_key(*key))
++    {
++        return None;
++    }
++    match route {
++        Route::Search { .. } => {
++            if !query.iter().all(|(k, _)| {
++                matches!(
++                    k.as_str(),
++                    "_count"
++                        | "_offset"
++                        | "_format"
++                        | "_summary"
++                        | "_id"
++                        | "url"
++                        | "version"
++                        | "name"
++                        | "title"
++                        | "status"
++                )
++            }) {
++                return None;
++            }
++        }
++        Route::Operation {
++            kind: "CodeSystem",
++            operation: "lookup",
++            id: None,
++        } => {
++            // Procedural HGVS can consult a live service, and aliases or nested
++            // codings can mask the system. Admit only the direct system/code form.
++            let mut systems = query.iter().filter(|(k, _)| k == "system");
++            let (_, sys) = systems.next()?;
++            if sys.split('|').next() == Some("http://varnomen.hgvs.org")
++                || systems.next().is_some()
++                || !query.iter().any(|(k, _)| k == "code")
++                || !query.iter().all(|(k, _)| {
++                    matches!(
++                        k.as_str(),
++                        "system"
++                            | "version"
++                            | "code"
++                            | "date"
++                            | "property"
++                            | "displayLanguage"
++                            | "defaultDisplayLanguage"
++                            | "includeDesignations"
++                            | "_format"
++                    )
++                })
++            {
++                return None;
++            }
++        }
++        _ => return None,
++    }
++    let raw = uri.path_and_query()?.as_str();
++    (raw.len() <= 4096).then_some(raw)
++}
++
++impl Encoded {
++    fn shard(&self, key: &str) -> &Mutex<Shard> {
++        &self.shards[self.hash.hash_one(key) as usize % SHARDS]
++    }
++
++    pub(super) fn get(&self, key: &str) -> Option<Bytes> {
++        self.shard(key)
++            .lock()
++            .unwrap_or_else(|e| e.into_inner())
++            .rows
++            .get(key)
++            .cloned()
++    }
++
++    pub(super) fn put(&self, key: String, body: &Bytes) {
++        if body.len() > MAX_RESPONSE {
++            return;
++        }
++        let charge = 2 * key.len() + body.len() + 128;
++        let mut shard = self.shard(&key).lock().unwrap_or_else(|e| e.into_inner());
++        if shard.rows.contains_key(&key) {
++            return;
++        }
++        while shard.rows.len() >= MAX_KEYS || shard.charged + charge > MAX_BYTES {
++            let Some(old) = shard.order.pop_front() else {
++                break;
++            };
++            if let Some(gone) = shard.rows.remove(&old) {
++                shard.charged -= 2 * old.len() + gone.len() + 128;
++            }
++        }
++        shard.charged += charge;
++        shard.order.push_back(key.clone());
++        shard.rows.insert(key, body.clone());
++    }
++}
+--- a/src/http.rs
++++ b/src/http.rs
+@@ -1,4 +1,5 @@
+ mod summary;
++mod encoded;
+ 
+ use crate::{
+     manifest::Manifest,
+@@ -29,6 +30,7 @@
+     release: Release,
+     catalog: Arc<Catalog>,
+     sessions: Arc<SessionStore>,
++    encoded: Arc<encoded::Encoded>,
+     admission: Arc<Semaphore>,
+     workers: Arc<Semaphore>,
+     long_running: Arc<Semaphore>,
+@@ -51,6 +53,7 @@
+         release: Release::R4,
+         catalog: r4_catalog,
+         sessions: r4_sessions,
++        encoded: Arc::default(),
+         admission: Arc::new(Semaphore::new(manifest.workers + manifest.queue)),
+         workers: Arc::new(Semaphore::new(manifest.workers)),
+         long_running: Arc::new(Semaphore::new(manifest.workers - 1)),
+@@ -226,6 +229,11 @@
+                 "Only FHIR JSON responses are available",
+             ));
+         }
++        let reusable = encoded::key(&parts.method, &route, &parts.uri, &query, &parts.headers);
++        if let Some(body) = reusable.and_then(|key| app.encoded.get(key)) {
++            return Ok(bytes_response(StatusCode::OK, body));
++        }
++        let reusable = reusable.map(str::to_owned);
+         let queued_at = timed.then(Instant::now);
+         // Reserve one worker for short operations even while expensive requests are queued.
+         let long_runner = if route.is_expensive() {
+@@ -283,6 +291,7 @@
+             if let (Some(timing), Some(at)) = (&mut timing, dispatched_at) {
+                 timing.dispatch = at.elapsed();
+             }
++            let scope = fhirsmith_next::edition::typed::RequestScope::start(parts.headers.contains_key("x-fhirsmith-provider"));
+             let mut response = run(
+                 &app,
+                 route,
+@@ -291,11 +300,15 @@
+                 body,
+                 (deadline, cancelled),
+                 timing.as_mut(),
++                reusable,
+             )?;
+             if let (Some(timing), Some(at)) = (timing, work_at) {
+                 response
+                     .headers_mut()
+                     .insert("server-timing", timing.header(at.elapsed()));
++            }
++            if let Some(report) = scope.report() {
++                response.headers_mut().insert("x-fhirsmith-provider", report.parse().unwrap());
+             }
+             Ok(response)
+         })
+@@ -413,13 +426,25 @@
+ }
+ 
+ fn respond(status: StatusCode, resource: Value) -> Response {
++    bytes_response(status, Bytes::from(resource.to_string()))
++}
++
++fn catalog_response(app: &App, reusable: Option<String>, resource: Value) -> Response {
++    let body = Bytes::from(resource.to_string());
++    if let Some(key) = reusable {
++        app.encoded.put(key, &body);
++    }
++    bytes_response(StatusCode::OK, body)
++}
++
++fn bytes_response(status: StatusCode, body: Bytes) -> Response {
+     (
+         status,
+         [
+             (header::CONTENT_TYPE, "application/fhir+json"),
+             (header::CACHE_CONTROL, "no-store"),
+         ],
+-        resource.to_string(),
++        body,
+     )
+         .into_response()
+ }
+@@ -807,6 +832,7 @@
+     body: Bytes,
+     control: (Instant, Arc<AtomicBool>),
+     mut timing: Option<&mut PointTiming>,
++    reusable: Option<String>,
+ ) -> Result<Response, Error> {
+     let (deadline, cancelled) = control;
+     if matches!(route, Route::CacheControl) {
+@@ -873,7 +899,7 @@
+             ))),
+             Route::Read { kind, id } => Ok(ok(read(&view, kind, &id)?)),
+             Route::Search { kind } => {
+-                Ok(ok(search(&view, kind, &query, &app.base_url, app.release)?))
++                Ok(catalog_response(app, reusable, search(&view, kind, &query, &app.base_url, app.release)?))
+             }
+             _ => unreachable!(),
+         };
+@@ -965,7 +991,7 @@
+     };
+     view.check()?;
+     let serialize_at = timing.as_ref().map(|_| Instant::now());
+-    let response = ok(output);
++    let response = catalog_response(app, reusable, output);
+     if let (Some(timing), Some(at)) = (timing, serialize_at) {
+         timing.serialize = at.elapsed();
+     }
+@@ -1189,9 +1215,15 @@
+     } else {
+         count.unwrap_or(usize::MAX)
+     };
+-    let (total, matches) = view.rest_page_projected(
++    let canonical_url = query.iter().find(|(k, _)| k == "url").map(|(_, value)| {
++        value.split_once('|').map_or(value.as_str(), |(url, _)| url)
++    });
++    let select_all = query.iter().all(|(k, _)| matches!(k.as_str(), "_count" | "_offset" | "_summary" | "_format"));
++    let (total, matches) = view.rest_page_candidates(
+         kind,
+         exact_id,
++        canonical_url,
++        select_all,
+         offset,
+         requested,
+         |resource| {
+@@ -1395,6 +1427,7 @@
+ 
+     fn app() -> App {
+         App {
++            encoded: Arc::default(),
+             release: Release::R4,
+             catalog: Arc::new(Catalog::load(vec![], vec![]).unwrap()),
+             sessions: Arc::new(

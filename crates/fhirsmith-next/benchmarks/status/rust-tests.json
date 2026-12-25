@@ -1,0 +1,15 @@
+{
+ "include_ignored": {
+  "command": "cargo test --release --locked --all-targets --no-fail-fast -- --include-ignored",
+  "exit": "0",
+  "failed_tests": [],
+  "log": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/task147/logs/test-t257.log",
+  "totals": {
+   "failed": 0,
+   "filtered": 0,
+   "ignored": 0,
+   "measured": 0,
+   "passed": 1302
+  }
+ }
+}

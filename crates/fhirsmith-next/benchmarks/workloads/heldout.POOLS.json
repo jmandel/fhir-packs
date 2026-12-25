@@ -1,0 +1,299 @@
+{
+ "label": "heldout",
+ "seed": "round0-heldout-2026-11-18",
+ "generator_sha256": "496b7d8ab94a86f2dca023675b62e0ec3e87deea937c513623c646a82e916458",
+ "manifest": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/runs/p95-workloads-0LxU21/manifest.json",
+ "editions": [
+  {
+   "uri": "http://loinc.org",
+   "version": "2.82"
+  },
+  {
+   "uri": "http://snomed.info/sct",
+   "version": "http://snomed.info/sct/731000124108/version/20250901"
+  },
+  {
+   "uri": "http://snomed.info/sct",
+   "version": "http://snomed.info/sct/83821000000107/version/20230412"
+  },
+  {
+   "uri": "http://snomed.info/sct",
+   "version": "http://snomed.info/sct/900000000000207008/version/20260701"
+  },
+  {
+   "uri": "http://www.nlm.nih.gov/research/umls/rxnorm",
+   "version": "03022026"
+  }
+ ],
+ "packages": [
+  "hl7.fhir.r4.core#4.0.1",
+  "hl7.terminology#7.0.1",
+  "hl7.fhir.us.core#6.1.0",
+  "us.nlm.vsac#0.24.0",
+  "hl7.fhir.uv.ips#2.0.0",
+  "us.cdc.phinvads#0.12.0",
+  "hl7.fhir.uv.ips#1.1.0"
+ ],
+ "snomed_words": 99564,
+ "pools": {
+  "conceptmap/cm-packages.json": {
+   "sha256": "5ecdffce120f706f234693804d7f203aaee04fc9f02b9f505723a2d336ec8259",
+   "cases": [
+    {
+     "case": "CM02",
+     "entries": 644,
+     "distinct_requests": 644,
+     "needed_for_10x": 0,
+     "meets_10x": true,
+     "sizing": "no answer reuse applies; every mapped source code of every installed package ConceptMap"
+    }
+   ]
+  },
+  "conceptmap/snomed-replacedby.json": {
+   "sha256": "133525ef8ddd84913b8b70a43835aec708c248c51f5b6e10f3394c1d14ea5b81",
+   "cases": [
+    {
+     "case": "CM01",
+     "entries": 20000,
+     "distinct_requests": 20000,
+     "needed_for_10x": 0,
+     "meets_10x": true,
+     "sizing": "no answer reuse applies"
+    }
+   ]
+  },
+  "fhir-pkg/tuples.json": {
+   "sha256": "9b0662273e657be9d843f24aa56502be07d774d1febc5657c008221c5d0b96b4",
+   "cases": [
+    {
+     "case": "LK03",
+     "entries": 41182,
+     "distinct_requests": 41182,
+     "needed_for_10x": 81920,
+     "meets_10x": false,
+     "sizing": "response layer holds 8,192 URLs"
+    }
+   ]
+  },
+  "fhir-search/requests.json": {
+   "sha256": "cb93c51d1d61a828b88c21c8f15dfcd477395b62b49e816423db6201edfb29ca",
+   "cases": [
+    {
+     "case": "FS01",
+     "entries": 100000,
+     "distinct_requests": 100000,
+     "needed_for_10x": 81920,
+     "meets_10x": true,
+     "sizing": "response layer holds 8,192 URLs; the page size varies so that distinct URLs exist"
+    }
+   ]
+  },
+  "loinc/codes.json": {
+   "sha256": "7d6914f8b3f8ccb5e0278f829fd2ecbee09d269cf93ffb55fa50502582608c2f",
+   "cases": [
+    {
+     "case": "LK02",
+     "entries": 100000,
+     "distinct_requests": 100000,
+     "needed_for_10x": 81920,
+     "meets_10x": true,
+     "sizing": "response layer holds 8,192 URLs"
+    }
+   ]
+  },
+  "multi/multi-system-text.json": {
+   "sha256": "d907fc6426917ec8557a357df64e63ce96c6b94994171da447a67ad5f91a8c7f",
+   "cases": [
+    {
+     "case": "EX07",
+     "entries": 30000,
+     "distinct_requests": 30000,
+     "needed_for_10x": 20480,
+     "meets_10x": true,
+     "sizing": "ranked text layer holds 2,048 lists per edition; counted by distinct filter text",
+     "distinct_inputs": 24259
+    }
+   ]
+  },
+  "rxnorm/codes.json": {
+   "sha256": "be397b9befbc11ed9525466b2a4e95140dc17524962481a777a2a4d7bdb19068",
+   "cases": [
+    {
+     "case": "LK04",
+     "entries": 100000,
+     "distinct_requests": 100000,
+     "needed_for_10x": 81920,
+     "meets_10x": true,
+     "sizing": "response layer holds 8,192 URLs"
+    }
+   ]
+  },
+  "rxnorm/rxnorm-intensional.json": {
+   "sha256": "f72b2a0d73db086547bef05cae531beb44b22ac72a2156556992e56efcaa942a",
+   "cases": [
+    {
+     "case": "EX06",
+     "entries": 20000,
+     "distinct_requests": 20000,
+     "needed_for_10x": 1280,
+     "meets_10x": true,
+     "sizing": "128 shared filter sets"
+    }
+   ]
+  },
+  "snomed/code-display.json": {
+   "sha256": "663f1200294523fbfbdd8ff125fd0338922fc41a7a556f43fbe0faca8fd0c428",
+   "cases": [
+    {
+     "case": "VC02",
+     "entries": 100000,
+     "distinct_requests": 100000,
+     "needed_for_10x": 0,
+     "meets_10x": true,
+     "sizing": "no answer reuse applies"
+    }
+   ]
+  },
+  "snomed/codes-nonexistent.json": {
+   "sha256": "ba9131f16ffc64ce1eee53814b080a5d96a13f60f60b8389bd1acadc4615d4e3",
+   "cases": [
+    {
+     "case": "LK05",
+     "entries": 100000,
+     "distinct_requests": 100000,
+     "needed_for_10x": 0,
+     "meets_10x": true,
+     "sizing": "not-found answers are not stored"
+    }
+   ]
+  },
+  "snomed/codes.json": {
+   "sha256": "25df9bfc6f2b54be645b78c23a82aef67bb2489a1d654ec103b570ca71db0717",
+   "cases": [
+    {
+     "case": "LK01",
+     "entries": 100000,
+     "distinct_requests": 100000,
+     "needed_for_10x": 81920,
+     "meets_10x": true,
+     "sizing": "response layer holds 8,192 URLs"
+    },
+    {
+     "case": "VC01",
+     "entries": 100000,
+     "distinct_requests": 100000,
+     "needed_for_10x": 0,
+     "meets_10x": true,
+     "sizing": "no answer reuse applies"
+    }
+   ]
+  },
+  "snomed/filter-terms.json": {
+   "sha256": "af1a5d7dbe3c9db9faafb61b0d542a945da5a2c47a681097d6c03eab8f8820e8",
+   "cases": [
+    {
+     "case": "EX03",
+     "entries": 24000,
+     "distinct_requests": 24000,
+     "needed_for_10x": 20480,
+     "meets_10x": true,
+     "sizing": "ranked text layer holds 2,048 lists per edition"
+    }
+   ]
+  },
+  "snomed/isa-entries.json": {
+   "sha256": "7eefba6b7bea44682777aed107e40cf3ec42e2b0401b5549864a53bdaa9a5d34",
+   "cases": [
+    {
+     "case": "VC03",
+     "entries": 50000,
+     "distinct_requests": 50000,
+     "needed_for_10x": 0,
+     "meets_10x": true,
+     "sizing": "no answer reuse applies"
+    }
+   ]
+  },
+  "snomed/snomed-combined.json": {
+   "sha256": "ecdf809ef5b14774be7a6355b26b099c4a52f30644e65f98c04563a324dca5ac",
+   "cases": [
+    {
+     "case": "EX08",
+     "entries": 20000,
+     "distinct_requests": 20000,
+     "needed_for_10x": 1280,
+     "meets_10x": true,
+     "sizing": "128 shared filter sets"
+    }
+   ]
+  },
+  "snomed/snomed-expand.json": {
+   "sha256": "533546ff5af737633ad3aa6ef506c02412a5d0710ccc1918f2b9b3cc8ec20b0c",
+   "cases": [
+    {
+     "case": "EX01",
+     "entries": 30000,
+     "distinct_requests": 30000,
+     "needed_for_10x": 1280,
+     "meets_10x": true,
+     "sizing": "128 shared filter sets; counted by distinct root concept",
+     "distinct_inputs": 12795
+    }
+   ]
+  },
+  "snomed/snomed-hierarchy.json": {
+   "sha256": "a68f55d5ace88e1b84a1470d416852699934588adf4ccf313c07ebc9171738fa",
+   "cases": [
+    {
+     "case": "EX02",
+     "entries": 20000,
+     "distinct_requests": 20000,
+     "needed_for_10x": 1280,
+     "meets_10x": true,
+     "sizing": "128 shared filter sets"
+    }
+   ]
+  },
+  "snomed/snomed-intensional.json": {
+   "sha256": "bbd65f2ad6e61a06419cc7f9b5cdbb1883ad97839dca8b940ef493ea04638c68",
+   "cases": [
+    {
+     "case": "EX05",
+     "entries": 20000,
+     "distinct_requests": 20000,
+     "needed_for_10x": 1280,
+     "meets_10x": true,
+     "sizing": "128 shared filter sets"
+    }
+   ]
+  },
+  "subsumes/snomed-subsumes.json": {
+   "sha256": "484f86adc79c25b2b7efb74c624c728b34c1b57ca29e7bf85980b45f92bf4b83",
+   "cases": [
+    {
+     "case": "SS01",
+     "entries": 50000,
+     "distinct_requests": 50000,
+     "needed_for_10x": 0,
+     "meets_10x": true,
+     "sizing": "no answer reuse applies"
+    }
+   ]
+  },
+  "vsac/vsac-entries.json": {
+   "sha256": "bcf0ffa1a8e14838565bfeb36bfda0cf0f23b1b60ab19c49435206cb3571a210",
+   "cases": [
+    {
+     "case": "EX04",
+     "entries": 2567,
+     "distinct_requests": 54,
+     "needed_for_10x": 1280,
+     "meets_10x": false,
+     "sizing": "128 installed ValueSet lists (lists of 1,024 to 60,000 concepts are stored); counted by distinct ValueSet of that size",
+     "value_sets_1024_or_more": 54,
+     "value_sets_20_to_1023": 1200
+    }
+   ]
+  }
+ }
+}

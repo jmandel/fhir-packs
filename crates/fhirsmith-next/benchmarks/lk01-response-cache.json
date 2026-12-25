@@ -1,0 +1,92 @@
+{
+  "case": "LK01",
+  "binary_sha256": "2644ba807a30053b8a2fc7f642c0b315cc1b78125a5a6dfbb27314e2bea0380a",
+  "prewarmed_and_byte_checked": 2000,
+  "seconds_per_arm": 8,
+  "order": "ABBA",
+  "cells": [
+    {
+      "run": "0-normal",
+      "server": "rust",
+      "test": "LK01",
+      "vus": 50,
+      "timestamp": "2026-11-18T21:10:20.319Z",
+      "duration": {
+        "p50": 1.616028,
+        "p95": 5.530549000000002,
+        "p99": 8.910926319999998,
+        "avg": 2.058356123435689,
+        "min": 0.058982,
+        "max": 23.708262
+      },
+      "throughput": 20698.382319903423,
+      "error_rate": 0,
+      "checks_pass": 331298,
+      "checks_fail": 0,
+      "iterations": 165649
+    },
+    {
+      "run": "1-bypassed",
+      "server": "rust",
+      "test": "LK01",
+      "vus": 50,
+      "timestamp": "2026-11-18T21:10:28.423Z",
+      "duration": {
+        "p50": 9.888241,
+        "p95": 16.423003100000003,
+        "p99": 21.829046079999998,
+        "avg": 10.715007583806516,
+        "min": 1.686091,
+        "max": 36.471303
+      },
+      "throughput": 4550.480716263843,
+      "error_rate": 0,
+      "checks_pass": 72918,
+      "checks_fail": 0,
+      "iterations": 36459
+    },
+    {
+      "run": "2-bypassed",
+      "server": "rust",
+      "test": "LK01",
+      "vus": 50,
+      "timestamp": "2026-11-18T21:10:36.517Z",
+      "duration": {
+        "p50": 9.498774000000001,
+        "p95": 15.581788,
+        "p99": 20.978189640000032,
+        "avg": 10.319926466879979,
+        "min": 1.096816,
+        "max": 45.125178
+      },
+      "throughput": 4717.870623991539,
+      "error_rate": 0,
+      "checks_pass": 75664,
+      "checks_fail": 0,
+      "iterations": 37832
+    },
+    {
+      "run": "3-normal",
+      "server": "rust",
+      "test": "LK01",
+      "vus": 50,
+      "timestamp": "2026-11-18T21:10:44.665Z",
+      "duration": {
+        "p50": 1.6212625,
+        "p95": 5.5871,
+        "p99": 9.309064560000047,
+        "avg": 2.0780909566369177,
+        "min": 0.055706,
+        "max": 38.43067
+      },
+      "throughput": 20401.728876164558,
+      "error_rate": 0,
+      "checks_pass": 326868,
+      "checks_fail": 0,
+      "iterations": 163434
+    }
+  ],
+  "upstream_revision": "78bdffa769e21ac5d654f5dad412d1becf9d7e57",
+  "published_termbox_p95_ms": 13.69,
+  "method": "One running Round 0 baseline binary and pinned LK01 script, with the optional constant Cookie: ablation=1 header for bypass. The HTTP handler uses cookie presence solely to exclude encoded response reuse. Each of the 2,000 distinct URLs was issued with both header sets and checked for byte-identical HTTP 200 responses before timing. Warm local data and worker caches in every arm. 50 clients, ABBA, eight seconds per arm, four physical cores / eight logical CPUs shared between server and k6, server-only jemalloc, decimal 20 GB scope."
+}

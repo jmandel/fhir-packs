@@ -1,0 +1,13 @@
+03:37:05 waiting for lock
+03:37:05 lock held
+03:37:08 up after 3 s
+rs0 pid 827213 (cand)
+start {'VmHWM': 654, 'VmRSS': 580, 'RssAnon': 315}
+upload/cs300000-vc-first 15 200 263ms {'VmHWM': 980, 'VmRSS': 980, 'RssAnon': 714}
+idle {'VmHWM': 1133, 'VmRSS': 1133, 'RssAnon': 715}
+after load rss 1133 anon 715 lazyfree 484 MiB
+after 10 s idle rss 1133 anon 715 lazyfree 484 MiB
+after 60 s idle rss 1133 anon 715 lazyfree 484 MiB
+after 75 s idle rss 650 anon 232 lazyfree 1 MiB
+cmd exit 0
+03:38:40 stopped (95 s under lock)

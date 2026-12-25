@@ -1,0 +1,594 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -8,6 +8,7 @@
+ axum = "0.8"
+ chrono = "0.4"
+ form_urlencoded = "1"
++futures-util = { version = "0.3", default-features = false, features = ["std"] }
+ http-body-util = "0.1"
+ language-tags = "0.3"
+ icu_collator = "2"
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -277,6 +277,7 @@
+  "axum",
+  "chrono",
+  "form_urlencoded",
++ "futures-util",
+  "http-body-util",
+  "icu_collator",
+  "language-tags",
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,5 +1,6 @@
+ //! Shared request-scoped terminology execution.
+ mod catalog;
++pub use catalog::RestResource;
+ pub mod edition;
+ pub mod engine;
+ mod finite;
+--- a/src/catalog.rs
++++ b/src/catalog.rs
+@@ -2,6 +2,7 @@
+ mod concept_maps;
+ mod readers;
+ mod rest;
++pub use rest::RestResource;
+ use crate::hgvs::{self, HGVS};
+ use crate::{
+     Page, TxError,
+--- a/src/catalog/rest.rs
++++ b/src/catalog/rest.rs
+@@ -1,6 +1,9 @@
+ //! Logical IDs address a single canonical release inside its resource type.
+ //! Keep the installed mapping immutable and resolve request-local shadows separately.
+ use super::*;
++use axum::body::Bytes;
++use serde::ser::{SerializeMap, Serializer};
++use std::sync::{Mutex, Weak};
+ 
+ fn valid_id(id: &str) -> bool {
+     !id.is_empty()
+@@ -46,13 +49,70 @@
+     }
+ }
+ 
+-struct Row {
++pub struct RestResource {
+     id: String,
+     body: Body,
++    installed: bool,
++    encoded: Mutex<Weak<Bytes>>,
++}
++impl RestResource {
++    pub fn id(&self) -> &str {
++        &self.id
++    }
++    pub fn source(&self) -> &Value {
++        self.body.resource()
++    }
++    fn private(index: &Arc<Indexed>, id: String) -> Arc<Self> {
++        Arc::new(Self {
++            id,
++            body: Body::Installed(index.clone()),
++            installed: false,
++            encoded: Mutex::default(),
++        })
++    }
++    fn write_full(&self) -> Bytes {
++        let r = self
++            .source()
++            .as_object()
++            .expect("REST resources are JSON objects");
++        let mut bytes = Vec::new();
++        let mut writer = serde_json::Serializer::new(&mut bytes);
++        let mut map = writer
++            .serialize_map(Some(r.len() + usize::from(!r.contains_key("id"))))
++            .unwrap();
++        for (key, value) in r {
++            if key == "id" {
++                map.serialize_entry(key, &self.id).unwrap();
++            } else {
++                map.serialize_entry(key, value).unwrap();
++            }
++        }
++        if !r.contains_key("id") {
++            map.serialize_entry("id", &self.id).unwrap();
++        }
++        map.end().unwrap();
++        bytes.into()
++    }
++    pub fn full_bytes(&self, retain: impl FnOnce(Arc<Bytes>)) -> Bytes {
++        if !self.installed {
++            return self.write_full();
++        }
++        let mut weak = self.encoded.lock().unwrap_or_else(|p| p.into_inner());
++        if let Some(shared) = weak.upgrade() {
++            return shared.as_ref().clone();
++        }
++        let body = self.write_full();
++        if body.len() >= 4096 {
++            let share = Arc::new(body.clone());
++            *weak = Arc::downgrade(&share);
++            retain(share);
++        }
++        body
++    }
+ }
+ #[derive(Default)]
+ pub(super) struct RestTable {
+-    rows: Vec<Row>,
++    rows: Vec<Arc<RestResource>>,
+     by_id: HashMap<String, usize>,
+     by_url: HashMap<String, Vec<usize>>,
+     by_identity: HashMap<(String, String), usize>,
+@@ -99,7 +159,12 @@
+                 }
+                 let id = claim_id(r, |id| taken.contains(id), |id| reserved.contains(id));
+                 taken.insert(id.clone());
+-                table.rows.push(Row { id, body });
++                table.rows.push(Arc::new(RestResource {
++                    id,
++                    body,
++                    installed: true,
++                    encoded: Mutex::default(),
++                }));
+             }
+             table.rows.reverse();
+             for (i, row) in table.rows.iter().enumerate() {
+@@ -161,24 +226,57 @@
+         mut matches: impl FnMut(&Value) -> bool,
+         mut project: impl FnMut(&Value) -> Value,
+     ) -> (usize, Vec<Value>) {
++        let (total, handles) = self.rest_resource_handles(
++            kind,
++            exact_id,
++            canonical_url,
++            select_all,
++            offset,
++            count,
++            &mut matches,
++        );
++        let page = handles
++            .into_iter()
++            .map(|row| {
++                let mut value = project(row.source());
++                value["id"] = row.id().into();
++                value
++            })
++            .collect();
++        (total, page)
++    }
++    /// Pin handles to only the selected page. Installed and private rows both retain
++    /// snapshot ownership until the HTTP body finishes or the client disconnects.
++    pub fn rest_resource_handles(
++        &self,
++        kind: &str,
++        exact_id: Option<&str>,
++        canonical_url: Option<&str>,
++        select_all: bool,
++        offset: usize,
++        count: usize,
++        mut matches: impl FnMut(&Value) -> bool,
++    ) -> (usize, Vec<Arc<RestResource>>) {
+         let empty = RestTable::default();
+         let table = self.catalog.rest.get(kind).unwrap_or(&empty);
+         if self.extra.is_empty() && select_all {
+-            let page = table.rows.iter().skip(offset).take(count).map(|row| {
+-                let mut value = project(row.body.resource());
+-                value["id"] = row.id.as_str().into();
+-                value
+-            }).collect();
+-            return (table.rows.len(), page);
++            return (
++                table.rows.len(),
++                table
++                    .rows
++                    .iter()
++                    .skip(offset)
++                    .take(count)
++                    .cloned()
++                    .collect(),
++            );
+         }
+-        let mut total = 0;
++        let mut total = 0usize;
+         let mut page = Vec::new();
+-        let mut collect = |r: &Value, id: &str| {
+-            if matches(r) {
++        let mut collect = |row: &Arc<RestResource>| {
++            if matches(row.source()) {
+                 if total >= offset && page.len() < count {
+-                    let mut value = project(r);
+-                    value["id"] = id.into();
+-                    page.push(value);
++                    page.push(row.clone());
+                 }
+                 total += 1;
+             }
+@@ -189,13 +287,13 @@
+             let scoped: Vec<_> = self
+                 .extra
+                 .iter()
+-                .map(|r| &r.resource)
+-                .filter(|r| r["resourceType"] == kind)
++                .filter(|r| r.resource["resourceType"] == kind)
+                 .collect();
+-            let reserved: HashSet<_> = scoped.iter().map(|r| field(r, "id")).collect();
++            let reserved: HashSet<_> = scoped.iter().map(|r| field(&r.resource, "id")).collect();
+             let mut taken = HashSet::new();
+             let mut seen = HashSet::new();
+-            for r in scoped.into_iter().rev() {
++            for index in scoped.into_iter().rev() {
++                let r = &index.resource;
+                 let key = (
+                     Indexed::binding_key(r).into_owned(),
+                     field(r, "version").to_owned(),
+@@ -223,34 +321,34 @@
+                     )
+                 };
+                 taken.insert(id.clone());
+-                extra.push((r, id));
++                extra.push(RestResource::private(index, id));
+             }
+         }
+         if let Some(wanted) = exact_id {
+             if let Some(&i) = table.by_id.get(wanted)
+                 && !hidden.contains(&i)
+             {
+-                collect(table.rows[i].body.resource(), wanted);
+-            } else if let Some((r, id)) = extra.iter().find(|(_, id)| id == wanted) {
+-                collect(r, id);
++                collect(&table.rows[i]);
++            } else if let Some(row) = extra.iter().find(|row| row.id() == wanted) {
++                collect(row);
+             }
+         } else {
+             if let Some(url) = canonical_url {
+                 for &i in table.by_url.get(url).into_iter().flatten() {
+                     if !hidden.contains(&i) {
+                         let row = &table.rows[i];
+-                        collect(row.body.resource(), &row.id);
++                        collect(row);
+                     }
+                 }
+             } else {
+                 for (i, row) in table.rows.iter().enumerate() {
+                     if !hidden.contains(&i) {
+-                        collect(row.body.resource(), &row.id);
++                        collect(row);
+                     }
+                 }
+             }
+-            for (r, id) in extra.iter().rev() {
+-                collect(r, id);
++            for row in extra.iter().rev() {
++                collect(row);
+             }
+         }
+         (total, page)
+--- a/src/http.rs
++++ b/src/http.rs
+@@ -1,4 +1,5 @@
+ mod summary;
++mod bundle;
+ mod encoded;
+ 
+ use crate::{
+@@ -31,6 +32,7 @@
+     catalog: Arc<Catalog>,
+     sessions: Arc<SessionStore>,
+     encoded: Arc<encoded::Encoded>,
++    bundle_rows: Arc<bundle::Store>,
+     admission: Arc<Semaphore>,
+     workers: Arc<Semaphore>,
+     long_running: Arc<Semaphore>,
+@@ -54,6 +56,7 @@
+         catalog: r4_catalog,
+         sessions: r4_sessions,
+         encoded: Arc::default(),
++        bundle_rows: Arc::default(),
+         admission: Arc::new(Semaphore::new(manifest.workers + manifest.queue)),
+         workers: Arc::new(Semaphore::new(manifest.workers)),
+         long_running: Arc::new(Semaphore::new(manifest.workers - 1)),
+@@ -899,7 +902,7 @@
+             ))),
+             Route::Read { kind, id } => Ok(ok(read(&view, kind, &id)?)),
+             Route::Search { kind } => {
+-                Ok(catalog_response(app, reusable, search(&view, kind, &query, &app.base_url, app.release)?))
++                search(&view, kind, &query, app, reusable)
+             }
+             _ => unreachable!(),
+         };
+@@ -1150,9 +1153,10 @@
+     view: &View,
+     kind: &str,
+     query: &[(String, String)],
+-    base_url: &str,
+-    release: Release,
+-) -> Result<Value, Error> {
++    app: &App,
++    reusable: Option<String>,
++) -> Result<Response, Error> {
++    let base_url = &app.base_url;
+     let mut count = None;
+     let mut offset = 0;
+     #[derive(Clone, Copy, PartialEq)]
+@@ -1219,7 +1223,7 @@
+         value.split_once('|').map_or(value.as_str(), |(url, _)| url)
+     });
+     let select_all = query.iter().all(|(k, _)| matches!(k.as_str(), "_count" | "_offset" | "_summary" | "_format"));
+-    let (total, matches) = view.rest_page_candidates(
++    let (total, matches) = view.rest_resource_handles(
+         kind,
+         exact_id,
+         canonical_url,
+@@ -1243,13 +1247,6 @@
+                 _ => resource[name] == value.as_str(),
+             })
+         },
+-        |resource| {
+-            if summary == Some(Summary::Brief) {
+-                summary::project(resource, release)
+-            } else {
+-                resource.clone()
+-            }
+-        },
+     );
+     let page_size = if count_only {
+         0
+@@ -1278,18 +1275,8 @@
+             link_for("next", following);
+         }
+     }
+-    let mut bundle = json!({"resourceType":"Bundle","type":"searchset","total":total,"link":link});
+-    if page_size > 0 && offset < total {
+-        let entries: Vec<_> = matches
+-            .into_iter()
+-            .map(|resource| {
+-                let id = resource["id"].as_str().expect("assigned FHIR logical id");
+-                json!({"fullUrl":format!("{base_url}/{kind}/{id}"),"resource":resource,"search":{"mode":"match"}})
+-            })
+-            .collect();
+-        bundle["entry"] = entries.into();
+-    }
+-    Ok(bundle)
++    let bundle=json!({"resourceType":"Bundle","type":"searchset","total":total,"link":link});
++    Ok(bundle::response(app,reusable,bundle,matches,format!("{base_url}/{kind}/"),summary==Some(Summary::Brief)))
+ }
+ 
+ fn capability_statement(base_url: &str, release: Release) -> Value {
+@@ -1428,6 +1415,7 @@
+     fn app() -> App {
+         App {
+             encoded: Arc::default(),
++        bundle_rows: Arc::default(),
+             release: Release::R4,
+             catalog: Arc::new(Catalog::load(vec![], vec![]).unwrap()),
+             sessions: Arc::new(
+--- /dev/null
++++ b/src/http/bundle.rs
+@@ -0,0 +1,223 @@
++use super::{App, bytes_response, summary};
++use axum::body::{Body, Bytes};
++use axum::http::{StatusCode, header};
++use axum::response::{IntoResponse, Response};
++use fhirsmith_next::{RestResource, release::Release};
++use futures_util::stream;
++use serde_json::Value;
++use std::collections::VecDeque;
++use std::sync::{Arc, Mutex};
++use tokio::sync::{OwnedSemaphorePermit, Semaphore};
++
++const SMALL: usize = 256 * 1024;
++const RETAIN: usize = 64 * 1024 * 1024;
++const FRAME: usize = 64 * 1024;
++
++#[derive(Default)]
++struct Recent {
++    rows: VecDeque<Arc<Bytes>>,
++    size: usize,
++}
++pub(super) struct Store {
++    recent: Mutex<Recent>,
++    sending: Arc<Semaphore>,
++}
++impl Default for Store {
++    fn default() -> Self {
++        Self {
++            recent: Mutex::default(),
++            sending: Arc::new(Semaphore::new(16)),
++        }
++    }
++}
++impl Store {
++    fn retain(&self, data: Arc<Bytes>) {
++        let size = data.len();
++        if size > RETAIN {
++            return;
++        }
++        let mut recent = self.recent.lock().unwrap_or_else(|p| p.into_inner());
++        while recent.size + size > RETAIN || recent.rows.len() >= 2048 {
++            if let Some(old) = recent.rows.pop_front() {
++                recent.size -= old.len();
++            }
++        }
++        recent.size += size;
++        recent.rows.push_back(data);
++    }
++}
++struct Entries {
++    items: std::vec::IntoIter<Arc<RestResource>>,
++    base: String,
++    brief: bool,
++    release: Release,
++    store: Arc<Store>,
++    first: bool,
++}
++impl Entries {
++    fn next(&mut self) -> Option<[Bytes; 3]> {
++        let row = self.items.next()?;
++        let resource = if self.brief {
++            let mut summary = summary::project(row.source(), self.release);
++            summary["id"] = row.id().into();
++            Bytes::from(summary.to_string())
++        } else {
++            row.full_bytes(|body| self.store.retain(body))
++        };
++        let mut prefix = Vec::new();
++        if !self.first {
++            prefix.push(b',');
++        }
++        self.first = false;
++        prefix.extend_from_slice(b"{\"fullUrl\":");
++        serde_json::to_writer(&mut prefix, &format!("{}{}", self.base, row.id())).unwrap();
++        prefix.extend_from_slice(b",\"resource\":");
++        Some([
++            prefix.into(),
++            resource,
++            Bytes::from_static(b",\"search\":{\"mode\":\"match\"}}"),
++        ])
++    }
++}
++struct Transmission {
++    chunks: VecDeque<Bytes>,
++    entries: Entries,
++    closing: bool,
++    permit: Option<OwnedSemaphorePermit>,
++    weight: u32,
++}
++pub(super) fn response(
++    app: &App,
++    key: Option<String>,
++    header_value: Value,
++    rows: Vec<Arc<RestResource>>,
++    base: String,
++    brief: bool,
++) -> Response {
++    let mut prefix = serde_json::to_vec(&header_value).unwrap();
++    if rows.is_empty() {
++        let body = Bytes::from(prefix);
++        if let Some(k) = key {
++            app.encoded.put(k, &body);
++        }
++        return bytes_response(StatusCode::OK, body);
++    }
++    prefix.pop();
++    prefix.extend_from_slice(b",\"entry\":[");
++    let mut entries = Entries {
++        items: rows.into_iter(),
++        base,
++        brief,
++        release: app.release,
++        store: app.bundle_rows.clone(),
++        first: true,
++    };
++    let mut len = prefix.len();
++    let mut chunks = VecDeque::from([Bytes::from(prefix)]);
++    while len <= SMALL {
++        let Some(next) = entries.next() else {
++            break;
++        };
++        len += next.iter().map(Bytes::len).sum::<usize>();
++        chunks.extend(next);
++    }
++    let closing = entries.items.len() == 0;
++    if closing {
++        chunks.push_back(Bytes::from_static(b"]}"));
++        len += 2;
++    }
++    if closing && len <= SMALL {
++        let mut packed = Vec::with_capacity(len);
++        for chunk in chunks {
++            packed.extend_from_slice(&chunk);
++        }
++        let body = Bytes::from(packed);
++        if let Some(k) = key {
++            app.encoded.put(k, &body);
++        }
++        return bytes_response(StatusCode::OK, body);
++    }
++    let send = Transmission {
++        chunks,
++        entries,
++        closing,
++        permit: None,
++        weight: len.div_ceil(1024 * 1024).clamp(1, 16) as u32,
++    };
++    let body = Body::from_stream(stream::unfold(send, |mut state| async move {
++        if state.permit.is_none() {
++            state.permit = Some(
++                state
++                    .entries
++                    .store
++                    .sending
++                    .clone()
++                    .acquire_many_owned(state.weight)
++                    .await
++                    .ok()?,
++            );
++        }
++        if state.chunks.is_empty() {
++            if state.closing {
++                return None;
++            }
++            let mut entries = state.entries;
++            match tokio::task::spawn_blocking(move || {
++                let next = entries.next();
++                (entries, next)
++            })
++            .await
++            {
++                Ok((entries, Some(next))) => {
++                    state.entries = entries;
++                    state.chunks.extend(next);
++                }
++                Ok((entries, None)) => {
++                    state.entries = entries;
++                    state.chunks.push_back(Bytes::from_static(b"]}"));
++                    state.closing = true;
++                }
++                Err(err) => {
++                    return Some((
++                        Err(std::io::Error::other(err)),
++                        Transmission {
++                            chunks: VecDeque::new(),
++                            entries: Entries {
++                                items: Vec::new().into_iter(),
++                                base: String::new(),
++                                brief: false,
++                                release: Release::R4,
++                                store: Arc::default(),
++                                first: true,
++                            },
++                            closing: true,
++                            permit: state.permit,
++                            weight: 1,
++                        },
++                    ));
++                }
++            }
++        }
++        let chunk = state.chunks.front_mut()?;
++        let part = chunk.split_to(chunk.len().min(FRAME));
++        if chunk.is_empty() {
++            state.chunks.pop_front();
++        }
++        Some((Ok::<_, std::io::Error>(part), state))
++    }));
++    let mut response = (
++        StatusCode::OK,
++        [
++            (header::CONTENT_TYPE, "application/fhir+json"),
++            (header::CACHE_CONTROL, "no-store"),
++        ],
++        body,
++    )
++        .into_response();
++    if closing {
++        response
++            .headers_mut()
++            .insert(header::CONTENT_LENGTH, len.into());
++    }
++    response
++}

@@ -1,0 +1,91 @@
+--- a/src/edition/compose_hierarchy.rs
++++ b/src/edition/compose_hierarchy.rs
+@@ -52,6 +52,7 @@
+         let limit = if active { self.active } else { self.total } as Id;
+         // This mask has one bit per edition-local ID. Earlier includes and all
+         // exclusions take precedence over clauses that are visited later.
++        super::typed::experimental_branch(1);
+         let mut blocked = vec![0u64; (limit as usize + 1).div_ceil(64)];
+         let mut insert = |id: Id| {
+             let word = &mut blocked[id as usize / 64];
+--- a/src/edition/ecl/refine.rs
++++ b/src/edition/ecl/refine.rs
+@@ -259,7 +259,8 @@
+                     .values()
+                     .any(|(id, kind)| *id == pid && kind == "concept")
+             {
+-                let mut stmt = ed
++                crate::edition::typed::experimental_branch(2);
++let mut stmt = ed
+                     .db
+                     .prepare_cached(
+                         "SELECT l.source_id,l.target_id FROM json_each(?1) j \
+--- a/src/edition/search.rs
++++ b/src/edition/search.rs
+@@ -351,7 +351,7 @@
+             let global_cutoff = self.system == SCT && query.tokens.len() == 1;
+             let scoped_word =
+                 global_cutoff && members.is_some() && window.is_some() && self.word_index.is_some();
+-            let mut indexed = if scoped_word {
++            let mut indexed = if scoped_word { crate::edition::typed::experimental_branch(16);
+                 let db = match &self.word_index {
+                     Some(WordSource::Sidecar(db)) => db,
+                     _ => &self.db,
+@@ -608,7 +608,7 @@
+             return Ok((0, vec![]));
+         }
+         let total = scores.len();
+-        let (offset, count) = window.unwrap_or((0, total));
++        if window.is_some() { crate::edition::typed::experimental_branch(32); } let (offset, count) = window.unwrap_or((0, total));
+         if count == 0 || offset >= total {
+             return Ok((total, vec![]));
+         }
+--- a/src/edition/typed.rs
++++ b/src/edition/typed.rs
+@@ -218,3 +218,23 @@
+ pub(super) fn fallback() {
+     mark(8, 1);
+ }
++
++thread_local! {
++    static BRANCH_FLAGS: std::cell::Cell<u32> = const {std::cell::Cell::new(0)};
++}
++pub fn experimental_branch(flag:u32) { BRANCH_FLAGS.set(BRANCH_FLAGS.get() | flag); }
++pub struct ExperimentalRequest(String);
++impl ExperimentalRequest {
++    pub fn begin(id:&str) -> Self {
++        BRANCH_FLAGS.set(0);
++        Self(id.to_owned())
++    }
++}
++impl Drop for ExperimentalRequest {
++    fn drop(&mut self) {
++        let flags=BRANCH_FLAGS.replace(0);
++        if flags != 0 {
++            eprintln!("TX055_TRACE {} {}", self.0, flags);
++        }
++    }
++}
+--- a/src/engine/expand/intersection.rs
++++ b/src/engine/expand/intersection.rs
+@@ -239,8 +239,8 @@
+ impl Intersection<'_> {
+     pub(super) fn execute(&self, active: bool, missing: &MissingListed) -> Tx<Selection> {
+         let (list, predicates) = match self {
+-            Self::Pair(pair) => return pair.execute(active, missing),
+-            Self::Hierarchies { list, predicates } => (list, predicates),
++            Self::Pair(pair) => { if pair.listed.concepts.len()>256 { crate::edition::typed::experimental_branch(4); } return pair.execute(active, missing) },
++            Self::Hierarchies { list, predicates } => { crate::edition::typed::experimental_branch(8); (list, predicates) },
+         };
+         let mut selected = keys(list, None, active, missing)?;
+         for predicate in predicates {
+--- a/src/http.rs
++++ b/src/http.rs
+@@ -283,6 +283,7 @@
+         }
+         let dispatched_at = timed.then(Instant::now);
+         tokio::task::spawn_blocking(move || {
++            let _trace = fhirsmith_next::edition::typed::ExperimentalRequest::begin(parts.headers.get("x-replay-id").and_then(|h|h.to_str().ok()).unwrap_or("unlabelled"));
+             let _slots = (admitted, long_admission, long_runner, worker);
+             if cancelled.load(Ordering::Relaxed) || Instant::now() >= deadline {
+                 return Err(Error::timeout());

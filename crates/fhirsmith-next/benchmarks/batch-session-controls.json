@@ -1,0 +1,200 @@
+{
+  "dk.ehealth.sundhed.fhir.ig.core-89": {
+    "entries": 64,
+    "equalSingleAndBatchWireBody": 64,
+    "equalNamedParametersToHistory": 61,
+    "differences": [
+      {
+        "index": 1,
+        "code": "394761003",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "GP practice site",
+          "GP practice site (environment)",
+          "General practitioner (GP) practice site",
+          "General practitioner (GP) practice site (environment)"
+        ]
+      },
+      {
+        "index": 28,
+        "code": "309904001",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "I.C.U.",
+          "ICU",
+          "ITU"
+        ]
+      },
+      {
+        "index": 44,
+        "code": "42665001",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "Nursing home, NOS"
+        ]
+      }
+    ]
+  },
+  "dk.ehealth.sundhed.fhir.ig.core-91": {
+    "entries": 54,
+    "equalSingleAndBatchWireBody": 54,
+    "equalNamedParametersToHistory": 45,
+    "differences": [
+      {
+        "index": 9,
+        "code": "394577000",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "Anaesthetics (qualifier value)"
+        ]
+      },
+      {
+        "index": 16,
+        "code": "394585009",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "Obstetrics and gynaecology (qualifier value)"
+        ]
+      },
+      {
+        "index": 18,
+        "code": "394803006",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "Clinical haematology (qualifier value)"
+        ]
+      },
+      {
+        "index": 19,
+        "code": "394807007",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "Infectious diseases (specialty)",
+          "Infectious diseases (specialty) (qualifier value)"
+        ]
+      },
+      {
+        "index": 34,
+        "code": "394805004",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "Clinical immunology/allergy (qualifier value)"
+        ]
+      },
+      {
+        "index": 42,
+        "code": "394801008",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "Trauma & orthopaedics (qualifier value)"
+        ]
+      },
+      {
+        "index": 43,
+        "code": "394604002",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "ENT"
+        ]
+      },
+      {
+        "index": 45,
+        "code": "394611003",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "Plastic surgery - speciality (qualifier value)"
+        ]
+      },
+      {
+        "index": 47,
+        "code": "394537008",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "Paediatrics (qualifier value)"
+        ]
+      }
+    ]
+  },
+  "dk.ehealth.sundhed.fhir.ig.core-93": {
+    "entries": 10,
+    "equalSingleAndBatchWireBody": 10,
+    "equalNamedParametersToHistory": 10,
+    "differences": []
+  },
+  "iknl.fhir.r4.pzp-116": {
+    "entries": 1,
+    "equalSingleAndBatchWireBody": 0,
+    "equalNamedParametersToHistory": 0,
+    "differences": [
+      {
+        "index": 0,
+        "diff": [
+          "diagnostics"
+        ]
+      }
+    ]
+  },
+  "iknl.fhir.r4.pzp-31": {
+    "entries": 3,
+    "equalSingleAndBatchWireBody": 3,
+    "equalNamedParametersToHistory": 2,
+    "differences": [
+      {
+        "index": 0,
+        "code": "22232009",
+        "edition": "http://snomed.info/sct/11000146104/version/20240930",
+        "historicalOnlyInactiveEnglish": [
+          "Hospital, NOS"
+        ]
+      }
+    ]
+  },
+  "inami.fhir.be.ereferral-44": {
+    "entries": 301,
+    "equalSingleAndBatchWireBody": 301,
+    "equalNamedParametersToHistory": 296,
+    "differences": [
+      {
+        "index": 148,
+        "code": "174651007",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "Diagnostic endoscopic retrograde examination of pancreatic duct",
+          "ERP"
+        ]
+      },
+      {
+        "index": 150,
+        "code": "419644004",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "Urethrogram"
+        ]
+      },
+      {
+        "index": 156,
+        "code": "418135007",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "Cystogram"
+        ]
+      },
+      {
+        "index": 170,
+        "code": "418766006",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "Retrograde pyelogram"
+        ]
+      },
+      {
+        "index": 178,
+        "code": "419245009",
+        "edition": "http://snomed.info/sct/900000000000207008/version/20250201",
+        "historicalOnlyInactiveEnglish": [
+          "Micturating cystourethrogram"
+        ]
+      }
+    ]
+  }
+}

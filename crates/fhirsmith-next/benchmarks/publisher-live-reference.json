@@ -1,0 +1,204 @@
+{
+  "at": "2026-11-18T00:33:05.212928+00:00",
+  "endpoint": "https://tx-dev.fhir.org/r4",
+  "software": {
+    "name": "FHIRsmith",
+    "version": "1.0.4",
+    "releaseDate": "2026-11-17"
+  },
+  "capability_version": "4.0.1-1.0.4",
+  "binary_sha256": "a76e7b3238cf69a12a0eaee735a29f1f6127d60419458829a6043fe1bcef689b",
+  "build": "de.fhir.medication@beispiel-dezimalgenauigkeit~hl7germany",
+  "session_start_seq": 3,
+  "setups": [
+    {
+      "seq": 736,
+      "status": 200
+    }
+  ],
+  "cases": [
+    {
+      "seq": 713,
+      "historical_status": 502,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": false,
+      "candidate_result": false,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "c38737def61c4f36c8b787fc2d616e608d5466e59f57a9473a38aae5a2f1fa29"
+    },
+    {
+      "seq": 718,
+      "historical_status": null,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": true,
+      "candidate_result": true,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "e3595ca77faf45db76fea9ec559cfa7b396d510d77b5736e29e4a0a5779e3103"
+    },
+    {
+      "seq": 719,
+      "historical_status": null,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": true,
+      "candidate_result": true,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "8b006c06262f4de56aa95207801ff980f8d6951e69e1f4104c52d75e71ae65a3"
+    },
+    {
+      "seq": 722,
+      "historical_status": null,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": true,
+      "candidate_result": true,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "dee6865742a13e4d9755bf7c9defa3f208e96b468f1cd14f08ff225e055af063"
+    },
+    {
+      "seq": 723,
+      "historical_status": null,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": true,
+      "candidate_result": true,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "dee6865742a13e4d9755bf7c9defa3f208e96b468f1cd14f08ff225e055af063"
+    },
+    {
+      "seq": 727,
+      "historical_status": null,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": true,
+      "candidate_result": true,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "f9ca13a5fdb44db8c2acc1f2dca2d2d0be2da51d1b48ac42824ee7dfa9760a11"
+    },
+    {
+      "seq": 728,
+      "historical_status": null,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": true,
+      "candidate_result": true,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "f9ca13a5fdb44db8c2acc1f2dca2d2d0be2da51d1b48ac42824ee7dfa9760a11"
+    },
+    {
+      "seq": 729,
+      "historical_status": null,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": true,
+      "candidate_result": true,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "e1b261577f6c37bb701fc5f959e0e777936f6070f2173178cdd992d410f353c3"
+    },
+    {
+      "seq": 730,
+      "historical_status": null,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": true,
+      "candidate_result": true,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "e1b261577f6c37bb701fc5f959e0e777936f6070f2173178cdd992d410f353c3"
+    },
+    {
+      "seq": 731,
+      "historical_status": null,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": true,
+      "candidate_result": true,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "fbe51ce77223b4844978e54bde6dbedf66b370d1cb685f834a2e0ae4a5a3a64a"
+    },
+    {
+      "seq": 732,
+      "historical_status": null,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": true,
+      "candidate_result": true,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "fbe51ce77223b4844978e54bde6dbedf66b370d1cb685f834a2e0ae4a5a3a64a"
+    },
+    {
+      "seq": 734,
+      "historical_status": null,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": true,
+      "candidate_result": true,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "47bbfb1294c8556d4f666b53f27d6c11ec89ceb531f050d8affb0647e9a9c4f3"
+    },
+    {
+      "seq": 735,
+      "historical_status": null,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": true,
+      "candidate_result": true,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "47bbfb1294c8556d4f666b53f27d6c11ec89ceb531f050d8affb0647e9a9c4f3"
+    },
+    {
+      "seq": 740,
+      "historical_status": null,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": true,
+      "candidate_result": true,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "71956074e0d09c91e0fcfe0ea5c594725fa04f5cd399116bb3e5c6d4900faf36"
+    },
+    {
+      "seq": 741,
+      "historical_status": null,
+      "live_status": 200,
+      "candidate_status": 200,
+      "live_result": true,
+      "candidate_result": true,
+      "strict": "match",
+      "tags": [],
+      "different_parameters": [],
+      "live_body_sha256": "71956074e0d09c91e0fcfe0ea5c594725fa04f5cd399116bb3e5c6d4900faf36"
+    }
+  ],
+  "strict_counts": {
+    "match": 15
+  }
+}

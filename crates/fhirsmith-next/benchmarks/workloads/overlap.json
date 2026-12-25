@@ -1,0 +1,116 @@
+{
+ "conceptmap/cm-packages.json": {
+  "nonrepeating_distinct": 644,
+  "heldout_distinct": 644,
+  "shared": 644,
+  "heldout_share_also_in_nonrepeating": 1.0
+ },
+ "conceptmap/snomed-replacedby.json": {
+  "nonrepeating_distinct": 20000,
+  "heldout_distinct": 20000,
+  "shared": 14255,
+  "heldout_share_also_in_nonrepeating": 0.713
+ },
+ "fhir-pkg/tuples.json": {
+  "nonrepeating_distinct": 41182,
+  "heldout_distinct": 41182,
+  "shared": 41182,
+  "heldout_share_also_in_nonrepeating": 1.0
+ },
+ "fhir-search/requests.json": {
+  "nonrepeating_distinct": 100000,
+  "heldout_distinct": 100000,
+  "shared": 17791,
+  "heldout_share_also_in_nonrepeating": 0.178
+ },
+ "loinc/codes.json": {
+  "nonrepeating_distinct": 100000,
+  "heldout_distinct": 100000,
+  "shared": 39951,
+  "heldout_share_also_in_nonrepeating": 0.4
+ },
+ "multi/multi-system-text.json": {
+  "nonrepeating_distinct": 30000,
+  "heldout_distinct": 30000,
+  "shared": 3901,
+  "heldout_share_also_in_nonrepeating": 0.13
+ },
+ "rxnorm/codes.json": {
+  "nonrepeating_distinct": 100000,
+  "heldout_distinct": 100000,
+  "shared": 77570,
+  "heldout_share_also_in_nonrepeating": 0.776
+ },
+ "rxnorm/rxnorm-intensional.json": {
+  "nonrepeating_distinct": 20000,
+  "heldout_distinct": 20000,
+  "shared": 2935,
+  "heldout_share_also_in_nonrepeating": 0.147
+ },
+ "snomed/code-display.json": {
+  "nonrepeating_distinct": 100000,
+  "heldout_distinct": 100000,
+  "shared": 26045,
+  "heldout_share_also_in_nonrepeating": 0.26
+ },
+ "snomed/codes-nonexistent.json": {
+  "nonrepeating_distinct": 100000,
+  "heldout_distinct": 100000,
+  "shared": 26084,
+  "heldout_share_also_in_nonrepeating": 0.261
+ },
+ "snomed/codes.json": {
+  "nonrepeating_distinct": 100000,
+  "heldout_distinct": 100000,
+  "shared": 26347,
+  "heldout_share_also_in_nonrepeating": 0.263
+ },
+ "snomed/filter-terms.json": {
+  "nonrepeating_distinct": 24000,
+  "heldout_distinct": 24000,
+  "shared": 4153,
+  "heldout_share_also_in_nonrepeating": 0.173
+ },
+ "snomed/isa-entries.json": {
+  "nonrepeating_distinct": 50000,
+  "heldout_distinct": 50000,
+  "shared": 355,
+  "heldout_share_also_in_nonrepeating": 0.007
+ },
+ "snomed/snomed-combined.json": {
+  "nonrepeating_distinct": 20000,
+  "heldout_distinct": 20000,
+  "shared": 141,
+  "heldout_share_also_in_nonrepeating": 0.007
+ },
+ "snomed/snomed-expand.json": {
+  "nonrepeating_distinct": 30000,
+  "heldout_distinct": 30000,
+  "shared": 5043,
+  "heldout_share_also_in_nonrepeating": 0.168
+ },
+ "snomed/snomed-hierarchy.json": {
+  "nonrepeating_distinct": 20000,
+  "heldout_distinct": 20000,
+  "shared": 1762,
+  "heldout_share_also_in_nonrepeating": 0.088
+ },
+ "snomed/snomed-intensional.json": {
+  "nonrepeating_distinct": 20000,
+  "heldout_distinct": 20000,
+  "shared": 2011,
+  "heldout_share_also_in_nonrepeating": 0.101
+ },
+ "subsumes/snomed-subsumes.json": {
+  "nonrepeating_distinct": 50000,
+  "heldout_distinct": 50000,
+  "shared": 195,
+  "heldout_share_also_in_nonrepeating": 0.004
+ },
+ "vsac/vsac-entries.json": {
+  "nonrepeating_distinct": 2554,
+  "heldout_distinct": 2567,
+  "shared": 182,
+  "heldout_share_also_in_nonrepeating": 0.071
+ }
+}

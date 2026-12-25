@@ -1,0 +1,136 @@
+[
+  {
+    "id": "ehr-unbound-appendicitis",
+    "suite": "ehr",
+    "kind": "workflow",
+    "intent": "Search the full problem terminology, pause at “app”, then choose appendicitis from the refined list.",
+    "source": "SNOMED CT International 20260701. Active concept 74400008 has the English preferred term Appendicitis.",
+    "scope_url": "http://snomed.info/sct?fhir_vs",
+    "target": ["http://snomed.info/sct", "74400008"],
+    "steps": [
+      {"op": "typeahead", "filters": ["a", "ap", "app", "appe", "appen", "append", "appendi", "appendic", "appendici", "appendicit", "appendiciti", "appendicitis"], "interval_ms": 90, "count": 10, "intervals_ms": [90, 90, 480, 90, 90, 90, 90, 90, 90, 90, 90], "debounce_ms": 250, "expect": {"target": true}},
+      {"op": "select"},
+      {"op": "lookup", "expect": {"displays": ["Appendicitis"]}},
+      {"op": "validate", "expect": {"result": true}}
+    ]
+  },
+  {
+    "id": "ehr-metformin-formulation-edit",
+    "suite": "ehr",
+    "kind": "workflow",
+    "intent": "Prescribe the 24-hour 500 mg metformin tablet. Type a wrong letter, backspace, and refine the query by duration and strength before selecting from the formulary.",
+    "source": "RxNorm 03022026. The SCD display and PSN for 860975 identify a 24-hour 500 mg tablet. The shortlist also includes an immediate-release tablet, an extended-release tablet without a duration, and a 1000 mg branded concept.",
+    "scope": {"resourceType": "ValueSet", "status": "active", "compose": {"include": [{"system": "http://www.nlm.nih.gov/research/umls/rxnorm", "version": "03022026", "concept": [{"code": "860975"}, {"code": "861007"}, {"code": "860978"}, {"code": "861005"}]}]}},
+    "target": ["http://www.nlm.nih.gov/research/umls/rxnorm", "860975"],
+    "steps": [
+      {"op": "typeahead", "filters": ["m", "me", "met", "metf", "metfr", "metf", "metfo", "metformin", "metformin 24", "metformin 24 hr", "metformin 24 hr 500"], "interval_ms": 90, "count": 4, "debounce_ms": 0, "expect": {"target": true}},
+      {"op": "select"},
+      {"op": "lookup", "expect": {"displays": ["24 HR metformin hydrochloride 500 MG Extended Release Oral Tablet", "metFORMIN HCl 500 MG 24HR Extended Release Oral Tablet", "24 HR metFORMIN hydrochloride 500 MG Extended Release Oral Tablet"]}},
+      {"op": "validate", "expect": {"result": true}}
+    ]
+  },
+  {
+    "id": "ehr-creatinine-specimen",
+    "suite": "ehr",
+    "kind": "workflow",
+    "intent": "Distinguish a urine creatinine observation from serum or plasma mass concentration. Switch the specimen and choose the serum or plasma result.",
+    "source": "LOINC 2.82. In this four-code shortlist, only 2161-8 has an active designation containing urine. 2160-0 is the serum or plasma mass concentration. 14682-9 uses molar concentration and 38483-4 uses blood.",
+    "scope": {"resourceType": "ValueSet", "status": "active", "compose": {"include": [{"system": "http://loinc.org", "version": "2.82", "concept": [{"code": "2160-0"}, {"code": "2161-8"}, {"code": "38483-4"}, {"code": "14682-9"}]}]}},
+    "target": ["http://loinc.org", "2160-0"],
+    "steps": [
+      {"op": "expand", "filter": "urine", "count": 4, "offset": 0, "expect": {"target": false, "rows": [["http://loinc.org", "2161-8"]]}},
+      {"op": "typeahead", "filters": ["cre", "creatinine", "creatinine mass", "creatinine mass serum"], "interval_ms": 90, "count": 4, "expect": {"target": true}},
+      {"op": "select"},
+      {"op": "lookup", "expect": {"displays": ["Creatinine [Mass/volume] in Serum or Plasma"]}},
+      {"op": "validate", "expect": {"result": true}}
+    ]
+  },
+  {
+    "id": "ehr-vitals-systolic-shortname",
+    "suite": "ehr",
+    "kind": "workflow",
+    "intent": "Record systolic blood pressure within the published vital-signs binding using the lab short name, then check that an unrelated creatinine code is outside that binding.",
+    "source": "hl7.fhir.r4.core#4.0.1 ValueSet observation-vitalsignresult lists 8480-6 and omits 2160-0. LOINC 2.82 records BP sys as the SHORTNAME for 8480-6.",
+    "scope_url": "http://hl7.org/fhir/ValueSet/observation-vitalsignresult|4.0.1",
+    "target": ["http://loinc.org", "8480-6"],
+    "steps": [
+      {"op": "typeahead", "filters": ["b", "bp", "bp s", "bp sys"], "interval_ms": 90, "count": 10, "expect": {"target": true}},
+      {"op": "select"},
+      {"op": "lookup", "expect": {"displays": ["Systolic blood pressure"]}},
+      {"op": "validate", "expect": {"result": true}},
+      {"op": "validate", "coding": ["http://loinc.org", "2160-0"], "expect": {"result": false}}
+    ]
+  },
+  {
+    "id": "ehr-triage-dyspnoea",
+    "suite": "ehr",
+    "kind": "workflow",
+    "intent": "Enter dyspnoea on the triage form and distinguish the general finding from exertional dyspnoea and orthopnea.",
+    "source": "SNOMED CT International 20260701. Active English synonym Dyspnoea and preferred display Dyspnea both denote 267036007. The exertional finding also has English designations containing Dyspnoea.",
+    "scope": {"resourceType": "ValueSet", "status": "active", "compose": {"include": [{"system": "http://snomed.info/sct", "version": "http://snomed.info/sct/900000000000207008/version/20260701", "concept": [{"code": "267036007"}, {"code": "60845006"}, {"code": "62744007"}, {"code": "29857009"}]}]}},
+    "target": ["http://snomed.info/sct", "267036007"],
+    "steps": [
+      {"op": "typeahead", "filters": ["dy", "dys", "dysp", "dyspn", "dyspnoea"], "interval_ms": 90, "count": 3, "expect": {"target": true}},
+      {"op": "select"},
+      {"op": "lookup", "expect": {"displays": ["Dyspnea", "Dyspnoea"]}},
+      {"op": "validate", "expect": {"result": true}}
+    ]
+  },
+  {
+    "id": "ehr-headache-aura",
+    "suite": "ehr",
+    "kind": "workflow",
+    "intent": "Refine a headache diagnosis from migraine to migraine without aura. The shortlist includes migraine with aura and the unspecified diagnosis.",
+    "source": "SNOMED CT International 20260701. Active concepts 56097005 and 4473006 distinguish migraine without and with aura, respectively. 37796009 denotes migraine and 230461009 denotes headache disorder.",
+    "scope": {"resourceType": "ValueSet", "status": "active", "compose": {"include": [{"system": "http://snomed.info/sct", "version": "http://snomed.info/sct/900000000000207008/version/20260701", "concept": [{"code": "37796009"}, {"code": "4473006"}, {"code": "56097005"}, {"code": "230461009"}]}]}},
+    "target": ["http://snomed.info/sct", "56097005"],
+    "steps": [
+      {"op": "typeahead", "filters": ["mig", "migraine", "migraine with", "migraine without", "migraine without aura"], "interval_ms": 90, "count": 3, "expect": {"target": true}},
+      {"op": "select"},
+      {"op": "lookup", "expect": {"displays": ["Migraine without aura"]}},
+      {"op": "validate", "expect": {"result": true}}
+    ]
+  },
+  {
+    "id": "ehr-french-temperature",
+    "suite": "ehr",
+    "kind": "workflow",
+    "intent": "Use a French observation picker to choose body temperature, then verify the label returned in French.",
+    "source": "LOINC 2.82. The French (fr-FR) LONG_COMMON_NAME for 8310-5 is Température corporelle [Température] Patient ; Numérique. The shortlist also contains body weight and arterial oxygen saturation.",
+    "scope": {"resourceType": "ValueSet", "status": "active", "compose": {"include": [{"system": "http://loinc.org", "version": "2.82", "concept": [{"code": "8310-5"}, {"code": "29463-7"}, {"code": "2708-6"}]}]}},
+    "target": ["http://loinc.org", "8310-5"],
+    "steps": [
+      {"op": "typeahead", "filters": ["tem", "tempé", "température", "température corporelle"], "interval_ms": 90, "count": 3, "language": "fr-FR", "expect": {"target": true}},
+      {"op": "select"},
+      {"op": "lookup", "language": "fr-FR", "expect": {"displays": ["Température corporelle [Température] Patient ; Numérique"]}},
+      {"op": "validate", "expect": {"result": true}}
+    ]
+  },
+  {
+    "id": "ehr-explore-interior-ingredient-fragment",
+    "suite": "ehr",
+    "kind": "exploratory",
+    "intent": "Test an interior-fragment search affordance for a drug name remembered only as “prolol”. The desired shortlist shows both matching ingredients.",
+    "source": "RxNorm 03022026. Among all active designations on these four ingredient codes, only metoprolol (6918) and bisoprolol (19484) contain prolol. The fragment begins inside both words. Carvedilol and atenolol are distractors.",
+    "scope": {"resourceType": "ValueSet", "status": "active", "compose": {"include": [{"system": "http://www.nlm.nih.gov/research/umls/rxnorm", "version": "03022026", "concept": [{"code": "6918"}, {"code": "19484"}, {"code": "20352"}, {"code": "1202"}]}]}},
+    "steps": [
+      {"op": "expand", "filter": "prolol", "count": 4, "offset": 0, "expect": {"rows": [["http://www.nlm.nih.gov/research/umls/rxnorm", "6918"], ["http://www.nlm.nih.gov/research/umls/rxnorm", "19484"]], "empty": false}}
+    ]
+  },
+  {
+    "id": "ehr-explore-amoxicillin-typo",
+    "suite": "ehr",
+    "kind": "exploratory",
+    "intent": "Test whether an ingredient picker can recover from a single omitted letter in amoxcillin after establishing that the correctly spelled query resolves.",
+    "source": "RxNorm 03022026. The ingredient display for 723 is amoxicillin. Amoxcillin is one insertion away from this display. Ampicillin, amikacin and penicillin G are distinct ingredients in the same shortlist.",
+    "scope": {"resourceType": "ValueSet", "status": "active", "compose": {"include": [{"system": "http://www.nlm.nih.gov/research/umls/rxnorm", "version": "03022026", "concept": [{"code": "723"}, {"code": "733"}, {"code": "641"}, {"code": "7980"}]}]}},
+    "target": ["http://www.nlm.nih.gov/research/umls/rxnorm", "723"],
+    "steps": [
+      {"op": "expand", "filter": "amoxicillin", "count": 4, "offset": 0, "expect": {"target": true, "rows": [["http://www.nlm.nih.gov/research/umls/rxnorm", "723"]]}},
+      {"op": "expand", "filter": "amoxcillin", "count": 4, "offset": 0, "expect": {"target": true}},
+      {"op": "select"},
+      {"op": "lookup", "expect": {"displays": ["amoxicillin"]}},
+      {"op": "validate", "expect": {"result": true}}
+    ]
+  }
+]

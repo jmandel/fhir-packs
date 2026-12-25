@@ -1,0 +1,261 @@
+diff --git a/src/engine/expand/intersection.rs b/src/engine/expand/intersection.rs
+index a06c36b..d59fa4c 100644
+--- a/src/engine/expand/intersection.rs
++++ b/src/engine/expand/intersection.rs
+@@ -3,7 +3,7 @@ use crate::catalog::CandidateOrder;
+
+ /// With a short explicit input, point probes can replace a full enumeration.
+ /// The first closed input still owns row order, annotations, and the projection view.
+-pub(super) struct Intersection<'a> {
++pub(super) struct Pair<'a> {
+     list: &'a Node,
+     listed: &'a Clause,
+     predicate: &'a Node,
+@@ -20,7 +20,7 @@ fn leaf(node: &Node) -> Option<&Clause> {
+         .then_some(clause)
+ }
+
+-pub(super) fn plan(outer: &Clause) -> Option<Intersection<'_>> {
++fn pair_plan(outer: &Clause) -> Option<Pair<'_>> {
+     let [first, second] = outer.imports.as_slice() else {
+         return None;
+     };
+@@ -35,8 +35,14 @@ pub(super) fn plan(outer: &Clause) -> Option<Intersection<'_>> {
+         (second, b, first, a)
+     };
+     let system = listed.system.as_deref()?;
+-    // This is a cost cutoff. Larger inputs still use the ordinary intersection.
+-    if !(1..=256).contains(&listed.concepts.len())
++    // A native SNOMED hierarchy has a borrowed closure posting and resolves the
++    // listed codes in bulk. Other providers use scalar checks on short lists.
++    let native_hierarchy = system == crate::edition::SCT
++        && predicate
++            .view
++            .uses_native_edition(system, &filtered.version);
++    if listed.concepts.is_empty()
++        || (!native_hierarchy && listed.concepts.len() > 256)
+         || !listed.filters.is_empty()
+         || !filtered.concepts.is_empty()
+         || filtered.system.as_deref() != Some(system)
+@@ -58,7 +64,7 @@ pub(super) fn plan(outer: &Clause) -> Option<Intersection<'_>> {
+         }
+         _ => None,
+     };
+-    Some(Intersection {
++    Some(Pair {
+         list,
+         listed,
+         predicate,
+@@ -68,7 +74,7 @@ pub(super) fn plan(outer: &Clause) -> Option<Intersection<'_>> {
+     })
+ }
+
+-impl Intersection<'_> {
++impl Pair<'_> {
+     pub(super) fn execute(&self, active: bool, missing: &MissingListed) -> Tx<Selection> {
+         let version = ver(&self.filtered.version);
+         let view = &self.predicate.view;
+@@ -139,3 +145,130 @@ impl Intersection<'_> {
+         })
+     }
+ }
++
++/// A finite list supplies the ordered domain. Every other admitted import is an
++/// open native hierarchy, so none can contribute rows, order or annotations.
++pub(super) enum Intersection<'a> {
++    Pair(Pair<'a>),
++    Hierarchies {
++        list: &'a Node,
++        predicates: Vec<&'a Node>,
++    },
++}
++
++pub(super) fn plan(outer: &Clause) -> Option<Intersection<'_>> {
++    if let Some(pair) = pair_plan(outer) {
++        return Some(Intersection::Pair(pair));
++    }
++    if outer.system.is_some() || outer.imports.len() < 2 {
++        return None;
++    }
++    let mut imports = outer.imports.iter().filter_map(|node| {
++        let clause = leaf(node)?;
++        (!clause.concepts.is_empty()
++            && clause.filters.is_empty()
++            && clause.system.as_deref() == Some(crate::edition::SCT))
++        .then_some((node.as_ref(), clause))
++    });
++    let (list, listed) = imports.next()?;
++    if imports.next().is_some() {
++        return None;
++    }
++    let mut predicates = Vec::new();
++    for predicate in &outer.imports {
++        if std::ptr::eq(predicate.as_ref(), list) {
++            continue;
++        }
++        if predicate.stored.is_some()
++            || predicate.active
++            || predicate.includes.is_empty()
++            || !predicate
++                .includes
++                .iter()
++                .chain(&predicate.excludes)
++                .all(|clause| {
++                    clause.system.as_deref() == Some(crate::edition::SCT)
++                        && clause.version == listed.version
++                        && clause.concepts.is_empty()
++                        && clause.imports.is_empty()
++                        && !clause.filters.is_empty()
++                        && clause.filters.iter().all(|filter| {
++                            matches!(
++                                predicate.view.candidate_order(
++                                    crate::edition::SCT,
++                                    &clause.version,
++                                    std::slice::from_ref(filter)
++                                ),
++                                Some(CandidateOrder::Open)
++                            )
++                        })
++                })
++        {
++            return None;
++        }
++        predicates.push(predicate.as_ref());
++    }
++    Some(Intersection::Hierarchies { list, predicates })
++}
++
++fn hierarchy_clause(view: &View, clause: &Clause, codes: &[&str]) -> Tx<HashSet<String>> {
++    let version = ver(&clause.version);
++    let probe = |input: &[&str], filter: &Value| {
++        view.probe_candidates(
++            crate::edition::SCT,
++            version,
++            std::slice::from_ref(filter),
++            input,
++        )
++    };
++    let mut filters = clause.filters.iter();
++    let mut hits = probe(
++        codes,
++        filters.next().expect("planner checked hierarchy filters"),
++    )?;
++    for filter in filters {
++        if hits.is_empty() {
++            break;
++        }
++        let remaining: Vec<_> = hits.iter().map(String::as_str).collect();
++        hits = probe(&remaining, filter)?;
++    }
++    Ok(hits)
++}
++
++impl Intersection<'_> {
++    pub(super) fn execute(&self, active: bool, missing: &MissingListed) -> Tx<Selection> {
++        let (list, predicates) = match self {
++            Self::Pair(pair) => return pair.execute(active, missing),
++            Self::Hierarchies { list, predicates } => (list, predicates),
++        };
++        let mut selected = keys(list, None, active, missing)?;
++        for predicate in predicates {
++            if selected.members.is_empty() {
++                break;
++            }
++            let codes: Vec<_> = selected
++                .members
++                .iter()
++                .map(|member| member.key.code.as_str())
++                .collect();
++            let mut hits = HashSet::new();
++            for clause in &predicate.includes {
++                hits.extend(hierarchy_clause(&predicate.view, clause, &codes)?);
++            }
++            for clause in &predicate.excludes {
++                if hits.is_empty() {
++                    break;
++                }
++                let remaining: Vec<_> = hits.iter().map(String::as_str).collect();
++                for code in hierarchy_clause(&predicate.view, clause, &remaining)? {
++                    hits.remove(&code);
++                }
++            }
++            selected
++                .members
++                .retain(|member| hits.contains(&member.key.code));
++        }
++        Ok(selected)
++    }
++}
+diff --git a/tests/editions.rs b/tests/editions.rs
+index f0a279a..f831789 100644
+--- a/tests/editions.rs
++++ b/tests/editions.rs
+@@ -1088,3 +1088,68 @@ fn expansion_prefers_native_english_display_over_supplement_copy() {
+         }
+     }
+ }
++
++#[test]
++#[ignore = "requires the pinned International SNOMED edition"]
++fn large_inline_list_intersects_open_imports_in_authored_order() {
++    use fhirsmith_next::{Catalog, engine::execute_release, release::Release};
++    use std::sync::Arc;
++    let system = fhirsmith_next::edition::SCT;
++    let catalog =
++        Arc::new(Catalog::load(vec![edition_path("sct-intl-20250201-lo")], vec![]).unwrap());
++    let hierarchy = |code: &str| {
++        json!({
++            "system":system, "filter":[{"property":"concept","op":"is-a","value":code}]
++        })
++    };
++    let mut codes = vec![
++        json!({"code":"73211009","display":"Authored diabetes"}),
++        json!({"code":"46635009","display":"Excluded type 1"}),
++        json!({"code":"71388002","display":"Authored procedure"}),
++        json!({"code":"unknown-test-code"}),
++    ];
++    // Both cardinality and duplicates matter at the previous 256-row boundary.
++    codes.extend((0..260).map(|_| json!({"code":"73211009","display":"later duplicate"})));
++    let list = json!({"resourceType":"ValueSet","id":"ls","compose":{"include":[{"system":system,"concept":codes}]}});
++    let filter = json!({"resourceType":"ValueSet","id":"allowed","compose":{
++       "include":[hierarchy("404684003"),hierarchy("71388002")],"exclude":[hierarchy("46635009")]}});
++    for release in [Release::R4, Release::R5] {
++        for imports in [json!(["#allowed", "#ls"]), json!(["#ls", "#allowed"])] {
++            let root = json!({"resourceType":"ValueSet","contained":[list,filter],"compose":{"include":[{"valueSet":imports}]}});
++            for (offset, count) in [(0, 2), (1, 1), (0, 0), (5, 1)] {
++                let p = json!({"resourceType":"Parameters","parameter":[
++                    {"name":"valueSet","resource":root},{"name":"offset","valueInteger":offset},{"name":"count","valueInteger":count}]});
++                let out =
++                    execute_release(release, &catalog.view(vec![], &p), "ValueSet", "expand", &p)
++                        .unwrap();
++                let expansion = &out["expansion"];
++                assert_eq!(expansion["total"], 2);
++                let actual: Vec<_> = expansion["contains"]
++                    .as_array()
++                    .into_iter()
++                    .flatten()
++                    .map(|r| (r["code"].as_str().unwrap(), r["display"].as_str().unwrap()))
++                    .collect();
++                // Native preferred labels win over authored display overrides.
++                let expected = [("73211009", "Diabetes mellitus"), ("71388002", "Procedure")];
++                assert_eq!(
++                    actual,
++                    expected
++                        .iter()
++                        .copied()
++                        .skip(offset)
++                        .take(count)
++                        .collect::<Vec<_>>()
++                );
++                assert!(
++                    out["contained"]
++                        .as_array()
++                        .unwrap()
++                        .iter()
++                        .any(|r| r["resourceType"] == "OperationOutcome"
++                            && r.to_string().contains("unknown-test-code"))
++                );
++            }
++        }
++    }
++}

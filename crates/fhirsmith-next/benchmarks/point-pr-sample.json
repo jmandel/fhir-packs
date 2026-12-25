@@ -1,0 +1,64 @@
+{
+  "binary_sha256": {
+    "base": "86f91741c5b51c74b18e3271bbefafc1db9e6fff1e6276ca205df7008e6d4239",
+    "head": "65aaa16aebd2c421109b1635f6025c33cec0d999f43df6d2a468c62b4100e39e"
+  },
+  "pairs": [
+    {
+      "base": {
+        "lookup": 0.45208800000000005,
+        "batch": 15.403398500000002
+      },
+      "head": {
+        "lookup": 0.2199325,
+        "batch": 14.125102
+      }
+    },
+    {
+      "head": {
+        "lookup": 0.216877,
+        "batch": 14.3143515
+      },
+      "base": {
+        "lookup": 0.49241,
+        "batch": 19.8546105
+      }
+    },
+    {
+      "base": {
+        "lookup": 0.6123019999999999,
+        "batch": 15.170611000000001
+      },
+      "head": {
+        "lookup": 0.2208995,
+        "batch": 7.803625
+      }
+    },
+    {
+      "head": {
+        "lookup": 0.20140249999999998,
+        "batch": 7.652488
+      },
+      "base": {
+        "lookup": 0.487911,
+        "batch": 15.0083835
+      }
+    }
+  ],
+  "cases": {
+    "lookup": {
+      "base_ms": 0.4901605,
+      "head_ms": 0.21840474999999998,
+      "paired_change": -0.5733873995545741,
+      "passed": true,
+      "response_sha256": "cd64da86c5aa64dd59180249d41bcb98e0463185a0b74dab61d2b0e0b4bbaa8b"
+    },
+    "batch": {
+      "base_ms": 15.287004750000001,
+      "head_ms": 10.964363500000001,
+      "paired_change": -0.3823252425109239,
+      "passed": true,
+      "response_sha256": "e49a73795fb2b1f10d486d87070b90821b93eb7e293c5f7cf1b61d33d0cadf19"
+    }
+  }
+}

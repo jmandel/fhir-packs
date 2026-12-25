@@ -1,0 +1,30 @@
+{
+ "listen": "127.0.0.1:19870",
+ "session_db": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/runs/task56/tmp/unused.sqlite",
+ "resources": [
+  "/home/jmandel/.fhir/packages/hl7.fhir.r4.core#4.0.1",
+  "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/runs/healthsamurai/hl7.terminology#7.0.1",
+  "/home/jmandel/.fhir/packages/hl7.fhir.us.core#6.1.0",
+  "/home/jmandel/.fhir/packages/us.nlm.vsac#0.24.0",
+  "/home/jmandel/.fhir/packages/hl7.fhir.uv.ips#2.0.0",
+  "/home/jmandel/.fhir/packages/us.cdc.phinvads#0.12.0",
+  "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/runs/healthsamurai/hl7.fhir.uv.ips#1.1.0"
+ ],
+ "editions": [
+  {
+   "path": "/home/jmandel/hobby/.agent-scratch/fhirsmith-next/runs/ex03-words-02/indexed/sct-intl-20260701-lo.db",
+   "sha256": "e77868e2fbb7251885cad32ccecd386d5367cf57dafd5b2bda33ebcb5777f794",
+   "words_sha256": "c2bbad186af231c2870d470c64d65a00fd8777a410dcecbed426cac960dc55f9"
+  },
+  {
+   "path": "/home/jmandel/hobby/fhirsmith-next/config/../../.agent-scratch/fhirsmith-next/editions/rxnorm-03022026-disp.db",
+   "sha256": "0c6eaa2f4a8d22fe25d47f9580e7fc62fe7355cf904aa3b2a741421f047a4765",
+   "words_sha256": "25e06e2a3fec5c3e885cf7eab9acceed118d14d5ea6d1749d67de16c1a9c5364"
+  },
+  {
+   "path": "/home/jmandel/hobby/fhirsmith-next/config/../../.agent-scratch/fhirsmith-next/editions/loinc-2.82.db",
+   "sha256": "a8319ba9a6d61aaf8f3c1a34f4e563133d0114539f47cd7af7ddfafe8a7e57e1",
+   "ordinals_sha256": "5b3af3b2e5eb1aa6fac387649ad8489f07e0cc964b06f7c1b6d02264b3b61e23"
+  }
+ ]
+}

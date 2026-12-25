@@ -1,0 +1,147 @@
+{
+ "request": {
+  "resourceType": "Parameters",
+  "parameter": [
+   {
+    "name": "valueSet",
+    "resource": {
+     "resourceType": "ValueSet",
+     "compose": {
+      "include": [
+       {
+        "system": "http://snomed.info/sct",
+        "filter": [
+         {
+          "property": "constraint",
+          "op": "=",
+          "value": "371145003 : 1142135004 = (138875005 OR 48176007)"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "count",
+    "valueInteger": 1000
+   }
+  ]
+ },
+ "typed_edges": [],
+ "literal_rows": [
+  [
+   191994,
+   "literal",
+   1,
+   2.0
+  ]
+ ],
+ "rhs_ordinals": [
+  [
+   1,
+   "138875005"
+  ],
+  [
+   2,
+   "48176007"
+  ]
+ ],
+ "responses": {
+  "baseline": {
+   "status": 200,
+   "body": {
+    "resourceType": "ValueSet",
+    "expansion": {
+     "identifier": "(generated UUID)",
+     "timestamp": "(generated timestamp)",
+     "total": 1,
+     "parameter": [
+      {
+       "name": "count",
+       "valueInteger": 1000
+      },
+      {
+       "name": "used-codesystem",
+       "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+      }
+     ],
+     "extension": [
+      {
+       "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+       "valueBoolean": true
+      }
+     ],
+     "contains": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "371145003",
+       "display": "Mazindol 2 mg oral tablet"
+      }
+     ]
+    }
+   }
+  },
+  "unguarded": {
+   "status": 200,
+   "body": {
+    "resourceType": "ValueSet",
+    "expansion": {
+     "identifier": "(generated UUID)",
+     "timestamp": "(generated timestamp)",
+     "total": 0,
+     "parameter": [
+      {
+       "name": "count",
+       "valueInteger": 1000
+      },
+      {
+       "name": "used-codesystem",
+       "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+      }
+     ],
+     "extension": [
+      {
+       "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+       "valueBoolean": true
+      }
+     ]
+    }
+   }
+  },
+  "candidate": {
+   "status": 200,
+   "body": {
+    "resourceType": "ValueSet",
+    "expansion": {
+     "identifier": "(generated UUID)",
+     "timestamp": "(generated timestamp)",
+     "total": 1,
+     "parameter": [
+      {
+       "name": "count",
+       "valueInteger": 1000
+      },
+      {
+       "name": "used-codesystem",
+       "valueUri": "http://snomed.info/sct|http://snomed.info/sct/900000000000207008/version/20260701"
+      }
+     ],
+     "extension": [
+      {
+       "url": "http://hl7.org/fhir/StructureDefinition/valueset-unclosed",
+       "valueBoolean": true
+      }
+     ],
+     "contains": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "371145003",
+       "display": "Mazindol 2 mg oral tablet"
+      }
+     ]
+    }
+   }
+  }
+ }
+}

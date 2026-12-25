@@ -1,0 +1,15 @@
+--- a/src/edition.rs
++++ b/src/edition.rs
+@@ -1233,7 +1233,11 @@
+             });
+         }
+         if let Some(text) = text {
+-            let hits = self.ranked_search_within(text, lang, result.as_deref(), active_only)?;
++            let global = self.ranked_cache.get_or_search_scoped(
++                text, lang, active_only, || self.check_control(),
++                || self.ranked_search_within(text,lang,None,active_only),
++            )?;
++            let hits:Vec<_> = global.iter().copied().filter(|id|result.as_ref().is_none_or(|r|r.contains(id))).collect();
+             let total = hits.len();
+             let start = offset.min(total);
+             let end = start.saturating_add(count).min(total);

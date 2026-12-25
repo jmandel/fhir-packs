@@ -1,0 +1,3305 @@
+{
+ "fixtureCount": 23,
+ "sourceCommit": "64d98f7",
+ "referenceJSCommit": "32e35f4d7aac726148d812155359467cd7d6c48b",
+ "editions": [
+  "SNOMED International 20260701 with text-match/1",
+  "LOINC 2.83 with text-match/1"
+ ],
+ "units": "milliseconds",
+ "armOrder": [
+  "baseline",
+  "global",
+  "prototype"
+ ],
+ "distributionOrder": [
+  "observationsPerArm",
+  "baselineP50",
+  "baselineP95",
+  "globalP50",
+  "globalP95",
+  "prototypeP50",
+  "prototypeP95"
+ ],
+ "trial": "3 fresh processes per arm, warm OS cache, single sequential client, 2 workers, same four logical CPU IDs in each process",
+ "pairedStatusAndOrderedResponse": {
+  "timedThreeWayMatches": 414,
+  "verificationThreeWayMatches": 115
+ },
+ "distributions": {
+  "all/unseen/all": [
+   69,
+   3.419,
+   160.098,
+   10.425,
+   156.79,
+   3.047,
+   157.624
+  ],
+  "all/unseen/count": [
+   23,
+   2.798,
+   148.464,
+   10.401,
+   156.79,
+   0.995,
+   156.022
+  ],
+  "all/unseen/first": [
+   23,
+   4.24,
+   160.098,
+   11.422,
+   153.155,
+   4.646,
+   157.624
+  ],
+  "all/unseen/deep": [
+   23,
+   3.528,
+   25.734,
+   8.64,
+   50.634,
+   3.348,
+   25.222
+  ],
+  "all/after-first/second": [
+   69,
+   2.2,
+   8.869,
+   1.173,
+   2.635,
+   2.16,
+   10.857
+  ],
+  "all/repeat/count": [
+   69,
+   1.672,
+   7.61,
+   0.367,
+   0.605,
+   0.563,
+   2.972
+  ],
+  "all/repeat/first": [
+   69,
+   2.207,
+   8.437,
+   1.148,
+   2.297,
+   2.135,
+   7.32
+  ],
+  "all/repeat/second": [
+   69,
+   2.168,
+   7.808,
+   0.94,
+   1.734,
+   2.029,
+   7.983
+  ],
+  "all/repeat/deep": [
+   69,
+   2.225,
+   7.916,
+   1.084,
+   2.6,
+   2.048,
+   7.179
+  ],
+  "selective-single/unseen/all": [
+   24,
+   2.338,
+   148.464,
+   8.05,
+   153.155,
+   2.255,
+   156.022
+  ],
+  "selective-single/unseen/count": [
+   8,
+   1.769,
+   148.464,
+   9.28,
+   156.79,
+   0.752,
+   156.022
+  ],
+  "selective-single/unseen/first": [
+   8,
+   2.637,
+   160.098,
+   10.158,
+   153.155,
+   2.667,
+   157.624
+  ],
+  "selective-single/unseen/deep": [
+   8,
+   2.43,
+   3.538,
+   6.781,
+   16.605,
+   2.255,
+   3.827
+  ],
+  "selective-single/after-first/second": [
+   24,
+   1.905,
+   3.016,
+   1.021,
+   1.996,
+   1.609,
+   2.684
+  ],
+  "selective-single/repeat/count": [
+   24,
+   1.346,
+   2.493,
+   0.366,
+   0.432,
+   0.461,
+   0.658
+  ],
+  "selective-single/repeat/first": [
+   24,
+   2.086,
+   3.389,
+   1.098,
+   2.039,
+   1.797,
+   2.17
+  ],
+  "selective-single/repeat/second": [
+   24,
+   1.839,
+   3.031,
+   0.859,
+   1.551,
+   1.549,
+   2.413
+  ],
+  "selective-single/repeat/deep": [
+   24,
+   2.035,
+   2.811,
+   1.036,
+   2.061,
+   1.816,
+   2.678
+  ],
+  "broad-single/unseen/all": [
+   15,
+   5.83,
+   20.488,
+   11.214,
+   23.004,
+   5.363,
+   24.524
+  ],
+  "broad-single/unseen/count": [
+   5,
+   5.204,
+   20.488,
+   11.214,
+   23.004,
+   0.771,
+   17.875
+  ],
+  "broad-single/unseen/first": [
+   5,
+   8.167,
+   19.965,
+   12.406,
+   20.558,
+   7.692,
+   19.484
+  ],
+  "broad-single/unseen/deep": [
+   5,
+   5.83,
+   19.936,
+   10.479,
+   21.238,
+   5.363,
+   24.524
+  ],
+  "broad-single/after-first/second": [
+   15,
+   3.521,
+   8.869,
+   1.313,
+   2.569,
+   3.746,
+   10.857
+  ],
+  "broad-single/repeat/count": [
+   15,
+   2.691,
+   7.61,
+   0.445,
+   0.669,
+   0.615,
+   1.059
+  ],
+  "broad-single/repeat/first": [
+   15,
+   3.294,
+   8.437,
+   1.347,
+   2.26,
+   3.277,
+   7.32
+  ],
+  "broad-single/repeat/second": [
+   15,
+   3.084,
+   7.808,
+   1.107,
+   1.204,
+   3.577,
+   7.149
+  ],
+  "broad-single/repeat/deep": [
+   15,
+   3.326,
+   7.916,
+   1.249,
+   2.344,
+   3.247,
+   7.179
+  ],
+  "rare-negative-numeric/unseen/all": [
+   9,
+   1.148,
+   14.679,
+   0.976,
+   13.184,
+   0.947,
+   14.9
+  ],
+  "rare-negative-numeric/unseen/count": [
+   3,
+   0.907,
+   1.456,
+   0.897,
+   2.734,
+   0.516,
+   0.947
+  ],
+  "rare-negative-numeric/unseen/first": [
+   3,
+   3.147,
+   4.39,
+   2.172,
+   5.46,
+   2.392,
+   5.133
+  ],
+  "rare-negative-numeric/unseen/deep": [
+   3,
+   0.89,
+   14.679,
+   0.976,
+   13.184,
+   1.04,
+   14.9
+  ],
+  "rare-negative-numeric/after-first/second": [
+   9,
+   0.739,
+   2.616,
+   0.341,
+   2.406,
+   0.643,
+   2.501
+  ],
+  "rare-negative-numeric/repeat/count": [
+   9,
+   0.876,
+   1.94,
+   0.293,
+   0.391,
+   0.508,
+   0.686
+  ],
+  "rare-negative-numeric/repeat/first": [
+   9,
+   0.827,
+   2.381,
+   0.734,
+   1.932,
+   0.767,
+   2.478
+  ],
+  "rare-negative-numeric/repeat/second": [
+   9,
+   0.784,
+   2.539,
+   0.313,
+   1.178,
+   0.533,
+   2.243
+  ],
+  "rare-negative-numeric/repeat/deep": [
+   9,
+   1.141,
+   2.778,
+   0.441,
+   2.068,
+   0.649,
+   2.294
+  ],
+  "multi-word/unseen/all": [
+   12,
+   5.957,
+   19.474,
+   7.798,
+   39.823,
+   5.822,
+   23.456
+  ],
+  "multi-word/unseen/count": [
+   4,
+   5.546,
+   19.047,
+   6.092,
+   33.373,
+   5.764,
+   23.456
+  ],
+  "multi-word/unseen/first": [
+   4,
+   6.508,
+   19.471,
+   12.475,
+   35.86,
+   6.474,
+   20.626
+  ],
+  "multi-word/unseen/deep": [
+   4,
+   6.53,
+   19.474,
+   8.298,
+   39.823,
+   6.223,
+   19.984
+  ],
+  "multi-word/after-first/second": [
+   12,
+   2.565,
+   19.306,
+   1.2,
+   2.18,
+   2.777,
+   20.195
+  ],
+  "multi-word/repeat/count": [
+   12,
+   1.879,
+   20.807,
+   0.366,
+   0.631,
+   1.728,
+   17.357
+  ],
+  "multi-word/repeat/first": [
+   12,
+   2.63,
+   20.486,
+   1.168,
+   2.297,
+   2.76,
+   20.862
+  ],
+  "multi-word/repeat/second": [
+   12,
+   2.744,
+   19.162,
+   1.039,
+   1.397,
+   2.792,
+   20.556
+  ],
+  "multi-word/repeat/deep": [
+   12,
+   2.674,
+   21.586,
+   1.131,
+   2.095,
+   2.736,
+   20.905
+  ],
+  "multi-system/unseen/all": [
+   9,
+   22.901,
+   407.793,
+   48.718,
+   417.31,
+   20.744,
+   420.02
+  ],
+  "multi-system/unseen/count": [
+   3,
+   22.901,
+   284.872,
+   48.718,
+   273.785,
+   20.744,
+   287.683
+  ],
+  "multi-system/unseen/first": [
+   3,
+   7.85,
+   407.793,
+   30.505,
+   417.31,
+   7.54,
+   420.02
+  ],
+  "multi-system/unseen/deep": [
+   3,
+   25.734,
+   255.041,
+   50.634,
+   270.523,
+   25.222,
+   258.278
+  ],
+  "multi-system/after-first/second": [
+   9,
+   4.56,
+   6.568,
+   1.211,
+   5.031,
+   4.221,
+   7.136
+  ],
+  "multi-system/repeat/count": [
+   9,
+   3.245,
+   4.629,
+   0.386,
+   0.527,
+   2.49,
+   2.972
+  ],
+  "multi-system/repeat/first": [
+   9,
+   4.001,
+   7.382,
+   1.682,
+   5.079,
+   3.938,
+   5.127
+  ],
+  "multi-system/repeat/second": [
+   9,
+   3.926,
+   7.123,
+   0.94,
+   2.999,
+   3.877,
+   7.983
+  ],
+  "multi-system/repeat/deep": [
+   9,
+   5.398,
+   6.815,
+   2.517,
+   4.637,
+   4.801,
+   7.103
+  ],
+  "without-french-discovery-controls/unseen/all": [
+   63,
+   3.181,
+   19.965,
+   8.64,
+   35.86,
+   2.8,
+   20.744
+  ],
+  "without-french-discovery-controls/unseen/count": [
+   21,
+   2.085,
+   20.488,
+   7.694,
+   33.373,
+   0.947,
+   20.744
+  ],
+  "without-french-discovery-controls/unseen/first": [
+   21,
+   3.396,
+   19.471,
+   10.425,
+   30.505,
+   3.252,
+   19.484
+  ],
+  "without-french-discovery-controls/unseen/deep": [
+   21,
+   3.528,
+   19.936,
+   8.64,
+   39.823,
+   3.348,
+   24.524
+  ],
+  "without-french-discovery-controls/after-first/second": [
+   63,
+   2.542,
+   8.869,
+   1.19,
+   2.635,
+   2.318,
+   10.857
+  ],
+  "without-french-discovery-controls/repeat/count": [
+   63,
+   1.862,
+   7.61,
+   0.369,
+   0.605,
+   0.576,
+   2.972
+  ],
+  "without-french-discovery-controls/repeat/first": [
+   63,
+   2.553,
+   8.437,
+   1.148,
+   2.297,
+   2.157,
+   7.32
+  ],
+  "without-french-discovery-controls/repeat/second": [
+   63,
+   2.407,
+   7.808,
+   0.962,
+   1.734,
+   2.208,
+   7.983
+  ],
+  "without-french-discovery-controls/repeat/deep": [
+   63,
+   2.5,
+   7.916,
+   1.109,
+   2.6,
+   2.212,
+   7.179
+  ]
+ },
+ "cases": {
+  "disease-infl": {
+   "globalRanked": 1750,
+   "structural": 92447,
+   "globalPostingIds": 1750,
+   "localPostingIds": 932,
+   "cutoff": 5,
+   "globalRefined": 325,
+   "localRefined": 122,
+   "globalTermsScored": 743,
+   "localTermsScored": 293,
+   "orderedCount": 932,
+   "orderedIdentitySHA256": "bedcac1b05047ff82b5157371ff6199ce17845ea23c8347408c2b4b202b4586f",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     4.125,
+     15.209
+    ],
+    [
+     5.869,
+     16.766
+    ],
+    [
+     3.809,
+     16.87
+    ]
+   ],
+   "unseen/count": [
+    2.798,
+    5.327,
+    0.657
+   ],
+   "unseen/first": [
+    15.209,
+    16.766,
+    16.87
+   ],
+   "unseen/deep": [
+    4.125,
+    5.869,
+    3.809
+   ],
+   "after-first/second": [
+    [
+     3.43,
+     3.533
+    ],
+    [
+     1.359,
+     1.399
+    ],
+    [
+     3.693,
+     4.09
+    ]
+   ],
+   "repeat/count": [
+    [
+     2.326,
+     2.706
+    ],
+    [
+     0.343,
+     0.445
+    ],
+    [
+     0.594,
+     0.615
+    ]
+   ],
+   "repeat/first": [
+    [
+     3.294,
+     4.204
+    ],
+    [
+     1.347,
+     1.357
+    ],
+    [
+     3.277,
+     3.474
+    ]
+   ],
+   "repeat/second": [
+    [
+     3.084,
+     3.324
+    ],
+    [
+     1.125,
+     1.134
+    ],
+    [
+     3.415,
+     3.577
+    ]
+   ],
+   "repeat/deep": [
+    [
+     3.214,
+     3.326
+    ],
+    [
+     1.277,
+     1.28
+    ],
+    [
+     3.247,
+     3.742
+    ]
+   ]
+  },
+  "procedures-trans": {
+   "globalRanked": 5810,
+   "structural": 60698,
+   "globalPostingIds": 5810,
+   "localPostingIds": 2255,
+   "cutoff": 4,
+   "globalRefined": 614,
+   "localRefined": 175,
+   "globalTermsScored": 1333,
+   "localTermsScored": 369,
+   "orderedCount": 2255,
+   "orderedIdentitySHA256": "c1663510cdfbb33136ce1048962bcfa4d7f5f82d41ec6aef4f0e1917325ff587",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     5.79,
+     5.83
+    ],
+    [
+     12.221,
+     12.406
+    ],
+    [
+     5.265,
+     5.363
+    ]
+   ],
+   "unseen/count": [
+    5.204,
+    11.214,
+    0.771
+   ],
+   "unseen/first": [
+    5.79,
+    12.406,
+    5.265
+   ],
+   "unseen/deep": [
+    5.83,
+    12.221,
+    5.363
+   ],
+   "after-first/second": [
+    [
+     5.043,
+     5.229
+    ],
+    [
+     2.357,
+     2.569
+    ],
+    [
+     5.049,
+     5.084
+    ]
+   ],
+   "repeat/count": [
+    [
+     4.284,
+     4.356
+    ],
+    [
+     0.605,
+     0.605
+    ],
+    [
+     0.862,
+     1.059
+    ]
+   ],
+   "repeat/first": [
+    [
+     4.874,
+     5.34
+    ],
+    [
+     1.944,
+     2.26
+    ],
+    [
+     4.413,
+     4.713
+    ]
+   ],
+   "repeat/second": [
+    [
+     4.809,
+     4.927
+    ],
+    [
+     1.183,
+     1.197
+    ],
+    [
+     4.386,
+     4.636
+    ]
+   ],
+   "repeat/deep": [
+    [
+     5.028,
+     5.214
+    ],
+    [
+     1.525,
+     2.344
+    ],
+    [
+     4.558,
+     5.161
+    ]
+   ]
+  },
+  "finding-pressure": {
+   "globalRanked": 1453,
+   "structural": 129013,
+   "globalPostingIds": 1453,
+   "localPostingIds": 461,
+   "cutoff": 5,
+   "globalRefined": 246,
+   "localRefined": 65,
+   "globalTermsScored": 530,
+   "localTermsScored": 146,
+   "orderedCount": 461,
+   "orderedIdentitySHA256": "59733bd6506b20e70a4099ba7675e146b69d070ea9a0665f6afab927cb8e304b",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     19.936,
+     19.965
+    ],
+    [
+     20.558,
+     21.238
+    ],
+    [
+     19.484,
+     24.524
+    ]
+   ],
+   "unseen/count": [
+    17.7,
+    19.795,
+    17.875
+   ],
+   "unseen/first": [
+    19.965,
+    20.558,
+    19.484
+   ],
+   "unseen/deep": [
+    19.936,
+    21.238,
+    24.524
+   ],
+   "after-first/second": [
+    [
+     2.567,
+     3.521
+    ],
+    [
+     1.112,
+     2.018
+    ],
+    [
+     2.598,
+     3.746
+    ]
+   ],
+   "repeat/count": [
+    [
+     1.672,
+     2.134
+    ],
+    [
+     0.3,
+     0.396
+    ],
+    [
+     0.577,
+     0.791
+    ]
+   ],
+   "repeat/first": [
+    [
+     2.176,
+     2.207
+    ],
+    [
+     0.988,
+     1.577
+    ],
+    [
+     2.289,
+     2.318
+    ]
+   ],
+   "repeat/second": [
+    [
+     2.168,
+     2.989
+    ],
+    [
+     0.918,
+     0.922
+    ],
+    [
+     2.249,
+     3.865
+    ]
+   ],
+   "repeat/deep": [
+    [
+     2.4,
+     5.538
+    ],
+    [
+     1.109,
+     1.997
+    ],
+    [
+     2.376,
+     2.576
+    ]
+   ]
+  },
+  "disease-neoplasm": {
+   "globalRanked": 6194,
+   "structural": 92447,
+   "globalPostingIds": 6194,
+   "localPostingIds": 4500,
+   "cutoff": 5,
+   "globalRefined": 440,
+   "localRefined": 357,
+   "globalTermsScored": 918,
+   "localTermsScored": 732,
+   "orderedCount": 4500,
+   "orderedIdentitySHA256": "850f58ad62fb309dea2d0cd26b88e467ba49ed8727b5737a4a248c10e6d3d973",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     8.258,
+     20.488
+    ],
+    [
+     10.479,
+     23.004
+    ],
+    [
+     7.692,
+     14.662
+    ]
+   ],
+   "unseen/count": [
+    20.488,
+    23.004,
+    14.662
+   ],
+   "unseen/first": [
+    8.167,
+    10.425,
+    7.692
+   ],
+   "unseen/deep": [
+    8.258,
+    10.479,
+    7.445
+   ],
+   "after-first/second": [
+    [
+     7.917,
+     8.869
+    ],
+    [
+     1.279,
+     1.423
+    ],
+    [
+     7.525,
+     10.857
+    ]
+   ],
+   "repeat/count": [
+    [
+     7.292,
+     7.61
+    ],
+    [
+     0.583,
+     0.669
+    ],
+    [
+     0.776,
+     0.905
+    ]
+   ],
+   "repeat/first": [
+    [
+     7.933,
+     8.437
+    ],
+    [
+     1.371,
+     1.411
+    ],
+    [
+     7.094,
+     7.32
+    ]
+   ],
+   "repeat/second": [
+    [
+     7.514,
+     7.808
+    ],
+    [
+     1.193,
+     1.204
+    ],
+    [
+     6.644,
+     7.149
+    ]
+   ],
+   "repeat/deep": [
+    [
+     7.595,
+     7.916
+    ],
+    [
+     1.254,
+     1.264
+    ],
+    [
+     6.997,
+     7.179
+    ]
+   ]
+  },
+  "fractures-open": {
+   "globalRanked": 3806,
+   "structural": 2870,
+   "globalPostingIds": 3806,
+   "localPostingIds": 959,
+   "cutoff": 5,
+   "globalRefined": 503,
+   "localRefined": 70,
+   "globalTermsScored": 1044,
+   "localTermsScored": 149,
+   "primaryDescriptionsRead": 6834,
+   "primaryMembershipCount": 959,
+   "orderedCount": 959,
+   "orderedIdentitySHA256": "1b1aa91f6fddf81eeedb42f2b2ce92c0cb0489b858359320750b1a8eebd8906a",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     3.181,
+     3.419
+    ],
+    [
+     7.816,
+     8.336
+    ],
+    [
+     2.8,
+     3.156
+    ]
+   ],
+   "unseen/count": [
+    3.181,
+    7.694,
+    0.688
+   ],
+   "unseen/first": [
+    3.03,
+    7.816,
+    2.8
+   ],
+   "unseen/deep": [
+    3.419,
+    8.336,
+    3.156
+   ],
+   "after-first/second": [
+    [
+     2.985,
+     3.07
+    ],
+    [
+     1.19,
+     1.425
+    ],
+    [
+     2.636,
+     2.699
+    ]
+   ],
+   "repeat/count": [
+    [
+     2.216,
+     2.691
+    ],
+    [
+     0.371,
+     0.593
+    ],
+    [
+     0.406,
+     0.549
+    ]
+   ],
+   "repeat/first": [
+    [
+     2.886,
+     3.127
+    ],
+    [
+     1.086,
+     1.1
+    ],
+    [
+     2.455,
+     2.518
+    ]
+   ],
+   "repeat/second": [
+    [
+     2.899,
+     2.97
+    ],
+    [
+     1.065,
+     1.096
+    ],
+    [
+     2.615,
+     2.781
+    ]
+   ],
+   "repeat/deep": [
+    [
+     2.805,
+     3.157
+    ],
+    [
+     0.995,
+     1.019
+    ],
+    [
+     2.662,
+     3.204
+    ]
+   ]
+  },
+  "diabetes-com": {
+   "globalRanked": 11159,
+   "structural": 120,
+   "globalPostingIds": 11159,
+   "localPostingIds": 7,
+   "cutoff": 3,
+   "globalRefined": 336,
+   "localRefined": 0,
+   "globalTermsScored": 686,
+   "localTermsScored": 0,
+   "primaryDescriptionsRead": 415,
+   "primaryMembershipCount": 7,
+   "orderedCount": 7,
+   "orderedIdentitySHA256": "9a5d7c8b108558ba79d4125589c7c3a77dd3ef375c4002c2a1333aee6f96e915",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     2.374,
+     8.513
+    ],
+    [
+     16.605,
+     24.383
+    ],
+    [
+     1.467,
+     7.189
+    ]
+   ],
+   "unseen/count": [
+    2.085,
+    15.857,
+    0.544
+   ],
+   "unseen/first": [
+    8.513,
+    24.383,
+    7.189
+   ],
+   "unseen/deep": [
+    2.374,
+    16.605,
+    1.467
+   ],
+   "after-first/second": [
+    [
+     1.933,
+     2.783
+    ],
+    [
+     0.468,
+     0.567
+    ],
+    [
+     0.581,
+     0.686
+    ]
+   ],
+   "repeat/count": [
+    [
+     1.934,
+     2.493
+    ],
+    [
+     0.415,
+     0.429
+    ],
+    [
+     0.576,
+     0.936
+    ]
+   ],
+   "repeat/first": [
+    [
+     2.563,
+     3.389
+    ],
+    [
+     1.169,
+     1.922
+    ],
+    [
+     1.708,
+     2.157
+    ]
+   ],
+   "repeat/second": [
+    [
+     1.93,
+     2.611
+    ],
+    [
+     0.411,
+     0.498
+    ],
+    [
+     0.591,
+     0.676
+    ]
+   ],
+   "repeat/deep": [
+    [
+     2.693,
+     2.972
+    ],
+    [
+     0.913,
+     1.04
+    ],
+    [
+     1.348,
+     1.676
+    ]
+   ]
+  },
+  "pneumonia-bac": {
+   "globalRanked": 2128,
+   "structural": 188,
+   "globalPostingIds": 2128,
+   "localPostingIds": 16,
+   "cutoff": 3,
+   "globalRefined": 219,
+   "localRefined": 1,
+   "globalTermsScored": 449,
+   "localTermsScored": 2,
+   "primaryDescriptionsRead": 517,
+   "primaryMembershipCount": 16,
+   "orderedCount": 16,
+   "orderedIdentitySHA256": "4af17ff5f8055beba0ed15a8d31d88107aebb9d780571a11c5fb0ecb4b136b79",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     1.775,
+     1.779
+    ],
+    [
+     4.862,
+     6.102
+    ],
+    [
+     1.616,
+     2.267
+    ]
+   ],
+   "unseen/count": [
+    1.035,
+    4.201,
+    0.556
+   ],
+   "unseen/first": [
+    1.779,
+    6.102,
+    1.616
+   ],
+   "unseen/deep": [
+    1.775,
+    4.862,
+    2.267
+   ],
+   "after-first/second": [
+    [
+     1.62,
+     1.831
+    ],
+    [
+     1.19,
+     1.294
+    ],
+    [
+     1.542,
+     1.553
+    ]
+   ],
+   "repeat/count": [
+    [
+     0.99,
+     1.018
+    ],
+    [
+     0.337,
+     0.374
+    ],
+    [
+     0.519,
+     0.658
+    ]
+   ],
+   "repeat/first": [
+    [
+     1.757,
+     1.799
+    ],
+    [
+     1.188,
+     1.412
+    ],
+    [
+     1.743,
+     1.968
+    ]
+   ],
+   "repeat/second": [
+    [
+     1.518,
+     1.667
+    ],
+    [
+     0.83,
+     0.986
+    ],
+    [
+     1.455,
+     1.74
+    ]
+   ],
+   "repeat/deep": [
+    [
+     1.607,
+     1.617
+    ],
+    [
+     1.167,
+     1.576
+    ],
+    [
+     1.657,
+     1.98
+    ]
+   ]
+  },
+  "gout-joint": {
+   "globalRanked": 8497,
+   "structural": 175,
+   "globalPostingIds": 8497,
+   "localPostingIds": 9,
+   "cutoff": 4,
+   "globalRefined": 295,
+   "localRefined": 0,
+   "globalTermsScored": 627,
+   "localTermsScored": 0,
+   "primaryDescriptionsRead": 516,
+   "primaryMembershipCount": 9,
+   "orderedCount": 9,
+   "orderedIdentitySHA256": "2596df3e4947b9a65e9590badc4e3b3f0a6ee135701c60f975b61fc6dac45a9e",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     2.102,
+     3.038
+    ],
+    [
+     12.18,
+     12.202
+    ],
+    [
+     1.723,
+     2.243
+    ]
+   ],
+   "unseen/count": [
+    1.467,
+    11.38,
+    0.431
+   ],
+   "unseen/first": [
+    2.102,
+    12.202,
+    1.723
+   ],
+   "unseen/deep": [
+    3.038,
+    12.18,
+    2.243
+   ],
+   "after-first/second": [
+    [
+     1.412,
+     1.909
+    ],
+    [
+     0.387,
+     0.463
+    ],
+    [
+     0.533,
+     0.616
+    ]
+   ],
+   "repeat/count": [
+    [
+     1.452,
+     2.58
+    ],
+    [
+     0.365,
+     0.372
+    ],
+    [
+     0.468,
+     0.525
+    ]
+   ],
+   "repeat/first": [
+    [
+     2.045,
+     2.63
+    ],
+    [
+     1.03,
+     1.103
+    ],
+    [
+     1.565,
+     1.727
+    ]
+   ],
+   "repeat/second": [
+    [
+     1.417,
+     1.448
+    ],
+    [
+     0.356,
+     0.374
+    ],
+    [
+     0.52,
+     0.977
+    ]
+   ],
+   "repeat/deep": [
+    [
+     1.755,
+     2.044
+    ],
+    [
+     0.722,
+     0.73
+    ],
+    [
+     1.234,
+     1.337
+    ]
+   ]
+  },
+  "brain-site-cerebr": {
+   "globalRanked": 1720,
+   "structural": 1630,
+   "globalPostingIds": 1720,
+   "localPostingIds": 198,
+   "cutoff": 5,
+   "globalRefined": 242,
+   "localRefined": 20,
+   "globalTermsScored": 563,
+   "localTermsScored": 49,
+   "primaryDescriptionsRead": 5766,
+   "primaryMembershipCount": 198,
+   "orderedCount": 198,
+   "orderedIdentitySHA256": "8610e4103295d3afaad5298e3d6ba81e8a83fa9be3a31d04eba52891cebdfd69",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     3.528,
+     6.796
+    ],
+    [
+     5.575,
+     14.031
+    ],
+    [
+     3.827,
+     4.007
+    ]
+   ],
+   "unseen/count": [
+    6.796,
+    14.031,
+    4.007
+   ],
+   "unseen/first": [
+    2.212,
+    5.157,
+    2.872
+   ],
+   "unseen/deep": [
+    3.528,
+    5.575,
+    3.827
+   ],
+   "after-first/second": [
+    [
+     2.968,
+     3.669
+    ],
+    [
+     1.081,
+     2.822
+    ],
+    [
+     2.414,
+     2.684
+    ]
+   ],
+   "repeat/count": [
+    [
+     1.571,
+     1.862
+    ],
+    [
+     0.281,
+     0.591
+    ],
+    [
+     0.434,
+     0.53
+    ]
+   ],
+   "repeat/first": [
+    [
+     2.791,
+     3.341
+    ],
+    [
+     1.06,
+     2.011
+    ],
+    [
+     1.848,
+     2.016
+    ]
+   ],
+   "repeat/second": [
+    [
+     2.381,
+     2.905
+    ],
+    [
+     0.896,
+     1.734
+    ],
+    [
+     2.413,
+     2.449
+    ]
+   ],
+   "repeat/deep": [
+    [
+     2.11,
+     2.5
+    ],
+    [
+     1.032,
+     2.043
+    ],
+    [
+     2.048,
+     2.678
+    ]
+   ]
+  },
+  "skin-site-lesion": {
+   "globalRanked": 2656,
+   "structural": 3527,
+   "globalPostingIds": 2656,
+   "localPostingIds": 92,
+   "cutoff": 5,
+   "globalRefined": 502,
+   "localRefined": 15,
+   "globalTermsScored": 1076,
+   "localTermsScored": 35,
+   "primaryDescriptionsRead": 11219,
+   "primaryMembershipCount": 92,
+   "orderedCount": 92,
+   "orderedIdentitySHA256": "06838db75cbcc7225920594a8ecca8dd22a5c06a50eccd414f3974c09e917667",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     3.396,
+     3.538
+    ],
+    [
+     7.986,
+     14.172
+    ],
+    [
+     3.252,
+     3.348
+    ]
+   ],
+   "unseen/count": [
+    1.64,
+    6.83,
+    0.995
+   ],
+   "unseen/first": [
+    3.396,
+    14.172,
+    3.252
+   ],
+   "unseen/deep": [
+    3.538,
+    7.986,
+    3.348
+   ],
+   "after-first/second": [
+    [
+     2.045,
+     3.016
+    ],
+    [
+     1.348,
+     1.996
+    ],
+    [
+     2.069,
+     3.285
+    ]
+   ],
+   "repeat/count": [
+    [
+     1.165,
+     2.205
+    ],
+    [
+     0.31,
+     0.367
+    ],
+    [
+     0.542,
+     0.559
+    ]
+   ],
+   "repeat/first": [
+    [
+     2.207,
+     3.556
+    ],
+    [
+     1.809,
+     2.284
+    ],
+    [
+     2.135,
+     2.17
+    ]
+   ],
+   "repeat/second": [
+    [
+     1.911,
+     3.033
+    ],
+    [
+     0.963,
+     1.551
+    ],
+    [
+     1.974,
+     2.283
+    ]
+   ],
+   "repeat/deep": [
+    [
+     2.026,
+     2.811
+    ],
+    [
+     2.061,
+     2.422
+    ],
+    [
+     1.877,
+     2.025
+    ]
+   ]
+  },
+  "bone-site-fracture": {
+   "globalRanked": 4033,
+   "structural": 881,
+   "globalPostingIds": 4033,
+   "localPostingIds": 71,
+   "cutoff": 5,
+   "globalRefined": 583,
+   "localRefined": 24,
+   "globalTermsScored": 1253,
+   "localTermsScored": 55,
+   "primaryDescriptionsRead": 3252,
+   "primaryMembershipCount": 71,
+   "orderedCount": 71,
+   "orderedIdentitySHA256": "4c59cccd4e79cbd04626c24c2f664416af58e7ca9a58f7b9cb9dccb749f695ef",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     2.302,
+     2.603
+    ],
+    [
+     8.114,
+     8.64
+    ],
+    [
+     2.081,
+     2.462
+    ]
+   ],
+   "unseen/count": [
+    1.57,
+    7.179,
+    0.947
+   ],
+   "unseen/first": [
+    2.603,
+    8.114,
+    2.462
+   ],
+   "unseen/deep": [
+    2.302,
+    8.64,
+    2.081
+   ],
+   "after-first/second": [
+    [
+     1.849,
+     1.903
+    ],
+    [
+     1.688,
+     1.717
+    ],
+    [
+     1.672,
+     2.16
+    ]
+   ],
+   "repeat/count": [
+    [
+     1.286,
+     1.686
+    ],
+    [
+     0.382,
+     0.422
+    ],
+    [
+     0.384,
+     0.527
+    ]
+   ],
+   "repeat/first": [
+    [
+     2.001,
+     2.132
+    ],
+    [
+     1.093,
+     1.148
+    ],
+    [
+     1.813,
+     2.56
+    ]
+   ],
+   "repeat/second": [
+    [
+     1.801,
+     3.031
+    ],
+    [
+     0.878,
+     0.892
+    ],
+    [
+     1.654,
+     2.029
+    ]
+   ],
+   "repeat/deep": [
+    [
+     2.117,
+     2.545
+    ],
+    [
+     1.155,
+     1.166
+    ],
+    [
+     1.972,
+     1.972
+    ]
+   ]
+  },
+  "lung-site-pulmon": {
+   "globalRanked": 1957,
+   "structural": 638,
+   "globalPostingIds": 1957,
+   "localPostingIds": 222,
+   "cutoff": 5,
+   "globalRefined": 350,
+   "localRefined": 82,
+   "globalTermsScored": 794,
+   "localTermsScored": 200,
+   "primaryDescriptionsRead": 1903,
+   "primaryMembershipCount": 222,
+   "orderedCount": 222,
+   "orderedIdentitySHA256": "16a9de79d8dd09f2aa004f92b0da98e21807efae9481c486f8a42f47a59b014f",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     2.486,
+     2.671
+    ],
+    [
+     5.264,
+     5.437
+    ],
+    [
+     2.362,
+     2.414
+    ]
+   ],
+   "unseen/count": [
+    1.898,
+    5.188,
+    0.395
+   ],
+   "unseen/first": [
+    2.671,
+    5.437,
+    2.414
+   ],
+   "unseen/deep": [
+    2.486,
+    5.264,
+    2.362
+   ],
+   "after-first/second": [
+    [
+     2.066,
+     2.467
+    ],
+    [
+     1.131,
+     1.886
+    ],
+    [
+     1.998,
+     2.036
+    ]
+   ],
+   "repeat/count": [
+    [
+     1.353,
+     1.759
+    ],
+    [
+     0.381,
+     0.432
+    ],
+    [
+     0.319,
+     0.494
+    ]
+   ],
+   "repeat/first": [
+    [
+     2.206,
+     2.578
+    ],
+    [
+     1.153,
+     2.039
+    ],
+    [
+     2.08,
+     2.117
+    ]
+   ],
+   "repeat/second": [
+    [
+     2.051,
+     2.594
+    ],
+    [
+     0.999,
+     1.251
+    ],
+    [
+     1.927,
+     1.991
+    ]
+   ],
+   "repeat/deep": [
+    [
+     2.099,
+     2.119
+    ],
+    [
+     1.072,
+     1.914
+    ],
+    [
+     2.212,
+     2.738
+    ]
+   ]
+  },
+  "disease-rare": {
+   "globalRanked": 28,
+   "structural": 92447,
+   "globalPostingIds": 28,
+   "localPostingIds": 28,
+   "cutoff": 78,
+   "globalRefined": 28,
+   "localRefined": 28,
+   "globalTermsScored": 127,
+   "localTermsScored": 127,
+   "orderedCount": 28,
+   "orderedIdentitySHA256": "0d911cd982abb95c2c5bf764833545693bbda65c541cb764baaeaa6ca8459d7e",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     3.147,
+     14.679
+    ],
+    [
+     2.734,
+     13.184
+    ],
+    [
+     2.392,
+     14.9
+    ]
+   ],
+   "unseen/count": [
+    1.456,
+    2.734,
+    0.516
+   ],
+   "unseen/first": [
+    3.147,
+    2.172,
+    2.392
+   ],
+   "unseen/deep": [
+    14.679,
+    13.184,
+    14.9
+   ],
+   "after-first/second": [
+    [
+     2.427,
+     2.616
+    ],
+    [
+     1.32,
+     2.406
+    ],
+    [
+     2.369,
+     2.501
+    ]
+   ],
+   "repeat/count": [
+    [
+     1.382,
+     1.94
+    ],
+    [
+     0.262,
+     0.357
+    ],
+    [
+     0.508,
+     0.53
+    ]
+   ],
+   "repeat/first": [
+    [
+     2.061,
+     2.381
+    ],
+    [
+     0.948,
+     1.932
+    ],
+    [
+     2.227,
+     2.478
+    ]
+   ],
+   "repeat/second": [
+    [
+     2.201,
+     2.539
+    ],
+    [
+     0.962,
+     1.178
+    ],
+    [
+     2.208,
+     2.243
+    ]
+   ],
+   "repeat/deep": [
+    [
+     2.534,
+     2.778
+    ],
+    [
+     1.084,
+     2.068
+    ],
+    [
+     2.186,
+     2.294
+    ]
+   ]
+  },
+  "neg-rare": {
+   "globalRanked": 4,
+   "structural": 2870,
+   "globalPostingIds": 4,
+   "localPostingIds": 0,
+   "cutoff": 7,
+   "globalRefined": 4,
+   "localRefined": 0,
+   "globalTermsScored": 9,
+   "localTermsScored": 0,
+   "primaryDescriptionsRead": 6834,
+   "primaryMembershipCount": 0,
+   "orderedCount": 0,
+   "orderedIdentitySHA256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     0.907,
+     4.39
+    ],
+    [
+     0.976,
+     5.46
+    ],
+    [
+     0.661,
+     5.133
+    ]
+   ],
+   "unseen/count": [
+    0.907,
+    0.897,
+    0.416
+   ],
+   "unseen/first": [
+    4.39,
+    5.46,
+    5.133
+   ],
+   "unseen/deep": [
+    0.76,
+    0.976,
+    0.661
+   ],
+   "after-first/second": [
+    [
+     0.739,
+     1.018
+    ],
+    [
+     0.322,
+     0.445
+    ],
+    [
+     0.441,
+     0.643
+    ]
+   ],
+   "repeat/count": [
+    [
+     0.876,
+     1.061
+    ],
+    [
+     0.329,
+     0.344
+    ],
+    [
+     0.487,
+     0.571
+    ]
+   ],
+   "repeat/first": [
+    [
+     0.771,
+     0.827
+    ],
+    [
+     0.355,
+     0.36
+    ],
+    [
+     0.397,
+     0.408
+    ]
+   ],
+   "repeat/second": [
+    [
+     0.784,
+     0.847
+    ],
+    [
+     0.299,
+     0.313
+    ],
+    [
+     0.418,
+     0.533
+    ]
+   ],
+   "repeat/deep": [
+    [
+     1.141,
+     1.165
+    ],
+    [
+     0.291,
+     0.304
+    ],
+    [
+     0.503,
+     0.584
+    ]
+   ]
+  },
+  "fallback-french-english-sct": {
+   "globalRanked": 1903,
+   "structural": 188,
+   "globalPostingIds": 1903,
+   "localPostingIds": 6,
+   "cutoff": 5,
+   "globalRefined": 341,
+   "localRefined": 1,
+   "globalTermsScored": 776,
+   "localTermsScored": 3,
+   "primaryDescriptionsRead": 517,
+   "primaryMembershipCount": 6,
+   "orderedCount": 6,
+   "orderedIdentitySHA256": "702bb69289169f4ed8fee4c59fd1039b34281ad1dba83b88bdfcf21c5ed3e822",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     148.464,
+     160.098
+    ],
+    [
+     153.155,
+     156.79
+    ],
+    [
+     156.022,
+     157.624
+    ]
+   ],
+   "unseen/count": [
+    148.464,
+    156.79,
+    156.022
+   ],
+   "unseen/first": [
+    160.098,
+    153.155,
+    157.624
+   ],
+   "unseen/deep": [
+    1.222,
+    4.74,
+    1.125
+   ],
+   "after-first/second": [
+    [
+     1.12,
+     1.379
+    ],
+    [
+     0.362,
+     0.466
+    ],
+    [
+     0.471,
+     0.541
+    ]
+   ],
+   "repeat/count": [
+    [
+     0.94,
+     0.946
+    ],
+    [
+     0.269,
+     0.374
+    ],
+    [
+     0.347,
+     0.455
+    ]
+   ],
+   "repeat/first": [
+    [
+     1.436,
+     1.475
+    ],
+    [
+     0.805,
+     0.865
+    ],
+    [
+     1.474,
+     1.782
+    ]
+   ],
+   "repeat/second": [
+    [
+     0.941,
+     0.973
+    ],
+    [
+     0.286,
+     0.295
+    ],
+    [
+     0.499,
+     0.545
+    ]
+   ],
+   "repeat/deep": [
+    [
+     1.247,
+     1.685
+    ],
+    [
+     0.604,
+     0.988
+    ],
+    [
+     1.176,
+     1.818
+    ]
+   ]
+  },
+  "diabetes-numeric": {
+   "globalRanked": 102,
+   "structural": 120,
+   "globalPostingIds": 0,
+   "localPostingIds": 0,
+   "cutoff": null,
+   "globalRefined": 0,
+   "localRefined": 0,
+   "globalTermsScored": 0,
+   "localTermsScored": 0,
+   "primaryDescriptionsRead": 415,
+   "primaryMembershipCount": 1,
+   "orderedCount": 1,
+   "orderedIdentitySHA256": "0d11b412825928e87705c7ae8dc501a1aeba7486b55601d56fe75e4ff2c697c8",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     0.89,
+     1.148
+    ],
+    [
+     0.775,
+     0.871
+    ],
+    [
+     0.947,
+     1.04
+    ]
+   ],
+   "unseen/count": [
+    0.88,
+    0.775,
+    0.947
+   ],
+   "unseen/first": [
+    1.148,
+    0.742,
+    0.692
+   ],
+   "unseen/deep": [
+    0.89,
+    0.871,
+    1.04
+   ],
+   "after-first/second": [
+    [
+     0.391,
+     0.549
+    ],
+    [
+     0.34,
+     0.341
+    ],
+    [
+     0.633,
+     0.661
+    ]
+   ],
+   "repeat/count": [
+    [
+     0.414,
+     0.5
+    ],
+    [
+     0.293,
+     0.391
+    ],
+    [
+     0.563,
+     0.686
+    ]
+   ],
+   "repeat/first": [
+    [
+     0.574,
+     1.13
+    ],
+    [
+     0.734,
+     1.231
+    ],
+    [
+     0.767,
+     1.109
+    ]
+   ],
+   "repeat/second": [
+    [
+     0.397,
+     0.525
+    ],
+    [
+     0.26,
+     0.385
+    ],
+    [
+     0.517,
+     0.585
+    ]
+   ],
+   "repeat/deep": [
+    [
+     0.758,
+     1.068
+    ],
+    [
+     0.441,
+     0.491
+    ],
+    [
+     0.649,
+     0.75
+    ]
+   ]
+  },
+  "pneumonia-multi": {
+   "globalRanked": 31,
+   "structural": 188,
+   "globalPostingIds": 33,
+   "localPostingIds": 7,
+   "cutoff": null,
+   "globalRefined": 33,
+   "localRefined": 7,
+   "globalTermsScored": 112,
+   "localTermsScored": 27,
+   "primaryDescriptionsRead": 517,
+   "primaryMembershipCount": 7,
+   "orderedCount": 7,
+   "orderedIdentitySHA256": "650662ce421e9312fa357eaa08b1bb58f4dc9bfb8243680e03d20781cf8dbbe8",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     1.196,
+     1.863
+    ],
+    [
+     2.937,
+     5.196
+    ],
+    [
+     1.568,
+     1.807
+    ]
+   ],
+   "unseen/count": [
+    0.703,
+    1.415,
+    1.807
+   ],
+   "unseen/first": [
+    1.863,
+    2.937,
+    1.568
+   ],
+   "unseen/deep": [
+    1.196,
+    5.196,
+    1.332
+   ],
+   "after-first/second": [
+    [
+     0.713,
+     1.365
+    ],
+    [
+     0.27,
+     0.271
+    ],
+    [
+     0.895,
+     1.051
+    ]
+   ],
+   "repeat/count": [
+    [
+     0.671,
+     0.799
+    ],
+    [
+     0.253,
+     0.428
+    ],
+    [
+     0.849,
+     1.107
+    ]
+   ],
+   "repeat/first": [
+    [
+     1.207,
+     1.252
+    ],
+    [
+     0.938,
+     1.211
+    ],
+    [
+     1.389,
+     1.978
+    ]
+   ],
+   "repeat/second": [
+    [
+     0.678,
+     0.746
+    ],
+    [
+     0.308,
+     0.372
+    ],
+    [
+     0.667,
+     1.047
+    ]
+   ],
+   "repeat/deep": [
+    [
+     1.061,
+     1.266
+    ],
+    [
+     0.61,
+     1.153
+    ],
+    [
+     1.179,
+     1.311
+    ]
+   ]
+  },
+  "disease-multi": {
+   "globalRanked": 3237,
+   "structural": 92447,
+   "globalPostingIds": 3241,
+   "localPostingIds": 2123,
+   "cutoff": null,
+   "globalRefined": 3241,
+   "localRefined": 2123,
+   "globalTermsScored": 10365,
+   "localTermsScored": 7240,
+   "orderedCount": 2120,
+   "orderedIdentitySHA256": "4ef325132b173789d6f47a4dda84ff4760f6b594afb93a4e8b2e7c80698a090c",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     19.471,
+     19.474
+    ],
+    [
+     35.86,
+     39.823
+    ],
+    [
+     20.626,
+     23.456
+    ]
+   ],
+   "unseen/count": [
+    19.047,
+    33.373,
+    23.456
+   ],
+   "unseen/first": [
+    19.471,
+    35.86,
+    20.626
+   ],
+   "unseen/deep": [
+    19.474,
+    39.823,
+    19.984
+   ],
+   "after-first/second": [
+    [
+     19.191,
+     19.306
+    ],
+    [
+     1.225,
+     1.27
+    ],
+    [
+     19.656,
+     20.195
+    ]
+   ],
+   "repeat/count": [
+    [
+     18.462,
+     20.807
+    ],
+    [
+     0.423,
+     0.631
+    ],
+    [
+     17.226,
+     17.357
+    ]
+   ],
+   "repeat/first": [
+    [
+     19.455,
+     20.486
+    ],
+    [
+     1.497,
+     2.297
+    ],
+    [
+     19.515,
+     20.862
+    ]
+   ],
+   "repeat/second": [
+    [
+     18.935,
+     19.162
+    ],
+    [
+     1.078,
+     1.116
+    ],
+    [
+     19.5,
+     20.556
+    ]
+   ],
+   "repeat/deep": [
+    [
+     19.457,
+     21.586
+    ],
+    [
+     1.949,
+     2.095
+    ],
+    [
+     19.226,
+     20.905
+    ]
+   ]
+  },
+  "procedure-multi": {
+   "globalRanked": 383,
+   "structural": 60698,
+   "globalPostingIds": 383,
+   "localPostingIds": 380,
+   "cutoff": null,
+   "globalRefined": 383,
+   "localRefined": 380,
+   "globalTermsScored": 827,
+   "localTermsScored": 817,
+   "orderedCount": 380,
+   "orderedIdentitySHA256": "cb295401a8193ef0c71cba6a48b00a1cec45a02e1940db3ccde8d14f50d21182",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     10.716,
+     10.923
+    ],
+    [
+     11.401,
+     22.014
+    ],
+    [
+     10.716,
+     11.026
+    ]
+   ],
+   "unseen/count": [
+    9.613,
+    10.401,
+    9.721
+   ],
+   "unseen/first": [
+    10.716,
+    22.014,
+    11.026
+   ],
+   "unseen/deep": [
+    10.923,
+    11.401,
+    10.716
+   ],
+   "after-first/second": [
+    [
+     3.241,
+     3.533
+    ],
+    [
+     1.647,
+     1.77
+    ],
+    [
+     3.486,
+     3.488
+    ]
+   ],
+   "repeat/count": [
+    [
+     2.488,
+     2.531
+    ],
+    [
+     0.355,
+     0.396
+    ],
+    [
+     2.329,
+     2.646
+    ]
+   ],
+   "repeat/first": [
+    [
+     3.261,
+     3.657
+    ],
+    [
+     1.451,
+     1.966
+    ],
+    [
+     3.44,
+     3.482
+    ]
+   ],
+   "repeat/second": [
+    [
+     3.094,
+     3.235
+    ],
+    [
+     1.387,
+     1.397
+    ],
+    [
+     3.248,
+     3.885
+    ]
+   ],
+   "repeat/deep": [
+    [
+     3.173,
+     3.205
+    ],
+    [
+     1.786,
+     1.889
+    ],
+    [
+     3.395,
+     3.953
+    ]
+   ]
+  },
+  "site-multi": {
+   "globalRanked": 50,
+   "structural": 1630,
+   "globalPostingIds": 51,
+   "localPostingIds": 30,
+   "cutoff": null,
+   "globalRefined": 51,
+   "localRefined": 30,
+   "globalTermsScored": 163,
+   "localTermsScored": 102,
+   "primaryDescriptionsRead": 5766,
+   "primaryMembershipCount": 29,
+   "orderedCount": 29,
+   "orderedIdentitySHA256": "7282b19561414ab165eef61c4c0f87c6219817c0a841cc947742f180f61898f4",
+   "loincCount": 0,
+   "unseen/all": [
+    [
+     2.137,
+     2.3
+    ],
+    [
+     2.202,
+     2.362
+    ],
+    [
+     1.73,
+     1.923
+    ]
+   ],
+   "unseen/count": [
+    1.479,
+    1.783,
+    1.354
+   ],
+   "unseen/first": [
+    2.3,
+    2.362,
+    1.923
+   ],
+   "unseen/deep": [
+    2.137,
+    2.202,
+    1.73
+   ],
+   "after-first/second": [
+    [
+     1.776,
+     1.911
+    ],
+    [
+     1.163,
+     2.18
+    ],
+    [
+     1.953,
+     2.303
+    ]
+   ],
+   "repeat/count": [
+    [
+     1.072,
+     1.342
+    ],
+    [
+     0.26,
+     0.377
+    ],
+    [
+     1.022,
+     1.273
+    ]
+   ],
+   "repeat/first": [
+    [
+     2.096,
+     2.099
+    ],
+    [
+     1.027,
+     1.079
+    ],
+    [
+     1.768,
+     2.303
+    ]
+   ],
+   "repeat/second": [
+    [
+     1.776,
+     2.407
+    ],
+    [
+     1.088,
+     1.094
+    ],
+    [
+     1.745,
+     2.476
+    ]
+   ],
+   "repeat/deep": [
+    [
+     2.115,
+     2.229
+    ],
+    [
+     1.004,
+     1.361
+    ],
+    [
+     1.79,
+     2.276
+    ]
+   ]
+  },
+  "loinc-first-glucose": {
+   "globalRanked": 429,
+   "structural": 120,
+   "globalPostingIds": 429,
+   "localPostingIds": 7,
+   "cutoff": 8,
+   "globalRefined": 216,
+   "localRefined": 0,
+   "globalTermsScored": 558,
+   "localTermsScored": 0,
+   "primaryDescriptionsRead": 415,
+   "primaryMembershipCount": 7,
+   "orderedCount": 183,
+   "orderedIdentitySHA256": "79f44064193c5cee2a42a0674d09c3a8a3db4130c13f72f647ba2c9901c81dbc",
+   "loincCount": 176,
+   "unseen/all": [
+    [
+     22.901,
+     25.734
+    ],
+    [
+     48.718,
+     50.634
+    ],
+    [
+     20.744,
+     25.222
+    ]
+   ],
+   "unseen/count": [
+    22.901,
+    48.718,
+    20.744
+   ],
+   "unseen/first": [
+    7.85,
+    30.505,
+    7.54
+   ],
+   "unseen/deep": [
+    25.734,
+    50.634,
+    25.222
+   ],
+   "after-first/second": [
+    [
+     5.991,
+     6.568
+    ],
+    [
+     2.985,
+     5.031
+    ],
+    [
+     6.463,
+     7.136
+    ]
+   ],
+   "repeat/count": [
+    [
+     3.48,
+     3.811
+    ],
+    [
+     0.422,
+     0.527
+    ],
+    [
+     2.694,
+     2.972
+    ]
+   ],
+   "repeat/first": [
+    [
+     5.411,
+     7.382
+    ],
+    [
+     2.484,
+     5.079
+    ],
+    [
+     5.071,
+     5.127
+    ]
+   ],
+   "repeat/second": [
+    [
+     5.77,
+     7.123
+    ],
+    [
+     2.609,
+     2.999
+    ],
+    [
+     5.021,
+     7.983
+    ]
+   ],
+   "repeat/deep": [
+    [
+     5.461,
+     6.815
+    ],
+    [
+     2.6,
+     3.07
+    ],
+    [
+     4.959,
+     7.103
+    ]
+   ]
+  },
+  "sct-first-calcium": {
+   "globalRanked": 616,
+   "structural": 92447,
+   "globalPostingIds": 616,
+   "localPostingIds": 83,
+   "cutoff": 6,
+   "globalRefined": 261,
+   "localRefined": 18,
+   "globalTermsScored": 587,
+   "localTermsScored": 38,
+   "orderedCount": 241,
+   "orderedIdentitySHA256": "21afe9f3dff9dc6782e98de7fde6119e716ec493cdaebb1796a34d881b39db23",
+   "loincCount": 158,
+   "unseen/all": [
+    [
+     4.24,
+     6.407
+    ],
+    [
+     11.422,
+     12.997
+    ],
+    [
+     4.646,
+     4.885
+    ]
+   ],
+   "unseen/count": [
+    3.931,
+    11.36,
+    3.047
+   ],
+   "unseen/first": [
+    4.24,
+    11.422,
+    4.646
+   ],
+   "unseen/deep": [
+    6.407,
+    12.997,
+    4.885
+   ],
+   "after-first/second": [
+    [
+     4.56,
+     4.571
+    ],
+    [
+     1.211,
+     1.674
+    ],
+    [
+     4.221,
+     4.317
+    ]
+   ],
+   "repeat/count": [
+    [
+     3.51,
+     4.629
+    ],
+    [
+     0.414,
+     0.439
+    ],
+    [
+     2.49,
+     2.775
+    ]
+   ],
+   "repeat/first": [
+    [
+     4.001,
+     4.461
+    ],
+    [
+     1.03,
+     1.073
+    ],
+    [
+     3.938,
+     4.162
+    ]
+   ],
+   "repeat/second": [
+    [
+     3.926,
+     4.218
+    ],
+    [
+     0.94,
+     1.277
+    ],
+    [
+     3.877,
+     3.887
+    ]
+   ],
+   "repeat/deep": [
+    [
+     5.398,
+     5.652
+    ],
+    [
+     2.836,
+     4.637
+    ],
+    [
+     4.851,
+     5.069
+    ]
+   ]
+  },
+  "french-loinc-serique": {
+   "globalRanked": 0,
+   "structural": 92447,
+   "globalPostingIds": 0,
+   "localPostingIds": 0,
+   "cutoff": null,
+   "globalRefined": 0,
+   "localRefined": 0,
+   "globalTermsScored": 0,
+   "localTermsScored": 0,
+   "orderedCount": 5,
+   "orderedIdentitySHA256": "7e077224f00d9c35cd405a4b8b6104d843d6ebda5913f4aa8e0a9246a35f48fd",
+   "loincCount": 5,
+   "unseen/all": [
+    [
+     284.872,
+     407.793
+    ],
+    [
+     273.785,
+     417.31
+    ],
+    [
+     287.683,
+     420.02
+    ]
+   ],
+   "unseen/count": [
+    284.872,
+    273.785,
+    287.683
+   ],
+   "unseen/first": [
+    407.793,
+    417.31,
+    420.02
+   ],
+   "unseen/deep": [
+    255.041,
+    270.523,
+    258.278
+   ],
+   "after-first/second": [
+    [
+     0.641,
+     0.656
+    ],
+    [
+     0.372,
+     0.404
+    ],
+    [
+     0.673,
+     1.397
+    ]
+   ],
+   "repeat/count": [
+    [
+     0.543,
+     0.545
+    ],
+    [
+     0.283,
+     0.386
+    ],
+    [
+     0.554,
+     0.923
+    ]
+   ],
+   "repeat/first": [
+    [
+     1.681,
+     2.064
+    ],
+    [
+     1.682,
+     1.713
+    ],
+    [
+     2.512,
+     3.903
+    ]
+   ],
+   "repeat/second": [
+    [
+     0.566,
+     0.591
+    ],
+    [
+     0.272,
+     0.284
+    ],
+    [
+     0.563,
+     0.865
+    ]
+   ],
+   "repeat/deep": [
+    [
+     1.265,
+     1.802
+    ],
+    [
+     0.988,
+     0.995
+    ],
+    [
+     1.498,
+     1.803
+    ]
+   ]
+  }
+ },
+ "processFirst": [
+  {
+   "arm": "baseline",
+   "rep": 0,
+   "id": "neg-rare",
+   "window": "first",
+   "ms": 4.389981
+  },
+  {
+   "arm": "global",
+   "rep": 0,
+   "id": "neg-rare",
+   "window": "first",
+   "ms": 5.459925
+  },
+  {
+   "arm": "prototype",
+   "rep": 0,
+   "id": "neg-rare",
+   "window": "first",
+   "ms": 5.133089
+  },
+  {
+   "arm": "baseline",
+   "rep": 1,
+   "id": "brain-site-cerebr",
+   "window": "count",
+   "ms": 6.795777
+  },
+  {
+   "arm": "global",
+   "rep": 1,
+   "id": "brain-site-cerebr",
+   "window": "count",
+   "ms": 14.031234
+  },
+  {
+   "arm": "prototype",
+   "rep": 1,
+   "id": "brain-site-cerebr",
+   "window": "count",
+   "ms": 4.00718
+  },
+  {
+   "arm": "baseline",
+   "rep": 2,
+   "id": "diabetes-com",
+   "window": "first",
+   "ms": 8.513296
+  },
+  {
+   "arm": "global",
+   "rep": 2,
+   "id": "diabetes-com",
+   "window": "first",
+   "ms": 24.383369
+  },
+  {
+   "arm": "prototype",
+   "rep": 2,
+   "id": "diabetes-com",
+   "window": "first",
+   "ms": 7.18864
+  }
+ ],
+ "peakRSSKiB": {
+  "run-0-baseline": 322876,
+  "run-0-global": 331688,
+  "run-0-prototype": 321152,
+  "run-1-baseline": 322896,
+  "run-1-global": 329344,
+  "run-1-prototype": 321072,
+  "run-2-baseline": 322956,
+  "run-2-global": 328676,
+  "run-2-prototype": 322840
+ },
+ "completeOrderedIdentitiesAcrossCases": 12722,
+ "resultsDigest": "56557336d1563ea2e935d6983e54030d5c326a9d166f4e832b4e175e18e3e017"
+}

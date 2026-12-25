@@ -1,0 +1,3930 @@
+{
+ "development/r4": {
+  "all": {
+   "$cache-control": {
+    "actualSession": 19,
+    "n": 38,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 82,
+     "median": 55.5,
+     "n": 38,
+     "p95": 82,
+     "sum": 2109
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 151,
+     "median": 97.5,
+     "n": 38,
+     "p95": 151,
+     "sum": 3705
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 38
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 7.41,
+     "median": 3.0300000000000002,
+     "n": 38,
+     "p95": 7.23,
+     "sum": 131.27
+    }
+   },
+   "CodeSystem/$subsumes": {
+    "actualSession": 1,
+    "n": 1,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 301,
+     "median": 301,
+     "n": 1,
+     "p95": 301,
+     "sum": 301
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 487,
+     "median": 487,
+     "n": 1,
+     "p95": 487,
+     "sum": 487
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "422": 1
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 0.39,
+     "median": 0.39,
+     "n": 1,
+     "p95": 0.39,
+     "sum": 0.39
+    }
+   },
+   "CodeSystem/$validate-code": {
+    "actualSession": 2197,
+    "codingFormItems": {
+     "codeableConcept": 132,
+     "coding": 2065
+    },
+    "codingPerCodeableConcept": {
+     "1": 123,
+     "2": 9
+    },
+    "inferSystemItems": 0,
+    "multiCodingCalls": 9,
+    "n": 2197,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 3552,
+     "median": 392,
+     "n": 2197,
+     "p95": 527,
+     "sum": 891901
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 1983,
+     "median": 1037,
+     "n": 2197,
+     "p95": 1076,
+     "sum": 1914411
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 2197
+    },
+    "uploadCalls": 2,
+    "uploadedResources": {
+     "CodeSystem": 2
+    },
+    "wallMs": {
+     "max": 9.38,
+     "median": 0.38,
+     "n": 2197,
+     "p95": 2.39,
+     "sum": 1395.83
+    }
+   },
+   "CodeSystem/read": {
+    "actualSession": 2,
+    "n": 3,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0,
+     "n": 3,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 706810,
+     "median": 706810,
+     "n": 3,
+     "p95": 706810,
+     "sum": 1422882
+    },
+    "responseOver64KiB": 2,
+    "status": {
+     "200": 3
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 27.37,
+     "median": 9.53,
+     "n": 3,
+     "p95": 27.37,
+     "sum": 37.26
+    }
+   },
+   "CodeSystem?search": {
+    "actualSession": 0,
+    "n": 8,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0.0,
+     "n": 8,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 707362,
+     "median": 23146.0,
+     "n": 8,
+     "p95": 707362,
+     "sum": 1490429
+    },
+    "responseOver64KiB": 2,
+    "status": {
+     "200": 8
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 30.99,
+     "median": 0.485,
+     "n": 8,
+     "p95": 30.99,
+     "sum": 44.6
+    }
+   },
+   "ValueSet/$batch-validate-code": {
+    "actualSession": 48,
+    "anyExplicitCalls": 0,
+    "anyFilterCalls": 0,
+    "anyImportCalls": 0,
+    "batchWidths": {
+     "max": 301,
+     "median": 4.5,
+     "n": 48,
+     "p95": 249,
+     "sum": 1613
+    },
+    "codingFormItems": {
+     "coding": 1613
+    },
+    "codingPerCodeableConcept": {},
+    "directWholeSystemCalls": 0,
+    "excludeCalls": 0,
+    "explicitListSizes": null,
+    "inferSystemItems": 0,
+    "inlineShapeItems": {},
+    "multiCodingCalls": 0,
+    "n": 48,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 159768,
+     "median": 1899.5,
+     "n": 48,
+     "p95": 124742,
+     "sum": 766256
+    },
+    "requestOver64KiB": 4,
+    "responseBytes": {
+     "max": 266333,
+     "median": 2321.5,
+     "n": 48,
+     "p95": 113774,
+     "sum": 968586
+    },
+    "responseOver64KiB": 5,
+    "status": {
+     "200": 48
+    },
+    "targetItems": {
+     "implicit-or-absent": 1613
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 129.3,
+     "median": 1.775,
+     "n": 48,
+     "p95": 31.06,
+     "sum": 401.23
+    }
+   },
+   "ValueSet/$expand": {
+    "actualSession": 223,
+    "anyExplicitCalls": 148,
+    "anyFilterCalls": 42,
+    "anyImportCalls": 7,
+    "countLargeByDirectSystem": {
+     "http://loinc.org": 4,
+     "http://snomed.info/sct": 17,
+     "http://unitsofmeasure.org": 3,
+     "urn:iso:std:iso:3166": 31,
+     "urn:iso:std:iso:3166:-2": 9
+    },
+    "countLargeByFlags": {
+     "False/False/False": 9,
+     "False/True/False": 3,
+     "True/False/False": 48,
+     "True/True/False": 4
+    },
+    "defaultDisplayLanguage": 223,
+    "directNativeWithSimpleProjection": 30,
+    "directSystems": {
+     "http://cap.org/eCC": 18,
+     "http://loinc.org": 25,
+     "http://snomed.info/sct": 66,
+     "http://unitsofmeasure.org": 19,
+     "urn:ietf:rfc:3986": 12,
+     "urn:iso:std:iso:3166": 31
+    },
+    "directWholeSystemCalls": 30,
+    "elapsedByInlineShape": {
+     "filter": {
+      "max": 174.17,
+      "median": 25.765,
+      "n": 42,
+      "p95": 102.76,
+      "sum": 1750.27
+     },
+     "imports": {
+      "max": 8.23,
+      "median": 7.56,
+      "n": 3,
+      "p95": 8.23,
+      "sum": 16.24
+     },
+     "imports+whole-system": {
+      "max": 9.38,
+      "median": 1.895,
+      "n": 4,
+      "p95": 9.38,
+      "sum": 13.77
+     },
+     "list": {
+      "max": 412.63,
+      "median": 1.15,
+      "n": 148,
+      "p95": 15.87,
+      "sum": 1180.22
+     },
+     "whole-system": {
+      "max": 256.79,
+      "median": 12.64,
+      "n": 26,
+      "p95": 246.57,
+      "sum": 1317.25
+     }
+    },
+    "elapsedByResponseRows": {
+     "0-9": {
+      "max": 12.3,
+      "median": 0.835,
+      "n": 88,
+      "p95": 5.51,
+      "sum": 149.22
+     },
+     "10-99": {
+      "max": 25.25,
+      "median": 5.67,
+      "n": 18,
+      "p95": 25.25,
+      "sum": 119.23
+     },
+     "100-999": {
+      "max": 412.63,
+      "median": 25.155,
+      "n": 40,
+      "p95": 128.11,
+      "sum": 1813.13
+     },
+     "1000+": {
+      "max": 256.79,
+      "median": 40.54,
+      "n": 24,
+      "p95": 246.57,
+      "sum": 1972.44
+     },
+     "outcome": {
+      "max": 56.18,
+      "median": 0.8,
+      "n": 53,
+      "p95": 15.87,
+      "sum": 223.73
+     }
+    },
+    "excludeCalls": 0,
+    "excludeNested": 147,
+    "explicitListSizes": {
+     "max": 1364,
+     "median": 3.5,
+     "n": 148,
+     "p95": 117,
+     "sum": 6550
+    },
+    "filterLabels": {
+     "http://snomed.info/sct concept descendent-of": 3,
+     "http://snomed.info/sct concept in": 1,
+     "http://snomed.info/sct concept is-a": 9,
+     "urn:iso:std:iso:3166 code regex": 29
+    },
+    "fullPage": 24,
+    "hasConcreteDisplayLanguage": 8,
+    "includeDefinition": 0,
+    "includeDesignations": 54,
+    "inlineShapeItems": {
+     "filter": 42,
+     "imports": 3,
+     "imports+whole-system": 4,
+     "list": 148,
+     "whole-system": 26
+    },
+    "inlineWithCanonical": 20,
+    "languageValues": {
+     "en": 156,
+     "en-US": 48,
+     "nl": 10,
+     "zh-TW": 9
+    },
+    "n": 223,
+    "nonzeroOffset": 0,
+    "onlyLegacyXSystemId": 0,
+    "propertyRequested": 0,
+    "requestBytes": {
+     "max": 986137,
+     "median": 647,
+     "n": 223,
+     "p95": 9574,
+     "sum": 1738762
+    },
+    "requestOver64KiB": 4,
+    "requestedCount": {
+     "1000": 223
+    },
+    "responseBytes": {
+     "max": 577956,
+     "median": 962,
+     "n": 223,
+     "p95": 103061,
+     "sum": 4865005
+    },
+    "responseOver64KiB": 33,
+    "returned": {
+     "max": 1000,
+     "median": 6.0,
+     "n": 170,
+     "p95": 1000,
+     "sum": 37925
+    },
+    "returnedThousand": 24,
+    "status": {
+     "200": 170,
+     "400": 2,
+     "422": 51
+    },
+    "targetItems": {
+     "inline": 223
+    },
+    "textFilter": 0,
+    "uploadCalls": 6,
+    "uploadedResources": {
+     "CodeSystem": 7,
+     "ValueSet": 7
+    },
+    "wallMs": {
+     "max": 412.63,
+     "median": 3.08,
+     "n": 223,
+     "p95": 101.44,
+     "sum": 4277.75
+    }
+   },
+   "ValueSet/$validate-code": {
+    "actualSession": 483,
+    "anyExplicitCalls": 102,
+    "anyFilterCalls": 26,
+    "anyImportCalls": 9,
+    "codingFormItems": {
+     "code": 182,
+     "codeableConcept": 174,
+     "coding": 127
+    },
+    "codingPerCodeableConcept": {
+     "1": 157,
+     "2": 17
+    },
+    "directWholeSystemCalls": 70,
+    "excludeCalls": 1,
+    "explicitListSizes": {
+     "max": 6401,
+     "median": 5.0,
+     "n": 102,
+     "p95": 391,
+     "sum": 16410
+    },
+    "inferSystemItems": 182,
+    "inlineShapeItems": {
+     "filter": 9,
+     "filter+whole-system": 17,
+     "imports": 3,
+     "imports+list+whole-system": 2,
+     "imports+whole-system": 4,
+     "list": 98,
+     "list+whole-system": 2,
+     "no-compose": 29,
+     "whole-system": 45
+    },
+    "multiCodingCalls": 17,
+    "n": 483,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 711100,
+     "median": 575,
+     "n": 483,
+     "p95": 51812,
+     "sum": 6898216
+    },
+    "requestOver64KiB": 17,
+    "responseBytes": {
+     "max": 2928,
+     "median": 458,
+     "n": 483,
+     "p95": 1658,
+     "sum": 338029
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 480,
+     "422": 3
+    },
+    "targetItems": {
+     "canonical": 274,
+     "inline": 209
+    },
+    "uploadCalls": 18,
+    "uploadedResources": {
+     "CodeSystem": 25,
+     "ValueSet": 10
+    },
+    "wallMs": {
+     "max": 136.7,
+     "median": 1.37,
+     "n": 483,
+     "p95": 10.1,
+     "sum": 1806.65
+    }
+   },
+   "ValueSet?search": {
+    "actualSession": 0,
+    "n": 493,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0,
+     "n": 493,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 1882,
+     "median": 655,
+     "n": 493,
+     "p95": 718,
+     "sum": 320431
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 493
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 3.15,
+     "median": 0.19,
+     "n": 493,
+     "p95": 0.32,
+     "sum": 113.26
+    }
+   },
+   "metadata": {
+    "actualSession": 2,
+    "n": 40,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0.0,
+     "n": 40,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 147238,
+     "median": 2942.0,
+     "n": 40,
+     "p95": 147238,
+     "sum": 2570712
+    },
+    "responseOver64KiB": 17,
+    "status": {
+     "200": 40
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 24.46,
+     "median": 1.0350000000000001,
+     "n": 40,
+     "p95": 23.04,
+     "sum": 260.51
+    }
+   }
+  },
+  "cutoff": 6.05,
+  "elapsedMsSum": 8468.75,
+  "executed": 3534,
+  "inAllAvailablePasses": {
+   "n": 141,
+   "ops": {
+    "CodeSystem/$validate-code": 1,
+    "CodeSystem/read": 2,
+    "CodeSystem?search": 2,
+    "ValueSet/$batch-validate-code": 7,
+    "ValueSet/$expand": 71,
+    "ValueSet/$validate-code": 41,
+    "metadata": 17
+   }
+  },
+  "recurrence": {
+   "base-reverse": {
+    "cutoff": 3.85,
+    "shared": 144,
+    "sharedOps": {
+     "CodeSystem/$validate-code": 1,
+     "CodeSystem/read": 2,
+     "CodeSystem?search": 2,
+     "ValueSet/$batch-validate-code": 8,
+     "ValueSet/$expand": 72,
+     "ValueSet/$validate-code": 42,
+     "metadata": 17
+    },
+    "sharedShapeByOperation": {
+     "ValueSet/$expand": {
+      "filter": 39,
+      "list": 16,
+      "whole-system": 17
+     },
+     "ValueSet/$validate-code": {
+      "filter": 3,
+      "filter+whole-system": 3,
+      "imports": 1,
+      "imports+list+whole-system": 2,
+      "imports+whole-system": 4,
+      "list": 16,
+      "list+whole-system": 1,
+      "whole-system": 8
+     }
+    },
+    "tailN": 177
+   },
+   "candidate": {
+    "cutoff": 3.88,
+    "shared": 150,
+    "sharedOps": {
+     "$cache-control": 1,
+     "CodeSystem/$validate-code": 1,
+     "CodeSystem/read": 2,
+     "CodeSystem?search": 2,
+     "ValueSet/$batch-validate-code": 7,
+     "ValueSet/$expand": 76,
+     "ValueSet/$validate-code": 44,
+     "metadata": 17
+    },
+    "sharedShapeByOperation": {
+     "ValueSet/$expand": {
+      "filter": 40,
+      "list": 19,
+      "whole-system": 17
+     },
+     "ValueSet/$validate-code": {
+      "filter": 4,
+      "filter+whole-system": 3,
+      "imports": 1,
+      "imports+list+whole-system": 2,
+      "imports+whole-system": 4,
+      "list": 18,
+      "list+whole-system": 1,
+      "whole-system": 7
+     }
+    },
+    "tailN": 177
+   },
+   "candidate-reverse": {
+    "cutoff": 3.9,
+    "shared": 147,
+    "sharedOps": {
+     "$cache-control": 1,
+     "CodeSystem/$validate-code": 1,
+     "CodeSystem/read": 2,
+     "CodeSystem?search": 2,
+     "ValueSet/$batch-validate-code": 8,
+     "ValueSet/$expand": 72,
+     "ValueSet/$validate-code": 44,
+     "metadata": 17
+    },
+    "sharedShapeByOperation": {
+     "ValueSet/$expand": {
+      "filter": 39,
+      "list": 16,
+      "whole-system": 17
+     },
+     "ValueSet/$validate-code": {
+      "filter": 4,
+      "filter+whole-system": 3,
+      "imports": 1,
+      "imports+list+whole-system": 2,
+      "imports+whole-system": 4,
+      "list": 18,
+      "list+whole-system": 1,
+      "whole-system": 7
+     }
+    },
+    "tailN": 178
+   }
+  },
+  "slowest": [
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [
+     1032
+    ],
+    "op": "ValueSet/$expand",
+    "req_bytes": 72894,
+    "requestedCount": 1000,
+    "resp_bytes": 111605,
+    "rows": 994,
+    "shapes": [
+     "list"
+    ],
+    "src": "inami.fhir.be.ereferral@release-3.0.0~hl7-be#30",
+    "total": 994,
+    "uploads": [],
+    "wall_ms": 412.63
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$expand",
+    "req_bytes": 578,
+    "requestedCount": 1000,
+    "resp_bytes": 117066,
+    "rows": 1000,
+    "shapes": [
+     "whole-system"
+    ],
+    "src": "hl7.fhir.us.cancer-reporting@master#211",
+    "total": 257266,
+    "uploads": [],
+    "wall_ms": 256.79
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$expand",
+    "req_bytes": 512,
+    "requestedCount": 1000,
+    "resp_bytes": 117067,
+    "rows": 1000,
+    "shapes": [
+     "whole-system"
+    ],
+    "src": "iknl.fhir.r4.pzp@questionnaire-update~IKNL#157",
+    "total": 257266,
+    "uploads": [],
+    "wall_ms": 246.57
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$expand",
+    "req_bytes": 1674,
+    "requestedCount": 1000,
+    "resp_bytes": 117480,
+    "rows": 1000,
+    "shapes": [
+     "whole-system"
+    ],
+    "src": "hl7.fhir.us.cancer-reporting@master#212",
+    "total": 257266,
+    "uploads": [],
+    "wall_ms": 229.05
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$expand",
+    "req_bytes": 493,
+    "requestedCount": 1000,
+    "resp_bytes": 116958,
+    "rows": 1000,
+    "shapes": [
+     "whole-system"
+    ],
+    "src": "tw.gov.mohw.cdc.nidrs@main~fhir-nidrs#301",
+    "total": 257266,
+    "uploads": [],
+    "wall_ms": 223.86
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$expand",
+    "req_bytes": 571,
+    "requestedCount": 1000,
+    "resp_bytes": 106758,
+    "rows": 1000,
+    "shapes": [
+     "filter"
+    ],
+    "src": "nictiz.nl.gbb@_generated_main~Nictiz#104",
+    "total": 5004,
+    "uploads": [],
+    "wall_ms": 174.17
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [
+     605
+    ],
+    "op": "ValueSet/$expand",
+    "req_bytes": 56308,
+    "requestedCount": 1000,
+    "resp_bytes": 70257,
+    "rows": 587,
+    "shapes": [
+     "list"
+    ],
+    "src": "inami.fhir.be.ereferral@release-3.0.0~hl7-be#32",
+    "total": 587,
+    "uploads": [],
+    "wall_ms": 141.48
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$validate-code",
+    "req_bytes": 711100,
+    "requestedCount": null,
+    "resp_bytes": 1117,
+    "rows": null,
+    "shapes": [
+     "imports+whole-system"
+    ],
+    "src": "de.fhir.medication@beispiel-dezimalgenauigkeit~hl7germany#736",
+    "total": null,
+    "uploads": [
+     "ValueSet",
+     "CodeSystem"
+    ],
+    "wall_ms": 136.7
+   }
+  ],
+  "tail": {
+   "$cache-control": {
+    "actualSession": 3,
+    "n": 4,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 82,
+     "median": 29.0,
+     "n": 4,
+     "p95": 82,
+     "sum": 169
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 151,
+     "median": 44.0,
+     "n": 4,
+     "p95": 151,
+     "sum": 283
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 4
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 7.41,
+     "median": 7.12,
+     "n": 4,
+     "p95": 7.41,
+     "sum": 28.02
+    }
+   },
+   "CodeSystem/$validate-code": {
+    "actualSession": 5,
+    "codingFormItems": {
+     "codeableConcept": 2,
+     "coding": 3
+    },
+    "codingPerCodeableConcept": {
+     "1": 2
+    },
+    "inferSystemItems": 0,
+    "multiCodingCalls": 0,
+    "n": 5,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 541,
+     "median": 392,
+     "n": 5,
+     "p95": 541,
+     "sum": 2216
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 1037,
+     "median": 583,
+     "n": 5,
+     "p95": 1037,
+     "sum": 3595
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 5
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 9.38,
+     "median": 7.07,
+     "n": 5,
+     "p95": 9.38,
+     "sum": 37.75
+    }
+   },
+   "CodeSystem/read": {
+    "actualSession": 2,
+    "n": 2,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0.0,
+     "n": 2,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 706810,
+     "median": 706810.0,
+     "n": 2,
+     "p95": 706810,
+     "sum": 1413620
+    },
+    "responseOver64KiB": 2,
+    "status": {
+     "200": 2
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 27.37,
+     "median": 18.45,
+     "n": 2,
+     "p95": 27.37,
+     "sum": 36.9
+    }
+   },
+   "CodeSystem?search": {
+    "actualSession": 0,
+    "n": 2,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0.0,
+     "n": 2,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 707362,
+     "median": 707362.0,
+     "n": 2,
+     "p95": 707362,
+     "sum": 1414724
+    },
+    "responseOver64KiB": 2,
+    "status": {
+     "200": 2
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 30.99,
+     "median": 21.0,
+     "n": 2,
+     "p95": 30.99,
+     "sum": 42.0
+    }
+   },
+   "ValueSet/$batch-validate-code": {
+    "actualSession": 10,
+    "anyExplicitCalls": 0,
+    "anyFilterCalls": 0,
+    "anyImportCalls": 0,
+    "batchWidths": {
+     "max": 301,
+     "median": 59.0,
+     "n": 10,
+     "p95": 301,
+     "sum": 1371
+    },
+    "codingFormItems": {
+     "coding": 1371
+    },
+    "codingPerCodeableConcept": {},
+    "directWholeSystemCalls": 0,
+    "excludeCalls": 0,
+    "explicitListSizes": null,
+    "inferSystemItems": 0,
+    "inlineShapeItems": {},
+    "multiCodingCalls": 0,
+    "n": 10,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 159768,
+     "median": 27330.0,
+     "n": 10,
+     "p95": 159768,
+     "sum": 660818
+    },
+    "requestOver64KiB": 4,
+    "responseBytes": {
+     "max": 266333,
+     "median": 65917.5,
+     "n": 10,
+     "p95": 266333,
+     "sum": 813464
+    },
+    "responseOver64KiB": 5,
+    "status": {
+     "200": 10
+    },
+    "targetItems": {
+     "implicit-or-absent": 1371
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 129.3,
+     "median": 13.965,
+     "n": 10,
+     "p95": 129.3,
+     "sum": 332.64
+    }
+   },
+   "ValueSet/$expand": {
+    "actualSession": 83,
+    "anyExplicitCalls": 23,
+    "anyFilterCalls": 40,
+    "anyImportCalls": 3,
+    "countLargeByDirectSystem": {
+     "http://loinc.org": 4,
+     "http://snomed.info/sct": 17,
+     "http://unitsofmeasure.org": 3,
+     "urn:iso:std:iso:3166": 29,
+     "urn:iso:std:iso:3166:-2": 9
+    },
+    "countLargeByFlags": {
+     "False/False/False": 8,
+     "False/True/False": 3,
+     "True/False/False": 47,
+     "True/True/False": 4
+    },
+    "defaultDisplayLanguage": 83,
+    "directNativeWithSimpleProjection": 16,
+    "directSystems": {
+     "http://loinc.org": 8,
+     "http://snomed.info/sct": 22,
+     "http://terminology.hl7.org/CodeSystem/data-absent-reason": 4,
+     "http://unitsofmeasure.org": 3,
+     "urn:iso:std:iso:3166": 29,
+     "urn:iso:std:iso:3166:-2": 9
+    },
+    "directWholeSystemCalls": 18,
+    "elapsedByInlineShape": {
+     "filter": {
+      "max": 174.17,
+      "median": 27.015,
+      "n": 40,
+      "p95": 102.76,
+      "sum": 1745.49
+     },
+     "imports": {
+      "max": 8.23,
+      "median": 7.895,
+      "n": 2,
+      "p95": 8.23,
+      "sum": 15.79
+     },
+     "imports+whole-system": {
+      "max": 9.38,
+      "median": 9.38,
+      "n": 1,
+      "p95": 9.38,
+      "sum": 9.38
+     },
+     "list": {
+      "max": 412.63,
+      "median": 11.14,
+      "n": 23,
+      "p95": 141.48,
+      "sum": 969.09
+     },
+     "whole-system": {
+      "max": 256.79,
+      "median": 26.12,
+      "n": 17,
+      "p95": 256.79,
+      "sum": 1306.83
+     }
+    },
+    "elapsedByResponseRows": {
+     "0-9": {
+      "max": 12.3,
+      "median": 11.72,
+      "n": 2,
+      "p95": 12.3,
+      "sum": 23.44
+     },
+     "10-99": {
+      "max": 25.25,
+      "median": 8.59,
+      "n": 7,
+      "p95": 25.25,
+      "sum": 80.65
+     },
+     "100-999": {
+      "max": 412.63,
+      "median": 25.475,
+      "n": 38,
+      "p95": 141.48,
+      "sum": 1804.66
+     },
+     "1000+": {
+      "max": 256.79,
+      "median": 40.54,
+      "n": 24,
+      "p95": 246.57,
+      "sum": 1972.44
+     },
+     "outcome": {
+      "max": 56.18,
+      "median": 8.805,
+      "n": 12,
+      "p95": 56.18,
+      "sum": 165.39
+     }
+    },
+    "excludeCalls": 0,
+    "excludeNested": 65,
+    "explicitListSizes": {
+     "max": 1364,
+     "median": 12,
+     "n": 23,
+     "p95": 1032,
+     "sum": 5055
+    },
+    "filterLabels": {
+     "http://snomed.info/sct concept descendent-of": 3,
+     "http://snomed.info/sct concept is-a": 8,
+     "urn:iso:std:iso:3166 code regex": 29
+    },
+    "fullPage": 24,
+    "hasConcreteDisplayLanguage": 3,
+    "includeDefinition": 0,
+    "includeDesignations": 14,
+    "inlineShapeItems": {
+     "filter": 40,
+     "imports": 2,
+     "imports+whole-system": 1,
+     "list": 23,
+     "whole-system": 17
+    },
+    "inlineWithCanonical": 7,
+    "languageValues": {
+     "en": 60,
+     "en-US": 9,
+     "nl": 7,
+     "zh-TW": 7
+    },
+    "n": 83,
+    "nonzeroOffset": 0,
+    "onlyLegacyXSystemId": 0,
+    "propertyRequested": 0,
+    "requestBytes": {
+     "max": 986137,
+     "median": 576,
+     "n": 83,
+     "p95": 56308,
+     "sum": 1490437
+    },
+    "requestOver64KiB": 4,
+    "requestedCount": {
+     "1000": 83
+    },
+    "responseBytes": {
+     "max": 577956,
+     "median": 28782,
+     "n": 83,
+     "p95": 117477,
+     "sum": 4512993
+    },
+    "responseOver64KiB": 33,
+    "returned": {
+     "max": 1000,
+     "median": 317,
+     "n": 71,
+     "p95": 1000,
+     "sum": 36932
+    },
+    "returnedThousand": 24,
+    "status": {
+     "200": 71,
+     "400": 1,
+     "422": 11
+    },
+    "targetItems": {
+     "inline": 83
+    },
+    "textFilter": 0,
+    "uploadCalls": 5,
+    "uploadedResources": {
+     "CodeSystem": 5,
+     "ValueSet": 6
+    },
+    "wallMs": {
+     "max": 412.63,
+     "median": 24.01,
+     "n": 83,
+     "p95": 223.86,
+     "sum": 4046.58
+    }
+   },
+   "ValueSet/$validate-code": {
+    "actualSession": 54,
+    "anyExplicitCalls": 25,
+    "anyFilterCalls": 10,
+    "anyImportCalls": 7,
+    "codingFormItems": {
+     "code": 17,
+     "codeableConcept": 24,
+     "coding": 13
+    },
+    "codingPerCodeableConcept": {
+     "1": 21,
+     "2": 3
+    },
+    "directWholeSystemCalls": 21,
+    "excludeCalls": 1,
+    "explicitListSizes": {
+     "max": 6401,
+     "median": 56,
+     "n": 25,
+     "p95": 6401,
+     "sum": 15567
+    },
+    "inferSystemItems": 17,
+    "inlineShapeItems": {
+     "filter": 6,
+     "filter+whole-system": 4,
+     "imports": 1,
+     "imports+list+whole-system": 2,
+     "imports+whole-system": 4,
+     "list": 22,
+     "list+whole-system": 1,
+     "whole-system": 10
+    },
+    "multiCodingCalls": 3,
+    "n": 54,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 711100,
+     "median": 26705.5,
+     "n": 54,
+     "p95": 641015,
+     "sum": 6022561
+    },
+    "requestOver64KiB": 16,
+    "responseBytes": {
+     "max": 2914,
+     "median": 497.0,
+     "n": 54,
+     "p95": 2533,
+     "sum": 45411
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 54
+    },
+    "targetItems": {
+     "canonical": 4,
+     "inline": 50
+    },
+    "uploadCalls": 13,
+    "uploadedResources": {
+     "CodeSystem": 18,
+     "ValueSet": 8
+    },
+    "wallMs": {
+     "max": 136.7,
+     "median": 9.525,
+     "n": 54,
+     "p95": 84.76,
+     "sum": 1043.96
+    }
+   },
+   "metadata": {
+    "actualSession": 1,
+    "n": 17,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0,
+     "n": 17,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 147238,
+     "median": 147238,
+     "n": 17,
+     "p95": 147238,
+     "sum": 2503046
+    },
+    "responseOver64KiB": 17,
+    "status": {
+     "200": 17
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 24.46,
+     "median": 11.5,
+     "n": 17,
+     "p95": 24.46,
+     "sum": 245.6
+    }
+   }
+  },
+  "tailByBuild": {
+   "ch.fhir.ig.ch-core@issue451_ch_addr_2_country_prefix~hl7ch": 14,
+   "ch.fhir.ig.ch-health-dossier@fix-user-4-tcu~ehealthsuisse": 8,
+   "ch.fhir.ig.ch-vacd@410_433-export-document-operation-no-patient-identified~hl7ch": 11,
+   "de.fhir.medication@beispiel-dezimalgenauigkeit~hl7germany": 6,
+   "de.fhir.medication@main~hl7germany": 4,
+   "dk.ehealth.sundhed.fhir.ig.core@11.0.2~fut-infrastructure": 22,
+   "hl7.fhir.eu.health-data-api@eu-health-data-api-ballot-recon-auth~euridice-org": 10,
+   "hl7.fhir.nl.gf@bulk-export~minvws": 10,
+   "hl7.fhir.us.cancer-reporting@master": 19,
+   "iknl.fhir.r4.pzp@questionnaire-update~IKNL": 15,
+   "inami.fhir.be.ereferral@release-3.0.0~hl7-be": 23,
+   "johnmoehrke.testbinary.example@main~JohnMoehrke": 3,
+   "nictiz.nl.gbb@_generated_main~Nictiz": 10,
+   "nl.generiekefuncties.csd@spee-redige~minvws": 9,
+   "tw.gov.mohw.cdc.nidrs@main~fhir-nidrs": 13
+  },
+  "tailElapsedMsSum": 5813.45,
+  "tailN": 177
+ },
+ "development/r5": {
+  "all": {
+   "$cache-control": {
+    "actualSession": 2,
+    "n": 4,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 82,
+     "median": 55.5,
+     "n": 4,
+     "p95": 82,
+     "sum": 222
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 151,
+     "median": 97.5,
+     "n": 4,
+     "p95": 151,
+     "sum": 390
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 4
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 8.97,
+     "median": 1.95,
+     "n": 4,
+     "p95": 8.97,
+     "sum": 14.14
+    }
+   },
+   "CodeSystem/$validate-code": {
+    "actualSession": 40,
+    "codingFormItems": {
+     "codeableConcept": 13,
+     "coding": 27
+    },
+    "codingPerCodeableConcept": {
+     "1": 13
+    },
+    "inferSystemItems": 0,
+    "multiCodingCalls": 0,
+    "n": 40,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 478,
+     "median": 401.5,
+     "n": 40,
+     "p95": 438,
+     "sum": 15958
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 1520,
+     "median": 992.5,
+     "n": 40,
+     "p95": 1351,
+     "sum": 37290
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 40
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 3.71,
+     "median": 0.38,
+     "n": 40,
+     "p95": 1.27,
+     "sum": 23.05
+    }
+   },
+   "CodeSystem/read": {
+    "actualSession": 3,
+    "n": 3,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0,
+     "n": 3,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 308,
+     "median": 282,
+     "n": 3,
+     "p95": 308,
+     "sum": 870
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 3
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 0.21,
+     "median": 0.2,
+     "n": 3,
+     "p95": 0.21,
+     "sum": 0.61
+    }
+   },
+   "CodeSystem?search": {
+    "actualSession": 0,
+    "n": 7,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0,
+     "n": 7,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 1562,
+     "median": 532,
+     "n": 7,
+     "p95": 1562,
+     "sum": 5345
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 7
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 0.22,
+     "median": 0.19,
+     "n": 7,
+     "p95": 0.22,
+     "sum": 1.31
+    }
+   },
+   "ValueSet/$batch-validate-code": {
+    "actualSession": 1,
+    "anyExplicitCalls": 0,
+    "anyFilterCalls": 0,
+    "anyImportCalls": 0,
+    "batchWidths": {
+     "max": 1,
+     "median": 1,
+     "n": 1,
+     "p95": 1,
+     "sum": 1
+    },
+    "codingFormItems": {
+     "coding": 1
+    },
+    "codingPerCodeableConcept": {},
+    "directWholeSystemCalls": 0,
+    "excludeCalls": 0,
+    "explicitListSizes": null,
+    "inferSystemItems": 0,
+    "inlineShapeItems": {},
+    "multiCodingCalls": 0,
+    "n": 1,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 504,
+     "median": 504,
+     "n": 1,
+     "p95": 504,
+     "sum": 504
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 327,
+     "median": 327,
+     "n": 1,
+     "p95": 327,
+     "sum": 327
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 1
+    },
+    "targetItems": {
+     "implicit-or-absent": 1
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 0.42,
+     "median": 0.42,
+     "n": 1,
+     "p95": 0.42,
+     "sum": 0.42
+    }
+   },
+   "ValueSet/$expand": {
+    "actualSession": 25,
+    "anyExplicitCalls": 11,
+    "anyFilterCalls": 3,
+    "anyImportCalls": 0,
+    "countLargeByDirectSystem": {
+     "http://id.who.int/icd/release/11/mms": 2,
+     "http://loinc.org": 2,
+     "http://unitsofmeasure.org": 1
+    },
+    "countLargeByFlags": {
+     "False/False/False": 2,
+     "True/False/False": 3
+    },
+    "defaultDisplayLanguage": 25,
+    "directNativeWithSimpleProjection": 1,
+    "directSystems": {
+     "http://hl7.org/fhir/CodeSystem/contact-point-system": 3,
+     "http://hl7.org/fhir/CodeSystem/contact-point-use": 3,
+     "http://hl7.org/fhir/CodeSystem/v2-0131": 3,
+     "http://id.who.int/icd/release/11/mms": 2,
+     "http://loinc.org": 2,
+     "http://unitsofmeasure.org": 3
+    },
+    "directWholeSystemCalls": 10,
+    "elapsedByInlineShape": {
+     "filter": {
+      "max": 0.44,
+      "median": 0.35,
+      "n": 3,
+      "p95": 0.44,
+      "sum": 1.14
+     },
+     "list": {
+      "max": 0.63,
+      "median": 0.29,
+      "n": 11,
+      "p95": 0.63,
+      "sum": 3.87
+     },
+     "whole-system": {
+      "max": 204.83,
+      "median": 8.604999999999999,
+      "n": 10,
+      "p95": 204.83,
+      "sum": 435.4
+     }
+    },
+    "elapsedByResponseRows": {
+     "0-9": {
+      "max": 0.81,
+      "median": 0.43,
+      "n": 3,
+      "p95": 0.81,
+      "sum": 1.59
+     },
+     "10-99": null,
+     "100-999": {
+      "max": 19.45,
+      "median": 19.45,
+      "n": 1,
+      "p95": 19.45,
+      "sum": 19.45
+     },
+     "1000+": {
+      "max": 204.83,
+      "median": 96.19,
+      "n": 4,
+      "p95": 204.83,
+      "sum": 413.86
+     },
+     "outcome": {
+      "max": 0.63,
+      "median": 0.35,
+      "n": 17,
+      "p95": 0.63,
+      "sum": 6.32
+     }
+    },
+    "excludeCalls": 0,
+    "excludeNested": 11,
+    "explicitListSizes": {
+     "max": 5,
+     "median": 2,
+     "n": 11,
+     "p95": 5,
+     "sum": 31
+    },
+    "filterLabels": {
+     "/orgs/SIL/ValueSet/KNC4Drugs/ concept_class =": 2,
+     "/orgs/SIL/ValueSet/KNC4Investigations/ concept_class =": 1
+    },
+    "fullPage": 4,
+    "hasConcreteDisplayLanguage": 0,
+    "includeDefinition": 0,
+    "includeDesignations": 0,
+    "inlineShapeItems": {
+     "filter": 3,
+     "list": 11,
+     "whole-system": 10
+    },
+    "inlineWithCanonical": 0,
+    "languageValues": {
+     "en-US": 25
+    },
+    "n": 25,
+    "nonzeroOffset": 0,
+    "onlyLegacyXSystemId": 0,
+    "propertyRequested": 0,
+    "requestBytes": {
+     "max": 715,
+     "median": 552,
+     "n": 25,
+     "p95": 715,
+     "sum": 14034
+    },
+    "requestOver64KiB": 0,
+    "requestedCount": {
+     "-1": 1,
+     "1000": 24
+    },
+    "responseBytes": {
+     "max": 179929,
+     "median": 469,
+     "n": 25,
+     "p95": 179928,
+     "sum": 657187
+    },
+    "responseOver64KiB": 4,
+    "returned": {
+     "max": 1000,
+     "median": 920.0,
+     "n": 8,
+     "p95": 1000,
+     "sum": 4848
+    },
+    "returnedThousand": 4,
+    "status": {
+     "200": 8,
+     "422": 17
+    },
+    "targetItems": {
+     "canonical": 1,
+     "inline": 24
+    },
+    "textFilter": 0,
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 204.83,
+     "median": 0.42,
+     "n": 25,
+     "p95": 170.47,
+     "sum": 441.22
+    }
+   },
+   "ValueSet/$validate-code": {
+    "actualSession": 83,
+    "anyExplicitCalls": 12,
+    "anyFilterCalls": 0,
+    "anyImportCalls": 1,
+    "codingFormItems": {
+     "code": 67,
+     "codeableConcept": 13,
+     "coding": 3
+    },
+    "codingPerCodeableConcept": {
+     "1": 13
+    },
+    "directWholeSystemCalls": 7,
+    "excludeCalls": 0,
+    "explicitListSizes": {
+     "max": 63,
+     "median": 6.5,
+     "n": 12,
+     "p95": 63,
+     "sum": 128
+    },
+    "inferSystemItems": 67,
+    "inlineShapeItems": {
+     "imports+whole-system": 1,
+     "list": 11,
+     "list+whole-system": 1,
+     "whole-system": 5
+    },
+    "multiCodingCalls": 0,
+    "n": 83,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 75094,
+     "median": 0,
+     "n": 83,
+     "p95": 3424,
+     "sum": 133193
+    },
+    "requestOver64KiB": 1,
+    "responseBytes": {
+     "max": 2334,
+     "median": 349,
+     "n": 83,
+     "p95": 2028,
+     "sum": 46156
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 81,
+     "422": 2
+    },
+    "targetItems": {
+     "canonical": 65,
+     "inline": 18
+    },
+    "uploadCalls": 5,
+    "uploadedResources": {
+     "CodeSystem": 6,
+     "ValueSet": 1
+    },
+    "wallMs": {
+     "max": 7.74,
+     "median": 0.43,
+     "n": 83,
+     "p95": 2.76,
+     "sum": 85.94
+    }
+   },
+   "ValueSet/read": {
+    "actualSession": 2,
+    "n": 2,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0.0,
+     "n": 2,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 3976,
+     "median": 2435.5,
+     "n": 2,
+     "p95": 3976,
+     "sum": 4871
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 2
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 0.32,
+     "median": 0.305,
+     "n": 2,
+     "p95": 0.32,
+     "sum": 0.61
+    }
+   },
+   "ValueSet?search": {
+    "actualSession": 0,
+    "n": 38,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0.0,
+     "n": 38,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 4732,
+     "median": 532.0,
+     "n": 38,
+     "p95": 1679,
+     "sum": 25209
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 38
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 0.32,
+     "median": 0.24,
+     "n": 38,
+     "p95": 0.3,
+     "sum": 8.6
+    }
+   },
+   "metadata": {
+    "actualSession": 0,
+    "n": 3,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0,
+     "n": 3,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 185186,
+     "median": 2942,
+     "n": 3,
+     "p95": 185186,
+     "sum": 191070
+    },
+    "responseOver64KiB": 1,
+    "status": {
+     "200": 3
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 10.23,
+     "median": 2.54,
+     "n": 3,
+     "p95": 10.23,
+     "sum": 12.98
+    }
+   }
+  },
+  "cutoff": 5.17,
+  "elapsedMsSum": 588.88,
+  "executed": 206,
+  "inAllAvailablePasses": {
+   "n": 9,
+   "ops": {
+    "$cache-control": 1,
+    "ValueSet/$expand": 5,
+    "ValueSet/$validate-code": 2,
+    "metadata": 1
+   }
+  },
+  "recurrence": {
+   "base-reverse": {
+    "cutoff": 6.69,
+    "shared": 9,
+    "sharedOps": {
+     "$cache-control": 1,
+     "ValueSet/$expand": 5,
+     "ValueSet/$validate-code": 2,
+     "metadata": 1
+    },
+    "sharedShapeByOperation": {
+     "ValueSet/$expand": {
+      "whole-system": 5
+     },
+     "ValueSet/$validate-code": {
+      "imports+whole-system": 1,
+      "list": 1
+     }
+    },
+    "tailN": 11
+   },
+   "candidate": {
+    "cutoff": 3.51,
+    "shared": 9,
+    "sharedOps": {
+     "$cache-control": 1,
+     "ValueSet/$expand": 5,
+     "ValueSet/$validate-code": 2,
+     "metadata": 1
+    },
+    "sharedShapeByOperation": {
+     "ValueSet/$expand": {
+      "whole-system": 5
+     },
+     "ValueSet/$validate-code": {
+      "imports+whole-system": 1,
+      "list": 1
+     }
+    },
+    "tailN": 11
+   },
+   "candidate-reverse": {
+    "cutoff": 4.8,
+    "shared": 9,
+    "sharedOps": {
+     "$cache-control": 1,
+     "ValueSet/$expand": 5,
+     "ValueSet/$validate-code": 2,
+     "metadata": 1
+    },
+    "sharedShapeByOperation": {
+     "ValueSet/$expand": {
+      "whole-system": 5
+     },
+     "ValueSet/$validate-code": {
+      "imports+whole-system": 1,
+      "list": 1
+     }
+    },
+    "tailN": 11
+   }
+  },
+  "slowest": [
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$expand",
+    "req_bytes": 493,
+    "requestedCount": 1000,
+    "resp_bytes": 111972,
+    "rows": 1000,
+    "shapes": [
+     "whole-system"
+    ],
+    "src": "silfhirprofileig@medication-administration-profile~savannahghi#182",
+    "total": 257266,
+    "uploads": [],
+    "wall_ms": 204.83
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$expand",
+    "req_bytes": 494,
+    "requestedCount": 1000,
+    "resp_bytes": 111973,
+    "rows": 1000,
+    "shapes": [
+     "whole-system"
+    ],
+    "src": "silfhirprofileig@medication-administration-profile~savannahghi#186",
+    "total": 257266,
+    "uploads": [],
+    "wall_ms": 170.47
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$expand",
+    "req_bytes": 513,
+    "requestedCount": 1000,
+    "resp_bytes": 179928,
+    "rows": 1000,
+    "shapes": [
+     "whole-system"
+    ],
+    "src": "silfhirprofileig@medication-administration-profile~savannahghi#180",
+    "total": null,
+    "uploads": [],
+    "wall_ms": 21.91
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$expand",
+    "req_bytes": 502,
+    "requestedCount": 1000,
+    "resp_bytes": 62935,
+    "rows": 840,
+    "shapes": [
+     "whole-system"
+    ],
+    "src": "silfhirprofileig@medication-administration-profile~savannahghi#190",
+    "total": null,
+    "uploads": [],
+    "wall_ms": 19.45
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$expand",
+    "req_bytes": 514,
+    "requestedCount": 1000,
+    "resp_bytes": 179929,
+    "rows": 1000,
+    "shapes": [
+     "whole-system"
+    ],
+    "src": "silfhirprofileig@medication-administration-profile~savannahghi#184",
+    "total": null,
+    "uploads": [],
+    "wall_ms": 16.65
+   },
+   {
+    "batch": 0,
+    "hasSession": false,
+    "listedCodes": [],
+    "op": "metadata",
+    "req_bytes": 0,
+    "requestedCount": null,
+    "resp_bytes": 185186,
+    "rows": null,
+    "shapes": [],
+    "src": "silfhirprofileig@medication-administration-profile~savannahghi#2",
+    "total": null,
+    "uploads": [],
+    "wall_ms": 10.23
+   },
+   {
+    "batch": 0,
+    "hasSession": false,
+    "listedCodes": [],
+    "op": "$cache-control",
+    "req_bytes": 82,
+    "requestedCount": null,
+    "resp_bytes": 151,
+    "rows": null,
+    "shapes": [],
+    "src": "silfhirprofileig@medication-administration-profile~savannahghi#3",
+    "total": null,
+    "uploads": [],
+    "wall_ms": 8.97
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$validate-code",
+    "req_bytes": 75094,
+    "requestedCount": null,
+    "resp_bytes": 339,
+    "rows": null,
+    "shapes": [
+     "imports+whole-system"
+    ],
+    "src": "silfhirprofileig@medication-administration-profile~savannahghi#52",
+    "total": null,
+    "uploads": [
+     "CodeSystem",
+     "ValueSet",
+     "CodeSystem"
+    ],
+    "wall_ms": 7.74
+   }
+  ],
+  "tail": {
+   "$cache-control": {
+    "actualSession": 0,
+    "n": 1,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 82,
+     "median": 82,
+     "n": 1,
+     "p95": 82,
+     "sum": 82
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 151,
+     "median": 151,
+     "n": 1,
+     "p95": 151,
+     "sum": 151
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 1
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 8.97,
+     "median": 8.97,
+     "n": 1,
+     "p95": 8.97,
+     "sum": 8.97
+    }
+   },
+   "ValueSet/$expand": {
+    "actualSession": 5,
+    "anyExplicitCalls": 0,
+    "anyFilterCalls": 0,
+    "anyImportCalls": 0,
+    "countLargeByDirectSystem": {
+     "http://id.who.int/icd/release/11/mms": 2,
+     "http://loinc.org": 2,
+     "http://unitsofmeasure.org": 1
+    },
+    "countLargeByFlags": {
+     "False/False/False": 2,
+     "True/False/False": 3
+    },
+    "defaultDisplayLanguage": 5,
+    "directNativeWithSimpleProjection": 1,
+    "directSystems": {
+     "http://id.who.int/icd/release/11/mms": 2,
+     "http://loinc.org": 2,
+     "http://unitsofmeasure.org": 1
+    },
+    "directWholeSystemCalls": 5,
+    "elapsedByInlineShape": {
+     "whole-system": {
+      "max": 204.83,
+      "median": 21.91,
+      "n": 5,
+      "p95": 204.83,
+      "sum": 433.31
+     }
+    },
+    "elapsedByResponseRows": {
+     "0-9": null,
+     "10-99": null,
+     "100-999": {
+      "max": 19.45,
+      "median": 19.45,
+      "n": 1,
+      "p95": 19.45,
+      "sum": 19.45
+     },
+     "1000+": {
+      "max": 204.83,
+      "median": 96.19,
+      "n": 4,
+      "p95": 204.83,
+      "sum": 413.86
+     },
+     "outcome": null
+    },
+    "excludeCalls": 0,
+    "excludeNested": 3,
+    "explicitListSizes": null,
+    "filterLabels": {},
+    "fullPage": 4,
+    "hasConcreteDisplayLanguage": 0,
+    "includeDefinition": 0,
+    "includeDesignations": 0,
+    "inlineShapeItems": {
+     "whole-system": 5
+    },
+    "inlineWithCanonical": 0,
+    "languageValues": {
+     "en-US": 5
+    },
+    "n": 5,
+    "nonzeroOffset": 0,
+    "onlyLegacyXSystemId": 0,
+    "propertyRequested": 0,
+    "requestBytes": {
+     "max": 514,
+     "median": 502,
+     "n": 5,
+     "p95": 514,
+     "sum": 2516
+    },
+    "requestOver64KiB": 0,
+    "requestedCount": {
+     "1000": 5
+    },
+    "responseBytes": {
+     "max": 179929,
+     "median": 111973,
+     "n": 5,
+     "p95": 179929,
+     "sum": 646737
+    },
+    "responseOver64KiB": 4,
+    "returned": {
+     "max": 1000,
+     "median": 1000,
+     "n": 5,
+     "p95": 1000,
+     "sum": 4840
+    },
+    "returnedThousand": 4,
+    "status": {
+     "200": 5
+    },
+    "targetItems": {
+     "inline": 5
+    },
+    "textFilter": 0,
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 204.83,
+     "median": 21.91,
+     "n": 5,
+     "p95": 204.83,
+     "sum": 433.31
+    }
+   },
+   "ValueSet/$validate-code": {
+    "actualSession": 4,
+    "anyExplicitCalls": 2,
+    "anyFilterCalls": 0,
+    "anyImportCalls": 1,
+    "codingFormItems": {
+     "code": 2,
+     "codeableConcept": 2
+    },
+    "codingPerCodeableConcept": {
+     "1": 2
+    },
+    "directWholeSystemCalls": 2,
+    "excludeCalls": 0,
+    "explicitListSizes": {
+     "max": 7,
+     "median": 4.0,
+     "n": 2,
+     "p95": 7,
+     "sum": 8
+    },
+    "inferSystemItems": 2,
+    "inlineShapeItems": {
+     "imports+whole-system": 1,
+     "list": 2,
+     "whole-system": 1
+    },
+    "multiCodingCalls": 0,
+    "n": 4,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 75094,
+     "median": 10133.0,
+     "n": 4,
+     "p95": 75094,
+     "sum": 96653
+    },
+    "requestOver64KiB": 1,
+    "responseBytes": {
+     "max": 2142,
+     "median": 949.0,
+     "n": 4,
+     "p95": 2142,
+     "sum": 4366
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 4
+    },
+    "targetItems": {
+     "inline": 4
+    },
+    "uploadCalls": 2,
+    "uploadedResources": {
+     "CodeSystem": 3,
+     "ValueSet": 1
+    },
+    "wallMs": {
+     "max": 7.74,
+     "median": 6.68,
+     "n": 4,
+     "p95": 7.74,
+     "sum": 26.27
+    }
+   },
+   "metadata": {
+    "actualSession": 0,
+    "n": 1,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0,
+     "n": 1,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 185186,
+     "median": 185186,
+     "n": 1,
+     "p95": 185186,
+     "sum": 185186
+    },
+    "responseOver64KiB": 1,
+    "status": {
+     "200": 1
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 10.23,
+     "median": 10.23,
+     "n": 1,
+     "p95": 10.23,
+     "sum": 10.23
+    }
+   }
+  },
+  "tailByBuild": {
+   "silfhirprofileig@medication-administration-profile~savannahghi": 11
+  },
+  "tailElapsedMsSum": 478.78,
+  "tailN": 11
+ },
+ "evaluation/r4": {
+  "all": {
+   "$cache-control": {
+    "actualSession": 4,
+    "n": 8,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 82,
+     "median": 55.5,
+     "n": 8,
+     "p95": 82,
+     "sum": 444
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 151,
+     "median": 97.5,
+     "n": 8,
+     "p95": 151,
+     "sum": 780
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 8
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 5.21,
+     "median": 3.565,
+     "n": 8,
+     "p95": 5.21,
+     "sum": 29.76
+    }
+   },
+   "CodeSystem/$validate-code": {
+    "actualSession": 8,
+    "codingFormItems": {
+     "codeableConcept": 3,
+     "coding": 5
+    },
+    "codingPerCodeableConcept": {
+     "1": 3
+    },
+    "inferSystemItems": 0,
+    "multiCodingCalls": 0,
+    "n": 8,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 485,
+     "median": 389.5,
+     "n": 8,
+     "p95": 485,
+     "sum": 3187
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 1032,
+     "median": 466.5,
+     "n": 8,
+     "p95": 1032,
+     "sum": 4286
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 8
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 5.32,
+     "median": 0.675,
+     "n": 8,
+     "p95": 5.32,
+     "sum": 9.91
+    }
+   },
+   "CodeSystem?search": {
+    "actualSession": 0,
+    "n": 2,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0.0,
+     "n": 2,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 23146,
+     "median": 23146.0,
+     "n": 2,
+     "p95": 23146,
+     "sum": 46292
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 2
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 0.46,
+     "median": 0.365,
+     "n": 2,
+     "p95": 0.46,
+     "sum": 0.73
+    }
+   },
+   "ValueSet/$batch-validate-code": {
+    "actualSession": 2,
+    "anyExplicitCalls": 0,
+    "anyFilterCalls": 0,
+    "anyImportCalls": 0,
+    "batchWidths": {
+     "max": 33,
+     "median": 17.5,
+     "n": 2,
+     "p95": 33,
+     "sum": 35
+    },
+    "codingFormItems": {
+     "coding": 35
+    },
+    "codingPerCodeableConcept": {},
+    "directWholeSystemCalls": 0,
+    "excludeCalls": 0,
+    "explicitListSizes": null,
+    "inferSystemItems": 0,
+    "inlineShapeItems": {},
+    "multiCodingCalls": 0,
+    "n": 2,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 15008,
+     "median": 7951.0,
+     "n": 2,
+     "p95": 15008,
+     "sum": 15902
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 14729,
+     "median": 7735.0,
+     "n": 2,
+     "p95": 14729,
+     "sum": 15470
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 2
+    },
+    "targetItems": {
+     "implicit-or-absent": 35
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 12.05,
+     "median": 6.390000000000001,
+     "n": 2,
+     "p95": 12.05,
+     "sum": 12.78
+    }
+   },
+   "ValueSet/$expand": {
+    "actualSession": 20,
+    "anyExplicitCalls": 6,
+    "anyFilterCalls": 6,
+    "anyImportCalls": 0,
+    "countLargeByDirectSystem": {
+     "urn:iso:std:iso:3166": 6,
+     "urn:iso:std:iso:3166:-2": 2
+    },
+    "countLargeByFlags": {
+     "True/False/False": 4,
+     "True/True/False": 4
+    },
+    "defaultDisplayLanguage": 20,
+    "directNativeWithSimpleProjection": 0,
+    "directSystems": {
+     "http://snomed.info/sct": 6,
+     "http://terminology.hl7.org/CodeSystem/v2-0360|2.7": 1,
+     "urn:iso:std:iso:3166": 6,
+     "urn:iso:std:iso:3166:-2": 2,
+     "urn:oid:1.2.752.116.3.1.3": 1,
+     "urn:oid:1.2.752.129.2.2.1.4": 2
+    },
+    "directWholeSystemCalls": 8,
+    "elapsedByInlineShape": {
+     "filter": {
+      "max": 15.62,
+      "median": 13.34,
+      "n": 6,
+      "p95": 15.62,
+      "sum": 81.61
+     },
+     "list": {
+      "max": 12.5,
+      "median": 2.33,
+      "n": 6,
+      "p95": 12.5,
+      "sum": 23.29
+     },
+     "whole-system": {
+      "max": 6.39,
+      "median": 0.4,
+      "n": 8,
+      "p95": 6.39,
+      "sum": 14.87
+     }
+    },
+    "elapsedByResponseRows": {
+     "0-9": {
+      "max": 3.78,
+      "median": 0.835,
+      "n": 4,
+      "p95": 3.78,
+      "sum": 6.21
+     },
+     "10-99": {
+      "max": 12.5,
+      "median": 4.58,
+      "n": 3,
+      "p95": 12.5,
+      "sum": 17.89
+     },
+     "100-999": {
+      "max": 15.62,
+      "median": 13.34,
+      "n": 6,
+      "p95": 15.62,
+      "sum": 81.61
+     },
+     "1000+": {
+      "max": 6.39,
+      "median": 6.074999999999999,
+      "n": 2,
+      "p95": 6.39,
+      "sum": 12.15
+     },
+     "outcome": {
+      "max": 0.4,
+      "median": 0.39,
+      "n": 5,
+      "p95": 0.4,
+      "sum": 1.91
+     }
+    },
+    "excludeCalls": 0,
+    "excludeNested": 10,
+    "explicitListSizes": {
+     "max": 34,
+     "median": 3.0,
+     "n": 6,
+     "p95": 34,
+     "sum": 76
+    },
+    "filterLabels": {
+     "urn:iso:std:iso:3166 code regex": 6
+    },
+    "fullPage": 2,
+    "hasConcreteDisplayLanguage": 0,
+    "includeDefinition": 0,
+    "includeDesignations": 10,
+    "inlineShapeItems": {
+     "filter": 6,
+     "list": 6,
+     "whole-system": 8
+    },
+    "inlineWithCanonical": 0,
+    "languageValues": {
+     "en": 20
+    },
+    "n": 20,
+    "nonzeroOffset": 0,
+    "onlyLegacyXSystemId": 0,
+    "propertyRequested": 0,
+    "requestBytes": {
+     "max": 7411,
+     "median": 534.5,
+     "n": 20,
+     "p95": 7410,
+     "sum": 25395
+    },
+    "requestOver64KiB": 0,
+    "requestedCount": {
+     "1000": 20
+    },
+    "responseBytes": {
+     "max": 79152,
+     "median": 12748.0,
+     "n": 20,
+     "p95": 75347,
+     "sum": 495734
+    },
+    "responseOver64KiB": 5,
+    "returned": {
+     "max": 1000,
+     "median": 249,
+     "n": 15,
+     "p95": 1000,
+     "sum": 3767
+    },
+    "returnedThousand": 2,
+    "status": {
+     "200": 15,
+     "422": 5
+    },
+    "targetItems": {
+     "inline": 20
+    },
+    "textFilter": 0,
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 15.62,
+     "median": 4.18,
+     "n": 20,
+     "p95": 15.1,
+     "sum": 119.77
+    }
+   },
+   "ValueSet/$validate-code": {
+    "actualSession": 19,
+    "anyExplicitCalls": 4,
+    "anyFilterCalls": 3,
+    "anyImportCalls": 0,
+    "codingFormItems": {
+     "code": 8,
+     "codeableConcept": 10,
+     "coding": 1
+    },
+    "codingPerCodeableConcept": {
+     "1": 10
+    },
+    "directWholeSystemCalls": 5,
+    "excludeCalls": 0,
+    "explicitListSizes": {
+     "max": 56,
+     "median": 45.0,
+     "n": 4,
+     "p95": 56,
+     "sum": 148
+    },
+    "inferSystemItems": 8,
+    "inlineShapeItems": {
+     "filter+whole-system": 3,
+     "list": 4,
+     "whole-system": 2
+    },
+    "multiCodingCalls": 0,
+    "n": 19,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 133732,
+     "median": 520,
+     "n": 19,
+     "p95": 133732,
+     "sum": 257834
+    },
+    "requestOver64KiB": 1,
+    "responseBytes": {
+     "max": 2013,
+     "median": 437,
+     "n": 19,
+     "p95": 2013,
+     "sum": 8889
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 19
+    },
+    "targetItems": {
+     "canonical": 10,
+     "inline": 9
+    },
+    "uploadCalls": 1,
+    "uploadedResources": {
+     "CodeSystem": 2
+    },
+    "wallMs": {
+     "max": 13.86,
+     "median": 3.46,
+     "n": 19,
+     "p95": 13.86,
+     "sum": 57.25
+    }
+   },
+   "ValueSet?search": {
+    "actualSession": 0,
+    "n": 6,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0.0,
+     "n": 6,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 430,
+     "median": 427.0,
+     "n": 6,
+     "p95": 430,
+     "sum": 2562
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 6
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 0.29,
+     "median": 0.265,
+     "n": 6,
+     "p95": 0.29,
+     "sum": 1.57
+    }
+   },
+   "metadata": {
+    "actualSession": 0,
+    "n": 6,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0.0,
+     "n": 6,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 147238,
+     "median": 2942.0,
+     "n": 6,
+     "p95": 147238,
+     "sum": 306244
+    },
+    "responseOver64KiB": 2,
+    "status": {
+     "200": 6
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 7.73,
+     "median": 1.27,
+     "n": 6,
+     "p95": 7.73,
+     "sum": 17.26
+    }
+   }
+  },
+  "cutoff": 13.41,
+  "elapsedMsSum": 249.03,
+  "executed": 71,
+  "inAllAvailablePasses": {
+   "n": 3,
+   "ops": {
+    "ValueSet/$expand": 3
+   }
+  },
+  "recurrence": {
+   "base-reverse": {
+    "cutoff": 16.66,
+    "shared": 4,
+    "sharedOps": {
+     "ValueSet/$expand": 3,
+     "ValueSet/$validate-code": 1
+    },
+    "sharedShapeByOperation": {
+     "ValueSet/$expand": {
+      "filter": 3
+     },
+     "ValueSet/$validate-code": {
+      "filter+whole-system": 1
+     }
+    },
+    "tailN": 4
+   },
+   "candidate": {
+    "cutoff": 17.47,
+    "shared": 3,
+    "sharedOps": {
+     "ValueSet/$expand": 3
+    },
+    "sharedShapeByOperation": {
+     "ValueSet/$expand": {
+      "filter": 3
+     },
+     "ValueSet/$validate-code": {}
+    },
+    "tailN": 4
+   },
+   "candidate-reverse": {
+    "cutoff": 14.58,
+    "shared": 3,
+    "sharedOps": {
+     "ValueSet/$expand": 3
+    },
+    "sharedShapeByOperation": {
+     "ValueSet/$expand": {
+      "filter": 3
+     },
+     "ValueSet/$validate-code": {}
+    },
+    "tailN": 4
+   }
+  },
+  "slowest": [
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$expand",
+    "req_bytes": 577,
+    "requestedCount": 1000,
+    "resp_bytes": 18208,
+    "rows": 249,
+    "shapes": [
+     "filter"
+    ],
+    "src": "hl7se.fhir.base@main~HL7Sweden#46",
+    "total": 249,
+    "uploads": [],
+    "wall_ms": 15.62
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$expand",
+    "req_bytes": 528,
+    "requestedCount": 1000,
+    "resp_bytes": 68371,
+    "rows": 249,
+    "shapes": [
+     "filter"
+    ],
+    "src": "hl7.fhir.be.allergy@master~hl7-be#53",
+    "total": 249,
+    "uploads": [],
+    "wall_ms": 15.1
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$validate-code",
+    "req_bytes": 133732,
+    "requestedCount": null,
+    "resp_bytes": 2013,
+    "rows": null,
+    "shapes": [
+     "filter+whole-system"
+    ],
+    "src": "hl7.fhir.be.allergy@master~hl7-be#44",
+    "total": null,
+    "uploads": [
+     "CodeSystem",
+     "CodeSystem"
+    ],
+    "wall_ms": 13.86
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$expand",
+    "req_bytes": 528,
+    "requestedCount": 1000,
+    "resp_bytes": 79152,
+    "rows": 317,
+    "shapes": [
+     "filter"
+    ],
+    "src": "hl7.fhir.be.allergy@master~hl7-be#54",
+    "total": 317,
+    "uploads": [],
+    "wall_ms": 13.41
+   }
+  ],
+  "tail": {
+   "ValueSet/$expand": {
+    "actualSession": 3,
+    "anyExplicitCalls": 0,
+    "anyFilterCalls": 3,
+    "anyImportCalls": 0,
+    "countLargeByDirectSystem": {
+     "urn:iso:std:iso:3166": 3
+    },
+    "countLargeByFlags": {
+     "True/False/False": 1,
+     "True/True/False": 2
+    },
+    "defaultDisplayLanguage": 3,
+    "directNativeWithSimpleProjection": 0,
+    "directSystems": {
+     "urn:iso:std:iso:3166": 3
+    },
+    "directWholeSystemCalls": 0,
+    "elapsedByInlineShape": {
+     "filter": {
+      "max": 15.62,
+      "median": 15.1,
+      "n": 3,
+      "p95": 15.62,
+      "sum": 44.13
+     }
+    },
+    "elapsedByResponseRows": {
+     "0-9": null,
+     "10-99": null,
+     "100-999": {
+      "max": 15.62,
+      "median": 15.1,
+      "n": 3,
+      "p95": 15.62,
+      "sum": 44.13
+     },
+     "1000+": null,
+     "outcome": null
+    },
+    "excludeCalls": 0,
+    "excludeNested": 3,
+    "explicitListSizes": null,
+    "filterLabels": {
+     "urn:iso:std:iso:3166 code regex": 3
+    },
+    "fullPage": 0,
+    "hasConcreteDisplayLanguage": 0,
+    "includeDefinition": 0,
+    "includeDesignations": 2,
+    "inlineShapeItems": {
+     "filter": 3
+    },
+    "inlineWithCanonical": 0,
+    "languageValues": {
+     "en": 3
+    },
+    "n": 3,
+    "nonzeroOffset": 0,
+    "onlyLegacyXSystemId": 0,
+    "propertyRequested": 0,
+    "requestBytes": {
+     "max": 577,
+     "median": 528,
+     "n": 3,
+     "p95": 577,
+     "sum": 1633
+    },
+    "requestOver64KiB": 0,
+    "requestedCount": {
+     "1000": 3
+    },
+    "responseBytes": {
+     "max": 79152,
+     "median": 68371,
+     "n": 3,
+     "p95": 79152,
+     "sum": 165731
+    },
+    "responseOver64KiB": 2,
+    "returned": {
+     "max": 317,
+     "median": 249,
+     "n": 3,
+     "p95": 317,
+     "sum": 815
+    },
+    "returnedThousand": 0,
+    "status": {
+     "200": 3
+    },
+    "targetItems": {
+     "inline": 3
+    },
+    "textFilter": 0,
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 15.62,
+     "median": 15.1,
+     "n": 3,
+     "p95": 15.62,
+     "sum": 44.13
+    }
+   },
+   "ValueSet/$validate-code": {
+    "actualSession": 1,
+    "anyExplicitCalls": 0,
+    "anyFilterCalls": 1,
+    "anyImportCalls": 0,
+    "codingFormItems": {
+     "codeableConcept": 1
+    },
+    "codingPerCodeableConcept": {
+     "1": 1
+    },
+    "directWholeSystemCalls": 1,
+    "excludeCalls": 0,
+    "explicitListSizes": null,
+    "inferSystemItems": 0,
+    "inlineShapeItems": {
+     "filter+whole-system": 1
+    },
+    "multiCodingCalls": 0,
+    "n": 1,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 133732,
+     "median": 133732,
+     "n": 1,
+     "p95": 133732,
+     "sum": 133732
+    },
+    "requestOver64KiB": 1,
+    "responseBytes": {
+     "max": 2013,
+     "median": 2013,
+     "n": 1,
+     "p95": 2013,
+     "sum": 2013
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 1
+    },
+    "targetItems": {
+     "inline": 1
+    },
+    "uploadCalls": 1,
+    "uploadedResources": {
+     "CodeSystem": 2
+    },
+    "wallMs": {
+     "max": 13.86,
+     "median": 13.86,
+     "n": 1,
+     "p95": 13.86,
+     "sum": 13.86
+    }
+   }
+  },
+  "tailByBuild": {
+   "hl7.fhir.be.allergy@master~hl7-be": 3,
+   "hl7se.fhir.base@main~HL7Sweden": 1
+  },
+  "tailElapsedMsSum": 57.99,
+  "tailN": 4
+ },
+ "evaluation/r5": {
+  "all": {
+   "$cache-control": {
+    "actualSession": 1,
+    "n": 2,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 82,
+     "median": 55.5,
+     "n": 2,
+     "p95": 82,
+     "sum": 111
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 151,
+     "median": 97.5,
+     "n": 2,
+     "p95": 151,
+     "sum": 195
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 2
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 3.81,
+     "median": 3.685,
+     "n": 2,
+     "p95": 3.81,
+     "sum": 7.37
+    }
+   },
+   "CodeSystem/$validate-code": {
+    "actualSession": 27,
+    "codingFormItems": {
+     "codeableConcept": 3,
+     "coding": 24
+    },
+    "codingPerCodeableConcept": {
+     "1": 3
+    },
+    "inferSystemItems": 0,
+    "multiCodingCalls": 0,
+    "n": 27,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 523,
+     "median": 395,
+     "n": 27,
+     "p95": 510,
+     "sum": 10890
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 2295,
+     "median": 916,
+     "n": 27,
+     "p95": 1059,
+     "sum": 21809
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 27
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 4.65,
+     "median": 0.32,
+     "n": 27,
+     "p95": 0.77,
+     "sum": 14.42
+    }
+   },
+   "CodeSystem/read": {
+    "actualSession": 0,
+    "n": 2,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0.0,
+     "n": 2,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 989637,
+     "median": 494964.5,
+     "n": 2,
+     "p95": 989637,
+     "sum": 989929
+    },
+    "responseOver64KiB": 1,
+    "status": {
+     "200": 2
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 9.6,
+     "median": 4.905,
+     "n": 2,
+     "p95": 9.6,
+     "sum": 9.81
+    }
+   },
+   "CodeSystem?search": {
+    "actualSession": 0,
+    "n": 5,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0,
+     "n": 5,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 990189,
+     "median": 27061,
+     "n": 5,
+     "p95": 990189,
+     "sum": 1433148
+    },
+    "responseOver64KiB": 2,
+    "status": {
+     "200": 5
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 21.1,
+     "median": 1.06,
+     "n": 5,
+     "p95": 21.1,
+     "sum": 27.96
+    }
+   },
+   "ValueSet/$expand": {
+    "actualSession": 3,
+    "anyExplicitCalls": 0,
+    "anyFilterCalls": 1,
+    "anyImportCalls": 0,
+    "countLargeByDirectSystem": {
+     "urn:iso:std:iso:3166": 1
+    },
+    "countLargeByFlags": {
+     "True/False/False": 1
+    },
+    "defaultDisplayLanguage": 3,
+    "directNativeWithSimpleProjection": 0,
+    "directSystems": {
+     "http://unstats.un.org/unsd/methods/m49/m49.htm": 1,
+     "urn:ietf:bcp:13": 1,
+     "urn:iso:std:iso:3166": 1
+    },
+    "directWholeSystemCalls": 2,
+    "elapsedByInlineShape": {
+     "filter": {
+      "max": 2.34,
+      "median": 2.34,
+      "n": 1,
+      "p95": 2.34,
+      "sum": 2.34
+     },
+     "whole-system": {
+      "max": 10.73,
+      "median": 5.57,
+      "n": 2,
+      "p95": 10.73,
+      "sum": 11.14
+     }
+    },
+    "elapsedByResponseRows": {
+     "0-9": null,
+     "10-99": {
+      "max": 2.34,
+      "median": 2.34,
+      "n": 1,
+      "p95": 2.34,
+      "sum": 2.34
+     },
+     "100-999": {
+      "max": 10.73,
+      "median": 10.73,
+      "n": 1,
+      "p95": 10.73,
+      "sum": 10.73
+     },
+     "1000+": null,
+     "outcome": {
+      "max": 0.41,
+      "median": 0.41,
+      "n": 1,
+      "p95": 0.41,
+      "sum": 0.41
+     }
+    },
+    "excludeCalls": 0,
+    "excludeNested": 3,
+    "explicitListSizes": null,
+    "filterLabels": {
+     "http://unstats.un.org/unsd/methods/m49/m49.htm class =": 1
+    },
+    "fullPage": 0,
+    "hasConcreteDisplayLanguage": 0,
+    "includeDefinition": 0,
+    "includeDesignations": 0,
+    "inlineShapeItems": {
+     "filter": 1,
+     "whole-system": 2
+    },
+    "inlineWithCanonical": 0,
+    "languageValues": {
+     "en-US": 3
+    },
+    "n": 3,
+    "nonzeroOffset": 0,
+    "onlyLegacyXSystemId": 0,
+    "propertyRequested": 0,
+    "requestBytes": {
+     "max": 650,
+     "median": 566,
+     "n": 3,
+     "p95": 650,
+     "sum": 1777
+    },
+    "requestOver64KiB": 0,
+    "requestedCount": {
+     "1000": 3
+    },
+    "responseBytes": {
+     "max": 60398,
+     "median": 3336,
+     "n": 3,
+     "p95": 60398,
+     "sum": 64204
+    },
+    "responseOver64KiB": 0,
+    "returned": {
+     "max": 815,
+     "median": 422.0,
+     "n": 2,
+     "p95": 815,
+     "sum": 844
+    },
+    "returnedThousand": 0,
+    "status": {
+     "200": 2,
+     "422": 1
+    },
+    "targetItems": {
+     "inline": 3
+    },
+    "textFilter": 0,
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 10.73,
+     "median": 2.34,
+     "n": 3,
+     "p95": 10.73,
+     "sum": 13.48
+    }
+   },
+   "ValueSet/$validate-code": {
+    "actualSession": 90,
+    "anyExplicitCalls": 1,
+    "anyFilterCalls": 2,
+    "anyImportCalls": 60,
+    "codingFormItems": {
+     "code": 85,
+     "codeableConcept": 3,
+     "coding": 2
+    },
+    "codingPerCodeableConcept": {
+     "1": 3
+    },
+    "directWholeSystemCalls": 68,
+    "excludeCalls": 0,
+    "explicitListSizes": {
+     "max": 7,
+     "median": 7,
+     "n": 1,
+     "p95": 7,
+     "sum": 7
+    },
+    "inferSystemItems": 85,
+    "inlineShapeItems": {
+     "filter": 1,
+     "filter+whole-system": 1,
+     "imports+whole-system": 60,
+     "list": 1,
+     "whole-system": 7
+    },
+    "multiCodingCalls": 0,
+    "n": 90,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 81668,
+     "median": 75464.5,
+     "n": 90,
+     "p95": 75476,
+     "sum": 4548675
+    },
+    "requestOver64KiB": 60,
+    "responseBytes": {
+     "max": 915,
+     "median": 347.0,
+     "n": 90,
+     "p95": 369,
+     "sum": 32589
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 90
+    },
+    "targetItems": {
+     "canonical": 20,
+     "inline": 70
+    },
+    "uploadCalls": 60,
+    "uploadedResources": {
+     "CodeSystem": 120,
+     "ValueSet": 60
+    },
+    "wallMs": {
+     "max": 8.82,
+     "median": 1.9049999999999998,
+     "n": 90,
+     "p95": 4.64,
+     "sum": 178.95
+    }
+   },
+   "ValueSet?search": {
+    "actualSession": 0,
+    "n": 1,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0,
+     "n": 1,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 610,
+     "median": 610,
+     "n": 1,
+     "p95": 610,
+     "sum": 610
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 1
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 0.29,
+     "median": 0.29,
+     "n": 1,
+     "p95": 0.29,
+     "sum": 0.29
+    }
+   },
+   "metadata": {
+    "actualSession": 0,
+    "n": 7,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0,
+     "n": 7,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 185186,
+     "median": 2942,
+     "n": 7,
+     "p95": 185186,
+     "sum": 567326
+    },
+    "responseOver64KiB": 3,
+    "status": {
+     "200": 7
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 15.71,
+     "median": 1.98,
+     "n": 7,
+     "p95": 15.71,
+     "sum": 43.22
+    }
+   }
+  },
+  "cutoff": 8.82,
+  "elapsedMsSum": 295.5,
+  "executed": 137,
+  "inAllAvailablePasses": {
+   "n": 5,
+   "ops": {
+    "CodeSystem/read": 1,
+    "CodeSystem?search": 1,
+    "metadata": 3
+   }
+  },
+  "recurrence": {
+   "base-reverse": {
+    "cutoff": 8.98,
+    "shared": 6,
+    "sharedOps": {
+     "CodeSystem/read": 1,
+     "CodeSystem?search": 1,
+     "ValueSet/$expand": 1,
+     "metadata": 3
+    },
+    "sharedShapeByOperation": {
+     "ValueSet/$expand": {
+      "whole-system": 1
+     },
+     "ValueSet/$validate-code": {}
+    },
+    "tailN": 7
+   },
+   "candidate": {
+    "cutoff": 9.59,
+    "shared": 6,
+    "sharedOps": {
+     "CodeSystem/read": 1,
+     "CodeSystem?search": 1,
+     "ValueSet/$validate-code": 1,
+     "metadata": 3
+    },
+    "sharedShapeByOperation": {
+     "ValueSet/$expand": {},
+     "ValueSet/$validate-code": {
+      "imports+whole-system": 1
+     }
+    },
+    "tailN": 7
+   },
+   "candidate-reverse": {
+    "cutoff": 8.4,
+    "shared": 6,
+    "sharedOps": {
+     "CodeSystem/read": 1,
+     "CodeSystem?search": 1,
+     "ValueSet/$expand": 1,
+     "metadata": 3
+    },
+    "sharedShapeByOperation": {
+     "ValueSet/$expand": {
+      "whole-system": 1
+     },
+     "ValueSet/$validate-code": {}
+    },
+    "tailN": 7
+   }
+  },
+  "slowest": [
+   {
+    "batch": 0,
+    "hasSession": false,
+    "listedCodes": [],
+    "op": "CodeSystem?search",
+    "req_bytes": 0,
+    "requestedCount": null,
+    "resp_bytes": 990189,
+    "rows": null,
+    "shapes": [],
+    "src": "hl7.fhir.uv.application-feature@main#6",
+    "total": null,
+    "uploads": [],
+    "wall_ms": 21.1
+   },
+   {
+    "batch": 0,
+    "hasSession": false,
+    "listedCodes": [],
+    "op": "metadata",
+    "req_bytes": 0,
+    "requestedCount": null,
+    "resp_bytes": 185186,
+    "rows": null,
+    "shapes": [],
+    "src": "hl7.fhir.uv.epi-apac@main~scc88#2",
+    "total": null,
+    "uploads": [],
+    "wall_ms": 15.71
+   },
+   {
+    "batch": 0,
+    "hasSession": false,
+    "listedCodes": [],
+    "op": "metadata",
+    "req_bytes": 0,
+    "requestedCount": null,
+    "resp_bytes": 185186,
+    "rows": null,
+    "shapes": [],
+    "src": "hl7.fhir.uv.application-feature@main#72",
+    "total": null,
+    "uploads": [],
+    "wall_ms": 15.67
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$expand",
+    "req_bytes": 566,
+    "requestedCount": 1000,
+    "resp_bytes": 60398,
+    "rows": 815,
+    "shapes": [
+     "whole-system"
+    ],
+    "src": "hl7.fhir.uv.application-feature@main#77",
+    "total": 815,
+    "uploads": [],
+    "wall_ms": 10.73
+   },
+   {
+    "batch": 0,
+    "hasSession": false,
+    "listedCodes": [],
+    "op": "CodeSystem/read",
+    "req_bytes": 0,
+    "requestedCount": null,
+    "resp_bytes": 989637,
+    "rows": null,
+    "shapes": [],
+    "src": "hl7.fhir.uv.application-feature@main#7",
+    "total": null,
+    "uploads": [],
+    "wall_ms": 9.6
+   },
+   {
+    "batch": 0,
+    "hasSession": false,
+    "listedCodes": [],
+    "op": "metadata",
+    "req_bytes": 0,
+    "requestedCount": null,
+    "resp_bytes": 185186,
+    "rows": null,
+    "shapes": [],
+    "src": "hl7.fhir.uv.application-feature@main#2",
+    "total": null,
+    "uploads": [],
+    "wall_ms": 9.0
+   },
+   {
+    "batch": 0,
+    "hasSession": true,
+    "listedCodes": [],
+    "op": "ValueSet/$validate-code",
+    "req_bytes": 81668,
+    "requestedCount": null,
+    "resp_bytes": 369,
+    "rows": null,
+    "shapes": [
+     "imports+whole-system"
+    ],
+    "src": "hl7.fhir.uv.application-feature@main#69",
+    "total": null,
+    "uploads": [
+     "ValueSet",
+     "CodeSystem",
+     "CodeSystem"
+    ],
+    "wall_ms": 8.82
+   }
+  ],
+  "tail": {
+   "CodeSystem/read": {
+    "actualSession": 0,
+    "n": 1,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0,
+     "n": 1,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 989637,
+     "median": 989637,
+     "n": 1,
+     "p95": 989637,
+     "sum": 989637
+    },
+    "responseOver64KiB": 1,
+    "status": {
+     "200": 1
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 9.6,
+     "median": 9.6,
+     "n": 1,
+     "p95": 9.6,
+     "sum": 9.6
+    }
+   },
+   "CodeSystem?search": {
+    "actualSession": 0,
+    "n": 1,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0,
+     "n": 1,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 990189,
+     "median": 990189,
+     "n": 1,
+     "p95": 990189,
+     "sum": 990189
+    },
+    "responseOver64KiB": 1,
+    "status": {
+     "200": 1
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 21.1,
+     "median": 21.1,
+     "n": 1,
+     "p95": 21.1,
+     "sum": 21.1
+    }
+   },
+   "ValueSet/$expand": {
+    "actualSession": 1,
+    "anyExplicitCalls": 0,
+    "anyFilterCalls": 0,
+    "anyImportCalls": 0,
+    "countLargeByDirectSystem": {
+     "urn:iso:std:iso:3166": 1
+    },
+    "countLargeByFlags": {
+     "True/False/False": 1
+    },
+    "defaultDisplayLanguage": 1,
+    "directNativeWithSimpleProjection": 0,
+    "directSystems": {
+     "urn:iso:std:iso:3166": 1
+    },
+    "directWholeSystemCalls": 1,
+    "elapsedByInlineShape": {
+     "whole-system": {
+      "max": 10.73,
+      "median": 10.73,
+      "n": 1,
+      "p95": 10.73,
+      "sum": 10.73
+     }
+    },
+    "elapsedByResponseRows": {
+     "0-9": null,
+     "10-99": null,
+     "100-999": {
+      "max": 10.73,
+      "median": 10.73,
+      "n": 1,
+      "p95": 10.73,
+      "sum": 10.73
+     },
+     "1000+": null,
+     "outcome": null
+    },
+    "excludeCalls": 0,
+    "excludeNested": 1,
+    "explicitListSizes": null,
+    "filterLabels": {},
+    "fullPage": 0,
+    "hasConcreteDisplayLanguage": 0,
+    "includeDefinition": 0,
+    "includeDesignations": 0,
+    "inlineShapeItems": {
+     "whole-system": 1
+    },
+    "inlineWithCanonical": 0,
+    "languageValues": {
+     "en-US": 1
+    },
+    "n": 1,
+    "nonzeroOffset": 0,
+    "onlyLegacyXSystemId": 0,
+    "propertyRequested": 0,
+    "requestBytes": {
+     "max": 566,
+     "median": 566,
+     "n": 1,
+     "p95": 566,
+     "sum": 566
+    },
+    "requestOver64KiB": 0,
+    "requestedCount": {
+     "1000": 1
+    },
+    "responseBytes": {
+     "max": 60398,
+     "median": 60398,
+     "n": 1,
+     "p95": 60398,
+     "sum": 60398
+    },
+    "responseOver64KiB": 0,
+    "returned": {
+     "max": 815,
+     "median": 815,
+     "n": 1,
+     "p95": 815,
+     "sum": 815
+    },
+    "returnedThousand": 0,
+    "status": {
+     "200": 1
+    },
+    "targetItems": {
+     "inline": 1
+    },
+    "textFilter": 0,
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 10.73,
+     "median": 10.73,
+     "n": 1,
+     "p95": 10.73,
+     "sum": 10.73
+    }
+   },
+   "ValueSet/$validate-code": {
+    "actualSession": 1,
+    "anyExplicitCalls": 0,
+    "anyFilterCalls": 0,
+    "anyImportCalls": 1,
+    "codingFormItems": {
+     "code": 1
+    },
+    "codingPerCodeableConcept": {},
+    "directWholeSystemCalls": 1,
+    "excludeCalls": 0,
+    "explicitListSizes": null,
+    "inferSystemItems": 1,
+    "inlineShapeItems": {
+     "imports+whole-system": 1
+    },
+    "multiCodingCalls": 0,
+    "n": 1,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 81668,
+     "median": 81668,
+     "n": 1,
+     "p95": 81668,
+     "sum": 81668
+    },
+    "requestOver64KiB": 1,
+    "responseBytes": {
+     "max": 369,
+     "median": 369,
+     "n": 1,
+     "p95": 369,
+     "sum": 369
+    },
+    "responseOver64KiB": 0,
+    "status": {
+     "200": 1
+    },
+    "targetItems": {
+     "inline": 1
+    },
+    "uploadCalls": 1,
+    "uploadedResources": {
+     "CodeSystem": 2,
+     "ValueSet": 1
+    },
+    "wallMs": {
+     "max": 8.82,
+     "median": 8.82,
+     "n": 1,
+     "p95": 8.82,
+     "sum": 8.82
+    }
+   },
+   "metadata": {
+    "actualSession": 0,
+    "n": 3,
+    "onlyLegacyXSystemId": 0,
+    "requestBytes": {
+     "max": 0,
+     "median": 0,
+     "n": 3,
+     "p95": 0,
+     "sum": 0
+    },
+    "requestOver64KiB": 0,
+    "responseBytes": {
+     "max": 185186,
+     "median": 185186,
+     "n": 3,
+     "p95": 185186,
+     "sum": 555558
+    },
+    "responseOver64KiB": 3,
+    "status": {
+     "200": 3
+    },
+    "uploadCalls": 0,
+    "uploadedResources": {},
+    "wallMs": {
+     "max": 15.71,
+     "median": 15.67,
+     "n": 3,
+     "p95": 15.71,
+     "sum": 40.38
+    }
+   }
+  },
+  "tailByBuild": {
+   "hl7.fhir.uv.application-feature@main": 6,
+   "hl7.fhir.uv.epi-apac@main~scc88": 1
+  },
+  "tailElapsedMsSum": 90.63,
+  "tailN": 7
+ }
+}
