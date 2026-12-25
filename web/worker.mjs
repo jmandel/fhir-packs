@@ -1,10 +1,10 @@
-import { openRangeCache, openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq27";
+import { openRangeCache, openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq28";
 import {
   base as DEFAULT_BASE,
   engineSha as releaseEngine,
   snapshotSha as SNAPSHOT,
-} from "./config.js?v=pq27";
-import { sha256 } from "./sha256.mjs?v=pq27";
+} from "./config.js?v=pq28";
+import { sha256 } from "./sha256.mjs?v=pq28";
 const PINNED_COMPOSERS = new Map([
   [
     "7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8",
@@ -341,7 +341,7 @@ async function init(m) {
     DEFAULT_BASE.startsWith(location.origin + "/") && m.baseUrl?.startsWith(location.origin + "/")
       ? m.baseUrl
       : DEFAULT_BASE;
-  const metaName = "fhir-packs-meta-pq27";
+  const metaName = "fhir-packs-meta-pq28";
   metadata = await caches.open(metaName).catch(() => null);
   caches
     .keys()
@@ -568,6 +568,78 @@ function readRemote(h, off, dst) {
     h.next = end;
   }
 }
+const SMALL_FOLDER_SQZ = 16 * 1024 * 1024;
+// Connected folders (especially Android SAF) have no sync access handle and
+// can incur high per-slice latency on large files. Cache small .sqz files once
+// in RAM and accelerate large editions through RAM + OPFS tmp-ranges/ pread().
+function readLocalFolder(h, off, dst) {
+  const end = off + dst.length;
+  const frame = off >= h.frames;
+  const adjacent = frame && off === h.next;
+  const extra = adjacent ? (h.streak >= 4 ? 192 : 64) * 1024 : 0;
+  for (let pos = off; pos < end; ) {
+    const list = ranges.get(h.path);
+    const next = list?.[lowerBound(list, pos)];
+    if (next && next.off <= pos) {
+      const stop = Math.min(end, next.end);
+      dst.set(next.bytes.subarray(pos - next.off, stop - next.off), pos - off);
+      h.memHits++;
+      run.fromCacheBytes += stop - pos;
+      pos = stop;
+      continue;
+    }
+    const bound = Math.min(next?.off ?? h.signedBytes, h.signedBytes);
+    const disk = temporary?.read(h.path, pos, Math.min(end, bound));
+    if (disk?.bytes) {
+      run.diskPaths.add(h.path);
+      remember(h.path, pos, disk.bytes, true);
+      dst.set(disk.bytes, pos - off);
+      h.diskHits++;
+      run.fromCacheBytes += disk.bytes.length;
+      pos += disk.bytes.length;
+      continue;
+    }
+    if (disk?.broken) run.broken.add(h.path);
+    const t = now();
+    if (!h.fullLoaded && h.signedBytes <= SMALL_FOLDER_SQZ) {
+      h.fullLoaded = true;
+      const buf = h.sync.readAsArrayBuffer(h.file);
+      run.localIoMs += now() - t;
+      requireOk(buf.byteLength === h.signedBytes, "Incomplete local read");
+      const full = new Uint8Array(buf);
+      remember(h.path, 0, full, true);
+      dst.set(full.subarray(pos, end), pos - off);
+      h.diskHits++;
+      run.fromCacheBytes += end - pos;
+      pos = end;
+      continue;
+    }
+    // Coalesce 4 KiB proof reads to aligned 64 KiB windows to cut SAF seeks.
+    let start = pos;
+    let stop = Math.min(end + extra, bound, disk?.next ?? bound);
+    if (h.frames && !frame && pos > 0 && end <= h.frames) {
+      const idx = list ? lowerBound(list, pos) : 0;
+      const prevEnd = idx > 0 ? list[idx - 1].end : 0;
+      start = Math.max(prevEnd, pos & ~65535);
+      stop = Math.min(Math.max(end, (pos + 65536) & ~65535), h.frames, bound, disk?.next ?? bound);
+    }
+    const slice = h.sync.readAsArrayBuffer(h.file.slice(start, stop));
+    run.localIoMs += now() - t;
+    requireOk(slice.byteLength === stop - start, "Incomplete local read");
+    const bytes = new Uint8Array(slice);
+    remember(h.path, start, bytes, false);
+    run.cachedLocalBytes += bytes.length;
+    const takeEnd = Math.min(end, stop);
+    dst.set(bytes.subarray(pos - start, takeEnd - start), pos - off);
+    h.diskHits++;
+    run.fromCacheBytes += takeEnd - pos;
+    pos = takeEnd;
+  }
+  if (frame) {
+    h.streak = adjacent ? h.streak + 1 : 1;
+    h.next = end;
+  }
+}
 function readAt(world, h, off, dst) {
   const n = dst.length;
   requireOk(h && Number.isSafeInteger(off) && off >= 0 && off + n <= h.signedBytes, "Invalid file range");
@@ -582,14 +654,17 @@ function readAt(world, h, off, dst) {
     if (!off && h.prefix?.length === n) {
       dst.set(h.prefix);
       h.prefix = null;
-    } else if (h.reader) h.reader.readAt(dst, off);
-    else {
-      const slice = h.sync.readAsArrayBuffer(h.file.slice(off, off + n));
-      requireOk(slice.byteLength === n, "Incomplete local read");
-      dst.set(new Uint8Array(slice));
+      h.memHits++;
+      run.fromCacheBytes += n;
+    } else if (h.reader) {
+      const t = now();
+      h.reader.readAt(dst, off);
+      run.localIoMs += now() - t;
+      h.diskHits++;
+      run.fromCacheBytes += n;
+    } else {
+      readLocalFolder(h, off, dst);
     }
-    h.diskHits++;
-    run.fromCacheBytes += n;
   } else {
     requireOk(!world.saved && !run.offline, "Missing saved data for " + h.label);
     readRemote(h, off, dst);
@@ -623,6 +698,7 @@ async function bind(world, id, lazy) {
     if (!h.reader) {
       h.file = await store.fileSnapshot(h.path);
       h.sync = new FileReaderSync();
+      await temporary?.open(h.path);
       if (!lazy) h.prefix = await store.readRange(h.path, 0, n);
     }
     return;
@@ -645,7 +721,7 @@ function missing(h, off, len) {
     "Invalid planned range"
   );
   const gaps = [];
-  if (h.local) return gaps;
+  if (h.local && h.reader) return gaps;
   const list = ranges.get(h.path);
   const end = off + len;
   while (off < end) {
@@ -685,13 +761,22 @@ async function fetchGap(world, { h, off, len }) {
     if (--world.pendingReads === 0) run.networkMs += now() - world.readStart;
   }
 }
+async function fetchLocalGap(world, { h, off, len }) {
+  const t = now();
+  const data = new Uint8Array(await h.file.slice(off, off + len).arrayBuffer());
+  run.localIoMs += now() - t;
+  requireOk(data.length === len, "Incomplete local read");
+  const persist = h.signedBytes > SMALL_FOLDER_SQZ;
+  for (const gap of missing(h, off, len)) {
+    const start = gap.off - off;
+    remember(h.path, gap.off, data.subarray(start, start + gap.len), !persist);
+    if (persist) run.cachedLocalBytes += gap.len;
+  }
+}
 async function prefetch(world, resource, profile) {
-  if (
-    world.saved ||
-    run.offline ||
-    (world.last?.resource === resource && (world.last.profile || "") === profile)
-  )
-    return;
+  if (world.last?.resource === resource && (world.last.profile || "") === profile) return;
+  const folderOnly = !!(world.saved || run.offline);
+  if (folderOnly && ![...world.handles.values()].some((h) => h.local && !h.reader)) return;
   let budget = 2 << 20,
     lanes = 48;
   for (let pass = 0; pass < 2; pass++) {
@@ -699,18 +784,21 @@ async function prefetch(world, resource, profile) {
       work = [];
     for (const { handle, off, len } of world.call("plan_prefetch", resource, profile)) {
       const h = world.handles.get(handle);
+      if (folderOnly && (!h.local || h.reader)) continue;
+      if (!h.local && (world.saved || run.offline)) continue;
       const gaps = missing(h, off, len);
       const cost = gaps.reduce((n, g) => n + g.len, 0);
       if (cost > budget || gaps.length > lanes) continue;
       budget -= cost;
       lanes -= gaps.length;
-      if (!h.local && off === h.desc.sqz.metaBytes) indexes.add(h);
+      if ((!h.local || !h.reader) && off === h.desc.sqz.metaBytes) indexes.add(h);
       work.push(...gaps);
     }
     await pool(work, async (gap) => {
       run.prefetchRequests++;
       try {
-        await fetchGap(world, gap);
+        if (gap.h.local) await fetchLocalGap(world, gap);
+        else await fetchGap(world, gap);
         run.prefetchBytes += gap.len;
       } catch {
         // A transport miss is retried by the synchronous demand reader.
@@ -897,13 +985,14 @@ function report(world) {
     http206Count: total("http206Count"),
     cacheHits: total("diskHits") + total("memHits"),
   };
-  const { downloadedBytes, guideBytes, terminologyBytes, validationMs, networkMs, fromCacheBytes } = run;
+  const { downloadedBytes, guideBytes, terminologyBytes, validationMs, networkMs, localIoMs, fromCacheBytes } = run;
   const metrics = {
     downloadedBytes,
     guideBytes,
     terminologyBytes,
     validationMs,
     networkMs,
+    localIoMs,
     fromCacheBytes,
     computeMs: Math.max(0, validationMs - networkMs),
     prefetchRequests: run.prefetchRequests,
@@ -1607,6 +1696,8 @@ self.onmessage = ({ data: m }) => {
       pairedReads: 0,
       networkCalls: 0,
       networkMs: 0,
+      localIoMs: 0,
+      cachedLocalBytes: 0,
       downloadedBytes: 0,
       guideBytes: 0,
       terminologyBytes: 0,
@@ -1621,7 +1712,7 @@ self.onmessage = ({ data: m }) => {
       const reply = await withCacheRecovery(m);
       postMessage({ id: m.id, ...reply });
       if (run.broken.size) await temporary?.drop(run.broken).catch(() => {});
-      if (run.downloadedBytes && temporary) {
+      if ((run.downloadedBytes || run.cachedLocalBytes) && temporary) {
         clearTimeout(flushTimer);
         if (m.type === "validate") flushRanges();
         else flushTimer = setTimeout(flushRanges, 250);

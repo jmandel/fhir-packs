@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq27'
+import { examples, guides, probes } from './examples.mjs?v=pq28'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -91,14 +91,14 @@ click('theme', () => {
 })
 scheme.onchange = theme
 theme()
-import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq27'
+import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq28'
 import {
   openOpfsStore,
   connectLocalFolder,
   restoreSavedFolder,
   disconnectLocalFolder,
   supportsLocalFolder,
-} from './cache-store.mjs?v=pq27'
+} from './cache-store.mjs?v=pq28'
 const digest = /^[0-9a-f]{64}$/
 // The builder is a draft. Saving it never changes the active validation session.
 const build = { roots: [0], mask: [] }
@@ -1934,7 +1934,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq27', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq28', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -2227,6 +2227,7 @@ function reportRun(current, code, elapsed, openedPack, setup) {
       pair('Setup waiting for pack data', durationLabel(mountWait)) +
       pair('Other setup time', durationLabel(Math.max(0, setup - mountWait))) +
       pair('Validation network wait', durationLabel(checkWait)) +
+      (run.localIoMs > 0 ? pair('Local file reads', durationLabel(run.localIoMs)) : '') +
       (control ? pair('Code check network wait', durationLabel(controlWait)) : '') +
       table(
         ['Component', 'Downloaded', 'Uncompressed'],
@@ -3792,7 +3793,7 @@ function recipes() {
 {
   const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
   if (!resource) throw Error('Load your resource in Try first.')
-  const w = new Worker('/worker.mjs?v=pq27', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq28', {type:'module'})
   let id = 0
   const send = args => w.postMessage({...args, id:++id})
   w.onmessage = ({data:d}) => {

@@ -145,7 +145,13 @@ export class CacheStore {
     if (!entry) {
       const file = await this.#handle(path)
       if (!file.createSyncAccessHandle) return null
-      entry = this.#readers.get(path) ?? { opening: file.createSyncAccessHandle({ mode: 'read-only' }), refs: 0 }
+      const openHandle = () =>
+        file.createSyncAccessHandle({ mode: 'read-only' }).catch((error) => {
+          if (error?.name === 'TypeError' || error?.name === 'NotSupportedError')
+            return file.createSyncAccessHandle()
+          throw error
+        })
+      entry = this.#readers.get(path) ?? { opening: openHandle(), refs: 0 }
       this.#readers.set(path, entry)
     }
     entry.refs++
