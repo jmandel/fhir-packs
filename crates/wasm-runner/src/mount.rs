@@ -41,15 +41,11 @@ struct Policy {
     language: String,
     system_defaults: Vec<(String, String, u32)>,
 }
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct Desc {
-    schema: String,
     format: String,
     identity: [String; 2],
     bytes: i64,
     page_bytes: u32,
-    release: String,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -311,9 +307,9 @@ impl Stage {
         if format!("{digest:x}") != spec.descriptor_sha {
             return Err("descriptor digest mismatch".into());
         }
-        let desc: Desc = serde_json::from_slice(raw).map_err(|e| e.to_string())?;
+        let desc = crate::verified::check(handle, raw)?;
         if desc.schema != "fhir-leaf-descriptor/1"
-            || desc.bytes != len
+            || i64::try_from(desc.bytes) != Ok(len)
             || desc.release != stage.lock.release
         {
             return Err("descriptor mismatch".into());
@@ -323,7 +319,12 @@ impl Stage {
             Some(lease) => lease,
             None => vfs::register(handle, len)?,
         };
-        crate::verified::check(handle, raw)?;
+        let desc = Desc {
+            format: desc.format,
+            identity: desc.identity,
+            bytes: len,
+            page_bytes: desc.page_bytes,
+        };
         if desc.identity.iter().any(String::is_empty)
             || !desc.page_bytes.is_power_of_two()
             || !(512..=65536).contains(&desc.page_bytes)
@@ -357,7 +358,7 @@ impl Stage {
             );
             return Ok(json!({"slot":slot,"handle":handle,"deferred":true}));
         }
-        let db = SharedDb::open_wasm(handle, len, true)?;
+        let db = SharedDb::open_pack(handle, len, true)?;
         stage.files.insert(
             slot,
             File {
@@ -376,7 +377,7 @@ impl Stage {
         ENGINE.set(Some(state));
         Ok(())
     }
-    fn commit(self) -> Result<EngineState, String> {
+    pub(crate) fn commit(self) -> Result<EngineState, String> {
         let Stage {
             lock,
             files,

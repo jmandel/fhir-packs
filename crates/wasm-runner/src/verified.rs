@@ -117,42 +117,17 @@ fn reply_m1(r: Result<Value, String>) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn wasm_bind_sqz(h: u32, p: *const u8, n: usize) -> i32 {
     reply_m1((|| {
-        let d = trust::parse_strict_descriptor(bytes(p, n)).map_err(|e| e.to_string())?;
-        let info = d.sqz.ok_or("missing SQZ metadata")?;
-        if h == 0
-            || vfs::stats(h).is_some()
-            || info.meta_bytes <= 128
-            || info.meta_bytes >= info.prefix_bytes
-            || info.raw_bytes != d.bytes
-            || info.prefix_bytes as usize > trust::sqz::MAX_PREFIX
-            || info.sqz_bytes > i64::MAX as u64
-        {
-            return Err("invalid SQZ binding".into());
-        }
-        FILES.with_borrow_mut(|files| {
-            if files.contains_key(&h) {
-                return Err("duplicate SQZ handle".into());
-            }
-            files.insert(
-                h,
-                Rc::new(File {
-                    info,
-                    sha: d.file_sha,
-                    meta: Default::default(),
-                    index: Default::default(),
-                }),
-            );
-            Ok(json!({"ok":true}))
-        })
+        bind(h, bytes(p, n))?;
+        Ok(json!({"ok":true}))
     })())
 }
-pub fn check(h: u32, raw: &[u8]) -> Result<(), String> {
+pub fn check(h: u32, raw: &[u8]) -> Result<trust::LeafDescriptor, String> {
     let d = trust::parse_strict_descriptor(raw).map_err(|e| e.to_string())?;
     if FILES.with_borrow(|m| {
         m.get(&h)
             .is_some_and(|f| f.sha == d.file_sha && Some(&f.info) == d.sqz.as_ref())
     }) {
-        Ok(())
+        Ok(d)
     } else {
         Err("SQZ descriptor mismatch".into())
     }
@@ -320,7 +295,7 @@ pub(crate) fn require_tree(handle: u32, raw: &[u8]) -> Result<(), String> {
     if !FILES.with_borrow(|trees| trees.contains_key(&handle)) {
         return Err("missing verified tree".into());
     }
-    check(handle, raw)
+    check(handle, raw).map(drop)
 }
 
 // Editions do not have compose_graph. Resolve their unique unleased tree by
@@ -380,4 +355,35 @@ pub fn hint(h: u32, frames: &std::collections::BTreeSet<u32>, out: &mut Vec<(u32
 #[unsafe(no_mangle)]
 pub extern "C" fn wasm_prefetch_index(h: u32) -> i32 {
     i32::from(bound(h).is_ok_and(|f| f.index(h).is_ok()))
+}
+
+#[inline(always)]
+pub(crate) fn bind(h: u32, raw: &[u8]) -> Result<(), String> {
+    let d = trust::parse_strict_descriptor(raw).map_err(|e| e.to_string())?;
+    let info = d.sqz.ok_or("missing SQZ metadata")?;
+    if h == 0
+        || vfs::stats(h).is_some()
+        || info.meta_bytes <= 128
+        || info.meta_bytes >= info.prefix_bytes
+        || info.raw_bytes != d.bytes
+        || info.prefix_bytes as usize > trust::sqz::MAX_PREFIX
+        || info.sqz_bytes > i64::MAX as u64
+    {
+        return Err("invalid SQZ binding".into());
+    }
+    FILES.with_borrow_mut(|files| {
+        if files.contains_key(&h) {
+            return Err("duplicate SQZ handle".into());
+        }
+        files.insert(
+            h,
+            Rc::new(File {
+                info,
+                sha: d.file_sha,
+                meta: Default::default(),
+                index: Default::default(),
+            }),
+        );
+        Ok(())
+    })
 }

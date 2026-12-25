@@ -12,6 +12,7 @@ members = [
     "crates/pack-compose",
     "crates/pack-builder",
     "crates/wasm-runner",
+    "crates/fhirpack-cli",
     # Temporary vendored slot; swap in upstream fhir-validator-rs -> crates/fhir-validator when ready
     "vendor/fhir-validator",
 ]

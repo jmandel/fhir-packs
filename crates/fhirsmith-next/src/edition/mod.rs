@@ -459,7 +459,7 @@ pub(crate) fn set_read_only(db: &Connection, mmap: bool) -> rusqlite::Result<()>
     // answers)
     db.set_prepared_statement_cache_capacity(256);
     db.execute_batch("PRAGMA query_only=ON")?;
-    if cfg!(target_arch = "wasm32") {
+    if cfg!(target_arch = "wasm32") || !mmap {
         return db.execute_batch("PRAGMA cache_size=-1024; PRAGMA temp_store=MEMORY");
     }
     if mmap {
@@ -514,7 +514,21 @@ pub(crate) fn reader(path: &Path) -> rusqlite::Result<Connection> {
     #[cfg(target_arch = "wasm32")]
     return Connection::open_with_flags_and_vfs(path, flags, "pack");
     #[cfg(not(target_arch = "wasm32"))]
-    Connection::open_with_flags(path, flags)
+    if crate::package_store::virtual_pack::active(path) {
+        let db = Connection::open_with_flags_and_vfs(path, flags, "pack")?;
+        db.execute_batch("PRAGMA threads=0")?;
+        Ok(db)
+    } else {
+        Connection::open_with_flags(path, flags)
+    }
+}
+
+pub(crate) fn configure_reader(db: &Connection, path: &Path) -> rusqlite::Result<()> {
+    #[cfg(not(target_arch = "wasm32"))]
+    let disk = !crate::package_store::virtual_pack::active(path);
+    #[cfg(target_arch = "wasm32")]
+    let disk = { let _ = path; false };
+    set_read_only(db, disk)
 }
 impl EditionTemplate {
     pub(crate) fn languages(&self) -> HashSet<String> {
@@ -530,7 +544,7 @@ impl Edition {
         Self::open_connection(reader(path).map_err(err)?, path)
     }
     pub fn open_connection(db: Connection, path: &Path) -> Result<Self> {
-        set_read_only(&db, true).map_err(err)?;
+        configure_reader(&db, path).map_err(err)?;
         rusqlite::vtab::array::load_module(&db).map_err(err)?;
         format1::detect(&db, path)?;
         file_facts::check_complete(&db, path).map_err(EditionError::Storage)?;
@@ -559,7 +573,7 @@ impl Edition {
     /// reusing its immutable `EditionTemplate`.
     pub(crate) fn open_with_template(path: &Path, template: &EditionTemplate) -> Result<Self> {
         let db = reader(path).map_err(err)?;
-        set_read_only(&db, true).map_err(err)?;
+        configure_reader(&db, path).map_err(err)?;
         rusqlite::vtab::array::load_module(&db).map_err(err)?;
         file_facts::check_complete(&db, path).map_err(EditionError::Storage)?;
         Self::attach(db, template)

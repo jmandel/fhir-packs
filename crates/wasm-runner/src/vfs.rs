@@ -1,26 +1,5 @@
-//! Immutable read-only host-callback SQLite VFS (`"pack"`) for single-threaded WASM.
-//! Pages 4 KiB blocks directly from the host's `.sqlite` buffer or file handle without
-//! copying the entire database into WASM linear memory.
-
-#[cfg(target_arch = "wasm32")]
+//! Immutable SQLite VFS. SQLite owns the process registry, each worker owns its files.
 use crate::host;
-#[cfg(all(test, not(target_arch = "wasm32")))]
-mod host {
-    pub unsafe fn read_at(h: u32, o: i64, p: *mut u8, n: usize) -> i32 {
-        if o != 0x1_0000_0001 || h != 7 {
-            return 1;
-        }
-        unsafe { std::ptr::write_bytes(p, 7, n) };
-        0
-    }
-    pub unsafe fn sqlite_wasm_now_ms(_: *mut i64) -> i32 {
-        0
-    }
-    pub unsafe fn sqlite_wasm_random(_: *mut u8, _: usize) -> i32 {
-        1
-    }
-    pub fn sqlite_wasm_sleep(_: u32) {}
-}
 use rusqlite::ffi::*;
 use std::{
     cell::Cell,
@@ -51,15 +30,20 @@ struct PackFile {
     epoch: u64,
 }
 thread_local! {
+#[cfg(target_arch="wasm32")]
 static REGISTERED:Cell<bool>=const{Cell::new(false)};
 static FILES:RefCell<BTreeMap<u32,Stats>>=const{RefCell::new(BTreeMap::new())};
 static EPOCH:Cell<u64>=const{Cell::new(0)};
 }
-pub struct Lease(pub u32);
+pub struct Lease(
+    pub u32,
+    #[cfg(not(target_arch = "wasm32"))]
+    #[allow(dead_code)]
+    fhirsmith_next::package_store::PackHandle,
+);
 impl Drop for Lease {
     fn drop(&mut self) {
         FILES.with_borrow_mut(|reg| reg.remove(&self.0));
-        #[cfg(target_arch = "wasm32")]
         crate::verified::release(self.0);
     }
 }
@@ -72,6 +56,8 @@ pub fn register(handle: u32, len: i64) -> Result<Lease, String> {
         if reg.contains_key(&handle) {
             return Err("handle still live".into());
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        let guard = fhirsmith_next::package_store::PackHandle::register(handle)?;
         let epoch = EPOCH.with(|e| {
             e.set(e.get() + 1);
             e.get()
@@ -85,7 +71,11 @@ pub fn register(handle: u32, len: i64) -> Result<Lease, String> {
                 ..Default::default()
             },
         );
-        Ok(Lease(handle))
+        Ok(Lease(
+            handle,
+            #[cfg(not(target_arch = "wasm32"))]
+            guard,
+        ))
     })
 }
 pub fn stats(h: u32) -> Option<Stats> {
@@ -102,6 +92,31 @@ pub fn counters() -> (usize, usize) {
     })
 }
 unsafe extern "C" fn read(f: File, dst: *mut c_void, n: i32, offset: i64) -> i32 {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        // Catch a host or decoder panic inside the C boundary and poison the file.
+        let result = std::panic::catch_unwind(|| unsafe { read_inner(f, dst, n, offset) });
+        if let Ok(rc) = result {
+            return rc;
+        }
+        let file = unsafe { &*f.cast::<PackFile>() };
+        let _ = FILES.try_with(|r| {
+            if let Ok(mut r) = r.try_borrow_mut()
+                && let Some(s) = r.get_mut(&file.handle)
+                && s.epoch == file.epoch
+            {
+                s.faults = 1;
+            }
+        });
+        SQLITE_IOERR_READ
+    }
+    #[cfg(target_arch = "wasm32")]
+    unsafe {
+        read_inner(f, dst, n, offset)
+    }
+}
+#[inline(always)]
+unsafe fn read_inner(f: File, dst: *mut c_void, n: i32, offset: i64) -> i32 {
     let file = unsafe { &*f.cast::<PackFile>() };
     if offset.checked_add(n as i64).is_none() || n < 0 || offset < 0 || dst.is_null() {
         return SQLITE_IOERR_READ;
@@ -124,17 +139,10 @@ unsafe extern "C" fn read(f: File, dst: *mut c_void, n: i32, offset: i64) -> i32
         return SQLITE_IOERR_READ;
     }
     if available > 0 {
-        #[cfg(target_arch = "wasm32")]
         let read = crate::verified::read(file.handle, offset as u64, unsafe {
             ptr::write_bytes(dst, 0, available);
             std::slice::from_raw_parts_mut(dst, available)
         });
-        #[cfg(not(target_arch = "wasm32"))]
-        let read = if unsafe { host::read_at(file.handle, offset, dst, available) } == 0 {
-            Ok((0, 0))
-        } else {
-            Err(())
-        };
         if let Ok((hits, verified)) = read {
             if hits + verified > 0 {
                 FILES.with_borrow_mut(|r| {
@@ -240,7 +248,13 @@ unsafe fn lookup(name: *const c_char) -> Option<Stats> {
     {
         return None;
     }
-    stats(u32::from_str_radix(hex, 16).ok()?)
+    let h = u32::from_str_radix(hex, 16).ok()?;
+    #[cfg(not(target_arch = "wasm32"))]
+    return FILES
+        .try_with(|r| r.try_borrow().ok()?.get(&h).copied())
+        .ok()?;
+    #[cfg(target_arch = "wasm32")]
+    stats(h)
 }
 
 unsafe extern "C" fn open(_: Vfs, name: *const c_char, f: File, flags: i32, out: *mut i32) -> i32 {
@@ -313,6 +327,23 @@ unsafe extern "C" fn time(_: Vfs, out: *mut f64) -> i32 {
 }
 
 fn install() -> Result<(), String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        static REGISTERED: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
+        REGISTERED
+            .get_or_init(|| {
+                if !unsafe { sqlite3_vfs_find(c"pack".as_ptr()) }.is_null() {
+                    return Err("foreign SQLite VFS named pack".into());
+                }
+                register_vfs()
+            })
+            .clone()
+    }
+    #[cfg(target_arch = "wasm32")]
+    register_vfs()
+}
+fn register_vfs() -> Result<(), String> {
+    #[cfg(target_arch = "wasm32")]
     if REGISTERED.with(Cell::get) {
         return Ok(());
     }
@@ -335,6 +366,7 @@ fn install() -> Result<(), String> {
         return Err(format!("sqlite3_vfs_register failed: {rc}"));
     }
     Box::leak(v);
+    #[cfg(target_arch = "wasm32")]
     REGISTERED.with(|r| r.set(true));
     Ok(())
 }
@@ -342,6 +374,17 @@ fn install() -> Result<(), String> {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[test]
 fn boundary_and_epoch() {
+    struct Fixture;
+    impl host::NativeHost for Fixture {
+        fn read_at(&self, h: u32, o: u64, out: &mut [u8]) -> std::io::Result<()> {
+            if o != 0x1_0000_0001 || h != 7 {
+                return Err(std::io::ErrorKind::UnexpectedEof.into());
+            }
+            out.fill(7);
+            Ok(())
+        }
+    }
+    let _host = host::install(std::sync::Arc::new(Fixture)).unwrap();
     let lease = register(7, 0x1_0000_0003).unwrap();
     assert!(register(7, 100).is_err());
     let mut f: PackFile = unsafe { std::mem::zeroed() };
@@ -390,5 +433,139 @@ fn boundary_and_epoch() {
         assert_eq!(read(file, dst, 2, 0x1_0000_0001), SQLITE_IOERR_READ);
         assert_eq!(counters(), (0, 0));
         close(file);
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod native_tests {
+    use super::*;
+    use crate::verified;
+    use pack_compose::meta::{LeafMeta, Projection};
+    use pack_trust::{sha256_hex, sqz};
+    use std::{
+        io::{self, Cursor},
+        sync::{Arc, Barrier},
+    };
+
+    struct Bytes(Vec<u8>);
+    impl host::NativeHost for Bytes {
+        fn read_at(&self, h: u32, o: u64, out: &mut [u8]) -> io::Result<()> {
+            assert_eq!(h, 1);
+            out.copy_from_slice(
+                self.0
+                    .get(o as usize..o as usize + out.len())
+                    .ok_or(io::ErrorKind::UnexpectedEof)?,
+            );
+            Ok(())
+        }
+    }
+
+    // Raw fixture inputs exist only at encoding time. Reads must traverse real
+    // Section 1 metadata, index, and frame authentication, including failure cases.
+    fn fixture(value: u32) -> (Vec<u8>, Vec<u8>, i64) {
+        let mut db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE meta(key,value); INSERT INTO meta VALUES('vs_importer',4); CREATE TABLE value_set_body(row INTEGER PRIMARY KEY,metadata TEXT);").unwrap();
+        db.execute(
+            "INSERT INTO value_set_body VALUES(1,?)",
+            [value.to_string()],
+        )
+        .unwrap();
+        let raw = db.serialize(rusqlite::MAIN_DB).unwrap();
+        let meta = Projection::Package(LeafMeta {
+            package_json: "{}".into(),
+            cs_rev: 11,
+            vs_rev: 4,
+            deps: vec![],
+            examples: false,
+            entries: vec![],
+            strings: vec![],
+            edges: vec![],
+        })
+        .encode()
+        .unwrap();
+        let mut out = Cursor::new(vec![]);
+        let info = sqz::write_projected(
+            Cursor::new(&raw[..]),
+            &mut out,
+            sqz::FRAME,
+            &meta,
+            &[],
+            sqz::PACKAGE_PAGES,
+        )
+        .unwrap();
+        let d = serde_json::json!({"schema":"fhir-leaf-descriptor/1","format":"fhir-pkg-leaf/v1","identity":["example","1.0.0"],"release":"R4","builderSha":sha256_hex(b"test"),"fileSha":sha256_hex(&raw),"bytes":raw.len(),"pageBytes":4096,"rights":"test","sqz":info});
+        (
+            out.into_inner(),
+            serde_json::to_vec(&d).unwrap(),
+            raw.len() as i64,
+        )
+    }
+    #[test]
+    fn isolated_owners_reusing_the_same_handle() {
+        let barrier = Barrier::new(3);
+        std::thread::scope(|scope| {
+            for worker in 0..3 {
+                let barrier = &barrier;
+                scope.spawn(move || {
+                    for round in 1..=2 {
+                        let expected = worker * 100 + round;
+                        let (bytes, d, len) = fixture(expected);
+                        let _host = host::install(Arc::new(Bytes(bytes))).unwrap();
+                        verified::bind(1, &d).unwrap();
+                        barrier.wait();
+                        let lease = register(1, len).unwrap();
+                        let vs = fhirsmith_next::package_store::ValueSets::leaf(
+                            std::path::Path::new("pack-00000001.sqlite"),
+                        )
+                        .unwrap();
+                        for _ in 0..4 {
+                            assert_eq!(vs.metadata(1).unwrap(), expected)
+                        }
+                        assert!(stats(1).unwrap().verified > 0);
+                        drop(lease);
+                        assert!(vs.metadata(1).is_err());
+                        assert!(stats(1).is_none());
+                    }
+                });
+            }
+        });
+    }
+    #[test]
+    fn bad_frame_short_read_and_missing_host_latch() {
+        for mode in 0..3 {
+            let (mut bytes, d, len) = fixture(1);
+            if mode == 0 {
+                *bytes.last_mut().unwrap() ^= 1;
+            }
+            if mode == 1 {
+                bytes.pop();
+            }
+            let _host = (mode != 2).then(|| host::install(Arc::new(Bytes(bytes))).unwrap());
+            verified::bind(1, &d).unwrap();
+            let _lease = register(1, len).unwrap();
+            let mut file: PackFile = unsafe { std::mem::zeroed() };
+            let ptr = &raw mut file.file;
+            unsafe {
+                assert_eq!(
+                    open(
+                        ptr::null_mut(),
+                        c"pack-00000001.sqlite".as_ptr(),
+                        ptr,
+                        SQLITE_OPEN_MAIN_DB | SQLITE_OPEN_READONLY,
+                        ptr::null_mut()
+                    ),
+                    SQLITE_OK
+                );
+                let mut out = [9u8; 8];
+                assert_eq!(
+                    read(ptr, out.as_mut_ptr().cast(), 8, 4096),
+                    SQLITE_IOERR_READ
+                );
+                assert_eq!(out, [0; 8]);
+                assert_eq!(stats(1).unwrap().faults, 1);
+                assert_eq!(read(ptr, out.as_mut_ptr().cast(), 8, 0), SQLITE_IOERR_READ);
+                close(ptr);
+            }
+        }
     }
 }

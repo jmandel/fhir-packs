@@ -55,7 +55,7 @@ With the same versions and settings, checks supported by saved sources give the 
 
 Open the Guide index from https://packs.fhir.me/#try, /#build or /#learn. Search by title, package ID, canonical URL, version or example resource type. Filter by FHIR release, region, readiness and example availability. Region is inferred from the package name. Counts in the filters refer to versions. Expand a guide for all published versions, reasons for unavailable dependencies, compressed bytes and direct actions. The listed file size excludes dependencies. Review the complete estimate before saving.
 
-The December 2026 release has 1,207 packages and 1,738 versions across R4, R4B and R5. Of those, 1,502 can be composed. There are 19 terminology editions and four supporting tx.fhir.me packages (fhir.dicom, ihe.formatcode.fhir, fhir.tx.support and fhir.tx.state). See ambientTx.leaves and ambientTx.defaultCodeSystemVersions for the shared terminology and default versions. The published collection is about 7.86 GiB. A single check needs only part of it. Read current counts and file sizes from the signed snapshot.
+The December 2026 release (`sequence: 6`) has 1,407 packages and 5,874 versions across R4, R4B and R5. Of those, 4,950 can be composed. There are 19 terminology editions and four supporting tx.fhir.me packages (fhir.dicom, ihe.formatcode.fhir, fhir.tx.support and fhir.tx.state). See ambientTx.leaves and ambientTx.defaultCodeSystemVersions for the shared terminology and default versions. The published collection is about 16 GiB. A single check needs only part of it. Read current counts and file sizes from the signed snapshot.
 
 The samples collection has 821 JSON files including the index. The index lists 820 guide-version files with 3,846 resource entries. Fetch samples/index.json, then samples/<packageId>/<version>.json for a chosen key in guides. Check pkg and version before using samples[].resource, resourceType, title and profile. Examples are optional content, separate from signed rules. A published example can have validation errors.
 
@@ -89,6 +89,18 @@ On packs.fhir.me create a module Worker for /worker.mjs?v=pq29. Send a distinct 
 Reuse a mounted worker for repeated checks with the same settings. The worker holds up to 48 MiB of compressed data in memory across pack changes. For FHIRSQZ2 load [0, metaBytes) for graph packages and selected editions. Ambient leaves open on demand. Before validation, run wasm_plan_prefetch twice, calling wasm_prefetch_index for warmed indexes between passes. Both exports return 1 on success. Share a budget of 48 requests and 2 MiB across passes with up to eight concurrent reads. Consecutive encoded reads can fetch an extra 64 KiB, rising to 192 KiB after four consecutive reads. Where supported, a separate 128 MiB temporary cache in browser storage (OPFS) reuses compressed ranges across visits. WASM authenticates cached reads again. Clear temporary cache removes both the memory and browser caches for ranges. Saved offline packs and connected folders are unaffected. Online sessions still check the signed registry head and trust store.
 
 Use telemetry.run.downloadedBytes for each operation. Add mount only if the pack was opened during the run, plus any separate code check and validation. The final validation reply's telemetry.handles gives cumulative file reads since mount. On the mounted reply, mountNetworkMs measures pack data waits during composition and opening, counting parallel requests once. This is part of setup time. Add only the separate checks' networkMs values to it for the total pack data wait.
+
+## Standalone native Rust CLI and local HTTP server
+
+For native speed without Node.js or a separate terminology daemon, build `crates/fhirpack-cli` from the monorepo (`cargo build --locked --release -p fhirpack-cli`). It uses the exact same verified `FHIRSQZ2` engine, trust store, and shared cache folder layout (`--cache DIR`) as the browser and `fhirpack.mjs`:
+
+    fhirpack pull hl7.fhir.uv.ips#2.0.0 --editions sct-us,loinc,rxnorm --cache ./my-packs
+    fhirpack plan us-core --editions sct-us,loinc --cache ./my-packs --json
+    fhirpack validate hl7.fhir.uv.ips#2.0.0 --editions sct-us,loinc,rxnorm --cache ./my-packs --offline bundle1.json bundle2.json
+    cat resources.ndjson | fhirpack validate us-core --editions sct-us --cache ./my-packs --offline --ndjson
+    fhirpack serve hl7.fhir.uv.ips#2.0.0 --editions sct-us,loinc,rxnorm --cache ./my-packs --offline --workers 2 --bind 127.0.0.1:8080
+
+`fhirpack serve` keeps dedicated OS worker threads resident in memory and exposes `GET /health`, `POST /$validate`, `POST /{resourceType}/$validate` (raw JSON/XML or FHIR `Parameters`, returning `OperationOutcome` + `X-FHIR-Valid`, `X-FHIR-Complete`, `X-FHIR-Duration-Ms`), and local FHIR terminology operations (`GET /r4/metadata`, `POST`/`GET` `/r4/{CodeSystem,ValueSet}/$validate-code`, `$expand`, `$lookup`, `$subsumes`, plus `/tx/` aliases).
 
 ## Integrate in Node.js or another host
 

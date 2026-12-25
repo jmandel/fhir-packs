@@ -29,13 +29,8 @@ pub struct MetricsSnapshot {
 }
 
 pub struct SharedDb {
-    #[cfg(not(target_arch = "wasm32"))]
-    conn: Mutex<Connection>,
-    #[cfg(target_arch = "wasm32")]
     conn: std::sync::OnceLock<Result<Mutex<Connection>, String>>,
-    #[cfg(target_arch = "wasm32")]
     pub meta: Arc<pack_compose::meta::LeafMeta>,
-    #[cfg(target_arch = "wasm32")]
     handle: u32,
     pub metrics: DbMetrics,
     pub paged: bool,
@@ -53,8 +48,7 @@ impl SharedDb {
         Ok(())
     }
 
-    #[cfg(target_arch = "wasm32")]
-    pub fn open_wasm(handle: u32, len: i64, paged: bool) -> Result<Arc<Self>, String> {
+    pub fn open_pack(handle: u32, len: i64, paged: bool) -> Result<Arc<Self>, String> {
         if !paged {
             return Err("expected SQZ".into());
         }
@@ -67,7 +61,6 @@ impl SharedDb {
             db_bytes: len,
         }))
     }
-    #[cfg(target_arch = "wasm32")]
     pub fn try_lock(&self) -> Option<MutexGuard<'_, Connection>> {
         self.conn
             .get_or_init(|| {
@@ -85,35 +78,8 @@ impl SharedDb {
             .lock()
             .ok()
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn open_file(path: &std::path::Path) -> Result<Arc<Self>, String> {
-        let len = std::fs::metadata(path)
-            .map_err(|e| format!("{}: {e}", path.display()))?
-            .len() as i64;
-        let db = Connection::open_with_flags(
-            path,
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )
-        .map_err(|e| format!("open {}: {e}", path.display()))?;
-        Self::configure(&db)?;
-        Ok(Arc::new(Self {
-            conn: Mutex::new(db),
-            metrics: DbMetrics::default(),
-            paged: true,
-            db_bytes: len,
-        }))
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn lock(&self) -> MutexGuard<'_, Connection> {
-        self.conn.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
     pub fn snapshot(&self) -> MetricsSnapshot {
-        #[cfg(target_arch = "wasm32")]
         let (vfs_read_calls, vfs_read_bytes) = crate::vfs::counters();
-        #[cfg(not(target_arch = "wasm32"))]
-        let (vfs_read_calls, vfs_read_bytes) = (0, 0);
 
         MetricsSnapshot {
             lazy_resource_reads: self.metrics.lazy_resource_reads.load(Ordering::Relaxed),

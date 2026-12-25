@@ -112,7 +112,8 @@ impl TxServer {
         }
     }
     pub fn reset(&self) {
-        self.gap_epoch.store(0, std::sync::atomic::Ordering::Relaxed);
+        self.gap_epoch
+            .store(0, std::sync::atomic::Ordering::Relaxed);
         self.gaps.lock().unwrap().clear()
     }
     pub fn coverage(&self) -> Value {
@@ -125,7 +126,24 @@ impl TxServer {
             .iter()
             .any(|(s, ver)| s == sys && pin.is_none_or(|p| p == ver))
     }
-    fn run(&self, kind: &str, op: &str, mut params: Value) -> Result<Value, TxError> {
+    fn run(&self, kind: &str, op: &str, params: Value) -> Result<Value, TxError> {
+        self.controlled(
+            kind,
+            op,
+            params,
+            Arc::new(false.into()),
+            std::time::Duration::from_secs(10),
+        )
+    }
+    #[inline(always)]
+    fn controlled(
+        &self,
+        kind: &str,
+        op: &str,
+        mut params: Value,
+        cancel: Arc<std::sync::atomic::AtomicBool>,
+        timeout: std::time::Duration,
+    ) -> Result<Value, TxError> {
         self.lookups
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         engine::read_as_fhirsmith(&mut params)?;
@@ -149,11 +167,66 @@ impl TxServer {
             .catalog
             .view(vec![], &params)
             .with_pack_scope(scope)
-            .with_control(
-                fhirsmith_next::clock::Instant::now() + std::time::Duration::from_secs(10),
-                Arc::new(false.into()),
-            );
+            .with_control(fhirsmith_next::clock::Instant::now() + timeout, cancel);
         engine::execute_release(self.release, &view, kind, op, &params)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn execute_tx(
+        &self,
+        kind: &str,
+        op: &str,
+        params: Value,
+        cancel: Arc<std::sync::atomic::AtomicBool>,
+        timeout: std::time::Duration,
+    ) -> Result<Value, TxError> {
+        self.reset();
+        let op = op.strip_prefix('$').unwrap_or(op);
+        if !crate::native::TX_OPERATIONS.contains(&(kind, op)) {
+            return Err(TxError::new(
+                400,
+                "not-supported",
+                "unsupported pack operation",
+            ));
+        }
+        let deadline = std::time::Instant::now()
+            .checked_add(timeout)
+            .ok_or_else(|| TxError::new(400, "invalid", "invalid timeout"))?;
+        let check = || {
+            if cancel.load(std::sync::atomic::Ordering::Relaxed)
+                || std::time::Instant::now() >= deadline
+            {
+                Err(TxError::new(
+                    503,
+                    "timeout",
+                    "operation cancelled or expired",
+                ))
+            } else {
+                Ok(())
+            }
+        };
+        check()?;
+        let answer = self.controlled(
+            kind,
+            op,
+            params.clone(),
+            cancel.clone(),
+            deadline.saturating_duration_since(std::time::Instant::now()),
+        );
+        check()?;
+        match &answer {
+            Err(e) => self.gap(&e.message, kind),
+            Ok(v)
+                if incomplete(v)
+                    || self.missing_provider(v)
+                    || (op == "validate-code"
+                        && field(v, "listedMembership").is_none()
+                        && self.unavailable_codings(&params)) =>
+            {
+                self.gap("incomplete terminology evidence", kind)
+            }
+            _ => {}
+        }
+        answer
     }
     pub fn direct_validate_code(
         &self,
@@ -549,13 +622,8 @@ mod tests {
     }
     fn find_edition(name: &str) -> Option<std::path::PathBuf> {
         let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        for rel in ["../editions", "../../../fhir-wasm-spike/editions"] {
-            let p = base.join(rel).join(name);
-            if p.is_file() {
-                return Some(p);
-            }
-        }
-        None
+        let path = base.join("../editions").join(name);
+        path.is_file().then_some(path)
     }
     #[test]
     fn real_edition() {

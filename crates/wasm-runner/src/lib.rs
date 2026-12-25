@@ -1,49 +1,35 @@
-#[cfg(any(test, target_arch = "wasm32"))]
 mod archive;
-#[cfg(target_arch = "wasm32")]
 mod compose;
 pub mod db;
 #[cfg(test)]
 mod graph;
-#[cfg(target_arch = "wasm32")]
+#[cfg_attr(not(target_arch = "wasm32"), path = "host/native.rs")]
 mod host;
 pub mod loader;
-#[cfg(target_arch = "wasm32")]
 mod mount;
 pub mod tx_server;
-#[cfg(target_arch = "wasm32")]
 mod verified;
-#[cfg(any(test, target_arch = "wasm32"))]
 mod vfs;
 
-#[cfg(target_arch = "wasm32")]
 use crate::db::SharedDb;
 use crate::tx_server::TxServer;
-#[cfg(any(test, target_arch = "wasm32"))]
 use fhir_validator::context::Context;
 use fhir_validator::element::Format;
 use fhir_validator::operation_outcome;
-#[cfg(target_arch = "wasm32")]
 use fhir_validator::terminology::Terminology;
-#[cfg(target_arch = "wasm32")]
 use fhir_validator::terminology::parameters::Parameters;
-#[cfg(target_arch = "wasm32")]
 use fhir_validator::terminology::{Server, Shared};
 use fhir_validator::validator::Validator;
-#[cfg(any(test, target_arch = "wasm32"))]
 use fhir_validator::validator::standalone;
 use std::alloc::{Layout, alloc, dealloc};
 use std::cell::RefCell;
-#[cfg(target_arch = "wasm32")]
 use std::rc::Rc;
 use std::sync::Arc;
 
 /// Canonicals are resolvable against mounted definitions. Ordinary external
 /// URLs remain opaque, and a resource can never trigger host network access.
 #[derive(Default)]
-#[cfg(any(test, target_arch = "wasm32"))]
 struct PackFetcher(Arc<loader::Index>);
-#[cfg(any(test, target_arch = "wasm32"))]
 impl fhir_validator::validator::advisor::Fetcher for PackFetcher {
     fn resolves(
         &self,
@@ -66,7 +52,6 @@ struct Validation {
     packages: Vec<String>,
 }
 impl Validation {
-    #[cfg(target_arch = "wasm32")]
     fn new(
         canonicals: Arc<loader::Index>,
         packs: Vec<(Arc<fhir_validator::package::Package>, bool)>,
@@ -133,7 +118,6 @@ impl Validation {
 struct EngineState {
     validation: std::cell::OnceCell<Result<Validation, String>>,
     tx_server: Arc<TxServer>,
-    #[cfg(target_arch = "wasm32")]
     mounted: mount::Mounted,
 }
 impl EngineState {
@@ -141,7 +125,6 @@ impl EngineState {
         self.check()?;
         loop {
             self.tx_server.reset();
-            #[cfg(target_arch = "wasm32")]
             self.validation
                 .get_or_init(|| self.mounted.validator(self.tx_server.clone()));
             let validation = self
@@ -155,7 +138,6 @@ impl EngineState {
                 validation.validator.terminology.reset_incomplete_run();
             }
             self.check()?;
-            #[cfg(target_arch = "wasm32")]
             {
                 let directory = &self.mounted.directory;
                 if directory.changed() {
@@ -169,14 +151,12 @@ impl EngineState {
     }
 
     fn check(&self) -> Result<(), String> {
-        #[cfg(target_arch = "wasm32")]
         self.mounted.check()?;
         Ok(())
     }
     fn stats_json(&self) -> String {
         #[allow(unused_mut)]
         let mut v = serde_json::json!({"initialized":true,"packages":self.validation.get().and_then(|x|x.as_ref().ok()).map(|x|&x.packages),"memoryPages":wasm_memory_pages(),"memoryBytes":wasm_memory_pages()*65536,"txEngine":"fhirsmith-next","lookups":self.tx_server.lookups.load(std::sync::atomic::Ordering::Relaxed)});
-        #[cfg(target_arch = "wasm32")]
         self.mounted.report(&mut v);
         v.to_string()
     }
@@ -431,3 +411,6 @@ pub extern "C" fn wasm_validate_code_ex(ptr: *const u8, len: usize) -> i32 {
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod m1_tests;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use compose::native;

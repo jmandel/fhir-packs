@@ -1,0 +1,26 @@
+[package]
+name = "fhirpack-cli"
+version = "0.1.0"
+edition = "2024"
+description = "Standalone native Rust FHIR validation & terminology CLI and local HTTP server over verified FHIRSQZ2 packs"
+
+[[bin]]
+name = "fhirpack"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.8"
+clap = { version = "4", features = ["derive", "env"] }
+fhir-wasm-sqlite-runner = { path = "../wasm-runner" }
+fhirsmith-next = { path = "../fhirsmith-next" }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+pack-compose = { path = "../pack-compose" }
+pack-trust = { path = "../pack-trust", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "time", "signal"] }
+ureq = "3"
+
+[dev-dependencies]
+tempfile = "3"

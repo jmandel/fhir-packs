@@ -830,6 +830,7 @@ dependencies = [
  "fhir-validator",
  "fhirsmith-next",
  "flate2",
+ "getrandom 0.4.4",
  "hashlink",
  "pack-builder",
  "pack-compose",
@@ -838,6 +839,25 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "fhirpack-cli"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "clap",
+ "fhir-wasm-sqlite-runner",
+ "fhirsmith-next",
+ "flate2",
+ "pack-compose",
+ "pack-trust",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "ureq",
 ]
 
 [[package]]

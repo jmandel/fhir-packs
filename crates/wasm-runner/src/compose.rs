@@ -304,54 +304,14 @@ pub extern "C" fn wasm_compose_provide_descriptor(
         let sha = text(d, dn)?;
         let raw = bytes(p, n);
         // provide_descriptor requires this exact digest in the signed snapshot's plan.
-        if sha256_hex(raw) != sha || state.descriptors.contains_key(sha) {
-            return Err("descriptor digest mismatch or duplicate".into());
-        }
-        let desc = trust::parse_strict_descriptor(raw)?;
-        let signer = state.signer.clone();
-        if desc.sqz.is_none() {
-            return Err("SQZ metadata required".into());
-        }
-        let rec = Descriptor {
-            raw: raw.to_vec(),
-            signer: signer.clone(),
-            file: desc.file_sha.clone(),
-            len: desc.bytes.try_into()?,
-            edition: desc.format == trust::FORMAT_TX_EDITION,
-            lease: None,
-        };
-        let step = state.session.provide_descriptor(sha, desc, signer)?;
-        state.descriptors.insert(sha.into(), rec);
-        Ok(step)
+        descriptor(state, sha, raw)
     })
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn wasm_compose_provide_graph_handle(f: *const u8, flen: usize, h: u32) -> i32 {
     advance(|state| {
         let sha = text(f, flen)?;
-        let ComposeStep::NeedGraphs(needs) = state.session.next_step() else {
-            return Err("no graphs requested".into());
-        };
-        let need = needs
-            .iter()
-            .find(|g| g.file_sha == sha)
-            .ok_or("unexpected graph")?;
-        let rec = state
-            .descriptors
-            .get_mut(&need.desc_sha)
-            .ok_or("unverified descriptor")?;
-        if rec.file != sha || rec.edition {
-            return Err("wrong graph file".into());
-        }
-        verified::require_tree(h, &rec.raw)?;
-        let lease = vfs::register(h, rec.len)?;
-        let graph = verified::package(h)?.graph()?;
-        if !vfs::stats(h).is_some_and(|s| s.faults == 0) {
-            return Err("graph VFS fault".into());
-        }
-        let step = state.session.provide_graph(sha, graph)?;
-        rec.lease = Some(lease);
-        Ok(step)
+        graph(state, sha, h)
     })
 }
 
@@ -381,19 +341,7 @@ pub extern "C" fn wasm_compose_finish() -> i32 {
         }
         let token = trust::hex_encode(&random);
         let state = COMPOSE.take().ok_or("no session")?;
-        let mut directory = crate::loader::Directory::default();
-        directory
-            .known_systems
-            .extend(state.editions.iter().map(|e| e.system.clone()));
-        let index = std::sync::Arc::get_mut(&mut directory.composed).unwrap();
-        let out = state.session.finish_with_directory(|slot, e| {
-            if e.kind == "CodeSystem"
-                && let Some(url) = &e.url
-            {
-                directory.known_systems.insert(url.clone());
-            }
-            index.record(slot, e)
-        })?;
+        let (directory, out) = finish(state.session, &state.editions)?;
         let export_envelope = serde_json::from_str(&out.export_envelope_json)?;
         PENDING_MOUNT.set(Some(Pending {
             token: token.clone(),
@@ -469,17 +417,99 @@ pub extern "C" fn wasm_init_local_composed(
             }
             Ok(bindings)
         })?;
-        let mut stage = Stage::new(raw)?;
         let mut pending = PENDING_MOUNT.take().ok_or("spent mount token")?;
-        stage.directory = pending.directory;
-        for (slot, h) in bindings {
-            let rec = pending
-                .descriptors
-                .remove(&slot.descriptor_sha)
-                .ok_or("repeated descriptor")?;
-            stage.add(slot.slot, h, rec.len, &rec.raw, rec.lease)?;
-        }
+        let stage = stage(raw, pending.directory, &mut pending.descriptors, bindings)?;
         stage.activate()?;
         Ok(json!({"mounted":true,"lockSha":pending.lock_sha,"snapshotSha":pending.snapshot}))
     })
 }
+
+#[inline(always)]
+fn descriptor(state: &mut ComposeState, sha: &str, raw: &[u8]) -> Result<ComposeStep> {
+    if sha256_hex(raw) != sha || state.descriptors.contains_key(sha) {
+        return Err("descriptor digest mismatch or duplicate".into());
+    }
+    let desc = trust::parse_strict_descriptor(raw)?;
+    let signer = state.signer.clone();
+    if desc.sqz.is_none() {
+        return Err("SQZ metadata required".into());
+    }
+    let rec = Descriptor {
+        raw: raw.to_vec(),
+        signer: signer.clone(),
+        file: desc.file_sha.clone(),
+        len: desc.bytes.try_into()?,
+        edition: desc.format == trust::FORMAT_TX_EDITION,
+        lease: None,
+    };
+    let step = state.session.provide_descriptor(sha, desc, signer)?;
+    state.descriptors.insert(sha.into(), rec);
+    Ok(step)
+}
+#[inline(always)]
+fn graph(state: &mut ComposeState, sha: &str, h: u32) -> Result<ComposeStep> {
+    let ComposeStep::NeedGraphs(needs) = state.session.next_step() else {
+        return Err("no graphs requested".into());
+    };
+    let need = needs
+        .iter()
+        .find(|g| g.file_sha == sha)
+        .ok_or("unexpected graph")?;
+    let rec = state
+        .descriptors
+        .get_mut(&need.desc_sha)
+        .ok_or("unverified descriptor")?;
+    if rec.file != sha || rec.edition {
+        return Err("wrong graph file".into());
+    }
+    verified::require_tree(h, &rec.raw)?;
+    let lease = vfs::register(h, rec.len)?;
+    let graph = verified::package(h)?.graph()?;
+    if !vfs::stats(h).is_some_and(|s| s.faults == 0) {
+        return Err("graph VFS fault".into());
+    }
+    let step = state.session.provide_graph(sha, graph)?;
+    rec.lease = Some(lease);
+    Ok(step)
+}
+#[inline(always)]
+fn finish(
+    session: ComposerSession,
+    editions: &[trust::RegistryEditionRow],
+) -> Result<(crate::loader::Directory, pack_compose::ComposeOutput)> {
+    let mut directory = crate::loader::Directory::default();
+    directory
+        .known_systems
+        .extend(editions.iter().map(|e| e.system.clone()));
+    let index = std::sync::Arc::get_mut(&mut directory.composed).unwrap();
+    let out = session.finish_with_directory(|slot, e| {
+        if e.kind == "CodeSystem"
+            && let Some(url) = &e.url
+        {
+            directory.known_systems.insert(url.clone());
+        }
+        index.record(slot, e)
+    })?;
+    Ok((directory, out))
+}
+#[inline(always)]
+fn stage(
+    raw: &[u8],
+    directory: crate::loader::Directory,
+    descriptors: &mut Verified,
+    bindings: Vec<(trust::SlotEntry, u32)>,
+) -> Result<Stage> {
+    let mut stage = Stage::new(raw)?;
+    stage.directory = directory;
+    for (slot, h) in bindings {
+        let rec = descriptors
+            .remove(&slot.descriptor_sha)
+            .ok_or("repeated descriptor")?;
+        stage.add(slot.slot, h, rec.len, &rec.raw, rec.lease)?;
+    }
+    Ok(stage)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "native.rs"]
+pub mod native;

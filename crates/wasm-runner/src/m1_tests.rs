@@ -61,8 +61,6 @@ fn signed_registry_and_composition() {
     fs::create_dir_all(&dir).unwrap();
     let spike_root = if std::path::Path::new("../fixtures/composable/tiny").is_dir() {
         ".."
-    } else if std::path::Path::new("../../../fhir-wasm-spike/fixtures/composable/tiny").is_dir() {
-        "../../../fhir-wasm-spike"
     } else {
         eprintln!(
             "skipping signed_registry_and_composition: tiny fixtures not present in checkout"

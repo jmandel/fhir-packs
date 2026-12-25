@@ -24,7 +24,8 @@ crates/
   pack-trust/     # Pure-Rust wasm32-clean Ed25519, SHA-256, BLAKE3 Merkle & registry/lock verifier
   pack-compose/   # Pure-Rust wasm32-clean deterministic multi-IG composer (shared by WASM & CLI)
   pack-builder/   # Pure-Rust leaf compiler, composer, registry generator, HL7 feed-sync & signer
-  wasm-runner/    # Generic SHA-256-pinned fhir-validator.wasm (ABI 2, zero WASI)
+  wasm-runner/    # Shared verified SQZ engine (ABI 3 wasm32 + native Rust Session facade)
+  fhirpack-cli/   # Standalone native Rust CLI & local HTTP server (`fhirpack pull/plan/validate/serve`)
 vendor/
   fhir-validator/ # WASM-adapted FHIR validator core
 web/              # Static web app hosted at https://packs.fhir.me/ (including llms.txt)
@@ -34,6 +35,28 @@ docs/             # UNIFIED-STATIC-PACKS-DESIGN.md, COMPOSABLE-PACK-SPEC.md
 ```
 
 ## Quick Start
+
+### Native Rust CLI & Local HTTP Server (`fhirpack`)
+
+A single standalone binary shares the exact same verified `FHIRSQZ2` packs, trust store, and cache layout as `packs.fhir.me` and `fhirpack.mjs` — with no Node runtime and no external terminology server daemon:
+
+```bash
+cargo build --locked --release -p fhirpack-cli
+
+# Pull an IG + clinical editions once for 100% offline use (~0.5–0.8s cold, ~40ms warm IPS)
+./target/release/fhirpack pull hl7.fhir.uv.ips#2.0.0 --editions sct-us,loinc,rxnorm --cache ./my-packs
+
+# One-shot, multi-file batch, NDJSON streaming, or direct $validate-code offline
+./target/release/fhirpack validate hl7.fhir.uv.ips#2.0.0 --editions sct-us,loinc,rxnorm \
+  --profile http://hl7.org/fhir/uv/ips/StructureDefinition/Bundle-uv-ips \
+  --cache ./my-packs --offline bundle.json
+./target/release/fhirpack validate hl7.fhir.uv.ips#2.0.0 --editions sct-us,loinc,rxnorm \
+  --cache ./my-packs --offline --system http://snomed.info/sct --code 22298006
+
+# Local resident HTTP server (/$validate, /{Type}/$validate, /r4/ & /tx/ terminology ops)
+./target/release/fhirpack serve hl7.fhir.uv.ips#2.0.0 --editions sct-us,loinc,rxnorm \
+  --cache ./my-packs --offline --workers 2 --bind 127.0.0.1:8080
+```
 
 ### CLI (Node 22+)
 
@@ -56,12 +79,13 @@ Clang with wasm-ld, Node.js 22+ and Brotli.
 ```bash
 export PATH="$HOME/.cargo/bin:$PATH" CARGO_BUILD_JOBS=4
 rustup target add wasm32-unknown-unknown
+cargo build --locked --release -p fhirpack-cli
 cargo build --locked --release -p fhirsmith-next --bin fhirsmith-next
 cargo build --locked --release -p pack-builder
 cargo build --locked --release -p pack-trust --bin pack-verify
 cargo build --locked --release -p tx-import -p tx-fuzz
 bash scripts/build-wasm.sh dist/engine
-cargo test --locked -p pack-trust -p pack-compose -p pack-builder -p fhir-wasm-sqlite-runner -p ecl-compile
+cargo test --locked -p pack-trust -p pack-compose -p pack-builder -p fhir-wasm-sqlite-runner -p fhirpack-cli -p ecl-compile
 cargo test --locked -p fhirsmith-next --lib
 cargo test --locked -p fhir-validator --lib
 ```

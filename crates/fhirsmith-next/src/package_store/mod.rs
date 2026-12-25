@@ -116,6 +116,8 @@ pub fn forget_opened() {
 /// their link files, value-set stores): what a complete build records it uses.
 static USED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 pub(super) fn note_used(path: &Path) {
+    #[cfg(not(target_arch = "wasm32"))]
+    if virtual_pack::active(path) { return; }
     if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
         USED.lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -420,3 +422,8 @@ pub fn leaf_systems(
 ) -> Result<Vec<(i64, crate::Indexed)>, crate::TxError> {
     CodeSystems::open_leaf(path, ids)
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod virtual_pack;
+#[cfg(not(target_arch = "wasm32"))]
+pub use virtual_pack::PackHandle;
