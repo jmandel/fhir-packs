@@ -21,13 +21,56 @@ pub struct TxServer {
     pub static_gaps: Vec<Value>,
     pub gaps: Mutex<Vec<Value>>,
     pub providers: Vec<Value>,
+    pub(crate) gap_epoch: std::sync::atomic::AtomicUsize,
     pub lookups: std::sync::atomic::AtomicUsize,
 }
 fn split(s: &str) -> (&str, Option<&str>) {
     s.split_once('|').map_or((s, None), |(u, v)| (u, Some(v)))
 }
 fn node(v: &Value) -> Result<Node, ServerError> {
-    json::parse(&v.to_string()).map_err(failed)
+    use json::Kind;
+    Ok(Node::from(match v {
+        Value::Null => Kind::Null,
+        Value::Bool(b) => Kind::Boolean(*b),
+        Value::String(s) => Kind::String(s.clone()),
+        Value::Number(n) => Kind::Number(n.to_string()),
+        Value::Array(a) => Kind::Array(json::Array {
+            items: a.iter().map(node).collect::<Result<_, _>>()?,
+            unquoted: vec![false; a.len()],
+            extra_comma: false,
+        }),
+        Value::Object(o) => Kind::Object(json::Object {
+            props: o
+                .iter()
+                .map(|(k, v)| Ok(json::Property::new(k, node(v)?)))
+                .collect::<Result<_, ServerError>>()?,
+            extra_comma: false,
+        }),
+    }))
+}
+fn node_to_value(node: &Node) -> Result<Value, ServerError> {
+    use json::Kind;
+    Ok(match &node.kind {
+        Kind::Null => Value::Null,
+        Kind::Boolean(b) => Value::Bool(*b),
+        Kind::String(s) => Value::String(s.clone()),
+        Kind::Number(n) => Value::Number(
+            n.parse::<serde_json::Number>()
+                .map_err(|e| failed(e.to_string()))?,
+        ),
+        Kind::Array(a) => Value::Array(
+            a.items
+                .iter()
+                .map(node_to_value)
+                .collect::<Result<_, _>>()?,
+        ),
+        Kind::Object(o) => Value::Object(
+            o.props
+                .iter()
+                .map(|p| Ok((p.name.clone(), node_to_value(&p.value)?)))
+                .collect::<Result<_, ServerError>>()?,
+        ),
+    })
 }
 fn failed(message: String) -> ServerError {
     ServerError::Failed {
@@ -60,6 +103,8 @@ fn operation(op: Operation) -> (&'static str, &'static str) {
 }
 impl TxServer {
     pub fn gap(&self, reason: &str, witness: &str) {
+        self.gap_epoch
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let g = json!({"reason":reason,"witness":witness});
         let mut gaps = self.gaps.lock().unwrap();
         if !gaps.contains(&g) {
@@ -67,6 +112,7 @@ impl TxServer {
         }
     }
     pub fn reset(&self) {
+        self.gap_epoch.store(0, std::sync::atomic::Ordering::Relaxed);
         self.gaps.lock().unwrap().clear()
     }
     pub fn coverage(&self) -> Value {
@@ -225,6 +271,9 @@ fn incomplete(v: &Value) -> bool {
     }
 }
 impl Server for TxServer {
+    fn gap_epoch(&self) -> usize {
+        self.gap_epoch.load(std::sync::atomic::Ordering::Relaxed)
+    }
     fn address(&self) -> &str {
         "urn:fhirsmith:offline"
     }
@@ -280,8 +329,7 @@ impl TxServer {
     }
     fn answer(&self, r: &Request, validation: bool) -> Result<Option<Reply>, ServerError> {
         let (kind, op) = operation(r.operation);
-        let params: Value =
-            serde_json::from_str(&r.parameters.to_string()).map_err(|e| failed(e.to_string()))?;
+        let params = node_to_value(r.parameters)?;
         let witness = r.value_set.clone().unwrap_or_else(|| r.systems.join(","));
         let answer = match self.run(kind, op, params.clone()) {
             Ok(answer) => answer,
@@ -373,9 +421,29 @@ mod tests {
             static_gaps: vec![],
             gaps: Default::default(),
             providers: vec![],
+            gap_epoch: Default::default(),
             lookups: Default::default(),
         }
     }
+    #[test]
+    fn bridge_roundtrip_preserves_parameters() {
+        let original = json!({"p":[null,true,false,1,-3,0.125,"001",{"text":"Ü\n\""}]});
+        assert_eq!(node_to_value(&node(&original).unwrap()).unwrap(), original);
+    }
+
+    #[test]
+    fn duplicate_gaps_advance_epoch_but_report_once() {
+        let tx = server(vec![]);
+        for epoch in 1..=2 {
+            tx.gap("missing", "urn:test");
+            assert_eq!(tx.gap_epoch(), epoch);
+        }
+        assert_eq!(tx.gaps.lock().unwrap().len(), 1);
+        tx.reset();
+        assert!(tx.gaps.lock().unwrap().is_empty());
+        assert_eq!(tx.gap_epoch(), 0);
+    }
+
     #[test]
     fn package_metadata_does_not_shadow_factories_or_advertise_fragments() {
         let mut tx = server(vec![]);

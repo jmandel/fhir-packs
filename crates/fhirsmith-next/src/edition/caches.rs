@@ -31,6 +31,7 @@ pub(super) enum FoldedNameSource {
 /// (`Edition::shared`, one `Arc` per catalog source). Each is built lazily where it is read.
 #[derive(Default)]
 pub(crate) struct EditionShared {
+    pub(super) link_points: std::sync::Mutex<HashMap<(i64, String, Id), bool>>,
     /// LOINC: the names a text search reads, by language
     pub(crate) language_names: LanguageNamesOf,
     /// RxNorm: the name postings of its text search

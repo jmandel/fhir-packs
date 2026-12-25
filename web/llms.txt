@@ -76,7 +76,7 @@ Join versions[].idIdx and packages[].idIdx to pkgIds. A package's latestIdx poin
 
 ## Integrate the browser worker
 
-On packs.fhir.me create a module Worker for /worker.mjs?v=pq21. Send a distinct id with every message. Match replies by id, process progress and saveProgress separately, and stop on error.
+On packs.fhir.me create a module Worker for /worker.mjs?v=pq22. Send a distinct id with every message. Match replies by id, process progress and saveProgress separately, and stop on error.
 
 1. Send {"type":"init","id":1}. Read registry, engineSha, snapshotSha and savedPacks from ready.
 2. Send {"type":"compose","id":2,"roots":["hl7.fhir.us.core#8.0.1"],"release":"R4","editions":{"mode":"none","use":[]},"language":"en-US","clock":{"mode":"fixed","epoch":1750000000},"allowCI":false}. Use mode "explicit" and a list of edition keys to add vocabularies.
@@ -86,7 +86,7 @@ On packs.fhir.me create a module Worker for /worker.mjs?v=pq21. Send a distinct 
 
 ## Measure downloads and timing
 
-Reuse a mounted worker for repeated checks with the same settings. The worker holds up to 48 MiB of compressed data in memory across pack changes. For each active dependency graph the worker requests the prefix plus up to 24 KiB, or 4 KiB for files with more than 4,096 frames. Clinical editions and supporting terminology load on first use. Consecutive encoded reads can fetch an extra 64 KiB, rising to 192 KiB after four consecutive reads. These bytes stay available until eviction, cache clearing or worker shutdown.
+Reuse a mounted worker for repeated checks with the same settings. The worker holds up to 48 MiB of compressed data in memory across pack changes. For each active dependency graph the worker requests the prefix plus up to 24 KiB, or 4 KiB for files with more than 4,096 frames. Clinical editions and supporting terminology load on first use. Consecutive encoded reads can fetch an extra 64 KiB, rising to 192 KiB after four consecutive reads. Where supported, a separate 128 MiB temporary cache in browser storage (OPFS) reuses compressed ranges across visits. WASM authenticates cached reads again. Clear temporary cache removes both the memory and browser caches for ranges. Saved offline packs and connected folders are unaffected. Online sessions still check the signed registry head and trust store.
 
 Use telemetry.run.downloadedBytes for each operation. Add mount only if the pack was opened during the run, plus any separate code check and validation. The final validation reply's telemetry.handles gives cumulative file reads since mount. On the mounted reply, mountNetworkMs measures pack data waits during composition and opening, counting parallel requests once. This is part of setup time. Add only the separate checks' networkMs values to it for the total pack data wait.
 

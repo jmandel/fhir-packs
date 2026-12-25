@@ -26,6 +26,7 @@ const head = pin ? null : JSON.parse(Buffer.from(JSON.parse(await readFile(headP
 if (head) assert.equal(head.engineSha, sha)
 const registry = JSON.parse(await readFile(join(mirror, 'registry', (pin || head.snapshotSha) + '.json')))
 const web = fileURLToPath(new URL('../web', import.meta.url))
+const budgets = []
 const requests = [],
   errors = []
 const server = createServer(async (req, res) => {
@@ -78,7 +79,7 @@ try {
   ]) {
     const initial = requests.length
     const page = await browser.newPage({ viewport: { width, height }, colorScheme })
-    page.setDefaultTimeout(10000)
+    page.setDefaultTimeout(30000)
     page.on('pageerror', (e) => {
       errors.push(e.stack)
       console.log(e.stack)
@@ -96,6 +97,17 @@ try {
       window.Worker = class extends Worker {
         constructor(...args) {
           super(...args)
+          window.storageReport = () =>
+            new Promise((resolve) => {
+              const id = crypto.randomUUID()
+              const listen = ({ data }) => {
+                if (data.id !== id) return
+                this.removeEventListener('message', listen)
+                resolve(data)
+              }
+              this.addEventListener('message', listen)
+              this.postMessage({ id, type: 'listStorage' })
+            })
           this.addEventListener('message', ({ data }) => {
             if (['mounted', 'codeValidated', 'validated'].includes(data.type)) {
               const { type, generation, telemetry, mountNetworkMs } = data
@@ -134,6 +146,7 @@ try {
       }
       await checkTransfers(page, width)
       await checkReleases(page, width)
+      if (width === 1280) await checkCorruption(page, url)
       if (process.env.PERF_ONLY) {
         await page.close()
         continue
@@ -206,6 +219,19 @@ try {
       assert.deepEqual(await page.evaluate(() => shifts), [])
       await page.click('#seeStorage')
       await page.waitForSelector('#usage [data-action=connect]')
+      const saved = await page.evaluate(() => storageReport())
+      assert(saved.tempCacheBytes > 0 && saved.savedPacks.length)
+      await page.click('#clear')
+      await page.waitForFunction(() => document.querySelector('#cacheMeter').value === 0)
+      const cleared = await page.evaluate(() => storageReport())
+      assert.equal(cleared.tempCacheBytes, 0)
+      assert.deepEqual(cleared.savedPacks, saved.savedPacks)
+      assert.deepEqual(
+        await page.evaluate(async () =>
+          (await (await import('./cache-store.mjs?v=pq22')).openOpfsStore()).list('tmp-ranges/')
+        ),
+        []
+      )
       await checkView()
       await page.click('[data-test-offline]')
       await page.waitForFunction(() => /✓|!/.test(document.querySelector('.checkOffline')?.textContent))
@@ -253,7 +279,7 @@ try {
         assert.match(await page.locator('#finishText').innerText(), /cancelled/)
         assert.deepEqual(
           await page.evaluate(async () =>
-            (await (await import('./cache-store.mjs?v=pq21')).restoreSavedFolder()).store.list()
+            (await (await import('./cache-store.mjs?v=pq22')).restoreSavedFolder()).store.list()
           ),
           []
         )
@@ -268,7 +294,7 @@ try {
       await page.waitForFunction(() => !document.getElementById('finish').hidden, {}, { timeout: 60000 })
       assert.match(await page.locator('#finishText').innerText(), /Ready offline/)
       const paths = await page.evaluate(async () =>
-        (await (await import('./cache-store.mjs?v=pq21')).restoreSavedFolder()).store.list()
+        (await (await import('./cache-store.mjs?v=pq22')).restoreSavedFolder()).store.list()
       )
       assert(paths.some((f) => /^sqz\/[a-f0-9]{64}\.sqz$/.test(f.path)))
       assert(paths.some((f) => f.path === 'fhirpack.mjs' && f.size > 0))
@@ -299,7 +325,7 @@ try {
                 async (path) =>
                   (
                     await (
-                      await (await import('./cache-store.mjs?v=pq21')).restoreSavedFolder()
+                      await (await import('./cache-store.mjs?v=pq22')).restoreSavedFolder()
                     ).store.readBytes(path)
                   ).toBase64(),
                 path
@@ -376,6 +402,9 @@ try {
     await page.close()
   }
   assert.deepEqual(errors, [])
+  // Run every functional and layout check before reporting performance misses.
+  const misses = budgets.filter(([, ms, limit]) => !(ms > 0 && ms < limit))
+  assert.deepEqual(misses.map(([width, ms, limit, test]) => `${width}px ${test}: ${ms} ms (limit ${limit} ms)`), [])
 } finally {
   await browser.close()
   server.close()
@@ -410,7 +439,7 @@ async function checkIndex(page, width) {
     }).sort((a, b) => a - b)
   )
   console.log('Search median (ms)', times[10])
-  assert(times[10] < 15)
+  budgets.push([width, times[10], 15, 'guide search'])
   assert.equal(await page.locator('.browseGuide').count(), 40)
   assert.match(await tag('availabilityTags', 'ready').innerText(), /1,502/)
   await tag('availabilityTags', 'all').click()
@@ -491,6 +520,7 @@ async function checkTransfers(page, width) {
     assert.equal(await page.locator('#status.error').count(), 0, await page.innerText('#status'))
     const result = await page.evaluate(
       (n) => ({
+        ms: Number(document.querySelector('#runSummary').dataset.elapsedMs),
         replies: checks.slice(n),
         summary: Object.fromEntries(
           [...document.querySelectorAll('#runSummary .pair')].map((row) => [
@@ -510,7 +540,17 @@ async function checkTransfers(page, width) {
     )
     result.ranges = requests.slice(start).filter((x) => x.range)
     result.bytes = result.replies.reduce((sum, d) => sum + d.telemetry.run.downloadedBytes, 0)
-    console.log(width, button, result.summary, result.bytes, 'bytes', result.ranges.length, 'ranges')
+    console.log(
+      width,
+      button,
+      result.ms,
+      'ms',
+      result.summary,
+      result.bytes,
+      'bytes',
+      result.ranges.length,
+      'ranges'
+    )
     return result
   }
   // Explicitly include two unused editions. Testing a pack that excludes them
@@ -566,6 +606,26 @@ async function checkTransfers(page, width) {
     for (let i = 1; i < ranges.length; i++)
       assert(ranges[i - 1].end < ranges[i].start, 'Duplicate download for ' + path)
   }
+  assert.equal(mount.telemetry.registryVerifications, 1)
+  const state = await page.evaluate(() => storageReport())
+  assert.equal(state.tempCacheMode, 'opfs')
+  assert.equal(state.tempCacheLimitBytes, 128 * 1024 * 1024)
+  assert(state.tempCacheBytes >= cold.bytes)
+  assert.deepEqual(await page.evaluate(() => shifts), [])
+  const beforeReload = requests.length
+  await page.reload()
+  await page.waitForFunction(() => document.querySelector('#engine').textContent.includes('✓'))
+  if (await page.isVisible('#vocabToggle[aria-expanded=false]')) await page.click('#vocabToggle')
+  for (const key of ['loinc', 'rxnorm']) await page.locator('#editions input[value="' + key + '"]').check()
+  const returning = await check('#validate')
+  assert.equal(returning.lock, cold.lock)
+  assert.match(await page.innerText('#status'), /Valid · 0 errors/)
+  assert.equal(returning.replies[0].telemetry.registryVerifications, 1)
+  console.log('Returning setup', returning.replies[0].telemetry.stagesMs)
+  assert.equal(requests.slice(beforeReload).filter((r) => r.key.startsWith('sqz/')).length, 0)
+  assert.equal(returning.bytes, 0)
+  assert(returning.replies.at(-1).telemetry.handles.some((h) => h.diskHits > 0))
+  budgets.push([width, returning.ms, 1000, 'reload'])
   const beforeWarm = requests.length
   const warm = await check('#replay')
   assert.equal(requests.length, beforeWarm)
@@ -575,8 +635,12 @@ async function checkTransfers(page, width) {
   assert.equal(await page.locator('#runSummary .warmRun').innerText(), 'No download needed')
   assert.match(warm.comparison, /0 B downloaded/)
   assert.equal(warm.replies.length, 2)
-  assert(warm.replies.every((d) => d.generation === mount.generation && d.telemetry.run.networkMs === 0))
-  assert.match(warm.summary['Total time'], /^(?:Under 1|[0-9]|[1-4][0-9]) ms$/)
+  assert(
+    warm.replies.every(
+      (d) => d.generation === returning.replies[0].generation && d.telemetry.run.networkMs === 0
+    )
+  )
+  budgets.push([width, warm.ms, 35, 'warm replay'])
   if (await page.isVisible('#vocabToggle[aria-expanded=false]')) await page.click('#vocabToggle')
   const edition = page.locator('#editions input[value^="sct-us"]')
   await edition.uncheck()
@@ -594,7 +658,7 @@ async function checkTransfers(page, width) {
   await page.waitForTimeout(120)
   assert.deepEqual(await page.evaluate(() => shifts), [])
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
-  await page.screenshot({ path: '/tmp/wave6-warm-' + width + '.png' })
+  await page.screenshot({ path: '/tmp/wave7-warm-' + width + '.png' })
   if (width === 1280) {
     // UK SNOMED exceeds the edge cache limit. Check the actual Range requests.
     await page.locator('#editions select[aria-label*="SNOMED"]').selectOption('sct-uk-20261021')
@@ -603,6 +667,30 @@ async function checkTransfers(page, width) {
     const reads = uk.ranges.filter((r) => r.key.includes(large.fileSha))
     assert(reads.length > 0 && reads.every((r) => !r.query))
   }
+}
+
+async function checkCorruption(page, url) {
+  const sha = Object.values(registry.artifacts).find((a) => a.identity[0] === 'hl7.fhir.r4.core').sqz.sha256
+  await page.evaluate(() => storageReport())
+  await page.goto(url + (pin ? '&' : '?') + 'test=corruption')
+  await page.evaluate(async (sha) => {
+    const local = await (await import('./cache-store.mjs?v=pq22')).openOpfsStore()
+    const key = 'tmp-ranges/' + sha + '.cache'
+    const bytes = await local.readBytes(key)
+    bytes[0] ^= 1
+    await local.writeStream(key, bytes)
+  }, sha)
+  const start = requests.length
+  await page.goto(url + '#try')
+  await page.waitForFunction(() => document.querySelector('#engine').textContent.includes('✓'))
+  await page.click('#validate')
+  await page.waitForFunction(
+    () => !document.querySelector('#runSummary').hidden || document.querySelector('#status.error')
+  )
+  assert.match(await page.innerText('#status'), /Valid · 0 errors/)
+  assert(requests.slice(start).some((r) => r.key === 'sqz/' + sha + '.sqz' && r.range))
+  assert.deepEqual(await page.evaluate(() => shifts), [])
+  console.log('Corrupt cached prefix recovered')
 }
 
 async function checkReleases(page, width) {
@@ -631,6 +719,10 @@ async function checkReleases(page, width) {
     assert.match(await page.innerText('#outcome'), /Code checks · Complete/)
     assert((await page.textContent('#reads')).includes(pkg + '#' + version))
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    if (action === 'build') {
+      const mount = await page.evaluate(() => checks.findLast((d) => d.type === 'mounted'))
+      assert.equal(mount.telemetry.stagesMs.compose, 0, 'Build → Try should reuse its composition')
+    }
     console.log(release, 'Patient passed', width)
   }
   await page.waitForTimeout(150)

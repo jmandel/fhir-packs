@@ -46,6 +46,7 @@ inherits = "release"
 debug-assertions = true
 
 [profile.wasm-size]
+lto = "fat"
 inherits = "release"
 opt-level = "z"
 codegen-units = 1

@@ -3,25 +3,25 @@ use pack_trust::{self as trust, TrustStore, VerifyOptions};
 use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
-    collections::{BTreeMap, VecDeque},
+    collections::BTreeMap,
 };
 
 use pack_trust::sqz::{Index, Info};
 use std::{io, rc::Rc};
-const CAP: usize = 16 << 20;
+const CAP: usize = 32 << 20;
 struct File {
     info: Info,
     sha: String,
     index: std::cell::OnceCell<Index>,
 }
-struct Entry {
-    handle: u32,
-    index: u64,
-    bytes: Vec<u8>,
+#[derive(Default)]
+struct Frames {
+    lru: hashlink::LinkedHashMap<(u32, u64), Vec<u8>>,
+    used: usize,
 }
 thread_local! {
  static FILES:RefCell<BTreeMap<u32,Rc<File>>>=const{RefCell::new(BTreeMap::new())};
- static HOT:RefCell<VecDeque<Entry>>=const{RefCell::new(VecDeque::new())};
+ static HOT:RefCell<Frames>=RefCell::default();
  static NOW:Cell<Option<u64>>=const{Cell::new(None)};
 }
 fn reply(r: Result<Value, String>) -> i32 {
@@ -149,11 +149,14 @@ pub fn check(h: u32, raw: &[u8]) -> Result<(), String> {
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn wasm_clear_blocks() {
-    HOT.with_borrow_mut(VecDeque::clear)
+    HOT.with_borrow_mut(|q| *q = Frames::default())
 }
 pub fn release(h: u32) {
     FILES.with_borrow_mut(|t| t.remove(&h));
-    HOT.with_borrow_mut(|q| q.retain(|e| e.handle != h))
+    HOT.with_borrow_mut(|q| {
+        q.lru.retain(|&(handle, _), _| handle != h);
+        q.used = q.lru.values().map(Vec::len).sum();
+    })
 }
 pub fn discard_pending() {
     FILES.with_borrow_mut(|trees| trees.retain(|h, _| vfs::stats(*h).is_some()))
@@ -202,42 +205,34 @@ pub fn read(h: u32, mut off: u64, mut out: &mut [u8]) -> Result<(u64, u64), ()> 
         }
         let index = off / chunk as u64;
         let start = index * chunk as u64;
-        let hit_entry = HOT.with_borrow_mut(|q| {
-            q.iter()
-                .rposition(|e| e.handle == h && e.index == index)
-                .map(|i| q.remove(i).unwrap())
-        });
-        let entry = if let Some(e) = hit_entry {
-            hits += 1;
-            e
-        } else {
-            HOT.with_borrow_mut(|q| {
-                let mut used = q.iter().map(|e| e.bytes.len()).sum::<usize>();
-                while used + chunk > CAP {
-                    used -= q.pop_front().unwrap().bytes.len()
+        let key = (h, index);
+        let frame = HOT.with_borrow_mut(|q| -> Result<usize, ()> {
+            if !q.lru.contains_key(&key) {
+                while q.used + chunk > CAP {
+                    q.used -= q.lru.pop_front().unwrap().1.len();
                 }
-            });
-            let bytes = idx
-                .decode(index as usize, |o, n| fetch(h, o, n))
-                .map_err(|_| ())?;
-            verified += 1;
-            Entry {
-                handle: h,
-                index,
-                bytes,
+                let bytes = idx
+                    .decode(index as usize, |o, n| fetch(h, o, n))
+                    .map_err(|_| ())?;
+                q.used += bytes.len();
+                q.lru.insert(key, bytes);
+                verified += 1;
+            } else {
+                hits += 1;
             }
-        };
+            let bytes = q.lru.to_back(&key).unwrap();
+            let b = &bytes[(off - start) as usize..];
+            let n = out.len().min(b.len());
+            out[..n].copy_from_slice(&b[..n]);
+            Ok(n)
+        })?;
         DEMAND.with_borrow_mut(|d| {
             if let Some(set) = d {
                 set.insert((h, index));
             }
         });
-        let b = &entry.bytes[(off - start) as usize..];
-        let n = out.len().min(b.len());
-        out[..n].copy_from_slice(&b[..n]);
-        out = std::mem::take(&mut out).split_at_mut(n).1;
-        off += n as u64;
-        HOT.with_borrow_mut(|q| q.push_back(entry));
+        out = &mut out[frame..];
+        off += frame as u64;
     }
     Ok((hits, verified))
 }

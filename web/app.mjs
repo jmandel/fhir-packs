@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq21'
+import { examples, guides, probes } from './examples.mjs?v=pq22'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -38,7 +38,7 @@ const raw = (label, id, obj) =>
   `<details><summary>${esc(
     label
   )}</summary><button data-copy="${id}">Copy JSON</button><pre tabindex="0" class="json" id="${id}">${esc(
-    json(obj)
+    obj === undefined ? '' : json(obj)
   )}</pre></details>`
 function segment(id, i) {
   all('#' + id + ' button').forEach((b, j) => b.setAttribute('aria-pressed', i === j))
@@ -91,14 +91,14 @@ click('theme', () => {
 })
 scheme.onchange = theme
 theme()
-import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq21'
+import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq22'
 import {
   openOpfsStore,
   connectLocalFolder,
   restoreSavedFolder,
   disconnectLocalFolder,
   supportsLocalFolder,
-} from './cache-store.mjs?v=pq21'
+} from './cache-store.mjs?v=pq22'
 const digest = /^[0-9a-f]{64}$/
 // The builder is a draft. Saving it never changes the active validation session.
 const build = { roots: [0], mask: [] }
@@ -162,7 +162,7 @@ function acceptRegistry(response) {
   if (r?.schema !== 'fhir-registry/1' || !digest.test(response.snapshotSha)) throw Error('Invalid registry')
   catalog = {
     ...r,
-    hasExternalSystems: r.versions.some((v) => Array.isArray(v.externalSystems)),
+    hasExternalSystems: r.hasExternalSystems ?? r.versions.some((v) => Array.isArray(v.externalSystems)),
     engineSha: response.engineSha,
     editions: r.editions.map((e) => ({ ...e, id: e.key, bytes: r.artifacts[e.descSha]?.sqz.sqzBytes })),
   }
@@ -615,7 +615,8 @@ function registrySystems(ids, groups) {
   const used = new Set()
   for (const i of ids) {
     const row = versions.get(specOf(i))
-    for (const target of row?.externalSystems || []) matchSystem(target, groups, used)
+    for (const target of row?.externalSystems || [])
+      matchSystem(catalog.systemTable?.[target] ?? target, groups, used)
   }
   return used
 }
@@ -1102,8 +1103,9 @@ function chips(id, items, active) {
     group.replaceChildren(...items.map(() => document.createElement('button')))
   items.forEach(([value, label, count], i) => {
     const button = group.children[i]
-    button.dataset.value = value
-    button.setAttribute('aria-pressed', String(active(value)))
+    if (button.dataset.value !== value) button.dataset.value = value
+    const pressed = String(active(value))
+    if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed)
     if (
       button.lastElementChild &&
       button.dataset.count === String(count) &&
@@ -1177,17 +1179,14 @@ function renderBrowser() {
   const regions = tags(new Map(realmOrder.map((k) => [k, realms.get(k)])), realmTotal)
   chips('realmTags', regions, (v) => v === realmFilter)
   const chooser = $('allRegions')
-  chooser.replaceChildren(
-    ...regions.map(
-      ([key, label, count]) =>
-        new Option(
-          key ? label + ' (' + count.toLocaleString('en-US') + ')' : 'All regions',
-          key,
-          false,
-          key === realmFilter
-        )
-    )
-  )
+  if (chooser.length !== regions.length) chooser.replaceChildren(...regions.map(() => new Option()))
+  regions.forEach(([key, label, count], i) => {
+    const option = chooser.options[i]
+    const text = key ? label + ' (' + count.toLocaleString('en-US') + ')' : 'All regions'
+    if (option.value !== key) option.value = key
+    if (option.text !== text) option.text = text
+  })
+  if (chooser.value !== realmFilter) chooser.value = realmFilter
   chips(
     'availabilityTags',
     [
@@ -1392,9 +1391,6 @@ function openPack(config, preferSample = false) {
   resetPin()
   showChoices(false)
   if (ready && (ready.engineSha !== ready.stableEngineSha || ready.archival)) terminate()
-  offline = mounted = null
-  clearInspector()
-  $('tamper').disabled = true
   choices[0].clear()
   mask = [...(config.mask || [])]
   if (config === build && !showcase.has(packKey(config.roots)))
@@ -1406,6 +1402,12 @@ function openPack(config, preferSample = false) {
   changeRoots(config.roots)
   scopeExamples(!preferSample, preferSample)
   if (config === build) $('lang').value = language
+  const key = json({ ...selection({ roots, mask }, activeClock()), snapshotSha: ready?.snapshotSha })
+  if (!mounted || mounted.key !== key) {
+    mounted = null
+    clearInspector()
+    $('tamper').disabled = true
+  }
   plan()
   if (!ready) init().catch((e) => toast(e.message))
 }
@@ -1933,7 +1935,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq21', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq22', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -2101,6 +2103,7 @@ async function init(savedPackId = offline?.packId, localOnly = false) {
       'init',
       {
         baseUrl: base,
+        compactCatalog: true,
         savedPackId,
         localOnly,
         snapshotSha: localOnly
@@ -2129,7 +2132,7 @@ async function init(savedPackId = offline?.packId, localOnly = false) {
     }
   }
 }
-async function mount(fresh = false, lockSha, canRetry = false) {
+async function mount(fresh = false, lockSha, checking = false) {
   if (offline?.capsuleId) throw Error('A saved case can only repeat its original resource check.')
   await init()
   const args = offline
@@ -2142,12 +2145,12 @@ async function mount(fresh = false, lockSha, canRetry = false) {
   renderTime = undefined
   mounted = null
   lockSha ??= replayRelease?.lockSha
-  const reply = await send('mount', { ...args, lockSha }, canRetry)
+  const reply = await send('mount', { ...args, lockSha })
   if (reply.type !== 'mounted' || (lockSha && reply.lockSha !== lockSha))
     throw Error('The downloaded versions don’t match your settings.')
   mounted = { ...reply, key, args }
   $('desk').dataset.lockSha = reply.lockSha
-  inspect(reply)
+  if (!checking) inspect(reply)
 }
 click('cancel', () => {
   if (busy) terminate()
@@ -2196,6 +2199,7 @@ function reportRun(current, code, elapsed, openedPack, setup) {
   const cached = sum(calls, 'fromCacheBytes')
   status(code ? 'Code check · ' + verdict : verdict, verdict.startsWith('!') ? 'error' : '')
   $('runSummary').hidden = false
+  $('runSummary').dataset.elapsedMs = elapsed.toFixed(2)
   html(
     'runSummary',
     pair('Total time', durationLabel(elapsed)) +
@@ -2244,8 +2248,16 @@ function inspect(d) {
   if (lastReport?.lockSha !== mounted.lockSha || !$('readCounters')) {
     html(
       'reads',
-      '<div id="readCounters"></div>' + raw('Pack manifest and coverage gaps', 'mountedLock', mounted.lock)
+      '<div id="readCounters"></div>' + raw('Pack manifest and coverage gaps', 'mountedLock', undefined)
     )
+    const manifest = $('mountedLock')
+    const lock = mounted.lock
+    manifest.parentElement.ontoggle = () => {
+      if (manifest.parentElement.open) {
+        manifest.textContent = json(lock)
+        manifest.parentElement.ontoggle = null
+      }
+    }
   }
   lastReport = { fixture: fixture.id, lockSha: mounted.lockSha, telemetry: d.telemetry }
   $('export').disabled = false
@@ -2321,7 +2333,7 @@ function inspect(d) {
     'memory',
     `<b>${size(m.wasmBytes)}</b> WebAssembly memory · peak ${size(peak)}<br>${
       m.pages
-    } pages × 65,536 bytes<br>Temporary cache · ${size(m.jsCacheBytes)}`
+    } pages × 65,536 bytes<br>In memory · ${size(m.jsCacheBytes)}`
   )
 }
 click('export', () => {
@@ -3429,6 +3441,7 @@ function plan() {
     set('network', '')
   }
   clearTimeout(planTimer)
+  if (!preview && mounted?.key === json({ ...args, snapshotSha: ready?.snapshotSha })) preview = mounted
   const available = !!preview && !!build.roots.length
   for (const id of ['here', 'savePack', 'download', 'cli', 'exportLock'])
     $(id).disabled = busy || !available || !!transfer || storageBusy || !!offline
@@ -3479,7 +3492,7 @@ function plan() {
             planProgress(progressMessage('compose', event, prior))
         }
         try {
-          const d = await request('compose', args, update)
+          const d = await request('compose', { ...args, retainDraft: view === 'build' }, update)
           if (key !== previewKey || offline) return
           preview = d
         } catch (e) {
@@ -3705,7 +3718,7 @@ function recipes() {
 {
   const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
   if (!resource) throw Error('Load your resource in Try first.')
-  const w = new Worker('/worker.mjs?v=pq21', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq22', {type:'module'})
   let id = 0
   const send = args => w.postMessage({...args, id:++id})
   w.onmessage = ({data:d}) => {
@@ -4210,7 +4223,12 @@ function displayStorage() {
   const known = Number.isFinite(cap) && Number.isFinite(used)
   set(
     'cacheUsage',
-    known ? quantity(used) + ' of ' + quantity(cap) + ' · In this tab' : 'Checking cache size…'
+    known
+      ? quantity(used) +
+          ' of ' +
+          quantity(cap) +
+          (storage.tempCacheMode === 'opfs' ? ' · In this browser' : ' · In this tab')
+      : 'Checking cache size…'
   )
   $('cacheMeter').hidden = !known
   if (known) {
@@ -4329,7 +4347,7 @@ function updateStorage(d) {
 async function refreshStorage(report = true) {
   if (transfer || busy || storageBusy) return
   try {
-    let d = await request('listStorage')
+    let d = await request('listStorage', { background: view !== 'manage' })
     if (view === 'manage' || !$('choices').hidden) {
       try {
         const result = await localRequest('listCapsules')

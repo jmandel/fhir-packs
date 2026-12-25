@@ -317,6 +317,7 @@ pub fn load(
 
 // One index for existence, lazy definitions and executable TX fallbacks.
 // A declaration is sufficient for existence, never for code absence.
+#[cfg(any(test, target_arch = "wasm32"))]
 struct Candidate {
     #[cfg(target_arch = "wasm32")]
     slot: u32,
@@ -328,9 +329,11 @@ struct Candidate {
     loaded: OnceLock<Option<Arc<Indexed>>>,
 }
 #[derive(Default)]
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) struct Index {
     entries: HashMap<String, HashMap<String, Vec<Candidate>>>,
 }
+#[cfg(any(test, target_arch = "wasm32"))]
 impl Index {
     fn find(&self, kind: &str, url: &str, v: Option<&str>, tx: bool) -> Option<&Candidate> {
         self.entries

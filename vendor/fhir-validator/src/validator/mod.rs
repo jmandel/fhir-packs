@@ -412,6 +412,12 @@ impl Validator {
         }
     }
 
+    /// Start an independent report. Like validate(), keep only reusable definition caches,
+    /// but allow the same deprecated definitions to be reported in the next document.
+    pub fn reset_report(&self) {
+        self.state.borrow_mut().mentioned.clear();
+    }
+
     fn clear(&self, root: &El) {
         let mut state = self.state.borrow_mut();
         let old = std::mem::take(&mut *state);

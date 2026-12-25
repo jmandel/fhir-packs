@@ -242,3 +242,130 @@ export class CacheStore {
     return { kind, label, usageBytes: usage ?? 0, quotaBytes: quota ?? null }
   }
 }
+
+// Disposable encoded extents only. One atomic file per SQZ digest, laid out as
+// [bytes...][offset,length pairs in JSON][index length as uint32]. The index
+// is untrusted. WASM authenticates every prefix, proof and frame after reading.
+export async function openRangeCache(local) {
+  if (local?.kind !== 'opfs' || !navigator.locks ||
+      !globalThis.FileSystemFileHandle?.prototype.createSyncAccessHandle) return null
+  const prefix = 'tmp-ranges/', limit = 128 * 1024 * 1024
+  const files = new Map(), opened = new Map()
+  const name = path => prefix + path.slice(4, -4) + '.cache'
+  const lock = fn => navigator.locks.request('fhir-temp-ranges', fn)
+  const total = () => [...files.values()].reduce((n, f) => n + f.size, 0)
+  function close(key) {
+    const entry = opened.get(key)
+    opened.delete(key)
+    entry?.reader.close()
+  }
+  async function remove(key) {
+    close(key)
+    await local.delete(key)
+    files.delete(key)
+  }
+  async function scan() {
+    const rows = await local.list(prefix)
+    const live = new Set(rows.map(r => r.path))
+    for (const k of files.keys()) if (!live.has(k)) { close(k); files.delete(k) }
+    await Promise.all(rows.map(async ({path, size}) => {
+      if (files.get(path)?.size === size) return
+      close(path)
+      const stat = await local.stat(path)
+      if (stat) files.set(path, {size: stat.size, used: stat.lastModified})
+    }))
+  }
+  await lock(scan)
+  async function open(path) {
+    const key = name(path), file = files.get(key)
+    if (!file || opened.has(key)) return
+    let reader
+    try {
+      reader = await local.openSyncReader(key)
+      if (!reader || reader.size > limit) throw Error()
+      const trailer = new Uint32Array(1)
+      reader.readAt(new Uint8Array(trailer.buffer), reader.size - 4)
+      const end = reader.size - 4 - trailer[0]
+      if (end < 0 || trailer[0] > 4 * 1024 * 1024) throw Error()
+      const buf = new Uint8Array(trailer[0])
+      reader.readAt(buf, end)
+      const pairs = JSON.parse(new TextDecoder().decode(buf))
+      let pos = 0
+      const rows = pairs.map(([off, n]) => {
+        if (n <= 0) throw Error()
+        checkRange(Number.MAX_SAFE_INTEGER, off, n)
+        pos += n
+        return {off, end:off+n, at:pos-n}
+      })
+      if (pos !== end) throw Error()
+      rows.sort((a,b) => a.off-b.off)
+      if (rows.some((r,i) => i && rows[i-1].end > r.off)) throw Error()
+      opened.set(key,{reader, rows, pairs, end})
+    } catch {
+      reader?.close()
+      await remove(key).catch(() => {})
+    }
+  }
+  function read(path, off, stop) {
+    const key = name(path), entry = opened.get(key)
+    if (!entry) return
+    let lo = 0, hi = entry.rows.length
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1
+      if (entry.rows[mid].end <= off) lo = mid + 1
+      else hi = mid
+    }
+    const row = entry.rows[lo]
+    if (!row) return
+    if (row.off > off) return {next:row.off}
+    try {
+      const bytes = new Uint8Array(Math.min(stop,row.end)-off)
+      entry.reader.readAt(bytes, row.at+off-row.off)
+      files.get(key).used = Date.now()
+      return {bytes}
+    } catch {
+      close(key)
+      return {broken:true}
+    }
+  }
+  async function flush(groups) {
+    await lock(async () => {
+      await scan()
+      for (const [path, additions] of groups) {
+        const key = name(path)
+        await open(path)
+        const previous = opened.get(key)
+        close(key)
+        const pairs = previous?.pairs ?? []
+        const parts = previous ? [(await local.fileSnapshot(key)).slice(0,previous.end)] : []
+        for (const {off,bytes} of additions) {
+          // Another tab may already have filled part of the gap.
+          if (previous?.rows.some(r => r.off < off + bytes.length && r.end > off)) continue
+          pairs.push([off, bytes.length])
+          parts.push(bytes)
+        }
+        const index = new TextEncoder().encode(JSON.stringify(pairs))
+        const blob = new Blob([...parts,index,new Uint32Array([index.length])])
+        if (blob.size > limit || index.length > 4*1024*1024) continue
+        const oldest = [...files].sort((a,b) => a[1].used-b[1].used)
+        for (const [victim] of oldest) {
+          if (total() + blob.size - (files.get(key)?.size ?? 0) <= limit) break
+          if (victim !== key) await remove(victim)
+        }
+        await local.writeStream(key, blob.stream())
+        files.set(key,{size:blob.size, used:Date.now()})
+      }
+    })
+  }
+  return {
+    open, read, flush, limit,
+    close() { for (const key of opened.keys()) close(key) },
+    get size() { return total() },
+    contains: path => files.has(name(path)),
+    hasPrefix: path => opened.get(name(path))?.rows[0]?.off === 0,
+    drop: paths => lock(async () => {
+      if (!paths) await scan()
+      for (const key of paths ? [...paths].map(name) : [...files.keys()]) await remove(key)
+    }),
+  }
+}

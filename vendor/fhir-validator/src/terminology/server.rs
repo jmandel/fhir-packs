@@ -97,6 +97,12 @@ pub trait Server: Send + Sync {
         self.is_available()
     }
 
+    /// Advances on every observation of missing evidence, including duplicate gaps.
+    /// A result depending on such an observation cannot be reused independently.
+    fn gap_epoch(&self) -> usize {
+        0
+    }
+
     /// Whether answers are kept for when the same question is asked again.
     fn keeps_answers(&self) -> bool {
         true

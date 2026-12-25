@@ -30,6 +30,21 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# Stage under original keys. Never rewrite the local signed JSON.
+upload_json() (
+  src="$CATALOG_DIR/$1"
+  [[ -d "$src" ]] || exit 0
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  for file in "$src"/*.json; do
+    [[ -f "$file" ]] || continue
+    brotli -9 -c "$file" >"$tmp/${file##*/}"
+  done
+  rclone copy "$tmp" "$R2_REMOTE/$1" "${RCLONE_FLAGS[@]}" --ignore-existing \
+    --header-upload "Cache-Control: public, max-age=31536000, immutable" \
+    --header-upload "Content-Encoding: br" --header-upload "Content-Type: application/json"
+)
+
 upload_immutable_dir() {
   local src="$1" dst="$2" ctype="$3"
   if [[ -d "$src" ]]; then
@@ -69,12 +84,9 @@ fi
 if [[ -n "$CATALOG_DIR" ]]; then
   [[ -d "$CATALOG_DIR/sqz" ]] || { echo 'SQZ catalog required' >&2; exit 1; }
   upload_immutable_dir "$CATALOG_DIR/sqz" "sqz" "application/octet-stream" "/*.sqz"
-  upload_immutable_dir "$CATALOG_DIR/canonicals" "canonicals" "application/json" "/*.json"
+  upload_json canonicals
   if [[ -d "$CATALOG_DIR/registry" ]]; then
-    rclone copy "$CATALOG_DIR/registry" "$R2_REMOTE/registry" \
-      "${RCLONE_FLAGS[@]}" --include "*.json" --ignore-existing \
-      --header-upload "Cache-Control: public, max-age=31536000, immutable" \
-      --header-upload "Content-Type: application/json"
+    upload_json registry
     rclone copy "$CATALOG_DIR/registry" "$R2_REMOTE/registry" \
       "${RCLONE_FLAGS[@]}" --include "*.sig" --ignore-existing \
       --header-upload "Cache-Control: public, max-age=31536000, immutable" \

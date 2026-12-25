@@ -5,5 +5,5 @@ export const base = local
   ? location.origin + (params.get('catalog') || '/catalog-v2')
   : 'https://packs.fhir.me'
 export const engineSha =
-  params.get('engineSha') || 'ea23ae73701ff04f850fb8fe89caa8e4a0f4357348bb3acfd812dd3bf9d73cc7'
+  params.get('engineSha') || '026b439e6e7832283cc49f5d7f31ab9a7ac02b4ad8f54dedc33409525fb13847'
 export const snapshotSha = params.get('snapshotSha') || ''

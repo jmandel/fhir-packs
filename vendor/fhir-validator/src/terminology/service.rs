@@ -165,6 +165,9 @@ struct State {
     /// Answers of this run. Java keeps them, and answers a repeated question with a copy that has
     /// lost some details.
     answers: View<Token, Kept>,
+    // Missing evidence can affect the local fallback for later questions, even
+    // when those do not call the server. Preserve normal intra-report reuse.
+    provisional: HashMap<Token, Answer>,
     /// Systems the server has said it does not know.
     unsupported: View<String, ()>,
     /// The servers that value sets were found on, by `url|version`.
@@ -766,18 +769,36 @@ impl Terminology {
 
     // ---- validating codes
 
+    /// Retain proven answers, discarding transient routing and unsupported-system state.
+    pub fn reset_incomplete_run(&self) {
+        let mut state = self.state.lock().unwrap();
+        let answers = std::mem::take(&mut state.answers);
+        *state = State { answers, ..State::default() };
+    }
+
     fn stored(&self, token: &Token) -> Option<Answer> {
-        let own = self.state.lock().unwrap().answers.get(token);
+        let own = {
+            let mut state = self.state.lock().unwrap();
+            if let Some(answer) = state.provisional.get(token) {
+                return Some(answer.clone());
+            }
+            state.answers.get(token)
+        };
         own.map(|k| k.answer).or_else(|| self.server.stored(token))
     }
 
     /// Keeps an answer for this run, and one of a server for later ones as well.
-    fn store(&self, token: Token, answer: Answer, by_server: bool) {
-        self.keep(token, Kept { answer, is_whole: true }, by_server);
+    fn store(&self, epoch: usize, token: Token, answer: Answer, by_server: bool) {
+        self.keep(epoch, token, Kept { answer, is_whole: true }, by_server);
     }
 
-    fn keep(&self, token: Token, kept: Kept, by_server: bool) {
+    fn keep(&self, epoch: usize, token: Token, kept: Kept, by_server: bool) {
         if !self.server.keeps_answers() {
+            return;
+        }
+        let current = self.server.gap_epoch();
+        if epoch != current || current != 0 && !by_server {
+            self.state.lock().unwrap().provisional.insert(token, kept.answer);
             return;
         }
         if by_server {
@@ -793,9 +814,9 @@ impl Terminology {
         }
     }
 
-    fn store_validation(&self, token: Token, result: &ValidationResult, by_server: bool) {
+    fn store_validation(&self, epoch: usize, token: Token, result: &ValidationResult, by_server: bool) {
         let (answer, is_whole) = (Answer::Validation(Arc::new(result.from_cache())), result.is_kept_whole());
-        self.keep(token, Kept { answer, is_whole }, by_server);
+        self.keep(epoch, token, Kept { answer, is_whole }, by_server);
     }
 
     /// Validates a code of a known system, optionally in a value set. Unlike those of
@@ -854,6 +875,7 @@ impl Terminology {
         vs: Option<&Arc<ValueSet>>,
         containers: Option<&[Arc<Node>]>,
     ) -> Answered<ValidationResult> {
+        let epoch = self.server.gap_epoch();
         vs.map_or(Ok(()), |v| v.check_systems()).map_err(TerminologyError::Fatal)?;
         let token = cache::coding_token(options, code, vs.map(|v| &**v), &self.parameters_json, path);
         let system = code.system.as_deref();
@@ -888,7 +910,7 @@ impl Terminology {
             };
             match attempt() {
                 Ok((Some(result), _)) => {
-                    self.store_validation(token, &result, false);
+                    self.store_validation(epoch, token, &result, false);
                     return Ok(result);
                 }
                 Ok((None, _)) => {}
@@ -1004,7 +1026,7 @@ impl Terminology {
             }
         }
         self.note_unsupported(&r, code);
-        self.store_validation(token, &r, true);
+        self.store_validation(epoch, token, &r, true);
         Ok(r)
     }
 
@@ -1016,6 +1038,7 @@ impl Terminology {
         code: &mut CodeableConcept,
         vs: Option<&Arc<ValueSet>>,
     ) -> Answered<ValidationResult> {
+        let epoch = self.server.gap_epoch();
         vs.map_or(Ok(()), |v| v.check_systems()).map_err(TerminologyError::Fatal)?;
         let token = cache::concept_token(options, code, vs.map(|v| &**v), &self.parameters_json);
         if let Some(result) = self.stored_validation(&token) {
@@ -1045,7 +1068,7 @@ impl Terminology {
                 Ok(result) => {
                     // Who gets a kept answer does not find the marks.
                     let is_whole = !marks && result.is_kept_whole();
-                    self.keep(token, Kept { answer: Answer::Validation(Arc::new(result.from_cache())), is_whole }, false);
+                    self.keep(epoch, token, Kept { answer: Answer::Validation(Arc::new(result.from_cache())), is_whole }, false);
                     return Ok(result);
                 }
                 Err(failure) => {
@@ -1102,7 +1125,7 @@ impl Terminology {
                 r
             }
         };
-        self.store_validation(token, &r, true);
+        self.store_validation(epoch, token, &r, true);
         Ok(r)
     }
 
@@ -1113,6 +1136,7 @@ impl Terminology {
         codes: &[Coding],
         vs: Option<&Arc<ValueSet>>,
     ) -> Answered<Vec<ValidationResult>> {
+        let epoch = self.server.gap_epoch();
         let set = vs.map(|v| &**v);
         set.map_or(Ok(()), |v| v.check_systems()).map_err(TerminologyError::Fatal)?;
         let tokens: Vec<Token> = codes
@@ -1135,7 +1159,7 @@ impl Terminology {
                 });
                 results[i] = match result {
                     Ok(r) => {
-                        self.store_validation(tokens[i].clone(), &r, false);
+                        self.store_validation(epoch, tokens[i].clone(), &r, false);
                         Some(r)
                     }
                     Err(Failure::Abort(e)) => return Err(e),
@@ -1186,6 +1210,7 @@ impl Terminology {
         open: &[usize],
         results: &mut [Option<ValidationResult>],
     ) -> Answered<()> {
+        let epoch = self.server.gap_epoch();
         let mut systems = self.relevant_systems(vs.map(|v| &**v))?;
         let mut batch = Parameters::default();
         if let Some(url) = vs.and_then(|v| v.meta.url.as_deref()) {
@@ -1258,7 +1283,7 @@ impl Terminology {
             }
             check_batch_answer(&reply.address, n, &codes[*i], body)?;
             let r = read_validation(body, None, &reply.address).map_err(TerminologyError::Fatal)?;
-            self.store_validation(tokens[*i].clone(), &r, true);
+            self.store_validation(epoch, tokens[*i].clone(), &r, true);
             results[*i] = Some(r);
         }
         Ok(())
@@ -1528,6 +1553,7 @@ impl Terminology {
         request: &Parameters,
         no_limits: bool,
     ) -> Answered<ExpansionOutcome> {
+        let epoch = self.server.gap_epoch();
         let mut parameters = self.parameters.clone();
         for p in request.iter() {
             let replaced = parameters.0.iter_mut().find(|t| p.replaces(t));
@@ -1568,14 +1594,14 @@ impl Terminology {
             }
         }
         if let Some(server) = self.server_for_whole(vs)? {
-            return self.expand_on_server(&server, vs, parameters, token, None);
+            return self.expand_on_server(epoch, &server, vs, parameters, token, None);
         }
 
         let mut expander = Expander::new(self, Vec::new());
         let mut outcome = expander.expand(vs, &parameters)?;
         if outcome.value_set.is_some() {
             outcome.source = Some(expander.source());
-            self.store(token, Answer::Expansion(Arc::new(outcome.clone())), false);
+            self.store(epoch, token, Answer::Expansion(Arc::new(outcome.clone())), false);
             return Ok(outcome);
         }
         let settled = matches!(
@@ -1586,7 +1612,7 @@ impl Terminology {
             return Ok(outcome);
         }
         let server = self.choose(&self.relevant_systems(Some(vs))?, Some(vs), true, None)?;
-        self.expand_on_server(&server, vs, parameters, token, Some(outcome))
+        self.expand_on_server(epoch, &server, vs, parameters, token, Some(outcome))
     }
 
     /// The server to send the whole value set to instead of asking about its includes one by one: if it
@@ -1620,6 +1646,7 @@ impl Terminology {
 
     fn expand_on_server(
         &self,
+        epoch: usize,
         server: &str,
         vs: &Arc<ValueSet>,
         mut parameters: Parameters,
@@ -1669,7 +1696,7 @@ impl Terminology {
                 }
             }
         };
-        self.store(token, Answer::Expansion(Arc::new(outcome.clone())), true);
+        self.store(epoch, token, Answer::Expansion(Arc::new(outcome.clone())), true);
         Ok(outcome)
     }
 
@@ -1741,6 +1768,7 @@ impl Terminology {
         hierarchical: bool,
         no_inactive: bool,
     ) -> Answered<ExpansionOutcome> {
+        let epoch = self.server.gap_epoch();
         let mut vs = wrap_include(None, None, &include.node, &[]);
         let mut node = (*vs.node).clone();
         if let Some(mut c) = node.get("compose").cloned() {
@@ -1775,12 +1803,13 @@ impl Terminology {
                 ExpansionOutcome::failed(message, class, Vec::new(), true)
             }
         };
-        self.store(token, Answer::Expansion(Arc::new(outcome.clone())), true);
+        self.store(epoch, token, Answer::Expansion(Arc::new(outcome.clone())), true);
         Ok(outcome)
     }
 
     /// Expands a value set that is not at hand, by its URL.
     pub fn expand_url(&self, options: &ExpansionOptions, url: &str) -> Answered<ExpansionOutcome> {
+        let epoch = self.server.gap_epoch();
         if self.is_offline() {
             let id = "Error_expanding_ValueSet_running_without_terminology_services";
             return Ok(ExpansionOutcome::failed(msg!(id), ErrorClass::NoService, Vec::new(), false));
@@ -1803,7 +1832,7 @@ impl Terminology {
             Ok(s) => s,
             Err((message, class)) => {
                 let outcome = ExpansionOutcome::failed(message, class, Vec::new(), true);
-                self.store(token, Answer::Expansion(Arc::new(outcome.clone())), true);
+                self.store(epoch, token, Answer::Expansion(Arc::new(outcome.clone())), true);
                 return Ok(outcome);
             }
         };
@@ -1820,7 +1849,7 @@ impl Terminology {
                 ExpansionOutcome::failed(message, class, Vec::new(), true)
             }
         };
-        self.store(token, Answer::Expansion(Arc::new(outcome.clone())), true);
+        self.store(epoch, token, Answer::Expansion(Arc::new(outcome.clone())), true);
         Ok(outcome)
     }
 
@@ -1833,6 +1862,7 @@ impl Terminology {
         parent: &Coding,
         child: &Coding,
     ) -> Answered<Option<bool>> {
+        let epoch = self.server.gap_epoch();
         let (Some(a), Some(b)) = (&parent.system, &child.system) else { return Ok(None) };
         let token = cache::subsumes_token(options, parent, child, &self.parameters_json);
         if let Some(Answer::Subsumes(s)) = self.stored(&token) {
@@ -1841,7 +1871,7 @@ impl Terminology {
         if options.use_client {
             if let Ok(relation) = subsumption::relation(self, parent, child, "codingA", "codingB") {
                 let subsumes = relation.is_subsuming();
-                self.store(token, Answer::Subsumes(subsumes), true);
+                self.store(epoch, token, Answer::Subsumes(subsumes), true);
                 return Ok(Some(subsumes));
             }
         }
@@ -1870,7 +1900,7 @@ impl Terminology {
         };
         let subsumes = reply.text("outcome").map(|o| matches!(o, "equivalent" | "subsumes"));
         if let Some(s) = subsumes {
-            self.store(token, Answer::Subsumes(s), true);
+            self.store(epoch, token, Answer::Subsumes(s), true);
         }
         Ok(subsumes)
     }
@@ -1884,6 +1914,7 @@ impl Terminology {
         code: &str,
         properties: &[&str],
     ) -> Answered<Option<Properties>> {
+        let epoch = self.server.gap_epoch();
         let mut names: Vec<&str> = properties.to_vec();
         names.sort_by(|a, b| java::compare(a, b));
         names.dedup();
@@ -1925,7 +1956,7 @@ impl Terminology {
             // either way it is not asked again in this run.
             Err(ServerError::Failed { status, .. }) => (None, status.is_some_and(|s| (400..500).contains(&s))),
         };
-        self.store(token, Answer::Properties(result.clone()), lasting);
+        self.store(epoch, token, Answer::Properties(result.clone()), lasting);
         Ok(result)
     }
 }

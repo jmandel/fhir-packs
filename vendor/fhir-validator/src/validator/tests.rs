@@ -41,3 +41,32 @@ fn what_is_added_to_a_kept_message_appears_wherever_it_is() {
     v.add_notes_to(&mut given.list);
     assert_eq!(given.list[0].text, before);
 }
+
+#[test]
+fn independent_reports_keep_expressions_but_repeat_deprecation_notices() {
+    use crate::element::Format;
+    let mut context = crate::parse_xml::tests::context();
+    crate::parse_xml::tests::add_type(&mut context, "resource", "Other", &[("Other.name", "string", "")]);
+    let context = Arc::new(context);
+    let tx = Terminology::new(context.clone(), Arc::new(NoServer), Arc::default(), Parameters::default());
+    let v = Validator::new(context, tx, Settings::default(), Rc::new(Standard::default()), None);
+    let deprecated = Arc::new(StructureDefinition::read(crate::json::parse(r#"{
+        "resourceType":"StructureDefinition","url":"http://example.org/old",
+        "extension":[{"url":"http://hl7.org/fhir/StructureDefinition/structuredefinition-standards-status","valueCode":"deprecated"}]
+    }"#).unwrap(), None));
+    let expression = v.parse("name.exists()").unwrap();
+    for name in ["Thing", "Other", "Thing"] {
+        v.reset_report();
+        let profile = v.find_profile(name, None).unwrap();
+        let input = format!(r#"{{"resourceType":"{name}"}}"#);
+        let tree = v.parse_source(&input, Format::Json, None).unwrap().0.unwrap();
+        v.validate_source(&input, Format::Json, &[profile]).unwrap();
+        let root = El::root(tree);
+        let mut messages = v.messages();
+        for _ in 0..2 {
+            v.check_definition_status(&mut messages, &root, name, &deprecated, "extension").unwrap();
+        }
+        assert_eq!(messages.list.len(), 1);
+        assert!(Rc::ptr_eq(&expression, &v.parse("name.exists()").unwrap()));
+    }
+}

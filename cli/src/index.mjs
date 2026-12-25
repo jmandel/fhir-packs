@@ -179,6 +179,59 @@ function objectKey(desc) {
   return 'sqz/' + desc.sqz.sha256 + '.sqz';
 }
 
+// One byte budget for the entire mount. Per-file runs are disjoint and sorted
+// by offset. The first run ending after pos is either a hit or the next boundary.
+class RangeCache {
+  bytes = 0;
+  recent = new Set();
+  next(runs, pos) {
+    let lo = 0, hi = runs.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (runs[mid].end <= pos) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+  remember(runs, start, data) {
+    const run = { runs, start, end: start + data.length, data };
+    runs.splice(this.next(runs, start), 0, run);
+    this.recent.add(run);
+    this.bytes += data.length;
+    while (this.bytes > 48 * 1024 * 1024) {
+      const oldest = this.recent.values().next().value;
+      this.recent.delete(oldest);
+      oldest.runs.splice(this.next(oldest.runs, oldest.start), 1);
+      this.bytes -= oldest.data.length;
+    }
+  }
+  read(handle, off, dst, n, extra) {
+    const { runs, stats } = handle;
+    const end = off + n;
+    let fetched = false;
+    for (let pos = off; pos < end;) {
+      const run = runs[this.next(runs, pos)];
+      if (run && run.start <= pos) {
+        this.recent.delete(run);
+        this.recent.add(run);
+        const stop = Math.min(end, run.end);
+        dst.set(run.data.subarray(pos - run.start, stop - run.start), pos - off);
+        pos = stop;
+      } else {
+        const stop = Math.min(end + extra, run?.start ?? stats.bytes);
+        const data = handle.opts.client.fetchRangeSync(handle.url, BigInt(pos), BigInt(stop - 1), BigInt(stats.bytes));
+        if (data.length !== stop - pos) throw Error('Truncated SQZ range');
+        this.remember(runs, pos, data);
+        handle.count(data.length);
+        fetched = true;
+        dst.set(data.subarray(0, end - pos), pos - off);
+        pos = stop;
+      }
+    }
+    if (!fetched) stats.memHits++;
+  }
+}
+
 // Only encoded extents cross the ABI. Even disk and capsule hits are
 // authenticated inside the engine, before any bytes reach SQLite.
 class SqzHandle {
@@ -206,7 +259,7 @@ class SqzHandle {
       faults: 0,
     };
     this.seen = new Set();
-    this.pages = new Map();
+    this.runs = [];
     if (opts.offline && !opts.zip && !opts.capsule) {
       const file = path.join(opts.localCatalogDir || '', this.key);
       if (!opts.localCatalogDir || !fs.existsSync(file)) throw Error('Missing offline SQZ ' + this.key);
@@ -229,12 +282,12 @@ class SqzHandle {
     const grouped = Math.ceil(rawBytes / frameBytes) > 4096;
     const end = Math.min(this.stats.bytes, n + (grouped ? 4096 : 24576));
     const data = await rangeBytes(this.url, 0, end - 1, this.stats.bytes, this.opts.signal);
-    this.run = { start: 0, end, data };
+    this.opts.ranges.remember(this.runs, 0, data);
     this.count(end);
   }
   readAtSync(offset, dst, n) {
     const off = Number(offset),
-      { zip, capsule, record, client, signal } = this.opts;
+      { zip, capsule, record, signal } = this.opts;
     if (!Number.isSafeInteger(off) || off < 0 || off + n > this.stats.bytes)
       throw Error('Invalid SQZ extent');
     signal?.throwIfAborted();
@@ -253,12 +306,6 @@ class SqzHandle {
       if (zip.readExtentSync(this.key, offset, dst, n) !== 0) throw Error('ZIP extent missing');
     } else if (this.fd != null) {
       if (fs.readSync(this.fd, dst, 0, n, offset) !== n) throw Error('Truncated SQZ');
-    } else if (this.run && off >= this.run.start && off + n <= this.run.end) {
-      dst.set(this.run.data.subarray(off - this.run.start, off - this.run.start + n));
-      stats.memHits++;
-    } else if (proof && this.pages.has(off)) {
-      dst.set(this.pages.get(off));
-      stats.memHits++;
     } else if (file && fs.existsSync(file)) {
       const b = fs.readFileSync(file);
       if (b.length !== n) throw Error('Invalid cached extent');
@@ -269,23 +316,15 @@ class SqzHandle {
       // leave this cursor intact. WASM still authenticates each frame.
       const extra = !proof && off && off === this.next ? Math.min(
         this.streak >= 4 ? 192 * 1024 : 64 * 1024, stats.bytes - off - n) : 0;
-      const overlap = this.run && off >= this.run.start && off < this.run.end ? this.run.end - off : 0;
-      if (overlap) dst.set(this.run.data.subarray(off - this.run.start));
-      const b = client.fetchRangeSync(this.url, offset + BigInt(overlap), offset + BigInt(n + extra) - 1n, BigInt(stats.bytes));
-      if (b.length !== n + extra - overlap) throw Error('Truncated SQZ range');
-      if (extra) this.run = { start: off + overlap, end: off + n + extra, data: b };
-      dst.set(b.subarray(0, n - overlap), overlap);
-      this.count(b.length);
+      this.opts.ranges.read(this, off, dst, n, extra);
       persist = true;
     }
     if (off && !proof) {
       this.streak = off === this.next ? this.streak + 1 : 1;
       this.next = off + n;
     }
-    if (file && (persist || (this.run && off >= this.run.start && off + n <= this.run.end)))
-      cacheBytes(file, dst);
+    if (file && persist) cacheBytes(file, dst);
     if (!off) this.frames = Number(dst.readBigUInt64LE(40));
-    if (proof && this.pages.size < 64) this.pages.set(off, Buffer.from(dst));
     if (!this.seen.has(off)) {
       this.seen.add(off);
       if (proof || !off) stats.proofBytes += n;
@@ -727,6 +766,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
 
   const gcsTrim = (gcsBase || DEFAULT_GCS_BASE).replace(/\/+$/, '');
 
+  const ranges = new RangeCache();
   const handles = new Map(); // handleId (u32) -> SqzHandle
   let rangeClient = offline ? null : new SyncRangeClient();
   let nextHandleId = 1;
@@ -760,6 +800,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
         cacheDir,
         localCatalogDir,
         base: gcsTrim,
+        ranges,
         client: rangeClient,
         record,
       });

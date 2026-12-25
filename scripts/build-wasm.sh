@@ -21,10 +21,21 @@ if [[ ! -f "$WASM_RAW" ]]; then
   exit 1
 fi
 
+if command -v wasm-opt >/dev/null; then
+  optimized=$(mktemp)
+  trap 'rm -f "$optimized"' EXIT
+  wasm-opt -Os --enable-bulk-memory --enable-nontrapping-float-to-int \
+    --enable-sign-ext --enable-multivalue --enable-reference-types \
+    --strip-debug --strip-producers "$WASM_RAW" -o "$optimized"
+  WASM_RAW="$optimized"
+else
+  echo "[build-wasm] wasm-opt unavailable, using Cargo output" >&2
+fi
+
 ENGINE_SHA="$(sha256sum "$WASM_RAW" | awk '{print $1}')"
 DEST_DIR="$OUT_DIR/$ENGINE_SHA"
 mkdir -p "$DEST_DIR"
-cp "$WASM_RAW" "$DEST_DIR/fhir-validator.wasm"
+install -m 644 "$WASM_RAW" "$DEST_DIR/fhir-validator.wasm"
 
 if command -v brotli >/dev/null; then
   brotli -9 -f -k "$DEST_DIR/fhir-validator.wasm"

@@ -1452,21 +1452,38 @@ impl Edition {
             return Ok(None);
         }
         for &value in &one.values {
-            if let Some(target) = self.id(value)? {
-                if self.posting(5, p.id, &target)?.contains(&id) {
-                    return Ok(Some(true));
-                }
-            } else {
-                let mut query=self.db.prepare_cached("SELECT EXISTS(SELECT 1 FROM link l CROSS JOIN concept t ON t.id=l.target_id WHERE l.subject_id=?1 AND l.property_id=?2 AND l.active=1 AND t.display=?3 COLLATE NOCASE)").map_err(err)?;
-                if query
-                    .query_row((id, p.id, value), |r| r.get::<_, bool>(0))
-                    .map_err(err)?
-                {
-                    return Ok(Some(true));
-                }
+            if self.link_point(p.id, value, id)? {
+                return Ok(Some(true));
             }
         }
         Ok(Some(false))
+    }
+
+    // Cache after routing and splitting "in". Never hold the lock across SQL
+    // or retain a cancelled/failed evaluation.
+    fn link_point(&self, property: i64, value: &str, id: Id) -> Result<bool> {
+        let cache = &self.shared.link_points;
+        let key = (value.len() <= 256).then(|| (property, value.to_owned(), id));
+        if let Some(key) = &key {
+            if let Some(&hit) = cache.lock().unwrap().get(key) {
+                return Ok(hit);
+            }
+        }
+        let hit = if let Some(target) = self.id(value)? {
+            self.posting(5, property, &target)?.contains(&id)
+        } else {
+            self.db.prepare_cached(
+                "SELECT EXISTS(SELECT 1 FROM link l CROSS JOIN concept t ON t.id=l.target_id
+                 WHERE l.subject_id=?1 AND l.property_id=?2 AND l.active=1 AND t.display=?3 COLLATE NOCASE)"
+            ).map_err(err)?.query_row((id, property, value), |r| r.get::<_, bool>(0)).map_err(err)?
+        };
+        if let Some(key) = key {
+            let mut points = cache.lock().unwrap();
+            if points.len() < 8192 {
+                points.insert(key, hit);
+            }
+        }
+        Ok(hit)
     }
     fn matches_id(
         &self,

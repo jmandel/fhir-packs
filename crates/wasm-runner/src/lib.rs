@@ -19,25 +19,31 @@ mod vfs;
 #[cfg(target_arch = "wasm32")]
 use crate::db::SharedDb;
 use crate::tx_server::TxServer;
+#[cfg(any(test, target_arch = "wasm32"))]
 use fhir_validator::context::Context;
 use fhir_validator::element::Format;
 use fhir_validator::operation_outcome;
+#[cfg(target_arch = "wasm32")]
 use fhir_validator::terminology::Terminology;
 #[cfg(target_arch = "wasm32")]
 use fhir_validator::terminology::parameters::Parameters;
 #[cfg(target_arch = "wasm32")]
 use fhir_validator::terminology::{Server, Shared};
 use fhir_validator::validator::Validator;
+#[cfg(any(test, target_arch = "wasm32"))]
 use fhir_validator::validator::standalone;
 use std::alloc::{Layout, alloc, dealloc};
 use std::cell::RefCell;
+#[cfg(target_arch = "wasm32")]
 use std::rc::Rc;
 use std::sync::Arc;
 
 /// Canonicals are resolvable against mounted definitions. Ordinary external
 /// URLs remain opaque, and a resource can never trigger host network access.
 #[derive(Default)]
+#[cfg(any(test, target_arch = "wasm32"))]
 struct PackFetcher(Arc<loader::Index>);
+#[cfg(any(test, target_arch = "wasm32"))]
 impl fhir_validator::validator::advisor::Fetcher for PackFetcher {
     fn resolves(
         &self,
@@ -45,8 +51,7 @@ impl fhir_validator::validator::advisor::Fetcher for PackFetcher {
         url: &str,
         kind: &str,
     ) -> fhir_validator::validator::Result<bool> {
-        Ok(self.0.contains(url)
-            || standalone::resolves_pack_uri(context, url, kind))
+        Ok(self.0.contains(url) || standalone::resolves_pack_uri(context, url, kind))
     }
 
     fn fetch_raw(&self, _: &str) -> fhir_validator::validator::Result<Vec<u8>> {
@@ -57,11 +62,8 @@ impl fhir_validator::validator::advisor::Fetcher for PackFetcher {
 }
 
 struct Validation {
-    canonicals: Arc<loader::Index>,
-    context: Arc<Context>,
-    terminology: RefCell<Terminology>,
+    validator: Validator,
     packages: Vec<String>,
-    language: String,
 }
 impl Validation {
     #[cfg(target_arch = "wasm32")]
@@ -90,12 +92,16 @@ impl Validation {
         let server: Arc<dyn Server> = tx_server.clone();
         let terminology = Terminology::new(context.clone(), server, shared.clone(), params);
 
-        Ok(Self {
-            canonicals,
+        let validator = Validator::new(
             context,
-            terminology: RefCell::new(terminology),
+            terminology,
+            standalone::defaults(Some(language.to_owned()), true),
+            Rc::new(standalone::advisor(false)),
+            Some(Box::new(PackFetcher(canonicals))),
+        );
+        Ok(Self {
+            validator,
             packages,
-            language: language.to_owned(),
         })
     }
 
@@ -106,16 +112,8 @@ impl Validation {
             Format::Json
         };
 
-        let settings = standalone::defaults(Some(self.language.clone()), true);
-        let advisor = Rc::new(standalone::advisor(false));
-        let validator = Validator::new(
-            self.context.clone(),
-            self.terminology.borrow().again(),
-            settings,
-            advisor,
-            Some(Box::new(PackFetcher(self.canonicals.clone()))),
-        );
-
+        let validator = &self.validator;
+        validator.reset_report();
         let mut profiles = Vec::with_capacity(profile_urls.len());
         for url in profile_urls {
             let sd = validator
@@ -126,7 +124,7 @@ impl Validation {
 
         let messages = validator.validate_source(bytes, format, &profiles)?;
         let mut out = String::new();
-        operation_outcome::write_validation(messages, &self.context, false, &mut |part| {
+        operation_outcome::write_validation(messages, &validator.context, false, &mut |part| {
             out.push_str(part);
         });
         Ok(out)
@@ -153,11 +151,8 @@ impl EngineState {
                 .as_ref()
                 .map_err(Clone::clone)?;
             let result = validation.validate(bytes, profile_urls);
-            // Shared parsed resources live for the mount. Do not reuse answers that would
-            // hide a missing provider on the next request.
             if !self.tx_server.gaps.lock().unwrap().is_empty() {
-                let fresh = validation.terminology.borrow().apart();
-                validation.terminology.replace(fresh);
+                validation.validator.terminology.reset_incomplete_run();
             }
             self.check()?;
             #[cfg(target_arch = "wasm32")]
@@ -240,7 +235,14 @@ pub extern "C" fn wasm_last_result_len() -> usize {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn wasm_set_clock(unix_seconds: u64) {
-    fhir_validator::clock::set(unix_seconds);
+    if fhir_validator::clock::now().as_secs() != unix_seconds {
+        ENGINE.with_borrow_mut(|e| {
+            if let Some(state) = e {
+                state.validation.take();
+            }
+        });
+        fhir_validator::clock::set(unix_seconds);
+    }
 }
 
 #[unsafe(no_mangle)]

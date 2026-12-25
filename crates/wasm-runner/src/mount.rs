@@ -95,7 +95,16 @@ pub(crate) struct Stage {
 }
 thread_local! {static STAGE:RefCell<Option<Stage>>=const{RefCell::new(None)};}
 type Plan = (u32, bool, Option<Arc<fhir_validator::package::Package>>);
+// Demands only grow. Adding an earlier RID can renumber a whole slot, so
+// Context::grow (which ignores an already loaded VID) cannot replace it.
+// Reuse unchanged slots, including their parsed structures and outlines.
+struct PreparedSlot {
+    extra_count: usize,
+    package: Arc<fhir_validator::package::Package>,
+    ordinals: HashMap<u32, usize>,
+}
 pub struct Mounted {
+    prepared: RefCell<HashMap<u32, PreparedSlot>>,
     pub directory: Arc<loader::Directory>,
     plans: Vec<Plan>,
     scopes: Arc<HashMap<String, u32>>,
@@ -111,26 +120,32 @@ impl Mounted {
         let mut packs = vec![];
         let none = HashMap::new();
         let demanded = self.directory.demanded.lock().unwrap();
+        let mut prepared = self.prepared.borrow_mut();
         for (slot, master, empty) in &self.plans {
             let extra = demanded.get(slot).unwrap_or(&none);
-            let package = if let Some(p) = empty {
-                if extra.is_empty() {
-                    p.clone()
-                } else {
-                    let (p, ordinals) = self.directory.definitions_only(*slot)?.package(extra)?;
-                    for (rid, at) in ordinals {
-                        indexes.insert((self.files[slot].lease.0, rid), (packs.len(), at));
-                    }
-                    p
-                }
-            } else {
-                let (p, ordinals) = self.leaves[slot].package(extra)?;
-                for (rid, at) in ordinals {
-                    indexes.insert((self.files[slot].lease.0, rid), (packs.len(), at));
-                }
-                p
-            };
-            packs.push((package, *master))
+            if !prepared
+                .get(slot)
+                .is_some_and(|old| old.extra_count == extra.len())
+            {
+                let (package, ordinals) = match empty {
+                    Some(p) if extra.is_empty() => (p.clone(), HashMap::new()),
+                    Some(_) => self.directory.definitions_only(*slot)?.package(extra)?,
+                    None => self.leaves[slot].package(extra)?,
+                };
+                prepared.insert(
+                    *slot,
+                    PreparedSlot {
+                        extra_count: extra.len(),
+                        package,
+                        ordinals,
+                    },
+                );
+            }
+            let ready = &prepared[slot];
+            for (&rid, &at) in &ready.ordinals {
+                indexes.insert((self.files[slot].lease.0, rid), (packs.len(), at));
+            }
+            packs.push((ready.package.clone(), *master))
         }
         drop(demanded);
         let directory = self.directory.clone();
@@ -709,6 +724,7 @@ impl Stage {
             static_gaps: lock.gaps,
             gaps: Default::default(),
             providers,
+            gap_epoch: Default::default(),
             lookups: Default::default(),
         });
         let routes = Arc::new(routes);
@@ -718,6 +734,7 @@ impl Stage {
             validation: Default::default(),
             mounted: Mounted {
                 directory,
+                prepared: RefCell::default(),
                 plans: packs,
                 scopes: Arc::new(scopes),
                 language: lock.policy.language,

@@ -1,10 +1,10 @@
-import { openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq21";
+import { openRangeCache, openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq22";
 import {
   base as DEFAULT_BASE,
   engineSha as releaseEngine,
   snapshotSha as SNAPSHOT,
-} from "./config.js?v=pq21";
-import { sha256 } from "./sha256.mjs?v=pq21";
+} from "./config.js?v=pq22";
+import { sha256 } from "./sha256.mjs?v=pq22";
 const PINNED_COMPOSERS = new Map([
   [
     "7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8",
@@ -31,6 +31,9 @@ function requireOk(ok, message, code = "VERIFY") {
 }
 let env,
   active,
+  standbyWorld,
+  draft,
+  temporary,
   generation = 0,
   req,
   start,
@@ -88,7 +91,8 @@ function clearRanges() {
   cacheBytes = 0;
 }
 function lowerBound(list, off) {
-  let lo = 0, hi = list.length;
+  let lo = 0,
+    hi = list.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
     if (list[mid].end <= off) lo = mid + 1;
@@ -96,7 +100,7 @@ function lowerBound(list, off) {
   }
   return lo;
 }
-function remember(path, off, bytes) {
+function remember(path, off, bytes, persisted = false) {
   const key = path + "/" + off + "-" + bytes.length;
   if (cache.has(key) || bytes.length > cacheLimit) return;
   while (cacheBytes + bytes.length > cacheLimit) {
@@ -107,12 +111,39 @@ function remember(path, off, bytes) {
     list.splice(list.indexOf(first), 1);
     if (!list.length) ranges.delete(first.path);
   }
-  const entry = { key, path, off, end: off + bytes.length, bytes };
+  const entry = { key, path, off, end: off + bytes.length, bytes, persisted };
   cache.set(key, entry);
   const list = ranges.get(path) || [];
   list.splice(lowerBound(list, off), 0, entry);
   ranges.set(path, list);
   cacheBytes += bytes.length;
+}
+// Persist only after a successful operation. Keep disk I/O off the reply path.
+let writing = Promise.resolve(),
+  flushTimer;
+function flushRanges() {
+  clearTimeout(flushTimer);
+  if (!temporary) return writing;
+  const groups = new Map();
+  for (const entry of cache.values()) {
+    if (entry.persisted || entry.pending) continue;
+    if (!groups.has(entry.path)) groups.set(entry.path, []);
+    groups.get(entry.path).push(entry);
+    entry.pending = true;
+  }
+  if (groups.size)
+    writing = writing.then(async () => {
+      if (!temporary) return;
+      try {
+        await temporary.flush(groups);
+        for (const group of groups.values()) for (const e of group) e.persisted = true;
+      } catch {
+        // Quota and access failures must not break validation.
+        temporary?.close();
+        temporary = null;
+      }
+    });
+  return writing;
 }
 function networkFetch(...args) {
   requireOk(!run.offline, "Offline network access blocked");
@@ -181,7 +212,7 @@ const TRUST = "releases/v1/trust.json";
 function useStagedPins() {
   if (
     DEFAULT_BASE.startsWith(location.origin + "/") &&
-    ENGINE === "ea23ae73701ff04f850fb8fe89caa8e4a0f4357348bb3acfd812dd3bf9d73cc7"
+    ENGINE === "026b439e6e7832283cc49f5d7f31ab9a7ac02b4ad8f54dedc33409525fb13847"
   ) {
     PINNED_COMPOSERS.set(
       "725689659ce70364390368d76056b94512b04f075890c493ebfe158c71d60411",
@@ -237,29 +268,39 @@ function verifyHead(w, head, trust, minSequence = 1) {
   );
   return payload;
 }
-async function readRegistry(w, saved, pin) {
-  const { base } = env;
+// The head's unverified payload is only a download hint. Restrict it to a
+// digest on the configured origin and compare with the authenticated head.
+async function registryBytes(base, saved, pin) {
   const get = (path) =>
     saved ? savedBytes(saved, path) : bytes(base + "/" + path, false, path === HEAD || path === TRUST);
-  if (req.type === "init") progress("catalogCheck");
-  const trust = await get(TRUST);
+  const wantsHead = !saved || saved.caseData || saved.files.some((f) => f.key === HEAD);
+  const [trust, selection] = await Promise.all([
+    get(TRUST),
+    (async () => {
+      let head;
+      if (wantsHead) {
+        try {
+          head = await get(HEAD);
+        } catch (error) {
+          if (saved || !pin || error.code !== "HTTP" || !error.message.startsWith("HTTP 404 ")) throw error;
+        }
+      }
+      const snapshotSha = pin || JSON.parse(atob(parse(head).payloadB64)).snapshotSha;
+      requireOk(typeof snapshotSha === "string" && digest.test(snapshotSha), "Invalid snapshot digest");
+      const path = "registry/" + snapshotSha + ".json";
+      const [raw, sig] = await Promise.all([get(path), get(path + ".sig")]);
+      return { head, snapshotSha, path, raw, sig };
+    })(),
+  ]);
+  return { trust, ...selection };
+}
+async function readRegistry(w, saved, pin, downloaded) {
+  const { base } = env;
+  const { trust, head, snapshotSha, path, raw, sig } = downloaded ?? (await registryBytes(base, saved, pin));
   const keys = checkTrust(trust);
-  // Only an explicitly pinned replay may proceed without a published head.
-  // Never retry a failed verification in archival mode.
-  let head;
-  if (!saved || saved.caseData || saved.files.some((f) => f.key === HEAD)) {
-    try {
-      head = await get(HEAD);
-    } catch (error) {
-      if (saved || !pin || !(error.code === "HTTP" && error.message.startsWith("HTTP 404 "))) throw error;
-    }
-  }
   const payload = head ? verifyHead(w, head, trust) : null;
-  const snapshotSha = pin || payload?.snapshotSha,
-    sequence = payload?.sequence;
-  requireOk(digest.test(snapshotSha), "Invalid snapshot digest");
-  const path = "registry/" + snapshotSha + ".json";
-  const [raw, sig] = await Promise.all([get(path), get(path + ".sig")]);
+  const sequence = payload?.sequence;
+  requireOk(snapshotSha === (pin || payload?.snapshotSha), "Registry head changed");
   if (req.type === "init") progress("catalogVerify");
   const verification = w.call("verify_registry_snapshot", raw, sig, snapshotSha, trust);
   const archival = snapshotSha !== payload?.snapshotSha;
@@ -280,9 +321,10 @@ async function readRegistry(w, saved, pin) {
     if (navigator.locks) await navigator.locks.request("registry-stable", rememberHead);
     else await rememberHead();
   }
+  const registry = parse(raw);
   return {
     snapshotSha,
-    registry: parse(raw),
+    registry,
     composerKeyId: signerId(sig),
     leafSignerKeyId: keys.leafSigners[0].keyId,
     trust,
@@ -291,7 +333,7 @@ async function readRegistry(w, saved, pin) {
     sig,
     path,
     archival,
-    generatedAt: verification.generatedAt ?? parse(raw).generatedAt,
+    generatedAt: verification.generatedAt ?? registry.generatedAt,
   };
 }
 async function init(m) {
@@ -313,33 +355,43 @@ async function init(m) {
     DEFAULT_BASE.startsWith(location.origin + "/") && m.baseUrl?.startsWith(location.origin + "/")
       ? m.baseUrl
       : DEFAULT_BASE;
-  metadata = await caches.open("fhir-packs-meta-pq21").catch(() => null);
+  metadata = await caches.open("fhir-packs-meta-pq22").catch(() => null);
   const engine = { wireBytes: 0, encoding: "identity", cached: true };
-  const wasm = saved
-    ? await savedBytes(saved, enginePath)
-    : (await store?.readBytes(enginePath)) ??
-      (await bytes(base + "/" + enginePath, false, false, Object.assign(engine, { cached: false })));
+  const pin = saved?.snapshotSha || m.snapshotSha || SNAPSHOT;
   requireOk(!m.engineSha || m.engineSha === ENGINE, "This validator version is unavailable.");
   const engineSha = ENGINE;
-  progress("engineStart");
-  requireOk((await sha(wasm)) === engineSha, "Engine SHA-256 mismatch");
-  const t = now(),
-    module = await WebAssembly.compile(wasm),
-    compileMs = now() - t;
+  const [compiled, downloaded] = await Promise.all([
+    (async () => {
+      const wasm = saved
+        ? await savedBytes(saved, enginePath)
+        : (await store?.readBytes(enginePath)) ??
+          (await bytes(base + "/" + enginePath, false, false, Object.assign(engine, { cached: false })));
+      progress("engineStart");
+      const t = now();
+      const [hash, module] = await Promise.all([sha(wasm), WebAssembly.compile(wasm)]);
+      requireOk(hash === engineSha, "Engine SHA-256 mismatch");
+      return { wasm, module, compileMs: now() - t };
+    })(),
+    registryBytes(base, saved, pin),
+  ]);
+  const { wasm, module, compileMs } = compiled;
   dispose(active);
-  active = null;
+  dispose(draft);
+  active = draft = standbyWorld = null;
   engine.decodedBytes = wasm.length;
-  env = { module, wasm, engine, engineSha, base };
+  env = { module, wasm, engine, engineSha, base, registryVerifications: 0 };
   const syncXhrSupported = typeof XMLHttpRequest !== "undefined";
-  const release = await readRegistry(instance(), saved, saved?.snapshotSha || m.snapshotSha || SNAPSHOT);
+  const world = instance();
+  const release = await readRegistry(world, saved, pin, downloaded);
   env.release = release;
+  standbyWorld = { world, packId: saved?.packId, snapshotSha: release.snapshotSha };
   return {
     type: "ready",
     ...(await storageState()),
     engineDecodedBytes: wasm.length,
     engineWireBytes: engine.wireBytes,
     engineCached: engine.cached,
-    registry: release.registry,
+    registry: m.compactCatalog ? uiCatalog(release.registry) : release.registry,
     snapshotSha: release.snapshotSha,
     archival: release.archival,
     generatedAt: release.generatedAt,
@@ -349,6 +401,29 @@ async function init(m) {
     engineBytes: wasm.length,
     compileMs,
     syncXhrSupported,
+  };
+}
+// Only the UI opts into this projection. SDK clients still get the full registry.
+function uiCatalog(r) {
+  const systems = new Map();
+  const versions = r.versions.map(({ externalSystems, ...v }) => {
+    if (externalSystems)
+      v.externalSystems = Uint32Array.from(externalSystems, (uri) => {
+        if (!systems.has(uri)) systems.set(uri, systems.size);
+        return systems.get(uri);
+      });
+    return v;
+  });
+  const artifacts = Object.fromEntries(
+    Object.entries(r.artifacts).map(([id, a]) => [id, { sqz: { sqzBytes: a.sqz?.sqzBytes } }])
+  );
+  return {
+    ...r,
+    versions,
+    artifacts,
+    hasExternalSystems: r.versions.some((v) => Array.isArray(v.externalSystems)),
+    systemTable: [...systems.keys()],
+    ambientTx: r.ambientTx && { leaves: r.ambientTx.leaves.map(({ descSha }) => ({ descSha })) },
   };
 }
 function instance() {
@@ -397,6 +472,7 @@ function instance() {
       });
       let rc;
       try {
+        if (name === "verify_registry_snapshot") env.registryVerifications++;
         rc = w["wasm_" + name](...params);
       } catch (e) {
         throw world.fault || e;
@@ -473,7 +549,7 @@ function readRemote(h, off, dst) {
   const frame = off >= h.frames;
   const adjacent = frame && off === h.next;
   const extra = adjacent ? (h.streak >= 4 ? 192 : 64) * 1024 : 0;
-  for (let pos = off; pos < end;) {
+  for (let pos = off; pos < end; ) {
     const list = ranges.get(h.path);
     const next = list?.[lowerBound(list, pos)];
     if (next && next.off <= pos) {
@@ -483,7 +559,19 @@ function readRemote(h, off, dst) {
       run.fromCacheBytes += stop - pos;
       pos = stop;
     } else {
-      const stop = Math.min(end + extra, next?.off ?? h.signedBytes, h.signedBytes);
+      const bound = Math.min(next?.off ?? h.signedBytes, h.signedBytes);
+      const disk = temporary?.read(h.path, pos, Math.min(end, bound));
+      if (disk?.bytes) {
+        run.diskPaths.add(h.path);
+        remember(h.path, pos, disk.bytes, true);
+        dst.set(disk.bytes, pos - off);
+        h.diskHits++;
+        run.fromCacheBytes += disk.bytes.length;
+        pos += disk.bytes.length;
+        continue;
+      }
+      if (disk?.broken) run.broken.add(h.path);
+      const stop = Math.min(end + extra, bound, disk?.next ?? bound);
       const bytes = fetchRange(h, pos, stop - pos);
       dst.set(bytes.subarray(0, end - pos), pos - off);
       remember(h.path, pos, bytes);
@@ -555,7 +643,8 @@ async function bind(world, id, lazy) {
     return;
   }
   requireOk(!world.saved, "Missing offline file: " + h.label);
-  if (lazy) return;
+  await temporary?.open(h.path);
+  if (lazy || temporary?.hasPrefix(h.path)) return;
   // Only active graphs need a cold window. A cached prefix is enough to
   // leave any missing suffix to readRemote, including after partial eviction.
   const first = ranges.get(h.path)?.[0];
@@ -581,18 +670,25 @@ async function bind(world, id, lazy) {
   }
 }
 async function prepare(m, mount = false) {
-  const world = instance(),
-    t = now();
+  const t = now();
+  const standby = standbyWorld;
+  standbyWorld = null;
+  const saved = m.savedPackId ? await record(m.savedPackId) : m.saved;
+  const reuse =
+    standby &&
+    !saved?.caseData &&
+    standby.packId === saved?.packId &&
+    standby.snapshotSha === (saved?.snapshotSha || m.snapshotSha || env.release.snapshotSha);
+  const world = reuse ? standby.world : instance();
   try {
-    const saved = m.savedPackId ? await record(m.savedPackId) : m.saved;
     world.saved = saved;
     world.pendingReads = 0;
     world.caseData = saved?.caseData;
     if (m.capture) world.capture = new Map();
     world.corrupt = m.corrupt;
-    const release = saved ? await readRegistry(world, saved, saved.snapshotSha) : env.release;
+    const release = saved && !reuse ? await readRegistry(world, saved, saved.snapshotSha) : env.release;
     const { snapshotSha, registry, raw, sig, trust, head } = release;
-    if (!saved) {
+    if (!saved && !reuse) {
       if (head) verifyHead(world, head, trust);
       world.call("verify_registry_snapshot", raw, sig, snapshotSha, trust);
     }
@@ -600,11 +696,12 @@ async function prepare(m, mount = false) {
     const request = selection(saved?.request ?? m, registry);
     const byId = (world.byId = new Map());
     // Both paths above verified this snapshot in this instance. The verified
-    // export consumes it once. Never retry a failed verification or composition.
+    // export consumes it once. A cache fault requires a fresh instance.
     const requestJson = JSON.stringify(request);
-    let step = typeof world.w.wasm_compose_begin_verified === "function"
-      ? world.call("compose_begin_verified", snapshotSha, ENGINE, requestJson)
-      : world.call("compose_begin", raw, snapshotSha, ENGINE, requestJson);
+    let step =
+      typeof world.w.wasm_compose_begin_verified === "function"
+        ? world.call("compose_begin_verified", snapshotSha, ENGINE, requestJson)
+        : world.call("compose_begin", raw, snapshotSha, ENGINE, requestJson);
     while (step.step !== "ready") {
       if (step.step === "needDescriptors") {
         for (const id of step.items) {
@@ -649,6 +746,7 @@ async function prepare(m, mount = false) {
       editions,
       lock,
       lockJson,
+      mountToken,
       lockSha,
       all,
       request,
@@ -663,21 +761,22 @@ async function prepare(m, mount = false) {
         descriptorsVerified: all.length,
       },
     });
-    if (mount) {
-      // needGraphs already bound the active handles. Register every other slot
-      // without a prefix GET, including clinical editions and ambient leaves.
-      await pool(all, (h) => bind(world, h.s.descriptorSha, true));
-      world.call("init_local_composed", mountToken, lockJson, request.language);
-      world.w.wasm_set_clock(BigInt(request.clock.epoch));
-      world.stages.open = now() - t - world.stages.compose;
-      world.mountNetworkMs = run.networkMs;
-    }
+    if (mount) await activate(world);
     return world;
   } catch (e) {
     if (world.changed) e.tampered = true;
     dispose(world);
     throw e;
   }
+}
+async function activate(world) {
+  // needGraphs bound active handles. Other slots remain lazy.
+  const t = now();
+  await pool(world.all, (h) => bind(world, h.s.descriptorSha, true));
+  world.call("init_local_composed", world.mountToken, world.lockJson, world.request.language);
+  world.w.wasm_set_clock(BigInt(world.request.clock.epoch));
+  world.stages.open = now() - t;
+  world.mountNetworkMs = run.networkMs;
 }
 function composition(w) {
   const slots = w.all.map((h) => ({
@@ -755,6 +854,7 @@ function report(world) {
     telemetry: {
       engine: env.engine,
       run: metrics,
+      registryVerifications: env.registryVerifications,
       stagesMs: world.stages,
       handles,
       totals,
@@ -925,9 +1025,15 @@ async function storageState() {
   return {
     savedPacks,
     opfsSupported: !!store,
-    tempCacheBytes: cacheBytes,
-    tempCacheLimitBytes: cacheLimit,
-    tempCacheMode: "memory",
+    tempCacheBytes: temporary
+      ? temporary.size +
+        [...cache.values()].reduce(
+          (n, e) => n + (e.persisted && temporary.contains(e.path) ? 0 : e.bytes.length),
+          0
+        )
+      : cacheBytes,
+    tempCacheLimitBytes: temporary?.limit ?? cacheLimit,
+    tempCacheMode: temporary ? "opfs" : "memory",
     storageEstimate: await navigator.storage.estimate().catch(() => null),
   };
 }
@@ -1264,12 +1370,24 @@ async function handle(m) {
   }
   if (!store) {
     local = await openOpfsStore().catch(() => null);
+    temporary = await openRangeCache(local).catch(() => null);
     store = (await restoreSavedFolder().catch(() => null))?.store ?? local;
   }
   if (m.type === "init") return init(m);
   if (m.type === "cancelSave") return { type: "saveCanceled", packId: m.packId };
-  if (m.type === "listStorage") return { type: "storageState", ...(await storageState()) };
+  if (m.type === "listStorage") {
+    if (!m.background) await flushRanges();
+    return { type: "storageState", ...(await storageState()) };
+  }
   if (m.type === "clearTempCache") {
+    clearTimeout(flushTimer);
+    await writing;
+    if (temporary) await temporary.drop();
+    else if (local) {
+      for (const f of await local.list("tmp-ranges/")) await local.delete(f.path);
+    }
+    dispose(draft);
+    draft = null;
     clearRanges();
     active?.w.wasm_clear_blocks();
     return { type: "tempCacheCleared", ...(await storageState()) };
@@ -1285,9 +1403,33 @@ async function handle(m) {
     return navigator.locks.request("fhir-packs-save", () => transfer(m));
   if (m.type === "compose" || m.type === "mount") {
     const mounting = m.type === "mount";
-    const w = await prepare(m, mounting);
+    const prior = draft;
+    draft = null;
+    const matches =
+      mounting &&
+      prior &&
+      !m.savedPackId &&
+      !m.saved &&
+      (!m.snapshotSha || m.snapshotSha === prior.snapshotSha) &&
+      (!m.lockSha || m.lockSha === prior.lockSha) &&
+      JSON.stringify(selection(m, env.release.registry)) === JSON.stringify(prior.request);
+    let w;
+    if (matches) {
+      w = prior;
+      w.stages.compose = 0;
+      try {
+        await activate(w);
+      } catch (e) {
+        dispose(w);
+        throw e;
+      }
+    } else {
+      dispose(prior);
+      w = await prepare(m, mounting);
+    }
     if (!mounting) {
-      dispose(w);
+      if (m.retainDraft && !w.saved && !w.all.some((h) => h.local)) draft = w;
+      else dispose(w);
       return { type: "composed", ...composition(w) };
     }
     dispose(active);
@@ -1343,6 +1485,7 @@ async function handle(m) {
   run.validationMs = active.stages.validate = durationMs;
   if (m.type === "validate") active.last = m;
   const r = report(active);
+  requireOk(!r.telemetry.totals.faults, "Validation file read failed");
   return {
     ...result,
     ...r,
@@ -1352,6 +1495,33 @@ async function handle(m) {
     durationMs,
     lastRunTouchBytes: r.telemetry.totals.uniqueVerifiedBytes,
   };
+}
+// Cached bytes remain untrusted. On an online read failure rebuild the
+// affected instance once from clean ranges, retaining the original lock pin.
+async function withCacheRecovery(m) {
+  try {
+    return await handle(m);
+  } catch (error) {
+    if (
+      !temporary ||
+      run.offline ||
+      !run.diskPaths.size ||
+      !["mount", "compose", "validate", "validateCode"].includes(m.type)
+    )
+      throw error;
+    await writing;
+    await temporary?.drop(run.diskPaths).catch(() => {});
+    clearRanges();
+    dispose(draft);
+    draft = null;
+    if (m.type === "validate" || m.type === "validateCode") {
+      if (!active || active.saved) throw error;
+      const previous = active;
+      active = await prepare({ ...previous.request, lockSha: previous.lockSha }, true);
+      dispose(previous);
+    }
+    return handle(m);
+  }
 }
 let queue = Promise.resolve();
 self.onmessage = ({ data: m }) => {
@@ -1369,11 +1539,20 @@ self.onmessage = ({ data: m }) => {
       terminologyBytes: 0,
       fromCacheBytes: 0,
       validationMs: 0,
+      diskPaths: new Set(),
+      broken: new Set(),
       signal: controller.signal,
     };
     if (["saveOfflinePack", "downloadArchive"].includes(m.type)) saving = { controller, packId: m.packId };
     try {
-      postMessage({ id: m.id, ...(await handle(m)) });
+      const reply = await withCacheRecovery(m);
+      postMessage({ id: m.id, ...reply });
+      if (run.broken.size) await temporary?.drop(run.broken).catch(() => {});
+      if (run.downloadedBytes && temporary) {
+        clearTimeout(flushTimer);
+        if (m.type === "validate") flushRanges();
+        else flushTimer = setTimeout(flushRanges, 250);
+      }
     } catch (e) {
       if (active?.fault) {
         dispose(active);
