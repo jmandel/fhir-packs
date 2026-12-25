@@ -76,7 +76,7 @@ Join versions[].idIdx and packages[].idIdx to pkgIds. A package's latestIdx poin
 
 ## Integrate the browser worker
 
-On packs.fhir.me create a module Worker for /worker.mjs?v=pq28. Send a distinct id with every message. Match replies by id, process progress and saveProgress separately, and stop on error.
+On packs.fhir.me create a module Worker for /worker.mjs?v=pq29. Send a distinct id with every message. Match replies by id, process progress and saveProgress separately, and stop on error.
 
 1. Send {"type":"init","id":1}. Read registry, engineSha, snapshotSha and savedPacks from ready.
 2. Send {"type":"compose","id":2,"roots":["hl7.fhir.us.core#8.0.1"],"release":"R4","editions":{"mode":"none","use":[]},"language":"en-US","clock":{"mode":"fixed","epoch":1750000000},"allowCI":false}. Use mode "explicit" and a list of edition keys to add vocabularies.

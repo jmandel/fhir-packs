@@ -5,7 +5,10 @@
 const access = { mode: 'readwrite' }
 
 export function supportsLocalFolder() {
-  return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function'
+  if (typeof window === 'undefined' || typeof window.showDirectoryPicker !== 'function') return false
+  // Android Chrome routes showDirectoryPicker through SAF Binder IPC (very slow for
+  // random-access 300+ MiB .sqz files); Android uses fast OPFS createSyncAccessHandle instead.
+  return !/\bAndroid\b/i.test(navigator.userAgent || '')
 }
 
 /** @param {string} sha256 @param {string} [ext] */
@@ -55,6 +58,7 @@ export async function connectLocalFolder() {
  * @returns {Promise<{permission:PermissionState|'none', handle:FileSystemDirectoryHandle|null, store:CacheStore|null}>}
  */
 export async function restoreSavedFolder({ requestPermission = false } = {}) {
+  if (/\bAndroid\b/i.test(navigator.userAgent || '')) return { permission: 'none', handle: null, store: null }
   const handle = await savedHandle('get')
   if (!handle) return { permission: 'none', handle: null, store: null }
   let permission = await handle.queryPermission(access)

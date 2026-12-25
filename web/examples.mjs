@@ -398,7 +398,7 @@ export const probes = [
 // browser save. Cache just the public, static UI for disconnected reloads.
 // The validator worker owns all pack files, trust checks and block caching.
 if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWorkerGlobalScope) {
-  const cacheName = 'fhir-packs-ui-pq28'
+  const cacheName = 'fhir-packs-ui-pq29'
   const rootPath = new URL('./', self.location.href).pathname
   const indexUrl = new URL('./index.html', self.location.href).href
   const indexPath = new URL(indexUrl).pathname
@@ -411,7 +411,7 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
     './cache-store.mjs',
     './sha256.mjs',
     './config.js',
-  ].map((name) => new URL(name === './index.html' ? name : name + '?v=pq28', self.location.href).href)
+  ].map((name) => new URL(name === './index.html' ? name : name + '?v=pq29', self.location.href).href)
   const nonRedirected = (response) =>
     response.redirected
       ? new Response(response.body, {
@@ -456,8 +456,8 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
     if (target.origin === self.location.origin && (target.pathname === rootPath || target.pathname === indexPath)) {
       url = indexUrl
     } else {
-      if (target.pathname.endsWith('/worker.mjs') && target.searchParams.get('v') === 'pq28')
-        target.search = '?v=pq28'
+      if (target.pathname.endsWith('/worker.mjs') && target.searchParams.get('v') === 'pq29')
+        target.search = '?v=pq29'
       url = target.href.split('#')[0]
     }
     if (!urls.includes(url)) return
