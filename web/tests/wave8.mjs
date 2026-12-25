@@ -48,7 +48,10 @@ let rtt = 0,
   peak = 0
 const server = createSecureServer({ key: pem, cert: pem }, async (req, res) => {
   const url = new URL(req.url, 'https://localhost')
-  const path = url.pathname.slice(1) || 'index.html'
+  if (url.pathname === '/') {
+    return res.writeHead(302, { location: '/index.html' + url.search, 'cache-control': 'no-store' }).end()
+  }
+  const path = url.pathname.slice(1)
   const key = path.replace(/^catalog-v2\//, '')
   if (process.env.TRACE) console.log(path, req.headers.range || '')
   const allowed = /^(?:sqz|samples|registry|engine|canonicals|ui|releases)\//.test(key)
@@ -275,7 +278,7 @@ async function more({ page, width, layout, ready, validate }) {
     const file = [...artifacts].find(([, d]) => d.identity[0] === 'hl7.fhir.r4.core')[0]
     await page.goto(url + '?corrupt')
     await page.evaluate(async (file) => {
-      const store = await (await import('./cache-store.mjs?v=pq24')).openOpfsStore()
+      const store = await (await import('./cache-store.mjs?v=pq25')).openOpfsStore()
       const path = 'tmp-ranges/' + file + '.cache'
       const data = await store.readBytes(path)
       data[0] ^= 1
@@ -370,7 +373,7 @@ async function more({ page, width, layout, ready, validate }) {
     await page.waitForSelector('#finish')
     assert.match(await page.innerText('#finishText'), /Ready offline/)
     const files = await page.evaluate(async () => {
-      const { store } = await (await import('./cache-store.mjs?v=pq24')).restoreSavedFolder()
+      const { store } = await (await import('./cache-store.mjs?v=pq25')).restoreSavedFolder()
       return (await store.list()).map((f) => f.path)
     })
     assert(files.includes('fhirpack.mjs') && files.some((f) => f.endsWith('.sqz')))
@@ -383,7 +386,10 @@ async function more({ page, width, layout, ready, validate }) {
     await layout()
     console.log('Connected folder passed')
   }
-  console.log('PASS', width, 'offline reload, zero console errors, zero shifts, no overflow')
+  // Verify navigating to "/" (which 302-redirects to /index.html in production) works online with SW active
+  await page.goto(url)
+  await page.waitForSelector('h1')
+  console.log('PASS', width, 'offline reload, SW 302 root, zero console errors, zero shifts, no overflow')
 }
 async function testEviction(page) {
   const result = await page.evaluate(async () => {
@@ -415,7 +421,7 @@ async function testEviction(page) {
           '(' +
             code.toString() +
             ')(' +
-            JSON.stringify(location.origin + '/cache-store.mjs?v=pq24') +
+            JSON.stringify(location.origin + '/cache-store.mjs?v=pq25') +
             ').catch(e=>postMessage(e.message))',
         ],
         { type: 'text/javascript' }

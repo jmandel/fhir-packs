@@ -1,10 +1,10 @@
-import { openRangeCache, openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq24";
+import { openRangeCache, openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq25";
 import {
   base as DEFAULT_BASE,
   engineSha as releaseEngine,
   snapshotSha as SNAPSHOT,
-} from "./config.js?v=pq24";
-import { sha256 } from "./sha256.mjs?v=pq24";
+} from "./config.js?v=pq25";
+import { sha256 } from "./sha256.mjs?v=pq25";
 const PINNED_COMPOSERS = new Map([
   [
     "7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8",
@@ -341,7 +341,12 @@ async function init(m) {
     DEFAULT_BASE.startsWith(location.origin + "/") && m.baseUrl?.startsWith(location.origin + "/")
       ? m.baseUrl
       : DEFAULT_BASE;
-  metadata = await caches.open("fhir-packs-meta-pq24").catch(() => null);
+  const metaName = "fhir-packs-meta-pq25";
+  metadata = await caches.open(metaName).catch(() => null);
+  caches
+    .keys()
+    .then((ks) => Promise.all(ks.filter((k) => k.startsWith("fhir-packs-meta-") && k !== metaName).map((k) => caches.delete(k))))
+    .catch(() => {});
   const engine = { wireBytes: 0, encoding: "identity", cached: true };
   const pin = saved?.snapshotSha || m.snapshotSha || SNAPSHOT;
   requireOk(!m.engineSha || m.engineSha === ENGINE, "This validator version is unavailable.");

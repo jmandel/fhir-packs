@@ -398,9 +398,12 @@ export const probes = [
 // browser save. Cache just the public, static UI for disconnected reloads.
 // The validator worker owns all pack files, trust checks and block caching.
 if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWorkerGlobalScope) {
-  const cacheName = 'fhir-packs-ui-pq24'
+  const cacheName = 'fhir-packs-ui-pq25'
+  const rootPath = new URL('./', self.location.href).pathname
+  const indexUrl = new URL('./index.html', self.location.href).href
+  const indexPath = new URL(indexUrl).pathname
   const urls = [
-    './',
+    './index.html',
     './packs.css',
     './examples.mjs',
     './app.mjs',
@@ -408,12 +411,26 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
     './cache-store.mjs',
     './sha256.mjs',
     './config.js',
-  ].map((name) => new URL(name === './' ? name : name + '?v=pq24', self.location.href).href)
+  ].map((name) => new URL(name === './index.html' ? name : name + '?v=pq25', self.location.href).href)
+  const nonRedirected = (response) =>
+    response.redirected
+      ? new Response(response.body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+        })
+      : response
   self.addEventListener('install', (event) => {
     event.waitUntil(
       (async () => {
         const cache = await caches.open(cacheName)
-        await cache.addAll(urls.map((url) => new Request(url, { cache: 'reload' })))
+        await Promise.all(
+          urls.map(async (url) => {
+            const response = await fetch(new Request(url, { cache: 'reload' }))
+            if (!response.ok) throw Error('SW precache HTTP ' + response.status + ' ' + url)
+            await cache.put(url, nonRedirected(response))
+          })
+        )
         await self.skipWaiting()
       })()
     )
@@ -422,60 +439,43 @@ if (typeof ServiceWorkerGlobalScope !== 'undefined' && self instanceof ServiceWo
     event.waitUntil(
       (async () => {
         await self.clients.claim()
+        const keys = await caches.keys()
         await Promise.all(
-          [
-            'fhir-packs-ui-v1',
-            'fhir-packs-ui-v2',
-            'fhir-packs-ui-v3',
-            'fhir-packs-ui-pq3',
-            'fhir-packs-ui-pq4',
-            'fhir-packs-ui-pq5',
-            'fhir-packs-ui-pq6',
-            'fhir-packs-ui-pq7',
-            'fhir-packs-ui-pq8',
-            'fhir-packs-ui-pq9',
-            'fhir-packs-ui-pq10',
-            'fhir-packs-ui-pq11',
-            'fhir-packs-ui-pq12',
-            'fhir-packs-ui-pq13',
-            'fhir-packs-ui-pq14',
-            'fhir-packs-ui-pq15',
-            'fhir-packs-ui-pq16',
-            'fhir-packs-ui-pq17',
-            'fhir-packs-ui-pq18',
-            'fhir-packs-ui-pq19',
-            'fhir-packs-ui-pq20',
-            'fhir-packs-ui-pq21',
-            'fhir-packs-ui-pq22',
-            'fhir-packs-ui-pq23',
-          ].map((name) => caches.delete(name))
+          keys
+            .filter((name) => name.startsWith('fhir-packs-ui-') && name !== cacheName)
+            .map((name) => caches.delete(name))
         )
       })()
     )
   })
   self.addEventListener('fetch', (event) => {
-    // The offline shell is identical for every view. Never store a fragment in a cache key.
+    // The offline shell is identical for every view. Never cache or return a redirected root response.
+    if (event.request.method !== 'GET') return
     const target = new URL(event.request.url)
-    if (target.pathname.endsWith('/worker.mjs') && target.searchParams.get('v') === 'pq24')
-      target.search = '?v=pq24'
-    if (target.pathname === new URL('./', self.location.href).pathname) target.search = ''
-    const url = target.href.split('#')[0]
-    if (event.request.method !== 'GET' || !urls.includes(url)) return
+    let url
+    if (target.origin === self.location.origin && (target.pathname === rootPath || target.pathname === indexPath)) {
+      url = indexUrl
+    } else {
+      if (target.pathname.endsWith('/worker.mjs') && target.searchParams.get('v') === 'pq25')
+        target.search = '?v=pq25'
+      url = target.href.split('#')[0]
+    }
+    if (!urls.includes(url)) return
     const request = new Request(url, { credentials: 'same-origin', cache: 'no-cache' })
     event.respondWith(
       (async () => {
         const cache = await caches.open(cacheName)
         if (!self.navigator.onLine) {
-          const local = await cache.match(request)
-          if (local) return local
+          const local = await cache.match(url)
+          if (local) return nonRedirected(local)
         }
         try {
-          const response = await fetch(request)
-          if (response.ok && !response.redirected) await cache.put(request, response.clone()).catch(() => {})
+          const response = nonRedirected(await fetch(request))
+          if (response.ok) await cache.put(url, response.clone()).catch(() => {})
           return response
         } catch (error) {
-          const local = await cache.match(request)
-          if (local) return local
+          const local = await cache.match(url)
+          if (local) return nonRedirected(local)
           throw error
         }
       })()

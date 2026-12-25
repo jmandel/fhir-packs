@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq24'
+import { examples, guides, probes } from './examples.mjs?v=pq25'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -91,14 +91,14 @@ click('theme', () => {
 })
 scheme.onchange = theme
 theme()
-import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq24'
+import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq25'
 import {
   openOpfsStore,
   connectLocalFolder,
   restoreSavedFolder,
   disconnectLocalFolder,
   supportsLocalFolder,
-} from './cache-store.mjs?v=pq24'
+} from './cache-store.mjs?v=pq25'
 const digest = /^[0-9a-f]{64}$/
 // The builder is a draft. Saving it never changes the active validation session.
 const build = { roots: [0], mask: [] }
@@ -1923,7 +1923,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq24', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq25', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -3697,7 +3697,7 @@ function recipes() {
 {
   const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
   if (!resource) throw Error('Load your resource in Try first.')
-  const w = new Worker('/worker.mjs?v=pq24', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq25', {type:'module'})
   let id = 0
   const send = args => w.postMessage({...args, id:++id})
   w.onmessage = ({data:d}) => {
@@ -5251,4 +5251,10 @@ changeRoots([0])
 scopeExamples(false)
 addEventListener('hashchange', route)
 addEventListener('popstate', route)
+if (navigator.onLine) {
+  navigator.serviceWorker
+    ?.getRegistration(new URL('./', location.href).href)
+    .then((reg) => reg?.update().catch(() => {}))
+    .catch(() => {})
+}
 route()
