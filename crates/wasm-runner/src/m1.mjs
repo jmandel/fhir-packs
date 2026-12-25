@@ -10,7 +10,7 @@ assert.deepEqual(
   WebAssembly.Module.imports(mod)
     .map((x) => [x.module, x.name, x.kind].join("."))
     .sort(),
-  ["read_at", "now_ms", "sleep_us", "random_fill", "tz_offset"].map((x) => "env." + x + ".function").sort()
+  ["read_at", "read_pair", "now_ms", "sleep_us", "random_fill", "tz_offset"].map((x) => "env." + x + ".function").sort()
 );
 assert.equal(WebAssembly.Module.customSections(mod, "name").length, 0);
 const { head, snap, req } = data,
@@ -36,6 +36,7 @@ const w = new WebAssembly.Instance(mod, {
       randomFillSync(mem(p, n));
       return 0;
     },
+    read_pair() { throw Error("unexpected grouped proof on tiny fixture"); },
     read_at(h, off, p, n) {
       const f = files[h - 1],
         o = Number(off);
@@ -46,7 +47,7 @@ const w = new WebAssembly.Instance(mod, {
     },
   },
 }).exports;
-assert.equal(w.wasm_abi_version(), 2);
+assert.equal(w.wasm_abi_version(), 3);
 function call(name, args = [], want = 1) {
   const owned = [];
   try {
@@ -189,7 +190,7 @@ assert.equal(init(mountToken, lockJson, "fr", 1).mounted, true);
 init(mountToken, lockJson);
 const stats = call("stats", [], 0);
 assert.equal(stats.handles.length, 3);
-assert(stats.handles.every((h) => h.verified > 0 && h.faults === 0));
+assert(stats.handles.every((h) => h.faults === 0));
 assert.equal(call("validate_code", ["", "http://snomed.info/sct", "138875005", ""], 0).result, true);
 assert.equal(call("validate_code", ["", "http://example.org/CodeSystem/cs-base", "alpha", ""], 0).result, true);
 w.wasm_unmount();

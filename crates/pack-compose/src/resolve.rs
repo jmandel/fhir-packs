@@ -834,7 +834,7 @@ fn resolve_with_directory(
     };
     let lock = PackLock {
         schema: SCHEMA_LOCK.into(),
-        abi: 2,
+        abi: 3,
         engine_sha: input.engine_sha.clone(),
         release: input.release.clone(),
         channel: input.channel.clone(),

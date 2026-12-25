@@ -36,7 +36,7 @@ pub const SCHEMA_DESCRIPTOR: &str = "fhir-leaf-descriptor/1";
 pub const SCHEMA_LOCK: &str = "fhir-composite/1";
 pub const SCHEMA_TRUST_STORE: &str = "fhir-trust-store/1";
 pub const SCHEMA_REGISTRY_HEAD: &str = "fhir-registry-head/1";
-pub const SCHEMA_REGISTRY_SNAPSHOT: &str = "fhir-registry/1";
+pub const SCHEMA_REGISTRY_SNAPSHOT: &str = "fhir-registry/2";
 pub const SCHEMA_PACK_EXPORT: &str = "fhir-pack-export/1";
 
 pub const FORMAT_PKG_LEAF: &str = "fhir-pkg-leaf/v1";
@@ -82,18 +82,21 @@ pub struct LeafDescriptor {
     pub format: String,
     pub identity: [String; 2],
     pub release: String,
+    #[serde(default="pkg_source",skip_serializing_if="is_pkg_source")]
     pub source_kind: String,
-    pub source_sha: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_sha: Option<String>,
     pub builder_sha: String,
     pub file_sha: String,
     pub bytes: u64,
     pub page_bytes: u32,
+    #[serde(default="pkg_caps",skip_serializing_if="is_pkg_caps")]
     pub capabilities: Vec<String>,
     pub rights: String,
     pub sqz: Option<crate::sqz::Info>,
 }
 
-/// Exact §4 `fhir-composite/1` (`abi = 2`) in required producer field order.
+/// Exact §4 `fhir-composite/1` (`abi = 3`) in required producer field order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PackLock {
@@ -369,7 +372,7 @@ pub struct RegistryHeadVerifyOptions {
     pub check_engine_sha: bool,
 }
 
-/// Immutable signed registry snapshot stored at `registry/{snapshotSha}.json{,.sig}` (`fhir-registry/1`).
+/// Immutable signed registry snapshot stored at `registry/{snapshotSha}.json{,.sig}` (`fhir-registry/2`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RegistrySnapshot {
@@ -392,6 +395,7 @@ pub struct RegistrySnapshot {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RegistryPackageRow {
     pub id_idx: u32,
+    #[serde(default,skip_serializing_if="String::is_empty")]
     pub title: String,
     pub canonical: String,
     pub releases: Vec<String>,
@@ -405,17 +409,23 @@ pub struct RegistryVersionRow {
     pub id_idx: u32,
     pub version: String,
     pub channel: String,
+    #[serde(default,skip_serializing_if="Option::is_none")]
     pub build_id: Option<String>,
     pub release: String,
     pub status: String,
     pub desc_sha: Option<String>,
     pub file_sha: Option<String>,
     pub file_size: Option<u64>,
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
     pub compose_graph_spans: Vec<[u64; 2]>,
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
     pub deps: Vec<[String; 2]>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(skip)]
     pub external_systems: Vec<String>,
+    pub edition_families_mask: u32,
+    #[serde(default,skip_serializing_if="Option::is_none")]
     pub published_at: Option<u64>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
     pub failure_reason: Option<String>,
     /// Exact published-root dependency preflight, independent of terminology coverage.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -491,3 +501,9 @@ pub struct AmbientLeaf {
     // Tiny signed locator index. No graph or body reads until first use.
     pub entries: Vec<(u32, String, String, Option<String>, Option<String>)>,
 }
+
+const PKG_CAPS:[&str;4]=["fhir-pkg-leaf/v1","cs-importer/11","vs-importer/4","compose-graph/1"];
+fn pkg_caps()->Vec<String>{PKG_CAPS.map(String::from).into()}
+fn is_pkg_caps(v:&[String])->bool{v==PKG_CAPS}
+fn pkg_source()->String{"tree-v1".into()}
+fn is_pkg_source(v:&str)->bool{v=="tree-v1"}

@@ -1,8 +1,8 @@
-//! ABI 2 additions. New operations return 1 for success and 0 for error.
+//! ABI 3 additions. New operations return 1 for success and 0 for error.
 //! The host pins the engine bytes and trust store. Never accept a host-supplied
 //! graph, or confer local provenance on a legacy mount_begin/commit operation.
 use crate::{
-    SharedDb, graph, host,
+    host,
     mount::Stage,
     set_out, slice_from_raw, verified,
     vfs::{self, Lease},
@@ -345,8 +345,7 @@ pub extern "C" fn wasm_compose_provide_graph_handle(f: *const u8, flen: usize, h
         }
         verified::require_tree(h, &rec.raw)?;
         let lease = vfs::register(h, rec.len)?;
-        let db = SharedDb::open_wasm(h, rec.len, true)?;
-        let graph = graph::read(&db.lock())?;
+        let graph = verified::package(h)?.graph()?;
         if !vfs::stats(h).is_some_and(|s| s.faults == 0) {
             return Err("graph VFS fault".into());
         }

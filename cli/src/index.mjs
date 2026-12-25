@@ -56,7 +56,7 @@ const compiledWasmCache = new Map();
 class SyncRangeClient {
   constructor() {
     this.ctrlSab = new SharedArrayBuffer(8 * 4);
-    this.metaSab = new SharedArrayBuffer(2 * 8);
+    this.metaSab = new SharedArrayBuffer(3 * 8);
     this.payloadSab = new SharedArrayBuffer(MAX_RANGE_BUF);
     this.ctrl = new Int32Array(this.ctrlSab);
     this.meta = new BigInt64Array(this.metaSab);
@@ -73,7 +73,7 @@ class SyncRangeClient {
     this.worker.unref();
   }
 
-  fetchRangeSync(url, startBigInt, endBigInt, expectedTotalBigInt = -1n) {
+  fetchRangeSync(url, startBigInt, endBigInt, expectedTotalBigInt = -1n, start2 = -1n, end2 = -1n) {
     const urlBytes = this.te.encode(url);
     if (urlBytes.length > this.payload.length) throw new Error('Range URL too long');
     this.payload.set(urlBytes, 0);
@@ -83,6 +83,8 @@ class SyncRangeClient {
     Atomics.store(this.ctrl, 4, Number(endBigInt & 0xffffffffn) | 0);
     Atomics.store(this.ctrl, 5, Number((endBigInt >> 32n) & 0xffffffffn) | 0);
     this.meta[0] = expectedTotalBigInt;
+    this.meta[1] = start2;
+    this.meta[2] = end2;
 
     Atomics.store(this.ctrl, 0, 1);
     Atomics.notify(this.ctrl, 0);
@@ -218,7 +220,7 @@ class RangeCache {
         dst.set(run.data.subarray(pos - run.start, stop - run.start), pos - off);
         pos = stop;
       } else {
-        const stop = Math.min(end + extra, run?.start ?? stats.bytes);
+        const stop = Math.min(end + extra, run?.start ?? stats.bytes, pos + MAX_RANGE_BUF);
         const data = handle.opts.client.fetchRangeSync(handle.url, BigInt(pos), BigInt(stop - 1), BigInt(stats.bytes));
         if (data.length !== stop - pos) throw Error('Truncated SQZ range');
         this.remember(runs, pos, data);
@@ -274,16 +276,43 @@ class SqzHandle {
     this.stats.httpBytes += n;
   }
   async preload() {
-    const n = this.desc.sqz.prefixBytes;
+    const n = this.desc.sqz.metaBytes;
     if (this.opts.offline || fs.existsSync(this.file(0, n) || '')) return;
-    // Graphs start immediately after the authenticated SQZ spine. Never
-    // speculate through a large grouped proof area or on deferred slots.
-    const { rawBytes, frameBytes } = this.desc.sqz;
-    const grouped = Math.ceil(rawBytes / frameBytes) > 4096;
-    const end = Math.min(this.stats.bytes, n + (grouped ? 4096 : 24576));
-    const data = await rangeBytes(this.url, 0, end - 1, this.stats.bytes, this.opts.signal);
-    this.opts.ranges.remember(this.runs, 0, data);
-    this.count(end);
+    await this.fetchGap(0, n);
+  }
+  gaps(off, len) {
+    const gaps = [];
+    const end = off + len;
+    if (this.opts.offline || fs.existsSync(this.file(off, len) || '')) return gaps;
+    for (let pos = off; pos < end;) {
+      const run = this.runs[this.opts.ranges.next(this.runs, pos)];
+      if (!run || run.start > pos) {
+        const stop = Math.min(end, run?.start ?? end);
+        gaps.push([pos, stop - pos]);
+        pos = stop;
+      } else pos = run.end;
+    }
+    return gaps;
+  }
+  async fetchGap(off, n) {
+    const data = await rangeBytes(this.url, off, off + n - 1, this.stats.bytes, this.opts.signal);
+    // Another overlapping caller may have warmed part of this range.
+    for (const [p, len] of this.gaps(off, n))
+      this.opts.ranges.remember(this.runs, p, data.subarray(p - off, p - off + len));
+    this.count(n);
+  }
+  pair(a, n, b, m) {
+    const cold = (off, len) => this.gaps(Number(off), len)[0]?.[1] === len;
+    if (!this.opts.client || !cold(a, n) || !cold(b, m)) return;
+    this.opts.signal?.throwIfAborted();
+    const data = this.opts.client.fetchRangeSync(this.url, a, a + BigInt(n - 1), BigInt(this.stats.bytes),
+      b, b + BigInt(m - 1));
+    if (data.length !== n + m) throw Error('Truncated paired read');
+    this.opts.ranges.remember(this.runs, Number(a), data.subarray(0, n));
+    this.opts.ranges.remember(this.runs, Number(b), data.subarray(n));
+    this.count(n);
+    this.count(m);
+    this.stats.pairedReads = (this.stats.pairedReads || 0) + 1;
   }
   readAtSync(offset, dst, n) {
     const off = Number(offset),
@@ -296,7 +325,7 @@ class SqzHandle {
     const stats = this.stats;
     stats.xReadCalls++;
     stats.xReadBytes += n;
-    const proof = off >= this.desc.sqz.prefixBytes && off < this.frames;
+    const proof = off < this.frames;
     let persist = false;
     if (capsule) {
       const bytes = caseBytes(capsule, k);
@@ -324,7 +353,7 @@ class SqzHandle {
       this.next = off + n;
     }
     if (file && persist) cacheBytes(file, dst);
-    if (!off) this.frames = Number(dst.readBigUInt64LE(40));
+    if (!off) this.frames = Number(dst.readBigUInt64LE(36));
     if (!this.seen.has(off)) {
       this.seen.add(off);
       if (proof || !off) stats.proofBytes += n;
@@ -586,6 +615,18 @@ function createWasmSession(engine, handles, clockEpoch) {
       },
       sleep_us: () => {},
       tz_offset: () => 0,
+      read_pair: (h, a, p, n, b, q, m) => {
+        const handle = handles.get(h >>> 0);
+        if (!handle) return 1;
+        try {
+          handle.pair(a, n, b, m);
+          return handle.readAtSync(a, memView(p, n), n) || handle.readAtSync(b, memView(q, m), m);
+        } catch (err) {
+          handle.stats.faults++;
+          handle.fault = err;
+          return 1;
+        }
+      },
       read_at: (h, offset, ptr, len) => {
         const handle = handles.get(h >>> 0);
         if (!handle) return 1;
@@ -602,8 +643,8 @@ function createWasmSession(engine, handles, clockEpoch) {
     },
   });
   exportsObj = instance.exports;
-  if (exportsObj.wasm_abi_version() !== 2) {
-    throw new Error(`Expected WASM ABI 2, got ${exportsObj.wasm_abi_version()}`);
+  if (exportsObj.wasm_abi_version() !== 3) {
+    throw new Error(`Expected WASM ABI 3, got ${exportsObj.wasm_abi_version()}`);
   }
   if (clockEpoch != null && typeof exportsObj.wasm_set_clock === 'function') {
     exportsObj.wasm_set_clock(BigInt(clockEpoch));
@@ -792,7 +833,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
 
   try {
     const schedule = scheduler(options.signal);
-    async function prepareHandle(desc, _spans, lazy = false) {
+    async function prepareHandle(desc, preload = true) {
       const id = nextHandleId++;
       const h = new SqzHandle(id, desc, {
         ...options,
@@ -806,7 +847,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
       });
       handles.set(id, h);
       session.callM1('bind_sqz', [id, JSON.stringify(desc)]);
-      if (!lazy) await schedule(() => h.preload());
+      if (preload) await schedule(() => h.preload());
       return id;
     }
 
@@ -861,7 +902,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
           graphNeeds.map((need) => {
             const rec = verifiedDescsBySha.get(need.descSha);
             if (!rec) throw new Error(`Missing verified descriptor ${need.descSha}`);
-            return prepareHandle(rec.desc, need.composeGraphSpans);
+            return prepareHandle(rec.desc);
           })
         );
         for (const [i, need] of graphNeeds.entries()) {
@@ -924,7 +965,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
 
     await drain(
       deferredSlots.map((s) =>
-        prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc, undefined, true)
+        prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc, !ambient.has(s.descriptorSha))
       )
     );
 
@@ -1024,6 +1065,39 @@ function buildPackHandle({
         operation,
         entries: Object.fromEntries([...record].map(([k, b]) => [k, Buffer.from(b).toString('base64')])),
       };
+    },
+    async prefetch(resource, valOpts = {}) {
+      if (closed) throw Error('Pack handle is closed');
+      if (!rangeClient) return;
+      const args = [typeof resource === 'string' ? resource : JSON.stringify(resource),
+        Array.isArray(valOpts.profile) ? valOpts.profile.join('\n') : valOpts.profile || ''];
+      const schedule = scheduler();
+      let budget = 2 << 20, lanes = 48;
+      for (let pass = 0; pass < 2; pass++) {
+        const indexes = [], work = [];
+        for (const { handle, off, len } of session.callM1('plan_prefetch', args)) {
+          const file = handles.get(handle);
+          const gaps = file.gaps(off, len);
+          const cost = gaps.reduce((n, [, size]) => n + size, 0);
+          if (cost > budget || gaps.length > lanes) continue;
+          budget -= cost;
+          lanes -= gaps.length;
+          if (off === file.desc.sqz.metaBytes) indexes.push(handle);
+          for (const [start, size] of gaps) work.push(schedule(() => file.fetchGap(start, size)));
+        }
+        // Speculation is optional. Demand reads retry any transport misses.
+        await Promise.allSettled(work);
+        if (!indexes.length || closed) break;
+        for (const h of indexes) {
+          const file = handles.get(h), { metaBytes, prefixBytes } = file.desc.sqz;
+          if (file.gaps(metaBytes, prefixBytes - metaBytes).length) continue;
+          if (!exportsObj.wasm_prefetch_index(h)) throw file.fault || Error('Invalid SQZ index');
+        }
+      }
+    },
+    async validateAsync(resource, valOpts = {}) {
+      await this.prefetch(resource, valOpts);
+      return this.validate(resource, valOpts);
     },
     validate(resource, valOpts = {}) {
       if (closed) throw new Error('Pack handle is closed');
@@ -1141,6 +1215,7 @@ export async function planPack(options = {}) {
       rights: d.rights,
       enabled: true,
       bytes: d.sqz.sqzBytes,
+      metaBytes: d.sqz.metaBytes,
       prefixBytes: d.sqz.prefixBytes,
     };
   });
@@ -1305,7 +1380,7 @@ export async function verifyPack(options = {}) {
         const other = await openPack({ ...args, tamper: true });
         await other.close();
       } catch (e) {
-        if (!/VFS|disk I\/O|read fault|database/i.test(e.message)) throw e;
+        if (!/VFS|disk I\/O|read fault|unauthenticated SQZ|database/i.test(e.message)) throw e;
         blocked = true;
       }
       if (!blocked) throw Error('Corrupt SQZ prefix was accepted');

@@ -1,4 +1,4 @@
-//! `pack-builder registry`: build & sign `fhir-registry/1` snapshots (`registry/{snapshotSha}.json{,.sig}`)
+//! `pack-builder registry`: build & sign `fhir-registry/2` snapshots (`registry/{snapshotSha}.json{,.sig}`)
 //! and self-contained signed head envelopes (`releases/v1/registry.json`), plus the M1 equivalence gate!
 
 use crate::compose::{load_leaf_graph_from_sqlite, read_leaf_manifest_deps};
@@ -291,23 +291,44 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
     let t_start = Instant::now();
     let cpu_start = metrics::cpu_snapshot();
 
+    if cfg.trust_epoch != "sqz-2" {
+        return Err("ABI 3 requires trust epoch sqz-2".into());
+    }
     if !is_lowercase_hex(&cfg.engine_sha, 32) {
         return Err(format!("Invalid 64-hex engineSha: '{}'", cfg.engine_sha));
     }
 
-    let mut artifacts=BTreeMap::new();
-    let built=cfg.tx_manifest.as_ref().map(|path|build_ambient(cfg,path)).transpose().map_err(|e|e.to_string())?;
-    let mut by_sha=std::collections::HashMap::new();
-    if cfg.catalog_root.join(".build/inventory.sqlite").exists(){
-        let db=crate::leaf::inventory(&cfg.catalog_root).map_err(|e|e.to_string())?;
-        let mut query=db.prepare("SELECT metadata FROM artifact").map_err(|e|e.to_string())?;
-        for row in query.query_map([],|r|r.get::<_,String>(0)).map_err(|e|e.to_string())?{
-            let json=row.map_err(|e|e.to_string())?;
-            let desc=pack_trust::parse_strict_descriptor(json.as_bytes()).map_err(|e|e.to_string())?;
-            let id=sha256_hex(json.as_bytes());
-            let cas_path=cfg.catalog_root.join(".build").join(&desc.file_sha);
-            artifacts.insert(id.clone(),desc.clone());
-            by_sha.insert(id.clone(),crate::compose::LoadedDescriptor{descriptor_sha:id,desc,cas_path});
+    let mut artifacts = BTreeMap::new();
+    let built = cfg
+        .tx_manifest
+        .as_ref()
+        .map(|path| build_ambient(cfg, path))
+        .transpose()
+        .map_err(|e| e.to_string())?;
+    let mut by_sha = std::collections::HashMap::new();
+    if cfg.catalog_root.join(".build/inventory.sqlite").exists() {
+        let db = crate::leaf::inventory(&cfg.catalog_root).map_err(|e| e.to_string())?;
+        let mut query = db
+            .prepare("SELECT metadata FROM artifact")
+            .map_err(|e| e.to_string())?;
+        for row in query
+            .query_map([], |r| r.get::<_, String>(0))
+            .map_err(|e| e.to_string())?
+        {
+            let json = row.map_err(|e| e.to_string())?;
+            let desc =
+                pack_trust::parse_strict_descriptor(json.as_bytes()).map_err(|e| e.to_string())?;
+            let id = sha256_hex(&serde_json::to_vec(&desc).map_err(|e| e.to_string())?);
+            let cas_path = cfg.catalog_root.join(".build").join(&desc.file_sha);
+            artifacts.insert(id.clone(), desc.clone());
+            by_sha.insert(
+                id.clone(),
+                crate::compose::LoadedDescriptor {
+                    descriptor_sha: id,
+                    desc,
+                    cas_path,
+                },
+            );
         }
     }
 
@@ -320,9 +341,30 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
     if let Some(ref base_path) = cfg.base_snapshot {
         let raw = fs::read(base_path)
             .map_err(|e| format!("read base snapshot {}: {e}", base_path.display()))?;
-        let base: RegistrySnapshot = serde_json::from_slice(&raw)
+        let mut base: RegistrySnapshot = serde_json::from_slice(&raw)
             .map_err(|e| format!("parse base snapshot {}: {e}", base_path.display()))?;
-        ambient_tx = base.ambient_tx.clone(); artifacts.extend(base.artifacts.clone());
+        if base.schema != SCHEMA_REGISTRY_SNAPSHOT {
+            return Err("expected fhir-registry/2 baseline".into());
+        }
+        let mut ui_path = base_path.with_extension("ui.json");
+        if !ui_path.exists() {
+            ui_path = base_path
+                .parent()
+                .unwrap()
+                .join("../ui")
+                .join(format!("{}.json", sha256_hex(&raw)));
+        }
+        let ui = if ui_path.exists() {
+            Some(
+                serde_json::from_slice(&fs::read(ui_path).map_err(|e| e.to_string())?)
+                    .map_err(|e| e.to_string())?,
+            )
+        } else {
+            None
+        };
+        crate::ui::Ui::restore(&mut base, ui)?;
+        ambient_tx = base.ambient_tx.clone();
+        artifacts.extend(base.artifacts.clone());
         if let Some(path) = &cfg.base_canonicals {
             let bytes = fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))?;
             let index: Canonicals = serde_json::from_slice(&bytes)
@@ -380,7 +422,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
             let pkg_ver = d.identity[1].clone();
 
 
-            let (pkg_json_str, raw_deps, _is_examples) = read_leaf_manifest_deps(&loaded.cas_path)?;
+            let (pkg_json_str, raw_deps, _is_examples, source_prefix) = read_leaf_manifest_deps(&loaded.cas_path)?;
             let manifest_val: Value = serde_json::from_str(&pkg_json_str)
                 .map_err(|e| format!("parse manifest.package_json: {e}"))?;
             let title = manifest_val
@@ -400,7 +442,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
             let is_ci = pkg_ver == "current" || pkg_ver.contains("cibuild");
             let channel = if is_ci { "ci" } else { "stable" }.to_string();
             let build_id = if is_ci {
-                Some(d.source_sha[..16].to_string())
+                Some(source_prefix)
             } else {
                 None
             };
@@ -429,6 +471,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
                 compose_graph_spans: spans,
                 deps,
                 external_systems: Vec::new(),
+                edition_families_mask: 0,
                 published_at: Some(cfg.issued_at),
                 failure_reason: None,
                 ready: None,
@@ -539,9 +582,11 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
         default_curated_presets(&available_pkg_ids)
     };
 
-    let mut snapshot = RegistrySnapshot { artifacts, ambient_tx: None,
+    let mut snapshot = RegistrySnapshot {
+        artifacts,
+        ambient_tx: None,
         schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
-        snapshot_revision: 1,
+        snapshot_revision: 2,
         generated_at: cfg.issued_at,
         composer_revision: COMPOSER_REVISION,
         pkg_ids,
@@ -554,10 +599,29 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
     populate_version_external_systems(&mut snapshot, &by_sha, &cfg.engine_sha);
 
     snapshot.ambient_tx = built.or(ambient_tx);
+    if let Some(tx) = &snapshot.ambient_tx {
+        for leaf in &tx.leaves {
+            if !snapshot
+                .artifacts
+                .get(&leaf.desc_sha)
+                .is_some_and(|d| d.identity == leaf.identity)
+            {
+                return Err("ambient descriptor missing or inconsistent".into());
+            }
+        }
+    }
     let (ready_versions, unresolvable_versions) = preflight(&mut snapshot, &cfg.engine_sha);
+    let ui = crate::ui::Ui::split(&mut snapshot)?;
     let snap_bytes =
         serde_json::to_vec(&snapshot).map_err(|e| format!("serialize RegistrySnapshot: {e}"))?;
     let snapshot_sha = sha256_hex(&snap_bytes);
+    let ui_dir = cfg.catalog_root.join("ui");
+    fs::create_dir_all(&ui_dir).map_err(|e| e.to_string())?;
+    fs::write(
+        ui_dir.join(format!("{snapshot_sha}.json")),
+        serde_json::to_vec(&ui).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
     let index = Canonicals::build(snapshot_sha.clone(), providers, &pkg_id_to_idx)?;
     let dir = cfg.catalog_root.join("canonicals");
     fs::create_dir_all(&dir).map_err(|e| format!("mkdir {}: {e}", dir.display()))?;
@@ -589,7 +653,7 @@ pub fn build_signed_registry(cfg: &RegistryBuildConfig) -> Result<RegistryBuildR
         expires_at: cfg.expires_at,
         snapshot_sha: snapshot_sha.clone(),
         engine_sha: cfg.engine_sha.clone(),
-        abi: 2,
+        abi: 3,
         composer_revision: COMPOSER_REVISION,
         trust_epoch: cfg.trust_epoch.clone(),
         minimum_host_revision: cfg.minimum_host_revision,
@@ -1018,9 +1082,11 @@ fn build_ambient(
                     return None;
                 }
                 let cas_path = cfg.catalog_root.join(".build").join(&desc.file_sha);
-                cas_path
-                    .exists()
-                    .then(|| (sha256_hex(json.as_bytes()), desc.identity, cas_path))
+                cas_path.exists().then_some((
+                    sha256_hex(&serde_json::to_vec(&desc).ok()?),
+                    desc.identity,
+                    cas_path,
+                ))
             })
         } else {
             None

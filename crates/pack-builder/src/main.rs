@@ -5,6 +5,7 @@ mod feed_sync;
 mod leaf;
 mod metrics;
 mod registry;
+mod ui;
 mod wasm_stamp;
 
 use clap::{Parser, Subcommand};
@@ -96,7 +97,7 @@ enum Commands {
         out: PathBuf,
     },
 
-    /// Build & sign `fhir-registry/1` snapshot (`registry/{snapshotSha}.json{,.sig}`) and
+    /// Build & sign `fhir-registry/2` snapshot (`registry/{snapshotSha}.json{,.sig}`) and
     /// `releases/v1/registry.json` signed head envelope from the local artifact inventory.
     Registry {
         /// Staged tx manifest, with sibling package trees and state directory.
@@ -147,7 +148,7 @@ enum Commands {
         expires_at: u64,
 
         /// Trust epoch string
-        #[arg(long, default_value = "2026-12-24")]
+        #[arg(long, default_value = "sqz-2")]
         trust_epoch: String,
 
         /// Minimum host revision
@@ -165,7 +166,7 @@ enum Commands {
         #[arg(long)]
         cas: PathBuf,
 
-        /// Optional existing `fhir-registry/1` snapshot JSON; already-published `(pkg, ver)` entries are skipped before `--max-builds`
+        /// Optional existing `fhir-registry/2` snapshot JSON; already-published `(pkg, ver)` entries are skipped before `--max-builds`
         #[arg(long)]
         base_snapshot: Option<PathBuf>,
 

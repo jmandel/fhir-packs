@@ -306,7 +306,7 @@ export async function openRangeCache(local) {
       await remove(key).catch(() => {})
     }
   }
-  function read(path, off, stop) {
+  function next(path, off) {
     const key = name(path), entry = opened.get(key)
     if (!entry) return
     let lo = 0, hi = entry.rows.length
@@ -315,7 +315,11 @@ export async function openRangeCache(local) {
       if (entry.rows[mid].end <= off) lo = mid + 1
       else hi = mid
     }
-    const row = entry.rows[lo]
+    return entry.rows[lo]
+  }
+  function read(path, off, stop) {
+    const key = name(path), entry = opened.get(key)
+    const row = next(path, off)
     if (!row) return
     if (row.off > off) return {next:row.off}
     try {
@@ -358,7 +362,7 @@ export async function openRangeCache(local) {
     })
   }
   return {
-    open, read, flush, limit,
+    open, read, next, flush, limit,
     close() { for (const key of opened.keys()) close(key) },
     get size() { return total() },
     contains: path => files.has(name(path)),

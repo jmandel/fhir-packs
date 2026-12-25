@@ -1,4 +1,4 @@
-//! ABI 2. Host verifies signatures and immutable bytes before registration.
+//! ABI 3. Host verifies signatures and immutable bytes before registration.
 use super::*;
 use crate::vfs::{self, Lease};
 use fhirsmith_next::{Catalog, clock::Instant, release::Release};
@@ -65,24 +65,8 @@ struct Dependency {
     from_slot: u32,
     to_slot: u32,
 }
-// Derived from full native edition opens. Only an exact descriptor hit
-// (including identity, page size and authenticated SQZ root) may skip SQL.
-// Missing entries use the regular identity check and catalog loader.
-fn edition_opening(hash: &[u8]) -> Option<&'static [u8]> {
-    let mut data: &[u8] = include_bytes!("loader/editions.bin");
-    while !data.is_empty() {
-        let (header, tail) = data.split_at(36);
-        let n = u32::from_le_bytes(header[32..].try_into().unwrap()) as usize;
-        let (entry, next) = tail.split_at(n);
-        if hash == &header[..32] {
-            return Some(entry);
-        }
-        data = next;
-    }
-    None
-}
 struct File {
-    opening: Option<&'static [u8]>,
+    opening: Option<Arc<Vec<u8>>>,
     db: Option<Arc<SharedDb>>,
     desc: Desc,
     lease: Lease,
@@ -260,7 +244,7 @@ impl Stage {
         let lock: Lock = serde_json::from_slice(raw).map_err(|e| e.to_string())?;
         let mut ids = HashSet::new();
         if lock.schema != "fhir-composite/1"
-            || lock.abi != 2
+            || lock.abi != 3
             || lock.slots.len() > 64
             || lock.routes.len() > 100000
             || lock
@@ -347,10 +331,10 @@ impl Stage {
         {
             return Err("invalid descriptor".into());
         }
-        let opening = if desc.format == "tx-terminology/1" && !cfg!(feature = "bench-eager") {
-            edition_opening(&digest)
-        } else {
-            None
+        let opening = match desc.format.as_str() {
+            "tx-terminology/1" => Some(crate::verified::edition(handle, &desc.identity)?),
+            "fhir-pkg-leaf/v1" if desc.page_bytes == 4096 => None,
+            _ => return Err("unsupported leaf".into()),
         };
         if opening.is_some()
             || desc.format == "fhir-pkg-leaf/v1"
@@ -374,30 +358,6 @@ impl Stage {
             return Ok(json!({"slot":slot,"handle":handle,"deferred":true}));
         }
         let db = SharedDb::open_wasm(handle, len, true)?;
-        let page: u32 = db
-            .lock()
-            .query_row("PRAGMA page_size", [], |r| r.get(0))
-            .map_err(|e| e.to_string())?;
-        if page != desc.page_bytes {
-            return Err("page size mismatch".into());
-        }
-        match desc.format.as_str() {
-            "tx-terminology/1" => {
-                let pair: [String; 2] = db
-                    .lock()
-                    .query_row(
-                        "SELECT uri,version FROM code_system WHERE served=1",
-                        [],
-                        |r| Ok([r.get(0)?, r.get(1)?]),
-                    )
-                    .map_err(|e| e.to_string())?;
-                if pair != desc.identity {
-                    return Err("edition identity mismatch".into());
-                }
-            }
-            "fhir-pkg-leaf/v1" => {}
-            _ => return Err("unsupported format".into()),
-        }
         stage.files.insert(
             slot,
             File {
@@ -458,18 +418,7 @@ impl Stage {
             };
             let path = std::path::PathBuf::from(format!("pack-{:08x}.sqlite", f.lease.0));
             if f.desc.format == "tx-terminology/1" {
-                let prepared = f
-                    .opening
-                    .map(|bytes| {
-                        use std::io::Read;
-                        let mut out = Vec::new();
-                        flate2::read::DeflateDecoder::new(bytes)
-                            .read_to_end(&mut out)
-                            .map_err(|e| e.to_string())?;
-                        Ok::<_, String>(out)
-                    })
-                    .transpose()?;
-                paths.push((path, prepared));
+                paths.push((path, f.opening.as_deref().cloned()));
                 providers.push(json!(f.desc.identity));
                 continue;
             }
@@ -756,3 +705,5 @@ pub extern "C" fn wasm_resolve(p: *const u8, n: usize) -> i32 {
         Ok(json!(s.mounted.resolve(key)))
     }))
 }
+
+mod prefetch;

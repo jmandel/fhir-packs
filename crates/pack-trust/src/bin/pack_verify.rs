@@ -99,10 +99,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             return Err("invalid address".into());
         }
         let mut sha = Sha256::new();
-        let n = io::copy(
-            &mut source.open(&format!("sqz/{}.sqz", info.sha256))?,
-            &mut sha,
-        )?;
+        if info.prefix_bytes as usize > sqz::MAX_PREFIX
+            || info.meta_bytes <= 128
+            || info.raw_bytes != d.bytes
+        {
+            return Err("invalid SQZ2 geometry".into());
+        }
+        let mut file = source.open(&format!("sqz/{}.sqz", info.sha256))?;
+        let mut prefix = vec![0; info.prefix_bytes as usize];
+        file.read_exact(&mut prefix)?;
+        sqz::Index::parse(info, &prefix)?;
+        sha.update(&prefix);
+        let n = prefix.len() as u64 + io::copy(&mut file, &mut sha)?;
         if n != info.sqz_bytes || hex_encode(&sha.finalize()) != info.sha256 {
             return Err("SQZ integrity failure".into());
         }

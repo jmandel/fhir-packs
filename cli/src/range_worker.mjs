@@ -9,7 +9,8 @@
 //     [4] reqEndLo (u32),   [5] reqEndHi (u32)
 //     [6] respLen (or error msg len)
 //     [7] expectedTotalLo (unused; validated via exact Content-Range string in header check)
-//   meta (BigInt64Array, length 2):
+//   meta (BigInt64Array, length 3):
+//     [1..2] optional second start and inclusive end (-1n = absent)
 //     [0] expectedTotalBytes (-1n if unchecked)
 //   payload (Uint8Array):
 //     Request: URL UTF-8 bytes [0..reqUrlLen]
@@ -38,62 +39,37 @@ async function loop() {
     Atomics.wait(ctrl, 0, 0);
     const state = Atomics.load(ctrl, 0);
     if (state === 9) break;
-    if (state !== 1) continue;
+    if (state !== 1) {
+      Atomics.wait(ctrl, 0, state);
+      continue;
+    }
 
     try {
       const urlLen = Atomics.load(ctrl, 1);
       const start = (BigInt(Atomics.load(ctrl, 3) >>> 0) << 32n) | BigInt(Atomics.load(ctrl, 2) >>> 0);
       const end = (BigInt(Atomics.load(ctrl, 5) >>> 0) << 32n) | BigInt(Atomics.load(ctrl, 4) >>> 0);
       const expectedTotal = meta[0];
-      const expectedLen = Number(end - start + 1n);
       const url = td.decode(payload.slice(0, urlLen));
-
-      const res = await fetch(url, {
-        method: 'GET',
-        headers: {
-          Range: `bytes=${start}-${end}`,
-          'Accept-Encoding': 'identity',
-        },
-      });
-
-      if (res.status !== 206) {
-        writeError(`HTTP_${res.status}: expected 206 Partial Content for ${url} bytes=${start}-${end}`);
-        continue;
+      async function get(lo, hi) {
+        const res = await fetch(url, {
+          headers: { Range: 'bytes=' + lo + '-' + hi, 'Accept-Encoding': 'identity' },
+          signal: AbortSignal.timeout(14000),
+        });
+        const encoding = res.headers.get('content-encoding');
+        const cr = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(res.headers.get('content-range') || '');
+        if (res.status !== 206 || (encoding && encoding.toLowerCase() !== 'identity') ||
+            !cr || BigInt(cr[1]) !== lo || BigInt(cr[2]) !== hi ||
+            (expectedTotal >= 0n && BigInt(cr[3]) !== expectedTotal)) {
+          await res.body?.cancel();
+          throw Error('Invalid Range response ' + res.status + ' for ' + url);
+        }
+        const data = Buffer.from(await res.arrayBuffer());
+        if (data.length !== Number(hi - lo + 1n)) throw Error('SHORT_RANGE_BODY');
+        return data;
       }
-
-      const contentEncoding = res.headers.get('content-encoding');
-      if (contentEncoding && contentEncoding.toLowerCase() !== 'identity') {
-        writeError(`ENCODED_RANGE: forbidden content-encoding '${contentEncoding}'`);
-        continue;
-      }
-
-      const cr = res.headers.get('content-range') || '';
-      const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(cr.trim());
-      if (!m) {
-        writeError(`BAD_CONTENT_RANGE: '${cr}'`);
-        continue;
-      }
-      const crStart = BigInt(m[1]);
-      const crEnd = BigInt(m[2]);
-      const crTotal = BigInt(m[3]);
-      if (crStart !== start || crEnd !== end || (expectedTotal >= 0n && crTotal !== expectedTotal)) {
-        writeError(
-          `CONTENT_RANGE_MISMATCH: got bytes ${crStart}-${crEnd}/${crTotal}, expected ${start}-${end}/${expectedTotal}`
-        );
-        continue;
-      }
-
-      const ab = await res.arrayBuffer();
-      const body = new Uint8Array(ab);
-      if (body.length !== expectedLen) {
-        writeError(`SHORT_RANGE_BODY: got ${body.length} bytes, expected ${expectedLen}`);
-        continue;
-      }
-      if (body.length > payload.length) {
-        writeError(`RANGE_BUFFER_OVERFLOW: ${body.length} > ${payload.length}`);
-        continue;
-      }
-
+      const body = meta[1] < 0n ? await get(start, end)
+        : Buffer.concat(await Promise.all([get(start, end), get(meta[1], meta[2])]));
+      if (body.length > payload.length) throw Error('RANGE_BUFFER_OVERFLOW');
       payload.set(body, 0);
       Atomics.store(ctrl, 6, body.length);
       Atomics.store(ctrl, 0, 2);

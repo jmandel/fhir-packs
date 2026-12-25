@@ -10,7 +10,7 @@
  * Modes:
  *   --mode offline (default): zero-network local catalog (pure CPU + VFS + RAM)
  *   --mode range            : loopback HTTP Range server (exact GETs, wire bytes,
- *                             phase split, and projected 80 ms 5G RTT latency)
+ *                             phase split, and serialized 80 ms RTT model)
  *   --mode both             : run offline + range and print combined table
  *   --engine <path>       : candidate WASM, checked against signed head
  *   --trust <path>        : local trust store for a signed test head
@@ -20,6 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash as digestHash } from "node:crypto";
 import { Worker } from 'node:worker_threads';
 import { openPack } from '../cli/src/index.mjs';
 import { examples as webExamples } from '../web/examples.mjs';
@@ -374,7 +375,7 @@ async function runCase(c, opts, srv, mode) {
 
   if (srv) { await srv.flush(); srv.setPhase('validate'); }
   const tVal0 = performance.now();
-  const res1 = pack.validate(c.resource, c.profile ? { profile: c.profile } : {});
+  const res1 = await pack.validateAsync(c.resource, c.profile ? { profile: c.profile } : {});
   const coldValMs = performance.now() - tVal0;
   const statsCold = pack.stats();
 
@@ -441,6 +442,7 @@ async function runCase(c, opts, srv, mode) {
     mode,
     pkgs,
     openMs: +openMs.toFixed(1),
+    verifyMs: +(statsCold.timings?.verifyMs || 0).toFixed(1),
     composeMs: +(statsCold.timings?.composeMs || 0).toFixed(1),
     mountMs: +(statsCold.timings?.mountMs || 0).toFixed(1),
     coldValMs: +coldValMs.toFixed(1),
@@ -452,6 +454,8 @@ async function runCase(c, opts, srv, mode) {
     verifiedFrames: totalVerified,
     peakMiB: +(statsCold.memoryMiB || 0).toFixed(1),
     errors: issues,
+    issueDigest: digestHash("sha256").update(JSON.stringify((res1.outcome?.issue || []).map(i => JSON.stringify(i)).sort())).digest("hex"),
+    pairedReads: (statsCold.handles || []).reduce((n,h) => n + (h.pairedReads || 0), 0),
     warnings,
     complete: res1.coverage?.complete ?? true,
     topHandles,
@@ -526,8 +530,8 @@ async function main() {
   if (opts.mode === 'range' || opts.mode === 'both') {
     const srv = await startCatalogServer(opts.catalog);
     try {
-      console.log('\n=== HTTP RANGE (OPEN vs VALIDATE GETs, WIRE BYTES, PROJECTED 5G 80ms RTT) ===');
-      console.log('Case                 | Open GETs/KB   | Val GETs/KB    | Total GETs/MiB  | WarmG | Proj 5G | Top Bottleneck Files');
+      console.log('\n=== HTTP RANGE (OPEN vs VALIDATE GETs, WIRE BYTES, SERIAL 80ms RTT MODEL) ===');
+      console.log('Case                 | Open GETs/KB   | Val GETs/KB    | Total GETs/MiB  | WarmG | Serial  | Top Bottleneck Files');
       console.log('---------------------|----------------|----------------|-----------------|-------|---------|---------------------');
       for (const c of cases) {
         try {
@@ -548,7 +552,7 @@ async function main() {
         const medTotG = median(results.range.map((r) => r.net.totalSqzGets));
         const medMiB = median(results.range.map((r) => r.net.totalSqzBytes / 1048576));
         const med5g = median(results.range.map((r) => r.net.proj5gSec));
-        console.log(`\nRANGE MEDIANS (${results.range.length} cases): openGETs=${medOpenG} | valGETs=${medValG} | totalGETs=${medTotG} | wire=${medMiB.toFixed(2)} MiB | proj5G=${med5g}s`);
+        console.log(`\nRANGE MEDIANS (${results.range.length} cases): openGETs=${medOpenG} | valGETs=${medValG} | totalGETs=${medTotG} | wire=${medMiB.toFixed(2)} MiB | serial80ms=${med5g}s`);
       }
     } finally {
       await srv.close();

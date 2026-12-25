@@ -33,6 +33,8 @@ trap 'rm -rf "$tmp"' EXIT
 while read -r sha src; do
   [[ $(df -Pk "$catalog" | awk 'END {print $4}') -gt 4194304 ]] || { echo "Insufficient TX staging space" >&2; exit 1; }
   if [[ -n $base ]] && jq -e --arg h "$sha" 'any(.editions[];.fileSha==$h)' "$base" >/dev/null; then continue; fi
+  marker="$catalog/.build/edition-$sha"
+  if [[ -s "$marker" ]] && (cd "$catalog" && sha256sum -c ".build/edition-$sha"); then continue; fi
   db=$tmp/edition.db
   if [[ -n ${TX_LOCAL_STAGE:-} ]]; then
     if [[ -f ${TX_CACHE:-/tmp/wave2-reg/raw}/$sha ]]; then db=${TX_CACHE:-/tmp/wave2-reg/raw}/$sha
@@ -42,8 +44,6 @@ while read -r sha src; do
     fi
   else remote "cat $src" >"$db"; fi
   echo "$sha  $db" | sha256sum -c -
-  marker="$catalog/.build/edition-$sha"
-  if [[ -s "$marker" ]] && (cd "$catalog" && sha256sum -c ".build/edition-$sha"); then continue; fi
   "$builder" leaf --edition "$db" --cas "$catalog" --rights byo-restricted >"$tmp/leaf"
   jq -er --arg h "$sha" 'select(.fileSha==$h)|.sqz.sha256+"  sqz/"+.sqz.sha256+".sqz"' "$tmp/leaf" >"$marker"
   rm -f "$tmp/edition.db"

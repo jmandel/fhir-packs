@@ -130,7 +130,7 @@ const REST_COLUMNS: [&str; 9] = [
 
 /// Pinned deterministic builder digest for reproducible builds (v4: include canonical example Questionnaires).
 pub fn builder_sha_hex() -> String {
-    sha256_hex(b"pack-builder/fhir-pkg-leaf-v1/cs11/vs4/sqlite-page4096/sqz1-plain-v6")
+    sha256_hex(b"pack-builder/fhir-pkg-leaf-v1/cs11/vs4/sqlite-page4096/sqz2-projection-v2")
 }
 
 /// Resolve a NIST Post-Quantum Hybrid `Ed25519 + ML-DSA-65` signing key (128-hex 64-byte seed)
@@ -523,7 +523,7 @@ pub fn build_package_leaf(
     if other_dir.is_dir() {
         collect_package_json_files(&other_dir, "other/", 1, &mut files)?;
     }
-    files.sort_by(|a, b| a.0.cmp(&b.0));
+    files.sort_by_cached_key(|(name, path, _)| (pack_builder::projection::tier(path), name.clone()));
     // Referenced example Questionnaires are executable definitions. Never
     // let them shadow the main package or feed clinical examples into TX.
     let example = pkg_sub.join("example");
@@ -790,7 +790,7 @@ pub fn build_package_leaf(
         }
     }
 
-    let (file_sha_hex, info) = encode(cas_dir, &tmp_path)?;
+    let (file_sha_hex, info) = encode(cas_dir, &tmp_path, false)?;
     let bytes = info.raw_bytes;
     let cas_path = cas_dir.join(".build").join(&file_sha_hex);
     fs::rename(&tmp_path, &cas_path).map_err(|e| e.to_string())?;
@@ -813,7 +813,7 @@ pub fn build_package_leaf(
             "tree-v1"
         }
         .into(),
-        source_sha: source_sha_hex.clone(),
+        source_sha: None,
         builder_sha: builder_sha_hex(),
         file_sha: file_sha_hex.clone(),
         bytes,
@@ -908,7 +908,7 @@ pub fn build_edition_descriptor(
         }
     }
     drop(db);
-    let (file_sha_hex, info) = encode(cas_dir, edition_path)?;
+    let (file_sha_hex, info) = encode(cas_dir, edition_path, true)?;
     let bytes = info.raw_bytes;
     let desc = LeafDescriptor {
         schema: SCHEMA_DESCRIPTOR.into(),
@@ -916,7 +916,7 @@ pub fn build_edition_descriptor(
         identity: [system_uri.clone(), system_ver.clone()],
         release: release.to_string(),
         source_kind: "edition-file-v1".into(),
-        source_sha: file_sha_hex.clone(),
+        source_sha: None,
         builder_sha: builder_sha_hex(),
         file_sha: file_sha_hex.clone(),
         bytes,
@@ -2255,7 +2255,8 @@ fn questionnaire_example_is_addressable_without_shadowing_the_package() {
 }
 
 // SQLite inputs and the inventory stay private. Only sqz/ is published.
-fn encode(root: &Path, input: &Path) -> Result<(String, pack_trust::sqz::Info), String> {
+fn encode(root: &Path, input: &Path, edition: bool) -> Result<(String, pack_trust::sqz::Info), String> {
+    let (meta, roots) = pack_builder::projection::prepare(input, edition).map_err(|e| e.to_string())?;
     let run = || -> std::io::Result<_> {
         let dir = root.join("sqz");
         fs::create_dir_all(&dir)?;
@@ -2271,10 +2272,13 @@ fn encode(root: &Path, input: &Path) -> Result<(String, pack_trust::sqz::Info), 
             .read(true)
             .write(true)
             .open(&scratch)?;
-        let info = pack_trust::sqz::write(
+        let info = pack_trust::sqz::write_projected(
             std::io::BufReader::new(File::open(input)?),
             output,
             pack_trust::sqz::FRAME,
+            &meta,
+            &roots,
+            if edition { pack_trust::sqz::EDITION_PAGES } else { pack_trust::sqz::PACKAGE_PAGES },
         )?;
         fs::rename(scratch, dir.join(format!("{}.sqz", info.sha256)))?;
         Ok((hex_encode(&sha.finalize()), info))

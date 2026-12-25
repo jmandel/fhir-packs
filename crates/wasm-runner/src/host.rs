@@ -9,6 +9,7 @@ unsafe extern "C" {
     /// Copy exactly `len` bytes from the immutable `.sqlite` pack at `offset` into `dst`.
     /// Returns 0 on success, nonzero on error.
     pub fn read_at(handle: u32, offset: i64, dst: *mut u8, len: usize) -> i32;
+    pub fn read_pair(h: u32, o: i64, p: *mut u8, n: usize, o2: i64, p2: *mut u8, n2: usize) -> i32;
 }
 
 #[unsafe(no_mangle)]

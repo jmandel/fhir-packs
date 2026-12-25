@@ -3,7 +3,7 @@ mod archive;
 #[cfg(target_arch = "wasm32")]
 mod compose;
 pub mod db;
-#[cfg(any(test, target_arch = "wasm32"))]
+#[cfg(test)]
 mod graph;
 #[cfg(target_arch = "wasm32")]
 mod host;
@@ -269,7 +269,7 @@ pub extern "C" fn wasm_unmount() {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn wasm_abi_version() -> u32 {
-    2
+    3
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn wasm_coverage() -> i32 {

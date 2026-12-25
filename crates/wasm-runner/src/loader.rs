@@ -1,11 +1,13 @@
 //! Signed routes register the directory. Read a terminology row only on its
 //! first resolution. No SQL lock survives decompression or a second query.
-mod outlines;
+
 use crate::db::SharedDb;
 use fhir_validator::package::{Entry, LazyBacking, Package, PackageInfo};
 use fhirsmith_next::{Indexed, package_store::ValueSets};
+#[cfg(not(target_arch = "wasm32"))]
 use rusqlite::types::Value;
 use serde_json::json;
+#[cfg(not(target_arch = "wasm32"))]
 use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
@@ -17,7 +19,6 @@ use std::{
 };
 
 struct Store {
-    manifest: [u8; 32],
     #[cfg(target_arch = "wasm32")]
     info: PackageInfo,
     db: Arc<SharedDb>,
@@ -27,6 +28,17 @@ struct Store {
 }
 impl Store {
     fn body(&self, rid: u32) -> Option<Vec<u8>> {
+        #[cfg(target_arch = "wasm32")]
+        let len = self.db.meta.row(rid)?.len as usize;
+        #[cfg(target_arch = "wasm32")]
+        let blob: Vec<u8> = self
+            .db
+            .try_lock()?
+            .prepare_cached("SELECT raw FROM body WHERE rid=?")
+            .ok()?
+            .query_row([rid], |r| r.get(0))
+            .ok()?;
+        #[cfg(not(target_arch = "wasm32"))]
         let (blob, sha, len): (Vec<u8>, Vec<u8>, usize) = self
             .db
             .lock()
@@ -36,10 +48,12 @@ impl Store {
             .ok()?
             .query_row([rid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
             .ok()?;
-        if len > 64 * 1024 * 1024 {
+        if len > 64 * 1024 * 1024 || blob.len() != len {
             return None;
         }
-        if blob.len() != len || Sha256::digest(&blob)[..] != sha {
+        // Raw native SQLite inputs lack the authenticated SQZ frame layer.
+        #[cfg(not(target_arch = "wasm32"))]
+        if Sha256::digest(&blob)[..] != sha {
             return None;
         }
         self.db
@@ -53,12 +67,20 @@ impl Store {
         Some(blob)
     }
     fn hydrate(self: &Arc<Self>, rid: u32, key: &Entry) -> Option<Arc<Indexed>> {
-        let (c, v, len, sha): (Option<i64>, Option<i64>, usize, [u8; 32]) = self
+        #[cfg(target_arch = "wasm32")]
+        let (c, v, len, clean) = {
+            let e = self.db.meta.row(rid)?;
+            (e.cs, e.vs, e.len as usize, e.clean)
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let clean = false;
+        #[cfg(not(target_arch = "wasm32"))]
+        let (c, v, len): (Option<i64>, Option<i64>, usize) = self
             .db
             .lock()
-            .prepare_cached("SELECT cs_idx,vs_row,plain_len,source_sha FROM entry WHERE rid=?")
+            .prepare_cached("SELECT cs_idx,vs_row,plain_len FROM entry WHERE rid=?")
             .ok()?
-            .query_row([rid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .query_row([rid], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
             .ok()?;
         let idx = match (c, v) {
             (Some(id), None) => {
@@ -71,7 +93,7 @@ impl Store {
                         .ok()?
                         .pop()?
                         .1;
-                if outlines::modifier_free(&sha) {
+                if clean {
                     system.install_modifier_free_scan();
                 }
                 system
@@ -169,6 +191,7 @@ impl Leaf {
         let mut main = vec![];
         let mut other = vec![];
         let mut large = HashMap::new();
+        #[cfg(not(target_arch = "wasm32"))]
         let ids: rusqlite::vtab::array::Array = std::rc::Rc::new(
             self.entries
                 .keys()
@@ -176,8 +199,11 @@ impl Leaf {
                 .map(|&i| Value::Integer(i.into()))
                 .collect(),
         );
+        #[cfg(not(target_arch = "wasm32"))]
         let db = self.store.db.lock();
-        let mut stmt=db.prepare("SELECT rid,file,kind,id,url,version,supplements,content,derivation,identifiers,other,plain_len,source_sha FROM entry WHERE rid IN (SELECT value FROM rarray(?)) ORDER BY rid").map_err(|e|e.to_string())?;
+        #[cfg(not(target_arch="wasm32"))]
+        let mut stmt=db.prepare("SELECT rid,file,kind,id,url,version,supplements,content,derivation,identifiers,other,plain_len FROM entry WHERE rid IN (SELECT value FROM rarray(?)) ORDER BY rid").map_err(|e|e.to_string())?;
+        #[cfg(not(target_arch = "wasm32"))]
         let rows = stmt
             .query_map([ids], |r| {
                 Ok((
@@ -185,12 +211,29 @@ impl Leaf {
                     entry(r)?,
                     r.get::<_, bool>(10)?,
                     r.get::<_, usize>(11)?,
-                    r.get::<_, [u8; 32]>(12)?,
+                    &[] as &[u8],
                 ))
             })
             .map_err(|e| e.to_string())?;
+        #[cfg(target_arch = "wasm32")]
+        let rows = self
+            .store
+            .db
+            .meta
+            .entries
+            .iter()
+            .filter(|e| self.entries.contains_key(&e.rid) || extra.contains_key(&e.rid))
+            .map(|e| {
+                Ok::<_, String>((
+                    e.rid,
+                    project(e),
+                    e.other,
+                    e.len as usize,
+                    e.outline.as_slice(),
+                ))
+            });
         for row in rows {
-            let (rid, e, aux, len, sha) = row.map_err(|e| e.to_string())?;
+            let (rid, e, aux, len, bytes) = row.map_err(|e| e.to_string())?;
             let key = self
                 .entries
                 .get(&rid)
@@ -202,10 +245,7 @@ impl Leaf {
             {
                 return Err("route/entry mismatch".into());
             }
-            if e.resource_type == "StructureDefinition"
-                && e.derivation.as_deref() != Some("constraint")
-                && let Some(bytes) = outlines::lookup(&outlines::key(&self.store.manifest, &sha))
-            {
+            if !bytes.is_empty() {
                 prepared.push((e.file.clone(), bytes));
             }
             files.insert(e.file.clone(), rid);
@@ -240,6 +280,20 @@ impl Leaf {
         Ok((Arc::new(pkg), ord))
     }
 }
+#[cfg(target_arch = "wasm32")]
+fn project(r: &pack_compose::meta::Row) -> Entry {
+    let mut e = Entry::default().with_identifiers(r.identifiers.clone());
+    e.file = r.file.clone();
+    e.resource_type = r.kind.clone();
+    e.id = r.id.clone();
+    e.url = r.url.clone();
+    e.version = r.version.clone();
+    e.supplements = r.supplements.clone();
+    e.content = r.content.clone();
+    e.derivation = r.derivation.clone();
+    e
+}
+#[cfg(not(target_arch = "wasm32"))]
 fn entry(r: &rusqlite::Row) -> rusqlite::Result<Entry> {
     let mut e = Entry::default().with_identifiers(r.get(9)?);
     e.file = r.get(1)?;
@@ -260,7 +314,11 @@ pub fn load(
     mut entries: HashMap<u32, Entry>,
     layers: &HashSet<u32>,
 ) -> Result<Leaf, String> {
+    #[cfg(target_arch = "wasm32")]
+    let (vid, pkg) = (identity.join("#"), db.meta.package_json.as_str());
+    #[cfg(not(target_arch = "wasm32"))]
     let conn = db.lock();
+    #[cfg(not(target_arch="wasm32"))]
     let (vid,pkg):(String,String)=conn.query_row("SELECT vid,package_json FROM manifest WHERE singleton=1 AND format='fhir-pkg-leaf/v1' AND complete=1 AND cs_rev=11 AND vs_rev=4 AND (SELECT user_version FROM pragma_user_version)=1 AND (SELECT CAST(value AS INTEGER) FROM meta WHERE key='importer')=11 AND (SELECT CAST(value AS INTEGER) FROM meta WHERE key='vs_importer')=4",[],|r|Ok((r.get(0)?,r.get(1)?))).map_err(|e|format!("manifest: {e}"))?;
     let info = PackageInfo::read(pkg.as_bytes())?;
     if info.vid() != identity.join("#") || vid != info.vid() {
@@ -269,6 +327,9 @@ pub fn load(
     for rid in selected {
         if !entries.contains_key(rid) || layers.contains(rid) {
             // Unrouted resources and signed supplements need their exact metadata.
+            #[cfg(target_arch = "wasm32")]
+            let e = project(db.meta.row(*rid).ok_or("missing entry")?);
+            #[cfg(not(target_arch="wasm32"))]
             let e=conn.query_row("SELECT rid,file,kind,id,url,version,supplements,content,derivation,identifiers FROM entry WHERE rid=?",[rid],entry).map_err(|e|e.to_string())?;
             entries.insert(*rid, e);
         }
@@ -276,9 +337,9 @@ pub fn load(
     if entries.len() != selected.len() {
         return Err("unselected route".into());
     }
+    #[cfg(not(target_arch = "wasm32"))]
     drop(conn);
     let store = Arc::new(Store {
-        manifest: Sha256::digest(pkg.as_bytes()).into(),
         #[cfg(target_arch = "wasm32")]
         info: info.clone(),
         db,
@@ -395,11 +456,7 @@ mod directory {
     impl Source {
         fn open(&self) -> Option<Arc<Store>> {
             let db = SharedDb::open_wasm(self.handle, self.bytes, true).ok()?;
-            let size: u32 = db
-                .lock()
-                .query_row("PRAGMA page_size", [], |r| r.get(0))
-                .ok()?;
-            if size != self.page {
+            if self.page != 4096 {
                 return None;
             }
             let path = PathBuf::from(format!("pack-{:08x}.sqlite", self.handle));
@@ -488,7 +545,7 @@ mod directory {
                 };
                 let index = src.legacy_index.get_or_init(|| {
                     let store = src.store.get_or_init(|| src.open()).as_ref()?;
-                    let graph = crate::graph::read(&store.db.lock()).ok()?;
+                    let graph = store.db.meta.graph().ok()?;
                     let mut index = Index::default();
                     for entry in graph.entries {
                         index.record(*slot, &entry);

@@ -12,7 +12,7 @@ export const ROLE_REGISTRY_SNAPSHOT = 4;
  * Default pinned M1 generic WASM engine SHA-256 (`fhir-validator.wasm`).
  */
 export const DEFAULT_PINNED_ENGINE_SHA =
-  '026b439e6e7832283cc49f5d7f31ab9a7ac02b4ad8f54dedc33409525fb13847';
+  'c53c4897ebecc98e45298bbf3c7db198858aa42c408c1c07e8b395de5d6dd346';
 
 /**
  * Pinned out-of-band default trust store supplied by the host (never bootstrapped from
@@ -21,7 +21,7 @@ export const DEFAULT_PINNED_ENGINE_SHA =
  */
 export const DEFAULT_TRUST_STORE = Object.freeze({
   "schema": "fhir-trust-store/1",
-  "pinnedEngineSha": "026b439e6e7832283cc49f5d7f31ab9a7ac02b4ad8f54dedc33409525fb13847",
+  "pinnedEngineSha": "c53c4897ebecc98e45298bbf3c7db198858aa42c408c1c07e8b395de5d6dd346",
   "leafSigners": [
     {
       "keyId": "48e799f98e2299510f50fd715233d12e4bf50f83b1e87d8140759764601017f7",

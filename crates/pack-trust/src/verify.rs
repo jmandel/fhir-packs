@@ -332,10 +332,9 @@ pub fn verify_descriptor_bytes(
         ));
     }
     for (name, hex_val) in [
-        ("sourceSha", &desc.source_sha),
         ("builderSha", &desc.builder_sha),
         ("fileSha", &desc.file_sha),
-    ] {
+    ].into_iter().chain(desc.source_sha.as_ref().map(|sha| ("sourceSha", sha))) {
         if !is_lowercase_hex(hex_val, 32) {
             return Err(TrustError::new(
                 "INVALID_DIGEST",
@@ -457,10 +456,10 @@ pub fn verify_lock_bytes(
             format!("Expected lock schema '{SCHEMA_LOCK}', got '{}'", lock.schema),
         ));
     }
-    if lock.abi != 2 {
+    if lock.abi != 3 {
         return Err(TrustError::new(
             "UNSUPPORTED_ABI",
-            format!("Expected lock abi=2, got {}", lock.abi),
+            format!("Expected lock abi=3, got {}", lock.abi),
         ));
     }
     if !is_lowercase_hex(&lock.engine_sha, 32) {
@@ -1045,10 +1044,10 @@ pub fn verify_registry_head_bytes(
             ),
         ));
     }
-    if payload.abi != 2 {
+    if payload.abi != 3 || payload.trust_epoch != "sqz-2" {
         return Err(TrustError::new(
             "UNSUPPORTED_ABI",
-            format!("Expected abi=2 in registry head, got {}", payload.abi),
+            format!("Expected sqz-2 and abi=3 in registry head, got {}", payload.abi),
         ));
     }
     if !is_lowercase_hex(&payload.snapshot_sha, 32) {

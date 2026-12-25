@@ -11,9 +11,10 @@ use std::{
     process::{Command, Stdio},
 };
 
-fn package(b:&[u8],path:&str)->sqz::Info{
+fn package(b:&[u8],path:&str,source:&str,edition:bool)->sqz::Info{
     let mut out=std::io::Cursor::new(vec![]);
-    let info=sqz::write(std::io::Cursor::new(b),&mut out,sqz::FRAME).unwrap();
+    let (meta,roots)=pack_builder::projection::prepare(std::path::Path::new(source),edition).unwrap();
+    let info=sqz::write_projected(std::io::Cursor::new(b),&mut out,sqz::FRAME,&meta,&roots,sqz::PACKAGE_PAGES).unwrap();
     fs::write(path,out.into_inner()).unwrap();
     info
 }
@@ -91,7 +92,7 @@ fn signed_registry_and_composition() {
     let mut snap = RegistrySnapshot { artifacts: Default::default(),
         ambient_tx: None,
         schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
-        snapshot_revision: 1,
+        snapshot_revision: 2,
         generated_at: 1750000000,
         composer_revision: COMPOSER_REVISION,
         pkg_ids: vec![],
@@ -140,7 +141,7 @@ fn signed_registry_and_composition() {
         let hash = sha256_bytes(&b);
         desc.file_sha=hex_encode(&hash);
         desc.bytes=b.len() as u64;
-        desc.sqz=Some(package(&b,&path));
+        desc.sqz=Some(package(&b,&path,&path,false));
         let raw = serde_json::to_vec(&desc).unwrap();
         let sha = sha256_hex(&raw);
         let id = idx as u32;
@@ -166,6 +167,7 @@ fn signed_registry_and_composition() {
             compose_graph_spans: vec![],
             deps: g.deps.clone().unwrap(),
             external_systems: vec![],
+                edition_families_mask: 0,
             published_at: Some(1750000000),
             failure_reason: None,
             ready: None,
@@ -180,6 +182,7 @@ fn signed_registry_and_composition() {
     let ed_bytes = fs::read(&ed_path).unwrap();
     let ed_sha_raw = sha256_bytes(&ed_bytes);
     let ed_sha = hex_encode(&ed_sha_raw);
+    let ed_source=ed_path;
     let ed_path=format!("{dir}/edition.sqz");
     let desc = LeafDescriptor {
         schema: SCHEMA_DESCRIPTOR.into(),
@@ -190,14 +193,14 @@ fn signed_registry_and_composition() {
         ],
         release: "R4".into(),
         source_kind: "edition-file-v1".into(),
-        source_sha: ed_sha.clone(),
+        source_sha: Some(ed_sha.clone()),
         builder_sha: sha256_hex(b"test"),
         file_sha: ed_sha,
         bytes: ed_bytes.len() as u64,
         page_bytes: 4096,
-        capabilities: vec![FORMAT_TX_EDITION.into(), "sqz/1".into()],
+        capabilities: vec![FORMAT_TX_EDITION.into(), "sqz/2".into()],
         rights: "test-fixture".into(),
-        sqz:Some(package(&ed_bytes,&ed_path)),
+        sqz:Some(package(&ed_bytes,&ed_path,&ed_source,true)),
     };
     let raw = serde_json::to_vec(&desc).unwrap();
     let sha = sha256_hex(&raw);
@@ -231,9 +234,9 @@ fn signed_registry_and_composition() {
         expires_at: 1850000000,
         snapshot_sha: digest.clone(),
         engine_sha: engine.clone(),
-        abi: 2,
+        abi: 3,
         composer_revision: 1,
-        trust_epoch: "test".into(),
+        trust_epoch: "sqz-2".into(),
         minimum_host_revision: 1,
     };
     let raw = sign_registry_head_envelope_hybrid(&head, &signer).unwrap();
@@ -353,11 +356,11 @@ fn archival_snapshot_requires_authentic_pinned_bytes_and_exact_roots() {
         sequence_state: std::collections::BTreeMap::new(),
     };
     let payload=serde_json::to_vec(&json!({
-        "schema":SCHEMA_REGISTRY_SNAPSHOT,"snapshotRevision":1,"generatedAt":1750000000,
+        "schema":SCHEMA_REGISTRY_SNAPSHOT,"snapshotRevision":2,"generatedAt":1750000000,
         "composerRevision":COMPOSER_REVISION,"pkgIds":["example.pkg.base"],
         "packages":[{"idIdx":0,"title":"Base","canonical":"urn:base","releases":["R4"],"latestIdx":0,"currentIdx":0}],
         "versions":[{"idIdx":0,"version":"1.0.0","channel":"published","release":"R4","status":"ok",
-          "descSha":"1".repeat(64),"fileSha":"2".repeat(64),"fileSize":4096,"composeGraphSpans":[],"deps":[]}],
+          "descSha":"1".repeat(64),"fileSha":"2".repeat(64),"fileSize":4096,"composeGraphSpans":[],"deps":[],"editionFamiliesMask":0}],
         "editions":[],"presets":[]
     })).unwrap();
     let digest = sha256_hex(&payload);

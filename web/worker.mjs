@@ -1,16 +1,17 @@
-import { openRangeCache, openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq22";
+import { openRangeCache, openOpfsStore, restoreSavedFolder } from "./cache-store.mjs?v=pq23";
 import {
   base as DEFAULT_BASE,
   engineSha as releaseEngine,
   snapshotSha as SNAPSHOT,
-} from "./config.js?v=pq22";
-import { sha256 } from "./sha256.mjs?v=pq22";
+} from "./config.js?v=pq23";
+import { sha256 } from "./sha256.mjs?v=pq23";
 const PINNED_COMPOSERS = new Map([
   [
     "7f08cbae0ccd50755e7ec64e395635ca0d51c464246b2ba12f896e3a3f64b9a8",
     "f6fc2c2dd32beba1c50792ca173c4a8efeec14cc7bfc1cfa609d044bdb27331e",
   ],
 ]);
+const PINNED_REGISTRY_SIGNERS = new Map(PINNED_COMPOSERS);
 const PINNED_LEAF_SIGNERS = new Map([
   [
     "48e799f98e2299510f50fd715233d12e4bf50f83b1e87d8140759764601017f7",
@@ -208,22 +209,6 @@ async function bytes(url, offline = false, mutable = false, engine, cacheKey = u
 }
 const HEAD = "releases/v1/registry.json";
 const TRUST = "releases/v1/trust.json";
-// The staged signer set is never trusted by the production host.
-function useStagedPins() {
-  if (
-    DEFAULT_BASE.startsWith(location.origin + "/") &&
-    ENGINE === "026b439e6e7832283cc49f5d7f31ab9a7ac02b4ad8f54dedc33409525fb13847"
-  ) {
-    PINNED_COMPOSERS.set(
-      "725689659ce70364390368d76056b94512b04f075890c493ebfe158c71d60411",
-      "ff6cb8c4eb6328380aba559f720b40c69ffdef9e9718f1a136ec1d833fcdf3eb"
-    );
-    PINNED_LEAF_SIGNERS.set(
-      "171f8a51b1e5e0a501f8243cef228860ad11d3f5fb49d56e951f5442657a6a4d",
-      "7613bc964c6e316aaaf76a3423894d39f9cc2d21bd3726785c4da39e6155a076"
-    );
-  }
-}
 function checkTrust(raw) {
   const keys = parse(raw);
   const revoked = new Set(keys.revokedKeyIds ?? []);
@@ -244,7 +229,7 @@ function checkTrust(raw) {
     keys.schema === "fhir-trust-store/1" &&
       keys.pinnedEngineSha === ENGINE &&
       pinned(keys.composers, PINNED_COMPOSERS) &&
-      pinned(keys.registrySigners, PINNED_COMPOSERS) &&
+      pinned(keys.registrySigners, PINNED_REGISTRY_SIGNERS) &&
       pinned(keys.leafSigners, PINNED_LEAF_SIGNERS),
     "Unexpected trust anchors"
   );
@@ -261,8 +246,8 @@ function verifyHead(w, head, trust, minSequence = 1) {
   requireOk(
     payload.engineSha === ENGINE &&
       payload.minimumHostRevision <= 1 &&
-      payload.trustEpoch === "sqz-1" &&
-      payload.abi === 2 &&
+      payload.trustEpoch === "sqz-2" &&
+      payload.abi === 3 &&
       digest.test(payload.snapshotSha),
     "Unsupported registry release"
   );
@@ -322,6 +307,7 @@ async function readRegistry(w, saved, pin, downloaded) {
     else await rememberHead();
   }
   const registry = parse(raw);
+  requireOk(registry.schema === "fhir-registry/2", "Unsupported registry format");
   return {
     snapshotSha,
     registry,
@@ -355,7 +341,7 @@ async function init(m) {
     DEFAULT_BASE.startsWith(location.origin + "/") && m.baseUrl?.startsWith(location.origin + "/")
       ? m.baseUrl
       : DEFAULT_BASE;
-  metadata = await caches.open("fhir-packs-meta-pq22").catch(() => null);
+  metadata = await caches.open("fhir-packs-meta-pq23").catch(() => null);
   const engine = { wireBytes: 0, encoding: "identity", cached: true };
   const pin = saved?.snapshotSha || m.snapshotSha || SNAPSHOT;
   requireOk(!m.engineSha || m.engineSha === ENGINE, "This validator version is unavailable.");
@@ -405,30 +391,29 @@ async function init(m) {
 }
 // Only the UI opts into this projection. SDK clients still get the full registry.
 function uiCatalog(r) {
-  const systems = new Map();
-  const versions = r.versions.map(({ externalSystems, ...v }) => {
-    if (externalSystems)
-      v.externalSystems = Uint32Array.from(externalSystems, (uri) => {
-        if (!systems.has(uri)) systems.set(uri, systems.size);
-        return systems.get(uri);
-      });
-    return v;
-  });
   const artifacts = Object.fromEntries(
     Object.entries(r.artifacts).map(([id, a]) => [id, { sqz: { sqzBytes: a.sqz?.sqzBytes } }])
   );
   return {
     ...r,
-    versions,
     artifacts,
-    hasExternalSystems: r.versions.some((v) => Array.isArray(v.externalSystems)),
-    systemTable: [...systems.keys()],
     ambientTx: r.ambientTx && { leaves: r.ambientTx.leaves.map(({ descSha }) => ({ descSha })) },
   };
 }
 function instance() {
   const world = { handles: new Map(), stages: {} };
   const mem = (p, n) => new Uint8Array(w.memory.buffer, p, n);
+  function read(handle, offset, p, n) {
+    const h = world.handles.get(handle);
+    try {
+      readAt(world, h, Number(offset), mem(p, n));
+      return 0;
+    } catch (e) {
+      world.fault ??= e;
+      if (h) h.faults++;
+      return 1;
+    }
+  }
   const w = new WebAssembly.Instance(env.module, {
     env: {
       now_ms: () => BigInt(Date.now()),
@@ -443,20 +428,14 @@ function instance() {
         }
         return 0;
       },
-      read_at(handle, offset, p, n) {
-        const h = world.handles.get(handle);
-        try {
-          readAt(world, h, Number(offset), mem(p, n));
-          return 0;
-        } catch (e) {
-          world.fault ??= e;
-          if (h) h.faults++;
-          return 1;
-        }
+      read_at: read,
+      read_pair(handle, a, p, n, b, q, m) {
+        run.pairedReads++;
+        return read(handle, a, p, n) || read(handle, b, q, m);
       },
     },
   }).exports;
-  requireOk(w.wasm_abi_version() === 2, "Wrong ABI");
+  requireOk(w.wasm_abi_version() === 3, "Wrong ABI");
   world.w = w;
   world.call = (name, ...args) => {
     const free = [];
@@ -479,7 +458,7 @@ function instance() {
       }
       if (world.fault) throw world.fault;
       const raw = dec.decode(mem(w.wasm_last_result_ptr(), w.wasm_last_result_len()));
-      const m1 = /^(verify_registry_|compose_|bind_sqz|init_local_composed)/.test(name);
+      const m1 = /^(verify_registry_|compose_|bind_sqz|init_local_composed|plan_prefetch)/.test(name);
       if (m1 && rc !== 1) throw Error(JSON.parse(raw).error || name + " failed");
       requireOk(rc === (m1 ? 1 : 0), raw || name + " failed", name.toUpperCase());
       return JSON.parse(raw);
@@ -539,6 +518,7 @@ function fetchRange(h, off, n) {
   } finally {
     run.networkMs += now() - t;
   }
+  requireOk(/^identity$/i.test(x.getResponseHeader("Content-Encoding") || "identity"), "Encoded byte range");
   return extent(h, off, n, x.status, x.getResponseHeader("Content-Range"), x.response);
 }
 // A frame already contains 32 KiB of logical data. Only extend a sustained
@@ -609,8 +589,8 @@ function readAt(world, h, off, dst) {
     requireOk(!world.saved && !run.offline, "Missing saved data for " + h.label);
     readRemote(h, off, dst);
   }
-  // The SQZ header stores the first frame offset at byte 40.
-  if (!off) h.frames = Number(new DataView(dst.buffer, dst.byteOffset, n).getBigUint64(40, true));
+  // The SQZ header stores the first frame offset at byte 36 in FHIRSQZ2.
+  if (!off) h.frames = Number(new DataView(dst.buffer, dst.byteOffset, n).getBigUint64(36, true));
   if (world.capture && !world.capture.has(key)) world.capture.set(key, dst.slice());
   if (world.corrupt && !off && !world.changed) {
     world.changed = true;
@@ -627,7 +607,7 @@ async function bind(world, id, lazy) {
   world.handles.set(h.handle, h);
   world.call("bind_sqz", h.handle, JSON.stringify(h.desc));
   if (world.caseData) return;
-  const n = h.desc.sqz.prefixBytes;
+  const n = h.desc.sqz.metaBytes;
   const stat = await store?.stat(h.path);
   if (stat) {
     requireOk(stat.size === h.signedBytes, "Incorrect file size for " + h.label);
@@ -644,29 +624,99 @@ async function bind(world, id, lazy) {
   }
   requireOk(!world.saved, "Missing offline file: " + h.label);
   await temporary?.open(h.path);
-  if (lazy || temporary?.hasPrefix(h.path)) return;
-  // Only active graphs need a cold window. A cached prefix is enough to
-  // leave any missing suffix to readRemote, including after partial eviction.
-  const first = ranges.get(h.path)?.[0];
-  if (first?.off === 0) return;
-  const { rawBytes, frameBytes } = h.desc.sqz;
-  const grouped = Math.ceil(rawBytes / frameBytes) > 4096;
-  const length = Math.min(h.signedBytes, n + (grouped ? 4096 : 24576), first?.off ?? h.signedBytes);
-
-  // Count overlapping preloads once, through receipt of the last response body.
-  // Synchronous WASM reads run only after the bind pool has drained.
+  if (!lazy) {
+    for (const gap of missing(h, 0, n)) await fetchGap(world, gap);
+  }
+}
+// Both cache layers contain encoded bytes. Verification stays inside WASM.
+function missing(h, off, len) {
+  requireOk(
+    h &&
+      Number.isSafeInteger(off) &&
+      Number.isSafeInteger(len) &&
+      off >= 0 &&
+      len >= 0 &&
+      off + len <= h.signedBytes,
+    "Invalid planned range"
+  );
+  const gaps = [];
+  if (h.local) return gaps;
+  const list = ranges.get(h.path);
+  const end = off + len;
+  while (off < end) {
+    const ram = list?.[lowerBound(list, off)];
+    const disk = temporary?.next(h.path, off);
+    const hit = Math.max(ram?.off <= off ? ram.end : 0, disk?.off <= off ? disk.end : 0);
+    if (hit > off) {
+      off = hit;
+      continue;
+    }
+    const stop = Math.min(end, ram?.off ?? end, disk?.off ?? end);
+    gaps.push({ h, off, len: stop - off });
+    off = stop;
+  }
+  return gaps;
+}
+async function fetchGap(world, { h, off, len }) {
   if (world.pendingReads++ === 0) world.readStart = now();
   try {
     const r = await networkFetch(h.url, {
-      headers: { Range: rangeHeader(0, length) },
+      headers: { Range: rangeHeader(off, len) },
       signal: run.signal,
+      credentials: "omit",
       redirect: "error",
     });
-    requireOk(r.status === 206, "Range request failed for " + h.label);
-    const data = extent(h, 0, length, r.status, r.headers.get("Content-Range"), await r.arrayBuffer());
-    remember(h.path, 0, data);
+    if (r.status !== 206 || !/^identity$/i.test(r.headers.get("Content-Encoding") || "identity")) {
+      await r.body?.cancel();
+      throw Error("Invalid range response for " + h.label);
+    }
+    const data = extent(h, off, len, r.status, r.headers.get("Content-Range"), await r.arrayBuffer());
+    for (const gap of missing(h, off, len)) {
+      const start = gap.off - off;
+      remember(h.path, gap.off, data.subarray(start, start + gap.len));
+    }
+    progress("sqlOpen", h.label, undefined, undefined, run.downloadedBytes, h.format);
   } finally {
     if (--world.pendingReads === 0) run.networkMs += now() - world.readStart;
+  }
+}
+async function prefetch(world, resource, profile) {
+  if (
+    world.saved ||
+    run.offline ||
+    (world.last?.resource === resource && (world.last.profile || "") === profile)
+  )
+    return;
+  let budget = 2 << 20,
+    lanes = 48;
+  for (let pass = 0; pass < 2; pass++) {
+    const indexes = new Set(),
+      work = [];
+    for (const { handle, off, len } of world.call("plan_prefetch", resource, profile)) {
+      const h = world.handles.get(handle);
+      const gaps = missing(h, off, len);
+      const cost = gaps.reduce((n, g) => n + g.len, 0);
+      if (cost > budget || gaps.length > lanes) continue;
+      budget -= cost;
+      lanes -= gaps.length;
+      if (!h.local && off === h.desc.sqz.metaBytes) indexes.add(h);
+      work.push(...gaps);
+    }
+    await pool(work, async (gap) => {
+      run.prefetchRequests++;
+      try {
+        await fetchGap(world, gap);
+        run.prefetchBytes += gap.len;
+      } catch {
+        // A transport miss is retried by the synchronous demand reader.
+        run.prefetchMisses++;
+      }
+    });
+    for (const h of indexes) {
+      const { metaBytes, prefixBytes } = h.desc.sqz;
+      if (missing(h, metaBytes, prefixBytes - metaBytes).length) continue;
+      if (world.w.wasm_prefetch_index(h.handle) !== 1) throw world.fault || Error("Invalid SQZ index");
+    }
   }
 }
 async function prepare(m, mount = false) {
@@ -694,6 +744,7 @@ async function prepare(m, mount = false) {
     }
     requireOk(!m.snapshotSha || snapshotSha === m.snapshotSha, "Catalog changed. Reload to continue.");
     const request = selection(saved?.request ?? m, registry);
+    world.ambient = new Set(registry.ambientTx?.leaves.map((l) => l.descSha));
     const byId = (world.byId = new Map());
     // Both paths above verified this snapshot in this instance. The verified
     // export consumes it once. A cache fault requires a fresh instance.
@@ -770,9 +821,9 @@ async function prepare(m, mount = false) {
   }
 }
 async function activate(world) {
-  // needGraphs bound active handles. Other slots remain lazy.
+  // Graph metadata is already bound. Preload selected editions, leaving ambient leaves lazy.
   const t = now();
-  await pool(world.all, (h) => bind(world, h.s.descriptorSha, true));
+  await pool(world.all, (h) => bind(world, h.s.descriptorSha, world.ambient.has(h.s.descriptorSha)));
   world.call("init_local_composed", world.mountToken, world.lockJson, world.request.language);
   world.w.wasm_set_clock(BigInt(world.request.clock.epoch));
   world.stages.open = now() - t;
@@ -814,6 +865,13 @@ function report(world) {
       slot: h.slot,
       handle: h.handle,
       label: h.label,
+      sourceKind: h.desc.sourceKind ?? "tree-v1",
+      capabilities: h.desc.capabilities ?? [
+        "fhir-pkg-leaf/v1",
+        "cs-importer/11",
+        "vs-importer/4",
+        "compose-graph/1",
+      ],
       fileSha: h.desc.sqz.sha256,
       signedBytes: h.signedBytes,
       readBytes: [...h.seen.values()].reduce((a, b) => a + b, 0),
@@ -843,6 +901,10 @@ function report(world) {
     networkMs,
     fromCacheBytes,
     computeMs: Math.max(0, validationMs - networkMs),
+    prefetchRequests: run.prefetchRequests,
+    prefetchBytes: run.prefetchBytes,
+    prefetchMisses: run.prefetchMisses,
+    pairedReads: run.pairedReads,
     totalMs: now() - start,
   };
   return {
@@ -1366,14 +1428,15 @@ async function handle(m) {
   if (!env && m.staged && DEFAULT_BASE.startsWith(location.origin + "/") && digest.test(m.staged)) {
     ENGINE = m.staged;
     enginePath = "engine/" + ENGINE + "/fhir-validator.wasm";
-    useStagedPins();
   }
   if (!store) {
     local = await openOpfsStore().catch(() => null);
     temporary = await openRangeCache(local).catch(() => null);
     store = (await restoreSavedFolder().catch(() => null))?.store ?? local;
   }
-  if (m.type === "init") return init(m);
+  if (m.type === "init") {
+    return init(m);
+  }
   if (m.type === "cancelSave") return { type: "saveCanceled", packId: m.packId };
   if (m.type === "listStorage") {
     if (!m.background) await flushRanges();
@@ -1475,6 +1538,7 @@ async function handle(m) {
   } else if (m.type === "validate") {
     m.clock ??= active.request.clock.epoch ?? Math.floor(Date.now() / 1000);
     active.w.wasm_set_clock(BigInt(m.clock));
+    await prefetch(active, m.resource, m.profile || "");
     result = {
       type: "validated",
       effectiveLanguage: active.lock.policy.language,
@@ -1532,6 +1596,10 @@ self.onmessage = ({ data: m }) => {
     lastStage = null;
     const controller = new AbortController();
     run = {
+      prefetchRequests: 0,
+      prefetchBytes: 0,
+      prefetchMisses: 0,
+      pairedReads: 0,
       networkCalls: 0,
       networkMs: 0,
       downloadedBytes: 0,

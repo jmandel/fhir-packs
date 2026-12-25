@@ -110,6 +110,7 @@ jobs:
           echo "$sha  baseline" | sha256sum -c -
           jq -e '.artifacts|length>0' baseline >/dev/null
           rclone copyto "$PACKS_R2_REMOTE/canonicals/$sha.json" canonicals
+          rclone copyto "$PACKS_R2_REMOTE/ui/$sha.json" baseline.ui.json
       - name: Sync ambient sources and changed TX databases over pinned SSH
         env:
           KEY: ${{ secrets.TX_READONLY_SSH_KEY }}

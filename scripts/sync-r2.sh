@@ -85,6 +85,7 @@ if [[ -n "$CATALOG_DIR" ]]; then
   [[ -d "$CATALOG_DIR/sqz" ]] || { echo 'SQZ catalog required' >&2; exit 1; }
   upload_immutable_dir "$CATALOG_DIR/sqz" "sqz" "application/octet-stream" "/*.sqz"
   upload_json canonicals
+  upload_json ui
   if [[ -d "$CATALOG_DIR/registry" ]]; then
     upload_json registry
     rclone copy "$CATALOG_DIR/registry" "$R2_REMOTE/registry" \
@@ -124,7 +125,7 @@ if [[ -n "$CATALOG_DIR" ]]; then
   list=$(mktemp)
   trap 'rm -f "$list"' EXIT
   rclone lsf "$R2_REMOTE" --recursive --files-only --format sp "${RCLONE_FLAGS[@]}" >"$list"
-  for file in engine/$engine/fhir-validator.wasm registry/$sha.json registry/$sha.json.sig canonicals/$sha.json releases/v1/trust.json; do
+  for file in engine/$engine/fhir-validator.wasm registry/$sha.json registry/$sha.json.sig canonicals/$sha.json ui/$sha.json releases/v1/trust.json; do
     cut -d';' -f2- "$list" | grep -Fx "$file" >/dev/null || { echo "Missing remote $file" >&2; exit 1; }
   done
   jq -er '.artifacts[].sqz | (.sqzBytes|tostring)+";sqz/"+.sha256+".sqz"' "$snapshot" | \

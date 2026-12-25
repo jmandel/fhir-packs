@@ -2881,3 +2881,10 @@ footer {
   margin-top: 0;
   flex: none;
 }
+
+/* Avoid painting the landing page while a deep link is being routed. */
+@media (scripting: enabled) {
+  body:not(:has(nav [aria-current])) main {
+    visibility: hidden;
+  }
+}

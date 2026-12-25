@@ -30,3 +30,6 @@ bench-eager = []
 
 [dev-dependencies]
 ed25519-dalek = { version = "3", default-features = false, features = ["alloc", "fast", "zeroize"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+pack-builder = {path="../pack-builder"}

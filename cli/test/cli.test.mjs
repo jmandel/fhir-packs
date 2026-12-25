@@ -41,9 +41,15 @@ test(
     const zip = { ...opts, path: out, localCatalogDir: null };
     assert((await verifyPack({ ...zip, tamperTest: true })).fullFileVerified);
     const p = await openPack({ ...zip, captureCase: true });
+    assert.equal(p.stats().engine.metrics.vfsReadCalls, 0);
+    const sections = new Map(plan.slots.map(s => [s.sqzSha, s.metaBytes]));
+    for (const h of p.stats().handles) {
+      if (h.xReadCalls) assert.equal(h.xReadBytes, sections.get(h.sqzSha));
+    }
     let capsule;
     try {
       assert(p.validate({ resourceType: 'Patient', gender: 'female' }).valid);
+      assert(p.stats().engine.metrics.vfsReadCalls > 0);
       assert.equal(p.stats().httpBytes, 0);
       capsule = p.exportCaseCapsule();
     } finally {
@@ -54,7 +60,10 @@ test(
     const buf = fs.readFileSync(out);
     const first = plan.slots[0];
     const file = fs.readFileSync(path.join(localCatalogDir, 'sqz', first.sqzSha + '.sqz'));
-    const offset = buf.indexOf(file.subarray(0, 64));
+    assert.equal(file.toString("ascii", 0, 8), "FHIRSQZ2");
+    assert.equal(file.readUInt32LE(28), first.metaBytes);
+    assert.equal(file.readUInt32LE(32), first.prefixBytes);
+    const offset = buf.indexOf(file.subarray(0, 128));
     assert(offset >= 0);
     buf[offset + file.length - 1] ^= 1;
     fs.writeFileSync(out, buf);

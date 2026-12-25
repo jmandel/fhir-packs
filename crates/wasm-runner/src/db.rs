@@ -29,7 +29,14 @@ pub struct MetricsSnapshot {
 }
 
 pub struct SharedDb {
+    #[cfg(not(target_arch = "wasm32"))]
     conn: Mutex<Connection>,
+    #[cfg(target_arch = "wasm32")]
+    conn: std::sync::OnceLock<Result<Mutex<Connection>, String>>,
+    #[cfg(target_arch = "wasm32")]
+    pub meta: Arc<pack_compose::meta::LeafMeta>,
+    #[cfg(target_arch = "wasm32")]
+    handle: u32,
     pub metrics: DbMetrics,
     pub paged: bool,
     pub db_bytes: i64,
@@ -48,41 +55,36 @@ impl SharedDb {
 
     #[cfg(target_arch = "wasm32")]
     pub fn open_wasm(handle: u32, len: i64, paged: bool) -> Result<Arc<Self>, String> {
-        use rusqlite::{ffi, serialize::OwnedData};
-        use std::ptr::NonNull;
-
-        if len < 100 {
-            return Err("invalid sqlite pack length".into());
+        if !paged {
+            return Err("expected SQZ".into());
         }
-        let db = if paged {
-            Connection::open_with_flags_and_vfs(
-                format!("pack-{handle:08x}.sqlite"),
-                OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-                "pack",
-            )
-            .map_err(|e| format!("open paged vfs: {e}"))?
-        } else {
-            let mut c = Connection::open_in_memory().map_err(|e| format!("open_in_memory: {e}"))?;
-            let n = usize::try_from(len).map_err(|_| "pack size overflows usize".to_string())?;
-            let ptr = NonNull::new(unsafe { ffi::sqlite3_malloc64(len as u64) }.cast::<u8>())
-                .ok_or_else(|| "sqlite3_malloc64 failed".to_string())?;
-            let bytes = unsafe { OwnedData::from_raw_nonnull(ptr, n) };
-            if unsafe { crate::host::read_at(handle, 0, ptr.as_ptr(), n) } != 0 {
-                return Err("host read_at failed during deserialize".into());
-            }
-            c.deserialize("main", bytes, true)
-                .map_err(|e| format!("sqlite3_deserialize: {e}"))?;
-            c
-        };
-        Self::configure(&db)?;
         Ok(Arc::new(Self {
-            conn: Mutex::new(db),
+            handle,
+            meta: crate::verified::package(handle)?,
+            conn: Default::default(),
             metrics: DbMetrics::default(),
             paged,
             db_bytes: len,
         }))
     }
-
+    #[cfg(target_arch = "wasm32")]
+    pub fn try_lock(&self) -> Option<MutexGuard<'_, Connection>> {
+        self.conn
+            .get_or_init(|| {
+                let db = Connection::open_with_flags_and_vfs(
+                    format!("pack-{:08x}.sqlite", self.handle),
+                    OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+                    "pack",
+                )
+                .map_err(|e| e.to_string())?;
+                Self::configure(&db)?;
+                Ok(Mutex::new(db))
+            })
+            .as_ref()
+            .ok()?
+            .lock()
+            .ok()
+    }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn open_file(path: &std::path::Path) -> Result<Arc<Self>, String> {
         let len = std::fs::metadata(path)
@@ -102,6 +104,7 @@ impl SharedDb {
         }))
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn lock(&self) -> MutexGuard<'_, Connection> {
         self.conn.lock().unwrap_or_else(|e| e.into_inner())
     }

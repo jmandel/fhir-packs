@@ -27,7 +27,7 @@ jobs:
           cargo test --locked -p fhir-validator --lib
 
   wasm-build:
-    name: Generic WASM engine build & ABI 2 check
+    name: Generic WASM engine build & ABI 3 check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +40,7 @@ jobs:
           node-version: "22"
       - name: Install brotli
         run: sudo apt-get update && sudo apt-get install -y brotli
-      - name: Build fhir-validator.wasm and verify ABI 2
+      - name: Build fhir-validator.wasm and verify ABI 3
         run: bash scripts/build-wasm.sh dist/engine
       - name: Certify R4B and R5 with pinned official packages
         run: bash scripts/certify-releases.sh dist/engine/*/fhir-validator.wasm

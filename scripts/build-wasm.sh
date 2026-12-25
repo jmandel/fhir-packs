@@ -41,7 +41,7 @@ if command -v brotli >/dev/null; then
   brotli -9 -f -k "$DEST_DIR/fhir-validator.wasm"
 fi
 
-# Verify ABI 2: zero WASI imports, exactly 5 env imports
+# Verify ABI 3: zero WASI imports, exactly 6 env imports
 node --input-type=module -e '
 import fs from "node:fs";
 const bytes = fs.readFileSync(process.argv[1]);
@@ -50,9 +50,9 @@ const imports = WebAssembly.Module.imports(mod);
 const exports_ = WebAssembly.Module.exports(mod).map(e => e.name);
 const bad = imports.filter(i => i.module !== "env");
 const names = imports.map(i => i.name).sort();
-const expected = ["now_ms", "random_fill", "read_at", "sleep_us", "tz_offset"];
+const expected = ["now_ms", "random_fill", "read_at", "read_pair", "sleep_us", "tz_offset"];
 if (bad.length || JSON.stringify(names) !== JSON.stringify(expected)) {
-  console.error("ABI 2 import check FAILED:", imports);
+  console.error("ABI 3 import check FAILED:", imports);
   process.exit(1);
 }
 console.log(JSON.stringify({

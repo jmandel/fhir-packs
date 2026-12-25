@@ -9,7 +9,14 @@ use std::{
 use pack_trust::sqz::{Index, Info};
 use std::{io, rc::Rc};
 const CAP: usize = 32 << 20;
+use pack_compose::meta::{LeafMeta, Projection};
+use std::sync::Arc;
+enum Metadata {
+    Package(Arc<LeafMeta>),
+    Edition([String; 2], Arc<Vec<u8>>),
+}
 struct File {
+    meta: std::cell::OnceCell<([u8; 128], Metadata)>,
     info: Info,
     sha: String,
     index: std::cell::OnceCell<Index>,
@@ -114,6 +121,8 @@ pub extern "C" fn wasm_bind_sqz(h: u32, p: *const u8, n: usize) -> i32 {
         let info = d.sqz.ok_or("missing SQZ metadata")?;
         if h == 0
             || vfs::stats(h).is_some()
+            || info.meta_bytes <= 128
+            || info.meta_bytes >= info.prefix_bytes
             || info.raw_bytes != d.bytes
             || info.prefix_bytes as usize > trust::sqz::MAX_PREFIX
             || info.sqz_bytes > i64::MAX as u64
@@ -129,6 +138,7 @@ pub extern "C" fn wasm_bind_sqz(h: u32, p: *const u8, n: usize) -> i32 {
                 Rc::new(File {
                     info,
                     sha: d.file_sha,
+                    meta: Default::default(),
                     index: Default::default(),
                 }),
             );
@@ -169,6 +179,81 @@ fn fetch(h: u32, o: u64, n: usize) -> io::Result<Vec<u8>> {
     }
     Ok(b)
 }
+
+fn bound(h: u32) -> Result<Rc<File>, String> {
+    FILES
+        .with_borrow(|m| m.get(&h).cloned())
+        .ok_or_else(|| "unknown handle".into())
+}
+impl File {
+    fn metadata(&self, h: u32) -> Result<&([u8; 128], Metadata), String> {
+        if self.meta.get().is_none() {
+            let first = fetch(h, 0, self.info.meta_bytes as usize).map_err(|e| e.to_string())?;
+            let (header, raw) =
+                trust::sqz::metadata(&self.info, &first).map_err(|e| e.to_string())?;
+            let m = match Projection::decode(&raw)? {
+                Projection::Package(m) if m.cs_rev == 11 && m.vs_rev == 4 => {
+                    Metadata::Package(Arc::new(m))
+                }
+                Projection::Edition(id, b) => Metadata::Edition(id, Arc::new(b)),
+                _ => return Err("invalid importer".into()),
+            };
+            self.meta
+                .set((header, m))
+                .map_err(|_| "recursive metadata read")?;
+        }
+        Ok(self.meta.get().unwrap())
+    }
+    fn index(&self, h: u32) -> Result<&Index, ()> {
+        if self.index.get().is_none() {
+            let header = &self.metadata(h).map_err(|_| ())?.0;
+            let b = fetch(
+                h,
+                self.info.meta_bytes as u64,
+                (self.info.prefix_bytes - self.info.meta_bytes) as usize,
+            )
+            .map_err(|_| ())?;
+            self.index
+                .set(Index::parse_index(&self.info, header, &b).map_err(|_| ())?)
+                .map_err(|_| ())?;
+        }
+        self.index.get().ok_or(())
+    }
+}
+pub fn package(h: u32) -> Result<Arc<LeafMeta>, String> {
+    match &bound(h)?.metadata(h)?.1 {
+        Metadata::Package(m) => Ok(m.clone()),
+        _ => Err("expected package".into()),
+    }
+}
+pub fn edition(h: u32, id: &[String; 2]) -> Result<Arc<Vec<u8>>, String> {
+    match &bound(h)?.metadata(h)?.1 {
+        Metadata::Edition(key, b) if key == id => Ok(b.clone()),
+        _ => Err("edition identity".into()),
+    }
+}
+fn pair(h: u32, o: u64, n: usize, proof: Option<u64>) -> io::Result<(Vec<u8>, Option<Vec<u8>>)> {
+    let Some(off) = proof else {
+        return Ok((fetch(h, o, n)?, None));
+    };
+    let mut block = vec![0; 4096];
+    let mut frame = vec![0; n];
+    if unsafe {
+        crate::host::read_pair(
+            h,
+            off as i64,
+            block.as_mut_ptr(),
+            4096,
+            o as i64,
+            frame.as_mut_ptr(),
+            n,
+        )
+    } != 0
+    {
+        return Err(io::ErrorKind::UnexpectedEof.into());
+    }
+    Ok((frame, Some(block)))
+}
 pub fn read(h: u32, mut off: u64, mut out: &mut [u8]) -> Result<(u64, u64), ()> {
     let Some(f) = FILES.with_borrow(|m| m.get(&h).cloned()) else {
         #[cfg(test)]
@@ -186,12 +271,7 @@ pub fn read(h: u32, mut off: u64, mut out: &mut [u8]) -> Result<(u64, u64), ()> 
     {
         return Err(());
     }
-    if f.index.get().is_none() {
-        let prefix = fetch(h, 0, f.info.prefix_bytes as usize).map_err(|_| ())?;
-        let index = Index::parse(&f.info, &prefix).map_err(|_| ())?;
-        f.index.set(index).map_err(|_| ())?;
-    }
-    let idx = f.index.get().ok_or(())?;
+    let idx = f.index(h)?;
     let chunk = idx.frame;
     let (mut hits, mut verified) = (0, 0);
     while !out.is_empty() {
@@ -212,7 +292,7 @@ pub fn read(h: u32, mut off: u64, mut out: &mut [u8]) -> Result<(u64, u64), ()> 
                     q.used -= q.lru.pop_front().unwrap().1.len();
                 }
                 let bytes = idx
-                    .decode(index as usize, |o, n| fetch(h, o, n))
+                    .decode_with(index as usize, |o, n, p| pair(h, o, n, p))
                     .map_err(|_| ())?;
                 q.used += bytes.len();
                 q.lru.insert(key, bytes);
@@ -274,4 +354,30 @@ pub extern "C" fn wasm_trace_blocks(begin: u32) -> i32 {
             reply(Ok(json!(trace.take().unwrap_or_default())))
         }
     })
+}
+
+/// Planning never calls the host. A second pass can use warmed indexes.
+pub fn hint(h: u32, frames: &std::collections::BTreeSet<u32>, out: &mut Vec<(u32, u64, usize)>) {
+    let Ok(f) = bound(h) else { return };
+    if let Some(idx) = f.index.get() {
+        for &i in frames {
+            if HOT.with_borrow(|q| q.lru.contains_key(&(h, i as u64))) {
+                continue;
+            }
+            if let Some((off, n)) = idx.extent(i as usize) {
+                out.push((h, off, n))
+            }
+        }
+    } else {
+        out.push((
+            h,
+            f.info.meta_bytes as u64,
+            (f.info.prefix_bytes - f.info.meta_bytes) as usize,
+        ))
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn wasm_prefetch_index(h: u32) -> i32 {
+    i32::from(bound(h).is_ok_and(|f| f.index(h).is_ok()))
 }

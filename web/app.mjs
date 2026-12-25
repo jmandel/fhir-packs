@@ -1,4 +1,4 @@
-import { examples, guides, probes } from './examples.mjs?v=pq22'
+import { examples, guides, probes } from './examples.mjs?v=pq23'
 
 const $ = (id) => document.getElementById(id)
 const all = (s) => [...document.querySelectorAll(s)]
@@ -91,14 +91,14 @@ click('theme', () => {
 })
 scheme.onchange = theme
 theme()
-import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq22'
+import { base, engineSha as currentEngine, snapshotSha as configuredSnapshot } from './config.js?v=pq23'
 import {
   openOpfsStore,
   connectLocalFolder,
   restoreSavedFolder,
   disconnectLocalFolder,
   supportsLocalFolder,
-} from './cache-store.mjs?v=pq22'
+} from './cache-store.mjs?v=pq23'
 const digest = /^[0-9a-f]{64}$/
 // The builder is a draft. Saving it never changes the active validation session.
 const build = { roots: [0], mask: [] }
@@ -142,6 +142,7 @@ let preview,
   pinnedClock,
   sharePin,
   replayRelease
+const examplesByPackage = new Map(guides.slice(0, 7).map((g) => [g.spec.split('#')[0], g.title]))
 const guideIndices = new Map(guides.map((g, i) => [g.spec, i]))
 const bySpec = (spec) => guideIndices.get(spec) ?? -1
 const specOf = (i) => guides[i].spec
@@ -157,12 +158,59 @@ function selection(config = build, clock = 1750000000) {
     allowCI: false,
   }
 }
+// Match the publisher's bytewise ordering even for non-ASCII system URIs.
+const utf8 = new TextEncoder()
+function compareUtf8(a, b) {
+  const x = utf8.encode(a),
+    y = utf8.encode(b)
+  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] - y[i]
+  return x.length - y.length
+}
+const sidecars = new Map()
+async function hydrateGuideIndex() {
+  if (!canLoadExamples() || !catalog || catalog.hydrated) return
+  const target = catalog,
+    pin = ready.snapshotSha
+  if (!sidecars.has(pin))
+    sidecars.set(
+      pin,
+      readOptionalJSON(base + '/ui/' + pin + '.json').catch(() => null)
+    )
+  const ui = await sidecars.get(pin)
+  if (target !== catalog || target.hydrated || !canLoadExamples()) return
+  // This optional file supplies browsing hints only. Never alter the signed mask or descriptor.
+  if (
+    !Array.isArray(ui?.titles) ||
+    ui.titles.length !== target.packages.length ||
+    !ui.titles.every(isText) ||
+    !Array.isArray(ui.systems) ||
+    !ui.systems.every(isText) ||
+    !Array.isArray(ui.externalSystems) ||
+    ui.externalSystems.length !== target.versions.length ||
+    !ui.externalSystems.every(
+      (ids) => Array.isArray(ids) && ids.every((i) => Number.isInteger(i) && i >= 0 && i < ui.systems.length)
+    )
+  ) {
+    sidecars.delete(pin)
+    return
+  }
+  target.packages.forEach((p, i) => (p.title = ui.titles[i]))
+  target.versions.forEach((v, i) => (v.externalSystems = ui.externalSystems[i].map((j) => ui.systems[j])))
+  target.hydrated = true
+  indexPackages()
+  packOptions()
+  if (view === 'build') {
+    renderPackages()
+    orderedRoots()
+  }
+  if ($('guideBrowser').open) renderBrowser()
+}
 function acceptRegistry(response) {
   const r = response.registry
-  if (r?.schema !== 'fhir-registry/1' || !digest.test(response.snapshotSha)) throw Error('Invalid registry')
+  if (r?.schema !== 'fhir-registry/2' || !digest.test(response.snapshotSha)) throw Error('Invalid registry')
   catalog = {
     ...r,
-    hasExternalSystems: r.hasExternalSystems ?? r.versions.some((v) => Array.isArray(v.externalSystems)),
+    families: [...new Set(r.editions.map((e) => e.system))].sort(compareUtf8),
     engineSha: response.engineSha,
     editions: r.editions.map((e) => ({ ...e, id: e.key, bytes: r.artifacts[e.descSha]?.sqz.sqzBytes })),
   }
@@ -194,6 +242,7 @@ function acceptRegistry(response) {
   enableDetectedVocabs()
   exampleHint()
   indexPackages()
+  if (view === 'build' || $('guideBrowser').open) hydrateGuideIndex()
   if (edited) checkProfile()
   controls()
   if ($('guideBrowser').open) renderBrowser()
@@ -597,13 +646,7 @@ function fileLabel(label) {
   const id = label.split('#')[0]
   return (infrastructure.get(id) || packageNames.get(id) || guide.title) + ' ' + guide.version
 }
-// Older snapshots need a lock without optional editions to distinguish guide references from user choices.
-const references = new Map(),
-  checking = new Set(),
-  choices = [new Map(), new Map()]
-function referenceKey(ids) {
-  return JSON.stringify([ready?.snapshotSha, ids.map(specOf)])
-}
+const choices = [new Map(), new Map()]
 function matchSystem(target, groups, used) {
   if (!target) return
   const matches = (uri) => target === uri || (target.startsWith(uri) && '|/?#'.includes(target[uri.length]))
@@ -612,44 +655,8 @@ function matchSystem(target, groups, used) {
   }
 }
 function registrySystems(ids, groups) {
-  const used = new Set()
-  for (const i of ids) {
-    const row = versions.get(specOf(i))
-    for (const target of row?.externalSystems || [])
-      matchSystem(catalog.systemTable?.[target] ?? target, groups, used)
-  }
-  return used
-}
-function referencedSystems(lock) {
-  const inheritedRoutes = new Set(),
-    direct = new Set()
-  const base = new Set(lock.slots.filter((s) => s.master && !lock.roots.includes(s.slot)).map((s) => s.slot))
-  const systems = vocabularyGroups()
-  function include(target, slot, route = false) {
-    if (!target || (!route && base.has(slot))) return
-    matchSystem(target, systems, base.has(slot) ? inheritedRoutes : direct)
-  }
-  for (const gap of lock.gaps) include(gap.target, gap.scope)
-  for (const route of lock.routes) if (route[1] === 'CodeSystem') include(route[2], route[4], true)
-  // Base FHIR contributes clinical references even to guides that only define forms.
-  return direct.size ? new Set([...direct, ...inheritedRoutes]) : direct
-}
-async function checkReferences(ids, key) {
-  checking.add(key)
-  const session = ready
-  try {
-    const result = await request('compose', {
-      ...selection({ roots: ids, mask: [] }),
-      savedPackId: offline?.packId,
-    })
-    if (ready === session) references.set(key, result.lock ? referencedSystems(result.lock) : null)
-  } catch {
-    if (ready === session) references.set(key, null)
-  } finally {
-    checking.delete(key)
-    if (key === referenceKey(roots)) renderVocabs(false)
-    if (key === referenceKey(build.roots)) renderVocabs(true)
-  }
+  const bits = ids.reduce((mask, id) => mask | (versions.get(specOf(id))?.editionFamiliesMask ?? 0), 0)
+  return new Set(catalog.families.filter((uri, i) => i < 32 && bits & (1 << i) && groups.has(uri)))
 }
 function expandVocabs(open) {
   $('vocabToggle').setAttribute('aria-expanded', String(open))
@@ -691,25 +698,7 @@ function renderVocabs(builder) {
     ids = builder ? build.roots : roots,
     enabled = builder ? build.mask : mask
   const groups = vocabularyGroups(ids)
-  const key = referenceKey(ids)
-  const used = catalog?.hasExternalSystems ? registrySystems(ids, groups) : references.get(key)
-  const sourceReady = offline
-    ? offline.snapshotSha === ready?.snapshotSha && offline.roots.join() === ids.map(specOf).join()
-    : navigator.onLine
-  if (
-    !builder &&
-    !catalog?.hasExternalSystems &&
-    ready &&
-    !busy &&
-    sourceReady &&
-    !routing &&
-    !sharePin &&
-    view === 'try' &&
-    !$('workspace').hidden &&
-    !references.has(key) &&
-    !checking.has(key)
-  )
-    checkReferences(ids, key)
+  const used = catalog ? registrySystems(ids, groups) : undefined
   const saved = !builder && offline,
     unavailable = (e) => saved && !saved.editions.includes(e.id)
   const main = [],
@@ -776,8 +765,6 @@ function renderVocabs(builder) {
   const focus = host.contains(document.activeElement) ? document.activeElement : null
   const message = !ids.length
     ? 'Select a guide to see its vocabularies.'
-    : used === null
-    ? 'Guide references unavailable.'
     : !used
     ? 'Loading guide references…'
     : "This guide doesn't reference external clinical vocabularies."
@@ -807,7 +794,7 @@ function renderVocabs(builder) {
         '</summary><div class="vocab-list">' +
         more.join('') +
         '</div></details>'
-      : !catalog && !builder
+      : !builder
       ? '<details style="visibility:hidden"><summary>More vocabularies</summary></details>'
       : '') +
     (builder
@@ -1092,6 +1079,7 @@ function openBrowser(examplesOnly = false, query = '') {
   readyOnly = true
   renderBrowser()
   $('guideBrowser').showModal()
+  hydrateGuideIndex()
   $('realmTags').scrollLeft = 0
   loadIndex()
 }
@@ -1257,8 +1245,8 @@ $('browseList').addEventListener(
       <div><strong class="mono">${esc(r.version)}</strong> · ${esc(r.row.release)} · ${
         problem ? '<span class="dependencyProblem">Unavailable · ' + esc(problem) + '</span>' : '<b>Ready</b>'
       }
-      <small>${compressed(r, true)} · ${r.row.deps.length} ${
-        r.row.deps.length === 1 ? 'dependency' : 'dependencies'
+      <small>${compressed(r, true)} · ${r.row.deps?.length ?? 0} ${
+        r.row.deps?.length === 1 ? 'dependency' : 'dependencies'
       }${r.samples ? ' · ' + countLabel(r.samples, 'example') : ''}</small></div>
       ${
         problem
@@ -1935,7 +1923,7 @@ function terminate(message = 'Cancelled') {
 }
 function request(type, args = {}, progress) {
   if (!worker) {
-    const w = (worker = new Worker('./worker.mjs?v=pq22', { type: 'module' }))
+    const w = (worker = new Worker('./worker.mjs?v=pq23', { type: 'module' }))
     w.onerror = () => {
       if (w === worker) terminate('Could not start the validator. Reload and try again.')
     }
@@ -2288,7 +2276,7 @@ function inspect(d) {
         ],
         handles.map((h) => [
           h.slot + ' / ' + h.handle,
-          esc(h.label),
+          `<span title="${esc([h.sourceKind, ...h.capabilities].join(' · '))}">${esc(h.label)}</span>`,
           esc(h.fileSha.slice(0, 12)),
           h.signedBytes.toLocaleString('en-US'),
           quantity(h.readBytes) + bar(h.readBytes, h.signedBytes),
@@ -3181,7 +3169,7 @@ function indexPackages() {
     const id = catalog.pkgIds[p.idIdx],
       rank = featured.indexOf(id)
 
-    const title = p.title || id
+    const title = p.title || examplesByPackage.get(id) || id
     const releases = (byId.get(p.idIdx) || []).sort(newer)
     const latest =
       releases.find((r) => r.row === catalog.versions[p.latestIdx] && r.row.ready !== false) ||
@@ -3504,15 +3492,6 @@ function plan() {
       }, 260)
     return
   }
-  if (!catalog.hasExternalSystems) {
-    const refKey = referenceKey(build.roots)
-    if (!references.get(refKey) && !checking.has(refKey)) {
-      if (!build.mask.length) {
-        references.set(refKey, referencedSystems(preview.lock))
-        renderVocabs(true)
-      } else if (!references.has(refKey)) checkReferences(build.roots, refKey)
-    }
-  }
   const packages = preview.slots.filter((s) => s.format !== 'tx-terminology/1')
   const files = slotFiles(preview.slots)
   html(
@@ -3718,7 +3697,7 @@ function recipes() {
 {
   const resource = ${sample === null ? "document.getElementById('resource').value" : JSON.stringify(sample)}
   if (!resource) throw Error('Load your resource in Try first.')
-  const w = new Worker('/worker.mjs?v=pq22', {type:'module'})
+  const w = new Worker('/worker.mjs?v=pq23', {type:'module'})
   let id = 0
   const send = args => w.postMessage({...args, id:++id})
   w.onmessage = ({data:d}) => {
@@ -5223,6 +5202,7 @@ async function route() {
     }
     if (next === 'try') renderVocabs(false)
     if (next === 'build') {
+      hydrateGuideIndex()
       renderPackages()
       orderedRoots()
       renderVocabs(true)

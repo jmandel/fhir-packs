@@ -76,7 +76,7 @@ fn make_signed_fixture() -> (
         identity: ["example.pkg.a".into(), "1.0.0".into()],
         release: "R4".into(),
         source_kind: "tree-v1".into(),
-        source_sha: sha256_hex(b"src-a"),
+        source_sha: Some(sha256_hex(b"src-a")),
         builder_sha: sha256_hex(b"builder-v1"),
         file_sha: file1_sha.clone(),
         bytes: file1.len() as u64,
@@ -102,7 +102,7 @@ fn make_signed_fixture() -> (
         ],
         release: "R4".into(),
         source_kind: "edition-file-v1".into(),
-        source_sha: ed_sha.clone(),
+        source_sha: Some(ed_sha.clone()),
         builder_sha: sha256_hex(b"builder-v1"),
         file_sha: ed_sha,
         bytes: ed_file.len() as u64,
@@ -119,7 +119,7 @@ fn make_signed_fixture() -> (
 
     let lock = PackLock {
         schema: SCHEMA_LOCK.into(),
-        abi: 2,
+        abi: 3,
         engine_sha: "0".repeat(64),
         release: "R4".into(),
         channel: "spike".into(),
@@ -369,8 +369,20 @@ fn rejects_mutated_byte_and_wrong_role_and_reordered_json() {
     .unwrap_err();
     assert_eq!(err.code, "MISSING_REQUIRED_SLOT");
 
-    // 6. Descriptor signed with wrong role (ROLE_LOCK)
     let (d_bytes, _) = descs.values().next().unwrap();
+    let mut desc = parse_strict_descriptor(d_bytes).unwrap();
+    desc.source_sha = None;
+    let compact = serde_json::to_vec(&desc).unwrap();
+    assert!(!std::str::from_utf8(&compact).unwrap().contains("sourceSha"));
+    let sig = sign_payload(&lsk, ROLE_DESCRIPTOR, &compact).unwrap();
+    verify_descriptor_bytes(&compact, &sig, None, None, &store, opts).unwrap();
+    desc.source_sha = Some("invalid".into());
+    let bad = serde_json::to_vec(&desc).unwrap();
+    let sig = sign_payload(&lsk, ROLE_DESCRIPTOR, &bad).unwrap();
+    let err = verify_descriptor_bytes(&bad, &sig, None, None, &store, opts).unwrap_err();
+    assert_eq!(err.code, "INVALID_DIGEST");
+
+    // A lock-role signature must still fail for a descriptor.
     let bad_d_sig = sign_payload(&lsk, ROLE_LOCK, d_bytes).unwrap();
     let err = verify_descriptor_bytes(d_bytes, &bad_d_sig, None, None, &store, opts).unwrap_err();
     assert_eq!(err.code, "SIGNATURE_INVALID");
@@ -537,7 +549,7 @@ fn registry_head_and_snapshot_verification_and_negatives() {
 
     let snap = RegistrySnapshot { artifacts: Default::default(), ambient_tx: None,
         schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
-        snapshot_revision: 1,
+        snapshot_revision: 2,
         generated_at: 1_750_000_000,
         composer_revision: 1,
         pkg_ids: vec!["hl7.fhir.r4.core".into(), "hl7.fhir.us.core".into()],
@@ -573,6 +585,7 @@ fn registry_head_and_snapshot_verification_and_negatives() {
                 compose_graph_spans: vec![[0, 32768]],
                 deps: vec![],
                 external_systems: vec![],
+                edition_families_mask: 0,
                 published_at: Some(1_700_000_000),
                 failure_reason: None,
                 ready: None,
@@ -591,6 +604,7 @@ fn registry_head_and_snapshot_verification_and_negatives() {
                 compose_graph_spans: vec![[0, 32768]],
                 deps: vec![["hl7.fhir.r4.core".into(), "4.0.1".into()]],
                 external_systems: vec![],
+                edition_families_mask: 0,
                 published_at: Some(1_750_000_000),
                 failure_reason: None,
                 ready: None,
@@ -655,9 +669,9 @@ fn registry_head_and_snapshot_verification_and_negatives() {
         expires_at: 1_850_000_000,
         snapshot_sha: snap_sha.clone(),
         engine_sha: "0".repeat(64),
-        abi: 2,
+        abi: 3,
         composer_revision: 1,
-        trust_epoch: "2026-12-24".into(),
+        trust_epoch: "sqz-2".into(),
         minimum_host_revision: 1,
     };
     let head_env_bytes = sign_registry_head_envelope(&head, &comp_sk).unwrap();
@@ -820,7 +834,7 @@ fn hybrid_ed25519_mldsa65_roundtrip_and_adversarial_tests() {
         identity: ["example.pq.pkg".into(), "1.0.0".into()],
         release: "R4".into(),
         source_kind: "tree-v1".into(),
-        source_sha: sha256_hex(b"pq-src"),
+        source_sha: Some(sha256_hex(b"pq-src")),
         builder_sha: sha256_hex(b"builder-v3"),
         file_sha: sha256_hex(&file_bytes),
         bytes: file_bytes.len() as u64,
@@ -908,7 +922,7 @@ fn hybrid_ed25519_mldsa65_roundtrip_and_adversarial_tests() {
     // 2. Lock (ROLE_LOCK = 2)
     let lock = PackLock {
         schema: SCHEMA_LOCK.into(),
-        abi: 2,
+        abi: 3,
         engine_sha: "0".repeat(64),
         release: "R4".into(),
         channel: "v1".into(),
@@ -947,7 +961,7 @@ fn hybrid_ed25519_mldsa65_roundtrip_and_adversarial_tests() {
     // 3. Registry Snapshot (ROLE_REGISTRY_SNAPSHOT = 4)
     let snap = RegistrySnapshot { artifacts: Default::default(), ambient_tx: None,
         schema: SCHEMA_REGISTRY_SNAPSHOT.into(),
-        snapshot_revision: 1,
+        snapshot_revision: 2,
         generated_at: 1_750_000_000,
         composer_revision: 1,
         pkg_ids: vec!["example.pq.pkg".into()],
@@ -972,6 +986,7 @@ fn hybrid_ed25519_mldsa65_roundtrip_and_adversarial_tests() {
             compose_graph_spans: vec![[0, 32768]],
             deps: vec![],
             external_systems: vec![],
+                edition_families_mask: 0,
             published_at: Some(1_750_000_000),
             failure_reason: None,
             ready: None,
@@ -1009,9 +1024,9 @@ fn hybrid_ed25519_mldsa65_roundtrip_and_adversarial_tests() {
         expires_at: 1_850_000_000,
         snapshot_sha: snap_sha,
         engine_sha: "0".repeat(64),
-        abi: 2,
+        abi: 3,
         composer_revision: 1,
-        trust_epoch: "2026-12-24".into(),
+        trust_epoch: "sqz-2".into(),
         minimum_host_revision: 1,
     };
     let head_env_bytes = sign_registry_head_envelope_hybrid(&head, &comp_hk).unwrap();

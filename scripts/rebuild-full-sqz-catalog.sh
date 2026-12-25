@@ -19,7 +19,7 @@ r2 copyto "$bucket/releases/v1/registry.json" "$p/live"
 jq -er .payloadB64 "$p/live"|base64 -d >"$p/payload"
 sha=$(jq -er .snapshotSha "$p/payload")
 [[ $sha =~ ^[0-9a-f]{64}$ ]]
-if [[ ! -f $p/snap ]]; then r2 copyto "$bucket/registry/$sha.json" "$p/snap"; fi
+if [[ ! -f $p/snap ]]; then curl -fsSL --compressed "https://packs.fhir.me/registry/$sha.json" -o "$p/snap"; fi
 echo "$sha  $p/snap" | sha256sum -c -
 jq -e '.editions|length==19' "$manifest" >/dev/null
 jq -e --slurpfile tx "$manifest" '([.editions[].fileSha]|sort)==([$tx[0].editions[].sha256]|sort)' "$p/snap" >/dev/null
@@ -54,7 +54,7 @@ node --input-type=module -e 'import {DEFAULT_TRUST_STORE as t} from "./cli/src/t
   source "${PACKS_SIGNING_ENV:-$HOME/.config/cloudflare/fhir-packs-hybrid-signing.env}"
   export PACK_REGISTRY_SIGN_KEY_HEX
   "$PACK_BUILDER_BIN" registry --catalog "$root" --tx-manifest "$manifest" --engine-sha "$engine" \
-    --channel stable --sequence 1 --trust-epoch "${TRUST_EPOCH:-sqz-1}" --issued-at "$now" --expires-at "$((now+90*86400))" \
+    --channel stable --sequence 1 --trust-epoch "${TRUST_EPOCH:-sqz-2}" --issued-at "$now" --expires-at "$((now+90*86400))" \
     --key-env PACK_REGISTRY_SIGN_KEY_HEX
 )
 node scripts/sqz-catalog.mjs verify "$root" "$p/snap" "$manifest"

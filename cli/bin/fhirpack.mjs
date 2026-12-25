@@ -319,7 +319,7 @@ async function main() {
         process.exit(res.result === false ? 1 : 0);
       }
 
-      const res = pack.validate(resource, { profile, displayLanguage: flags.lang });
+      const res = await pack.validateAsync(resource, { profile, displayLanguage: flags.lang });
       capture(pack);
       const stats = pack.stats();
       console.log(JSON.stringify(res.outcome, null, 2));

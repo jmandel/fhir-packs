@@ -53,7 +53,7 @@ pub fn load_leaf_graph_from_sqlite(
         }
     }
 
-    let (_, raw_deps, is_examples) = read_leaf_manifest_deps(db_path)?;
+    let (_, raw_deps, is_examples, _) = read_leaf_manifest_deps(db_path)?;
     let deps: Vec<[String; 2]> = raw_deps.into_iter().map(|(a, b)| [a, b]).collect();
 
     let mut entries = Vec::new();
@@ -104,15 +104,15 @@ pub fn load_leaf_graph_from_sqlite(
     })
 }
 
-pub fn read_leaf_manifest_deps(db_path: &Path) -> Result<(String, Vec<(String, String)>, bool), String> {
+pub fn read_leaf_manifest_deps(db_path: &Path) -> Result<(String, Vec<(String, String)>, bool, String), String> {
     let db = Connection::open_with_flags(
         db_path,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
     .map_err(|e| format!("open leaf {}: {e}", db_path.display()))?;
-    let pkg_json_str: String = db
-        .query_row("SELECT package_json FROM manifest WHERE singleton=1", [], |r| {
-            r.get(0)
+    let (pkg_json_str, build_id): (String, String) = db
+        .query_row("SELECT package_json, lower(hex(substr(source_sha,1,8))) FROM manifest WHERE singleton=1", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
         })
         .map_err(|e| format!("read manifest.package_json in {}: {e}", db_path.display()))?;
     let val: Value = serde_json::from_str(&pkg_json_str)
@@ -129,5 +129,5 @@ pub fn read_leaf_manifest_deps(db_path: &Path) -> Result<(String, Vec<(String, S
         }
     }
     deps.sort();
-    Ok((pkg_json_str, deps, is_examples))
+    Ok((pkg_json_str, deps, is_examples, build_id))
 }

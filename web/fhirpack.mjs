@@ -23,7 +23,7 @@ const ROLE_REGISTRY_SNAPSHOT = 4;
  * Default pinned M1 generic WASM engine SHA-256 (`fhir-validator.wasm`).
  */
 const DEFAULT_PINNED_ENGINE_SHA =
-  '026b439e6e7832283cc49f5d7f31ab9a7ac02b4ad8f54dedc33409525fb13847';
+  'c53c4897ebecc98e45298bbf3c7db198858aa42c408c1c07e8b395de5d6dd346';
 
 /**
  * Pinned out-of-band default trust store supplied by the host (never bootstrapped from
@@ -32,7 +32,7 @@ const DEFAULT_PINNED_ENGINE_SHA =
  */
 const DEFAULT_TRUST_STORE = Object.freeze({
   "schema": "fhir-trust-store/1",
-  "pinnedEngineSha": "026b439e6e7832283cc49f5d7f31ab9a7ac02b4ad8f54dedc33409525fb13847",
+  "pinnedEngineSha": "c53c4897ebecc98e45298bbf3c7db198858aa42c408c1c07e8b395de5d6dd346",
   "leafSigners": [
     {
       "keyId": "48e799f98e2299510f50fd715233d12e4bf50f83b1e87d8140759764601017f7",
@@ -893,7 +893,7 @@ const DEFAULT_ENGINE_WASM = path.join(
   'fhir-validator.wasm'
 );
 
-const RANGE_WORKER_URL = new URL('data:text/javascript;base64,Ly8gRGVkaWNhdGVkIE5vZGUgd29ya2VyX3RocmVhZHMgSFRUUCAyMDYgUmFuZ2UgSS9PIHdvcmtlci4KLy8gQ29tbXVuaWNhdGVzIHN5bmNocm9ub3VzbHkgd2l0aCB0aGUgbWFpbiBXQVNNIHRocmVhZCB2aWEgU2hhcmVkQXJyYXlCdWZmZXIgKyBBdG9taWNzLndhaXQuCi8vCi8vIFNoYXJlZCBsYXlvdXQ6Ci8vICAgY3RybCAoSW50MzJBcnJheSwgbGVuZ3RoIDgpOgovLyAgICAgWzBdIHN0YXRlOiAwPWlkbGUsIDE9cmVxdWVzdF9yZWFkeSwgMj1vaywgMz1lcnJvciwgOT1zaHV0ZG93bgovLyAgICAgWzFdIHJlcVVybExlbgovLyAgICAgWzJdIHJlcVN0YXJ0TG8gKHUzMiksIFszXSByZXFTdGFydEhpICh1MzIpCi8vICAgICBbNF0gcmVxRW5kTG8gKHUzMiksICAgWzVdIHJlcUVuZEhpICh1MzIpCi8vICAgICBbNl0gcmVzcExlbiAob3IgZXJyb3IgbXNnIGxlbikKLy8gICAgIFs3XSBleHBlY3RlZFRvdGFsTG8gKHVudXNlZDsgdmFsaWRhdGVkIHZpYSBleGFjdCBDb250ZW50LVJhbmdlIHN0cmluZyBpbiBoZWFkZXIgY2hlY2spCi8vICAgbWV0YSAoQmlnSW50NjRBcnJheSwgbGVuZ3RoIDIpOgovLyAgICAgWzBdIGV4cGVjdGVkVG90YWxCeXRlcyAoLTFuIGlmIHVuY2hlY2tlZCkKLy8gICBwYXlsb2FkIChVaW50OEFycmF5KToKLy8gICAgIFJlcXVlc3Q6IFVSTCBVVEYtOCBieXRlcyBbMC4ucmVxVXJsTGVuXQovLyAgICAgUmVzcG9uc2U6IGZldGNoZWQgYm9keSBieXRlcyBbMC4ucmVzcExlbl0gKG9yIGVycm9yIG1lc3NhZ2UgVVRGLTggb24gc3RhdGU9MykKCmltcG9ydCB7IHdvcmtlckRhdGEgfSBmcm9tICdub2RlOndvcmtlcl90aHJlYWRzJzsKCmNvbnN0IHsgY3RybFNhYiwgbWV0YVNhYiwgcGF5bG9hZFNhYiB9ID0gd29ya2VyRGF0YTsKY29uc3QgY3RybCA9IG5ldyBJbnQzMkFycmF5KGN0cmxTYWIpOwpjb25zdCBtZXRhID0gbmV3IEJpZ0ludDY0QXJyYXkobWV0YVNhYik7CmNvbnN0IHBheWxvYWQgPSBuZXcgVWludDhBcnJheShwYXlsb2FkU2FiKTsKY29uc3QgdGQgPSBuZXcgVGV4dERlY29kZXIoJ3V0Zi04Jyk7CmNvbnN0IHRlID0gbmV3IFRleHRFbmNvZGVyKCk7CgpmdW5jdGlvbiB3cml0ZUVycm9yKG1zZykgewogIGNvbnN0IGJ5dGVzID0gdGUuZW5jb2RlKFN0cmluZyhtc2cpKTsKICBjb25zdCBsZW4gPSBNYXRoLm1pbihieXRlcy5sZW5ndGgsIHBheWxvYWQubGVuZ3RoKTsKICBwYXlsb2FkLnNldChieXRlcy5zdWJhcnJheSgwLCBsZW4pLCAwKTsKICBBdG9taWNzLnN0b3JlKGN0cmwsIDYsIGxlbik7CiAgQXRvbWljcy5zdG9yZShjdHJsLCAwLCAzKTsKICBBdG9taWNzLm5vdGlmeShjdHJsLCAwKTsKfQoKYXN5bmMgZnVuY3Rpb24gbG9vcCgpIHsKICB3aGlsZSAodHJ1ZSkgewogICAgQXRvbWljcy53YWl0KGN0cmwsIDAsIDApOwogICAgY29uc3Qgc3RhdGUgPSBBdG9taWNzLmxvYWQoY3RybCwgMCk7CiAgICBpZiAoc3RhdGUgPT09IDkpIGJyZWFrOwogICAgaWYgKHN0YXRlICE9PSAxKSBjb250aW51ZTsKCiAgICB0cnkgewogICAgICBjb25zdCB1cmxMZW4gPSBBdG9taWNzLmxvYWQoY3RybCwgMSk7CiAgICAgIGNvbnN0IHN0YXJ0ID0gKEJpZ0ludChBdG9taWNzLmxvYWQoY3RybCwgMykgPj4+IDApIDw8IDMybikgfCBCaWdJbnQoQXRvbWljcy5sb2FkKGN0cmwsIDIpID4+PiAwKTsKICAgICAgY29uc3QgZW5kID0gKEJpZ0ludChBdG9taWNzLmxvYWQoY3RybCwgNSkgPj4+IDApIDw8IDMybikgfCBCaWdJbnQoQXRvbWljcy5sb2FkKGN0cmwsIDQpID4+PiAwKTsKICAgICAgY29uc3QgZXhwZWN0ZWRUb3RhbCA9IG1ldGFbMF07CiAgICAgIGNvbnN0IGV4cGVjdGVkTGVuID0gTnVtYmVyKGVuZCAtIHN0YXJ0ICsgMW4pOwogICAgICBjb25zdCB1cmwgPSB0ZC5kZWNvZGUocGF5bG9hZC5zbGljZSgwLCB1cmxMZW4pKTsKCiAgICAgIGNvbnN0IHJlcyA9IGF3YWl0IGZldGNoKHVybCwgewogICAgICAgIG1ldGhvZDogJ0dFVCcsCiAgICAgICAgaGVhZGVyczogewogICAgICAgICAgUmFuZ2U6IGBieXRlcz0ke3N0YXJ0fS0ke2VuZH1gLAogICAgICAgICAgJ0FjY2VwdC1FbmNvZGluZyc6ICdpZGVudGl0eScsCiAgICAgICAgfSwKICAgICAgfSk7CgogICAgICBpZiAocmVzLnN0YXR1cyAhPT0gMjA2KSB7CiAgICAgICAgd3JpdGVFcnJvcihgSFRUUF8ke3Jlcy5zdGF0dXN9OiBleHBlY3RlZCAyMDYgUGFydGlhbCBDb250ZW50IGZvciAke3VybH0gYnl0ZXM9JHtzdGFydH0tJHtlbmR9YCk7CiAgICAgICAgY29udGludWU7CiAgICAgIH0KCiAgICAgIGNvbnN0IGNvbnRlbnRFbmNvZGluZyA9IHJlcy5oZWFkZXJzLmdldCgnY29udGVudC1lbmNvZGluZycpOwogICAgICBpZiAoY29udGVudEVuY29kaW5nICYmIGNvbnRlbnRFbmNvZGluZy50b0xvd2VyQ2FzZSgpICE9PSAnaWRlbnRpdHknKSB7CiAgICAgICAgd3JpdGVFcnJvcihgRU5DT0RFRF9SQU5HRTogZm9yYmlkZGVuIGNvbnRlbnQtZW5jb2RpbmcgJyR7Y29udGVudEVuY29kaW5nfSdgKTsKICAgICAgICBjb250aW51ZTsKICAgICAgfQoKICAgICAgY29uc3QgY3IgPSByZXMuaGVhZGVycy5nZXQoJ2NvbnRlbnQtcmFuZ2UnKSB8fCAnJzsKICAgICAgY29uc3QgbSA9IC9eYnl0ZXMgKFxkKyktKFxkKylcLyhcZCspJC8uZXhlYyhjci50cmltKCkpOwogICAgICBpZiAoIW0pIHsKICAgICAgICB3cml0ZUVycm9yKGBCQURfQ09OVEVOVF9SQU5HRTogJyR7Y3J9J2ApOwogICAgICAgIGNvbnRpbnVlOwogICAgICB9CiAgICAgIGNvbnN0IGNyU3RhcnQgPSBCaWdJbnQobVsxXSk7CiAgICAgIGNvbnN0IGNyRW5kID0gQmlnSW50KG1bMl0pOwogICAgICBjb25zdCBjclRvdGFsID0gQmlnSW50KG1bM10pOwogICAgICBpZiAoY3JTdGFydCAhPT0gc3RhcnQgfHwgY3JFbmQgIT09IGVuZCB8fCAoZXhwZWN0ZWRUb3RhbCA+PSAwbiAmJiBjclRvdGFsICE9PSBleHBlY3RlZFRvdGFsKSkgewogICAgICAgIHdyaXRlRXJyb3IoCiAgICAgICAgICBgQ09OVEVOVF9SQU5HRV9NSVNNQVRDSDogZ290IGJ5dGVzICR7Y3JTdGFydH0tJHtjckVuZH0vJHtjclRvdGFsfSwgZXhwZWN0ZWQgJHtzdGFydH0tJHtlbmR9LyR7ZXhwZWN0ZWRUb3RhbH1gCiAgICAgICAgKTsKICAgICAgICBjb250aW51ZTsKICAgICAgfQoKICAgICAgY29uc3QgYWIgPSBhd2FpdCByZXMuYXJyYXlCdWZmZXIoKTsKICAgICAgY29uc3QgYm9keSA9IG5ldyBVaW50OEFycmF5KGFiKTsKICAgICAgaWYgKGJvZHkubGVuZ3RoICE9PSBleHBlY3RlZExlbikgewogICAgICAgIHdyaXRlRXJyb3IoYFNIT1JUX1JBTkdFX0JPRFk6IGdvdCAke2JvZHkubGVuZ3RofSBieXRlcywgZXhwZWN0ZWQgJHtleHBlY3RlZExlbn1gKTsKICAgICAgICBjb250aW51ZTsKICAgICAgfQogICAgICBpZiAoYm9keS5sZW5ndGggPiBwYXlsb2FkLmxlbmd0aCkgewogICAgICAgIHdyaXRlRXJyb3IoYFJBTkdFX0JVRkZFUl9PVkVSRkxPVzogJHtib2R5Lmxlbmd0aH0gPiAke3BheWxvYWQubGVuZ3RofWApOwogICAgICAgIGNvbnRpbnVlOwogICAgICB9CgogICAgICBwYXlsb2FkLnNldChib2R5LCAwKTsKICAgICAgQXRvbWljcy5zdG9yZShjdHJsLCA2LCBib2R5Lmxlbmd0aCk7CiAgICAgIEF0b21pY3Muc3RvcmUoY3RybCwgMCwgMik7CiAgICAgIEF0b21pY3Mubm90aWZ5KGN0cmwsIDApOwogICAgfSBjYXRjaCAoZXJyKSB7CiAgICAgIHdyaXRlRXJyb3IoZXJyPy5tZXNzYWdlIHx8IFN0cmluZyhlcnIpKTsKICAgIH0KICB9Cn0KCmxvb3AoKTsK');
+const RANGE_WORKER_URL = new URL('data:text/javascript;base64,Ly8gRGVkaWNhdGVkIE5vZGUgd29ya2VyX3RocmVhZHMgSFRUUCAyMDYgUmFuZ2UgSS9PIHdvcmtlci4KLy8gQ29tbXVuaWNhdGVzIHN5bmNocm9ub3VzbHkgd2l0aCB0aGUgbWFpbiBXQVNNIHRocmVhZCB2aWEgU2hhcmVkQXJyYXlCdWZmZXIgKyBBdG9taWNzLndhaXQuCi8vCi8vIFNoYXJlZCBsYXlvdXQ6Ci8vICAgY3RybCAoSW50MzJBcnJheSwgbGVuZ3RoIDgpOgovLyAgICAgWzBdIHN0YXRlOiAwPWlkbGUsIDE9cmVxdWVzdF9yZWFkeSwgMj1vaywgMz1lcnJvciwgOT1zaHV0ZG93bgovLyAgICAgWzFdIHJlcVVybExlbgovLyAgICAgWzJdIHJlcVN0YXJ0TG8gKHUzMiksIFszXSByZXFTdGFydEhpICh1MzIpCi8vICAgICBbNF0gcmVxRW5kTG8gKHUzMiksICAgWzVdIHJlcUVuZEhpICh1MzIpCi8vICAgICBbNl0gcmVzcExlbiAob3IgZXJyb3IgbXNnIGxlbikKLy8gICAgIFs3XSBleHBlY3RlZFRvdGFsTG8gKHVudXNlZDsgdmFsaWRhdGVkIHZpYSBleGFjdCBDb250ZW50LVJhbmdlIHN0cmluZyBpbiBoZWFkZXIgY2hlY2spCi8vICAgbWV0YSAoQmlnSW50NjRBcnJheSwgbGVuZ3RoIDMpOgovLyAgICAgWzEuLjJdIG9wdGlvbmFsIHNlY29uZCBzdGFydCBhbmQgaW5jbHVzaXZlIGVuZCAoLTFuID0gYWJzZW50KQovLyAgICAgWzBdIGV4cGVjdGVkVG90YWxCeXRlcyAoLTFuIGlmIHVuY2hlY2tlZCkKLy8gICBwYXlsb2FkIChVaW50OEFycmF5KToKLy8gICAgIFJlcXVlc3Q6IFVSTCBVVEYtOCBieXRlcyBbMC4ucmVxVXJsTGVuXQovLyAgICAgUmVzcG9uc2U6IGZldGNoZWQgYm9keSBieXRlcyBbMC4ucmVzcExlbl0gKG9yIGVycm9yIG1lc3NhZ2UgVVRGLTggb24gc3RhdGU9MykKCmltcG9ydCB7IHdvcmtlckRhdGEgfSBmcm9tICdub2RlOndvcmtlcl90aHJlYWRzJzsKCmNvbnN0IHsgY3RybFNhYiwgbWV0YVNhYiwgcGF5bG9hZFNhYiB9ID0gd29ya2VyRGF0YTsKY29uc3QgY3RybCA9IG5ldyBJbnQzMkFycmF5KGN0cmxTYWIpOwpjb25zdCBtZXRhID0gbmV3IEJpZ0ludDY0QXJyYXkobWV0YVNhYik7CmNvbnN0IHBheWxvYWQgPSBuZXcgVWludDhBcnJheShwYXlsb2FkU2FiKTsKY29uc3QgdGQgPSBuZXcgVGV4dERlY29kZXIoJ3V0Zi04Jyk7CmNvbnN0IHRlID0gbmV3IFRleHRFbmNvZGVyKCk7CgpmdW5jdGlvbiB3cml0ZUVycm9yKG1zZykgewogIGNvbnN0IGJ5dGVzID0gdGUuZW5jb2RlKFN0cmluZyhtc2cpKTsKICBjb25zdCBsZW4gPSBNYXRoLm1pbihieXRlcy5sZW5ndGgsIHBheWxvYWQubGVuZ3RoKTsKICBwYXlsb2FkLnNldChieXRlcy5zdWJhcnJheSgwLCBsZW4pLCAwKTsKICBBdG9taWNzLnN0b3JlKGN0cmwsIDYsIGxlbik7CiAgQXRvbWljcy5zdG9yZShjdHJsLCAwLCAzKTsKICBBdG9taWNzLm5vdGlmeShjdHJsLCAwKTsKfQoKYXN5bmMgZnVuY3Rpb24gbG9vcCgpIHsKICB3aGlsZSAodHJ1ZSkgewogICAgQXRvbWljcy53YWl0KGN0cmwsIDAsIDApOwogICAgY29uc3Qgc3RhdGUgPSBBdG9taWNzLmxvYWQoY3RybCwgMCk7CiAgICBpZiAoc3RhdGUgPT09IDkpIGJyZWFrOwogICAgaWYgKHN0YXRlICE9PSAxKSB7CiAgICAgIEF0b21pY3Mud2FpdChjdHJsLCAwLCBzdGF0ZSk7CiAgICAgIGNvbnRpbnVlOwogICAgfQoKICAgIHRyeSB7CiAgICAgIGNvbnN0IHVybExlbiA9IEF0b21pY3MubG9hZChjdHJsLCAxKTsKICAgICAgY29uc3Qgc3RhcnQgPSAoQmlnSW50KEF0b21pY3MubG9hZChjdHJsLCAzKSA+Pj4gMCkgPDwgMzJuKSB8IEJpZ0ludChBdG9taWNzLmxvYWQoY3RybCwgMikgPj4+IDApOwogICAgICBjb25zdCBlbmQgPSAoQmlnSW50KEF0b21pY3MubG9hZChjdHJsLCA1KSA+Pj4gMCkgPDwgMzJuKSB8IEJpZ0ludChBdG9taWNzLmxvYWQoY3RybCwgNCkgPj4+IDApOwogICAgICBjb25zdCBleHBlY3RlZFRvdGFsID0gbWV0YVswXTsKICAgICAgY29uc3QgdXJsID0gdGQuZGVjb2RlKHBheWxvYWQuc2xpY2UoMCwgdXJsTGVuKSk7CiAgICAgIGFzeW5jIGZ1bmN0aW9uIGdldChsbywgaGkpIHsKICAgICAgICBjb25zdCByZXMgPSBhd2FpdCBmZXRjaCh1cmwsIHsKICAgICAgICAgIGhlYWRlcnM6IHsgUmFuZ2U6ICdieXRlcz0nICsgbG8gKyAnLScgKyBoaSwgJ0FjY2VwdC1FbmNvZGluZyc6ICdpZGVudGl0eScgfSwKICAgICAgICAgIHNpZ25hbDogQWJvcnRTaWduYWwudGltZW91dCgxNDAwMCksCiAgICAgICAgfSk7CiAgICAgICAgY29uc3QgZW5jb2RpbmcgPSByZXMuaGVhZGVycy5nZXQoJ2NvbnRlbnQtZW5jb2RpbmcnKTsKICAgICAgICBjb25zdCBjciA9IC9eYnl0ZXMgKFxkKyktKFxkKylcLyhcZCspJC8uZXhlYyhyZXMuaGVhZGVycy5nZXQoJ2NvbnRlbnQtcmFuZ2UnKSB8fCAnJyk7CiAgICAgICAgaWYgKHJlcy5zdGF0dXMgIT09IDIwNiB8fCAoZW5jb2RpbmcgJiYgZW5jb2RpbmcudG9Mb3dlckNhc2UoKSAhPT0gJ2lkZW50aXR5JykgfHwKICAgICAgICAgICAgIWNyIHx8IEJpZ0ludChjclsxXSkgIT09IGxvIHx8IEJpZ0ludChjclsyXSkgIT09IGhpIHx8CiAgICAgICAgICAgIChleHBlY3RlZFRvdGFsID49IDBuICYmIEJpZ0ludChjclszXSkgIT09IGV4cGVjdGVkVG90YWwpKSB7CiAgICAgICAgICBhd2FpdCByZXMuYm9keT8uY2FuY2VsKCk7CiAgICAgICAgICB0aHJvdyBFcnJvcignSW52YWxpZCBSYW5nZSByZXNwb25zZSAnICsgcmVzLnN0YXR1cyArICcgZm9yICcgKyB1cmwpOwogICAgICAgIH0KICAgICAgICBjb25zdCBkYXRhID0gQnVmZmVyLmZyb20oYXdhaXQgcmVzLmFycmF5QnVmZmVyKCkpOwogICAgICAgIGlmIChkYXRhLmxlbmd0aCAhPT0gTnVtYmVyKGhpIC0gbG8gKyAxbikpIHRocm93IEVycm9yKCdTSE9SVF9SQU5HRV9CT0RZJyk7CiAgICAgICAgcmV0dXJuIGRhdGE7CiAgICAgIH0KICAgICAgY29uc3QgYm9keSA9IG1ldGFbMV0gPCAwbiA/IGF3YWl0IGdldChzdGFydCwgZW5kKQogICAgICAgIDogQnVmZmVyLmNvbmNhdChhd2FpdCBQcm9taXNlLmFsbChbZ2V0KHN0YXJ0LCBlbmQpLCBnZXQobWV0YVsxXSwgbWV0YVsyXSldKSk7CiAgICAgIGlmIChib2R5Lmxlbmd0aCA+IHBheWxvYWQubGVuZ3RoKSB0aHJvdyBFcnJvcignUkFOR0VfQlVGRkVSX09WRVJGTE9XJyk7CiAgICAgIHBheWxvYWQuc2V0KGJvZHksIDApOwogICAgICBBdG9taWNzLnN0b3JlKGN0cmwsIDYsIGJvZHkubGVuZ3RoKTsKICAgICAgQXRvbWljcy5zdG9yZShjdHJsLCAwLCAyKTsKICAgICAgQXRvbWljcy5ub3RpZnkoY3RybCwgMCk7CiAgICB9IGNhdGNoIChlcnIpIHsKICAgICAgd3JpdGVFcnJvcihlcnI/Lm1lc3NhZ2UgfHwgU3RyaW5nKGVycikpOwogICAgfQogIH0KfQoKbG9vcCgpOwo=');
 const MAX_RANGE_BUF = 4 * 1024 * 1024; // 4 MiB shared mailbox payload
 const compiledWasmCache = new Map();
 
@@ -904,7 +904,7 @@ const compiledWasmCache = new Map();
 class SyncRangeClient {
   constructor() {
     this.ctrlSab = new SharedArrayBuffer(8 * 4);
-    this.metaSab = new SharedArrayBuffer(2 * 8);
+    this.metaSab = new SharedArrayBuffer(3 * 8);
     this.payloadSab = new SharedArrayBuffer(MAX_RANGE_BUF);
     this.ctrl = new Int32Array(this.ctrlSab);
     this.meta = new BigInt64Array(this.metaSab);
@@ -921,7 +921,7 @@ class SyncRangeClient {
     this.worker.unref();
   }
 
-  fetchRangeSync(url, startBigInt, endBigInt, expectedTotalBigInt = -1n) {
+  fetchRangeSync(url, startBigInt, endBigInt, expectedTotalBigInt = -1n, start2 = -1n, end2 = -1n) {
     const urlBytes = this.te.encode(url);
     if (urlBytes.length > this.payload.length) throw new Error('Range URL too long');
     this.payload.set(urlBytes, 0);
@@ -931,6 +931,8 @@ class SyncRangeClient {
     Atomics.store(this.ctrl, 4, Number(endBigInt & 0xffffffffn) | 0);
     Atomics.store(this.ctrl, 5, Number((endBigInt >> 32n) & 0xffffffffn) | 0);
     this.meta[0] = expectedTotalBigInt;
+    this.meta[1] = start2;
+    this.meta[2] = end2;
 
     Atomics.store(this.ctrl, 0, 1);
     Atomics.notify(this.ctrl, 0);
@@ -1066,7 +1068,7 @@ class RangeCache {
         dst.set(run.data.subarray(pos - run.start, stop - run.start), pos - off);
         pos = stop;
       } else {
-        const stop = Math.min(end + extra, run?.start ?? stats.bytes);
+        const stop = Math.min(end + extra, run?.start ?? stats.bytes, pos + MAX_RANGE_BUF);
         const data = handle.opts.client.fetchRangeSync(handle.url, BigInt(pos), BigInt(stop - 1), BigInt(stats.bytes));
         if (data.length !== stop - pos) throw Error('Truncated SQZ range');
         this.remember(runs, pos, data);
@@ -1122,16 +1124,43 @@ class SqzHandle {
     this.stats.httpBytes += n;
   }
   async preload() {
-    const n = this.desc.sqz.prefixBytes;
+    const n = this.desc.sqz.metaBytes;
     if (this.opts.offline || fs.existsSync(this.file(0, n) || '')) return;
-    // Graphs start immediately after the authenticated SQZ spine. Never
-    // speculate through a large grouped proof area or on deferred slots.
-    const { rawBytes, frameBytes } = this.desc.sqz;
-    const grouped = Math.ceil(rawBytes / frameBytes) > 4096;
-    const end = Math.min(this.stats.bytes, n + (grouped ? 4096 : 24576));
-    const data = await rangeBytes(this.url, 0, end - 1, this.stats.bytes, this.opts.signal);
-    this.opts.ranges.remember(this.runs, 0, data);
-    this.count(end);
+    await this.fetchGap(0, n);
+  }
+  gaps(off, len) {
+    const gaps = [];
+    const end = off + len;
+    if (this.opts.offline || fs.existsSync(this.file(off, len) || '')) return gaps;
+    for (let pos = off; pos < end;) {
+      const run = this.runs[this.opts.ranges.next(this.runs, pos)];
+      if (!run || run.start > pos) {
+        const stop = Math.min(end, run?.start ?? end);
+        gaps.push([pos, stop - pos]);
+        pos = stop;
+      } else pos = run.end;
+    }
+    return gaps;
+  }
+  async fetchGap(off, n) {
+    const data = await rangeBytes(this.url, off, off + n - 1, this.stats.bytes, this.opts.signal);
+    // Another overlapping caller may have warmed part of this range.
+    for (const [p, len] of this.gaps(off, n))
+      this.opts.ranges.remember(this.runs, p, data.subarray(p - off, p - off + len));
+    this.count(n);
+  }
+  pair(a, n, b, m) {
+    const cold = (off, len) => this.gaps(Number(off), len)[0]?.[1] === len;
+    if (!this.opts.client || !cold(a, n) || !cold(b, m)) return;
+    this.opts.signal?.throwIfAborted();
+    const data = this.opts.client.fetchRangeSync(this.url, a, a + BigInt(n - 1), BigInt(this.stats.bytes),
+      b, b + BigInt(m - 1));
+    if (data.length !== n + m) throw Error('Truncated paired read');
+    this.opts.ranges.remember(this.runs, Number(a), data.subarray(0, n));
+    this.opts.ranges.remember(this.runs, Number(b), data.subarray(n));
+    this.count(n);
+    this.count(m);
+    this.stats.pairedReads = (this.stats.pairedReads || 0) + 1;
   }
   readAtSync(offset, dst, n) {
     const off = Number(offset),
@@ -1144,7 +1173,7 @@ class SqzHandle {
     const stats = this.stats;
     stats.xReadCalls++;
     stats.xReadBytes += n;
-    const proof = off >= this.desc.sqz.prefixBytes && off < this.frames;
+    const proof = off < this.frames;
     let persist = false;
     if (capsule) {
       const bytes = caseBytes(capsule, k);
@@ -1172,7 +1201,7 @@ class SqzHandle {
       this.next = off + n;
     }
     if (file && persist) cacheBytes(file, dst);
-    if (!off) this.frames = Number(dst.readBigUInt64LE(40));
+    if (!off) this.frames = Number(dst.readBigUInt64LE(36));
     if (!this.seen.has(off)) {
       this.seen.add(off);
       if (proof || !off) stats.proofBytes += n;
@@ -1434,6 +1463,18 @@ function createWasmSession(engine, handles, clockEpoch) {
       },
       sleep_us: () => {},
       tz_offset: () => 0,
+      read_pair: (h, a, p, n, b, q, m) => {
+        const handle = handles.get(h >>> 0);
+        if (!handle) return 1;
+        try {
+          handle.pair(a, n, b, m);
+          return handle.readAtSync(a, memView(p, n), n) || handle.readAtSync(b, memView(q, m), m);
+        } catch (err) {
+          handle.stats.faults++;
+          handle.fault = err;
+          return 1;
+        }
+      },
       read_at: (h, offset, ptr, len) => {
         const handle = handles.get(h >>> 0);
         if (!handle) return 1;
@@ -1450,8 +1491,8 @@ function createWasmSession(engine, handles, clockEpoch) {
     },
   });
   exportsObj = instance.exports;
-  if (exportsObj.wasm_abi_version() !== 2) {
-    throw new Error(`Expected WASM ABI 2, got ${exportsObj.wasm_abi_version()}`);
+  if (exportsObj.wasm_abi_version() !== 3) {
+    throw new Error(`Expected WASM ABI 3, got ${exportsObj.wasm_abi_version()}`);
   }
   if (clockEpoch != null && typeof exportsObj.wasm_set_clock === 'function') {
     exportsObj.wasm_set_clock(BigInt(clockEpoch));
@@ -1640,7 +1681,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
 
   try {
     const schedule = scheduler(options.signal);
-    async function prepareHandle(desc, _spans, lazy = false) {
+    async function prepareHandle(desc, preload = true) {
       const id = nextHandleId++;
       const h = new SqzHandle(id, desc, {
         ...options,
@@ -1654,7 +1695,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
       });
       handles.set(id, h);
       session.callM1('bind_sqz', [id, JSON.stringify(desc)]);
-      if (!lazy) await schedule(() => h.preload());
+      if (preload) await schedule(() => h.preload());
       return id;
     }
 
@@ -1709,7 +1750,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
           graphNeeds.map((need) => {
             const rec = verifiedDescsBySha.get(need.descSha);
             if (!rec) throw new Error(`Missing verified descriptor ${need.descSha}`);
-            return prepareHandle(rec.desc, need.composeGraphSpans);
+            return prepareHandle(rec.desc);
           })
         );
         for (const [i, need] of graphNeeds.entries()) {
@@ -1772,7 +1813,7 @@ async function runWasmComposition(options = {}, { mount = false } = {}) {
 
     await drain(
       deferredSlots.map((s) =>
-        prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc, undefined, true)
+        prepareHandle(verifiedDescsBySha.get(s.descriptorSha).desc, !ambient.has(s.descriptorSha))
       )
     );
 
@@ -1872,6 +1913,39 @@ function buildPackHandle({
         operation,
         entries: Object.fromEntries([...record].map(([k, b]) => [k, Buffer.from(b).toString('base64')])),
       };
+    },
+    async prefetch(resource, valOpts = {}) {
+      if (closed) throw Error('Pack handle is closed');
+      if (!rangeClient) return;
+      const args = [typeof resource === 'string' ? resource : JSON.stringify(resource),
+        Array.isArray(valOpts.profile) ? valOpts.profile.join('\n') : valOpts.profile || ''];
+      const schedule = scheduler();
+      let budget = 2 << 20, lanes = 48;
+      for (let pass = 0; pass < 2; pass++) {
+        const indexes = [], work = [];
+        for (const { handle, off, len } of session.callM1('plan_prefetch', args)) {
+          const file = handles.get(handle);
+          const gaps = file.gaps(off, len);
+          const cost = gaps.reduce((n, [, size]) => n + size, 0);
+          if (cost > budget || gaps.length > lanes) continue;
+          budget -= cost;
+          lanes -= gaps.length;
+          if (off === file.desc.sqz.metaBytes) indexes.push(handle);
+          for (const [start, size] of gaps) work.push(schedule(() => file.fetchGap(start, size)));
+        }
+        // Speculation is optional. Demand reads retry any transport misses.
+        await Promise.allSettled(work);
+        if (!indexes.length || closed) break;
+        for (const h of indexes) {
+          const file = handles.get(h), { metaBytes, prefixBytes } = file.desc.sqz;
+          if (file.gaps(metaBytes, prefixBytes - metaBytes).length) continue;
+          if (!exportsObj.wasm_prefetch_index(h)) throw file.fault || Error('Invalid SQZ index');
+        }
+      }
+    },
+    async validateAsync(resource, valOpts = {}) {
+      await this.prefetch(resource, valOpts);
+      return this.validate(resource, valOpts);
     },
     validate(resource, valOpts = {}) {
       if (closed) throw new Error('Pack handle is closed');
@@ -1989,6 +2063,7 @@ async function planPack(options = {}) {
       rights: d.rights,
       enabled: true,
       bytes: d.sqz.sqzBytes,
+      metaBytes: d.sqz.metaBytes,
       prefixBytes: d.sqz.prefixBytes,
     };
   });
@@ -2153,7 +2228,7 @@ async function verifyPack(options = {}) {
         const other = await openPack({ ...args, tamper: true });
         await other.close();
       } catch (e) {
-        if (!/VFS|disk I\/O|read fault|database/i.test(e.message)) throw e;
+        if (!/VFS|disk I\/O|read fault|unauthenticated SQZ|database/i.test(e.message)) throw e;
         blocked = true;
       }
       if (!blocked) throw Error('Corrupt SQZ prefix was accepted');
@@ -2483,7 +2558,7 @@ async function main() {
         process.exit(res.result === false ? 1 : 0);
       }
 
-      const res = pack.validate(resource, { profile, displayLanguage: flags.lang });
+      const res = await pack.validateAsync(resource, { profile, displayLanguage: flags.lang });
       capture(pack);
       const stats = pack.stats();
       console.log(JSON.stringify(res.outcome, null, 2));
