@@ -201,12 +201,29 @@ def body_aspects(
         if _remaining_fields(ba, {"expansion"}) != _remaining_fields(bb, {"expansion"}):
             d.append("vs-fields")
     elif rt == "Parameters":
+        def canon_param(p: dict[str, Any]) -> str:
+            # Tolerate non-semantic OperationOutcome.issue ordering inside Parameters `issues`
+            # (all issue objects must still match strictly as a multiset).
+            if (
+                p.get("name") == "issues"
+                and isinstance(p.get("resource"), dict)
+                and p["resource"].get("resourceType") == "OperationOutcome"
+                and isinstance(p["resource"].get("issue"), list)
+            ):
+                oo = dict(p["resource"])
+                oo["issue"] = sorted(
+                    (strip_volatile(iss) for iss in oo["issue"]),
+                    key=lambda item: json.dumps(item, sort_keys=True),
+                )
+                return canon({**p, "resource": oo})
+            return canon(p)
+
         def byname(j: dict[str, Any]) -> dict[str, list[str]]:
             out: dict[str, list[str]] = {}
             for p in j.get("parameter", []):
                 if p.get("name") == "diagnostics":
                     continue
-                out.setdefault(p.get("name"), []).append(canon(p))
+                out.setdefault(p.get("name"), []).append(canon_param(p))
             return out
 
         na, nb = byname(ba), byname(bb)
@@ -249,6 +266,23 @@ def body_aspects(
                 ):
                     sub_aspects.add(f"entry:{a}")
             d.extend(sorted(sub_aspects))
+    elif rt == "OperationOutcome":
+        # Tolerate volatile per-call timing diagnostics in `OperationOutcome.issue[*].diagnostics`
+        # (e.g. FHIRsmith 1.2.4 `"0ms tx-op\n24ms start working..."` on 422 too-costly),
+        # matching how `Parameters.parameter[name=diagnostics]` is ignored.
+        def norm_oo(oo: dict[str, Any]) -> dict[str, Any]:
+            out = dict(oo)
+            if isinstance(out.get("issue"), list):
+                out["issue"] = [
+                    {k: v for k, v in iss.items() if k != "diagnostics"}
+                    if isinstance(iss, dict)
+                    else iss
+                    for iss in out["issue"]
+                ]
+            return out
+
+        if canon(norm_oo(ba)) != canon(norm_oo(bb)):
+            d.append("body")
     elif canon(ba) != canon(bb):
         d.append("body")
     return d

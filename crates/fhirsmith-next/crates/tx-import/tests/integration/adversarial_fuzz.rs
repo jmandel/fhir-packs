@@ -471,12 +471,11 @@ fn icd11_adversarial_inputs_never_panic() {
             params![huge, bad_utf8],
         )
         .unwrap();
-        db.execute(
+        db.execute_batch(
             "INSERT INTO pc_scale VALUES (10,1,0,'severity','hasSeverity',0,1,'http://example.org/vs/sev');
              INSERT INTO pc_scale_entity VALUES (10,2,'http://id.who.int/icd/release/11/mms/1A01',0),
                (10,99999,'http://example.org/dangling',1),
                (10,NULL,NULL,2);",
-            [],
         )
         .unwrap();
         let _ = no_panic("icd11:cycles-weird-utf8-huge", || {

@@ -7,7 +7,7 @@ use fhir_validator::{
     terminology::{NoServer, Terminology, parameters::Parameters},
     validator::{Validator, advisor::Standard},
 };
-use fhir_wasm_sqlite_runner::wasm_set_clock;
+use fhir_engine::wasm_set_clock;
 use std::{rc::Rc, sync::Arc};
 
 #[test]

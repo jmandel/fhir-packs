@@ -546,6 +546,58 @@ class TestReplayCmpEquivalence(unittest.TestCase):
         )
         self.assertEqual(res.stdout, expected)
 
+    def test_parameters_issues_order_tolerated(self):
+        a = {
+            "resourceType": "Parameters",
+            "parameter": [
+                {"name": "result", "valueBoolean": False},
+                {
+                    "name": "issues",
+                    "resource": {
+                        "resourceType": "OperationOutcome",
+                        "issue": [
+                            {"severity": "information", "code": "code-invalid", "details": {"text": "A"}},
+                            {"severity": "information", "code": "business-rule", "details": {"text": "B"}},
+                        ],
+                    },
+                },
+            ],
+        }
+        b = {
+            "resourceType": "Parameters",
+            "parameter": [
+                {"name": "result", "valueBoolean": False},
+                {
+                    "name": "issues",
+                    "resource": {
+                        "resourceType": "OperationOutcome",
+                        "issue": [
+                            {"severity": "information", "code": "business-rule", "details": {"text": "B"}},
+                            {"severity": "information", "code": "code-invalid", "details": {"text": "A"}},
+                        ],
+                    },
+                },
+            ],
+        }
+        c = {
+            "resourceType": "Parameters",
+            "parameter": [
+                {"name": "result", "valueBoolean": False},
+                {
+                    "name": "issues",
+                    "resource": {
+                        "resourceType": "OperationOutcome",
+                        "issue": [
+                            {"severity": "information", "code": "business-rule", "details": {"text": "CHANGED"}},
+                            {"severity": "information", "code": "code-invalid", "details": {"text": "A"}},
+                        ],
+                    },
+                },
+            ],
+        }
+        self.assertEqual(body_aspects(a, b), [])
+        self.assertEqual(body_aspects(a, c), ["param:issues"])
+
 
 if __name__ == "__main__":
     unittest.main()

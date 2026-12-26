@@ -6,9 +6,9 @@ Run from the repository root with Node 26, Java 17 and the local FHIR package ca
 export PATH="$HOME/.cargo/bin:$PATH" CARGO_BUILD_JOBS=4
 export VALIDATOR_JAR=/home/jmandel/hobby/ehi-to-fhir/tools/validator_cli.jar
 export AUDIT_DIR="$(mktemp -d)" JOBS=3 EVAL_JOBS=2
-cargo build --locked --manifest-path vendor/fhir-validator/Cargo.toml --bin validate
+cargo build --locked -p fhir-validator --bin validate
 bash scripts/build-wasm.sh "$AUDIT_DIR/engine"
-wasm="$PWD/crates/wasm-runner/target/wasm32-unknown-unknown/wasm-small/fhir_wasm_sqlite_runner.wasm"
+wasm="$PWD/target/wasm32-unknown-unknown/wasm-small/fhir_wasm_sqlite_runner.wasm"
 for split in dev holdout; do
   node scripts/eval-gate.mjs freeze --split "$split"
   node scripts/eval-gate.mjs native --split "$split"

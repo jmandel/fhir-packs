@@ -1,0 +1,237 @@
+Validates FHIR resources, with the results of the official Java validator 7.0.10, and as its command line does.
+
+    validate -package-cache DIR [options] FILE...
+    validate -store DIR -write-lock LOCK [options] [FILE...]
+    validate -store DIR -lock LOCK [options] [FILE...]
+    validate fhirpath EXPRESSION FILE [options]
+    validate snapshot FILE... -output FILE [options]
+    validate server PORT [options]
+    validate packages update -store DIR -write-lock LOCK [options]
+    validate version
+
+A FILE is a file, a folder (all files in it, but not in its folders), a name with '*' in its last part, or with
+-online a URL. The options have the names, values and effects of Java's, and can stand anywhere. Options that
+Java does not have are marked (own). To validate a file that is called like a command, such as 'version', write
+'./version'.
+
+By default nothing is sent or fetched. The results are then those of Java's validator with '-tx n/a' on a
+machine without a network: only packages that are at hand are used, codes that need a terminology
+server are not checked, and definitions that are not at hand are reported as unknown. Java's own default is
+different: it uses the web, and https://tx.fhir.org, a public server.
+
+Exit status
+  0 if no file has an error, and 1 if one has, or if the program could not do what was asked for. As in Java, it is
+  also 0 IN SPITE OF ERRORS if there are several files and the results are written as JSON or XML, which -output does.
+  With -output-style json-lines it only says whether the program could run. Use -fail-on-errors to have it be 1
+  whenever a file has an error.
+
+What to validate against
+  -version V          The version of FHIR, such as 4.0.1, 5.0.0, 6.0 or r6. Java's builds decide which definitions
+                      are used: for all of R6 they are those of 6.0.0-snapshot1. Without it, the guides and the
+                      first 2,048 bytes of each file are searched for one, and if there is none it is 5.0.0. It is
+                      best to state it. With -choose-guides, each file has its own version
+  -ig WHAT            A guide: a package (ID or ID#VERSION), its canonical URL, a .tgz file, or a file or folder
+                      with definitions. The packages that it depends on are loaded too. Repeatable
+  -recurse            Also take the folders in folders of -ig
+  -profile URL        A profile that every file has to fit. Repeatable
+  -profiles A,B       The same for several
+  -matchetype FILE    Compare each file with this example instead, in which some values can be left open. Repeatable
+  -load A,B           (own) Load these packages, without those that they depend on, instead of the ones that Java
+                      always loads: the terminology and extensions packages in the versions it was built with, and
+                      their latest versions. Use '-load none' for the core package alone
+
+Packages
+  -package-cache DIR  (own) A folder with packages: files named ID#VERSION.tgz, or a folder like Java's
+                      ~/.fhir/packages. It is only read. With -online, what is missing is downloaded for this run
+  -no-prepared        (own) Read the packages of -package-cache anew each time, which takes about a second longer.
+                      Without this, a prepared form of their content is kept in ~/.cache/fhir-validator, or where
+                      the system has such files; it can be deleted at any time. The environment variable
+                      FHIR_VALIDATOR_PREPARED names another folder, or turns this off with the value 'off'
+  -store DIR          (own) Where packages are kept by the digest of their content, for -lock and -write-lock. Any
+                      number of processes can use it at once
+  -write-lock LOCK    (own) Find packages as without a lock, with -package-cache or -online, put all that this run
+                      uses into the store, and write to the file LOCK what each name stood for: guides, what they
+                      depend on, 'current', wildcards and latest versions. If the file exists, these names are
+                      looked for anew, and the others in it stay. Several processes may do this at once. With
+                      -lock as well, only what that lock does not have is looked for
+  -lock LOCK          (own) Use only the packages in this lock, from the store. An -ig that the lock does not have
+                      is an error. With -online, content that the store does not have is downloaded, and has to
+                      have the digest in the lock. Without any FILE, tests that everything is in the store
+  -choose-guides      (own) The lock is a library, of any number of guides in any number of versions, and each file
+                      gets those that it refers to, with what they depend on: the guides that define the profiles
+                      in its meta.profile or of -profile, its extensions, and what else it links to. 'url|1.2.0'
+                      means that version, and a URL without one the newest release for the version of FHIR. The
+                      results say which packages were chosen, and what the lock does not have. Guides of -ig are
+                      used for all files. Without this option no others are, and a note says so
+  -fetch-guides       (own) With -choose-guides: guides that the lock does not have are fetched from the package servers
+                      and put into the store. Only these servers are asked, never an address in the content, and
+                      what is asked for is the name of a guide. A server remembers them in the folder 'editions' of
+                      the store, and does not change the lock. docs/PACKAGES.md says how, and why nobody's results
+                      change by what others needed
+  -fetch-wait SECONDS (own) How long a request or file waits for guides (default 20 for a server, else 3600)
+  -fetch-waiting N    (own) How many requests wait at once (default 16). Others are told to come back
+  -fetch-for-visitor N, -fetch-for-all N
+                      (own) How many guides a server fetches in an hour (default 20 and 200)
+  -package-size MB, -unpacked-size MB, -package-file-size MB
+                      (own) The largest package that is fetched, as it is sent and unpacked, and the largest file of
+                      one (default 200, 1536 and 128). More than 1536 unpacked is never read, as in Java
+  -store-limit GB     (own) Delete fetched packages that were not used for the longest time if the store is larger
+  -online             (own) Get packages, definitions and references that are not at hand from the web, as Java
+                      does: from packages2.fhir.org, packages.fhir.org and build.fhir.org, and from addresses in
+                      the content. Whoever wrote the content decides which these are. Only https and public
+                      addresses are used, except for servers in -fhir-settings
+  -additional-resources FILE
+                      (own) HL7's list of the types that guides may define besides those of FHIR, saved from
+                      https://fhir.github.io/ig-registry/additional-resources.json. Java reads it from there when
+                      it validates the definition of a type that is not in the core package. You need this for
+                      such definitions if you do not use -online: otherwise there is a warning that the list could
+                      not be read, and an error that the type is not known
+  -no-http-access     Use no network at all, whatever the other options say. Messages about it are then those of
+                      Java with this option, and not those on a machine without a network
+
+Terminology
+  -tx URL             Check codes with this terminology server. Many servers have an address for each version of
+                      FHIR: '{release}' in the URL stands for r3, r4 or r5, as -version says, for example
+                      https://example.org/{release}. Only for HL7's own servers is it added if it is missing. The
+                      codes in the content, and value sets and code systems that the server may not have, ARE SENT
+                      TO THE SERVER. With a public one, such as https://tx.fhir.org (which Java uses by default),
+                      they leave your control. 'n/a' means none, which is the default here
+  -ecosystem URL      (own) A registry that knows which server is best for a code system, such as
+                      https://ecosystem.hl7.org/tx-reg. Codes are then also sent to servers that it names. Java
+                      uses this registry unless -tx is given; here it is only used if it is named
+  -txCache DIR        Keep the server's answers here for later runs, in Java's format
+  -clear-tx-cache     Forget the answers in -txCache first
+  -expansion-parameters FILE
+                      A Parameters resource for asking the server, in place of the usual one
+  -txLog FILE         Write down all requests to terminology servers, and their answers
+  -sct EDITION        The edition of SNOMED CT: us, uk, intl (the default), ... or the number of its module
+  -authorise-non-conformant-tx-servers
+                      Use servers that do not say that they pass the terminology tests
+
+How to validate
+  -disable-default-resource-fetcher
+                      Look for nothing that is not loaded, and do not check whether references exist
+  -check-references   Fetch and check the resources that references point to (needs -online)
+  -jurisdiction CODE  The jurisdiction that decides which bindings apply: a country such as US or au, or 'global'.
+                      The default is that of -locale, and US without it. Java takes the machine's locale instead,
+                      so give one of them to get the results that Java has on a machine set up for another
+                      country, or for none (global)
+  -locale en-GB       The country of the machine. Messages are always in English
+  -timezone ZONE      (own) The time zone of dates that state none, where they are compared: with the limits of a
+                      profile, in rules, or with today. A name such as America/Chicago, an offset such as -06:00,
+                      or UTC, which is the default. Java takes the time zone of the machine instead, so its result
+                      can differ between machines. Name the machine's zone to get the same
+  -language LANG      The language of displays, if the resource does not say
+  -threads N          (own) How many files to validate at once. The results are the same as with one, where a file
+                      can affect the ones after it as in Java, which keeps the packages that it finds on the way
+                      and the answers about codes. With a server, -online or -write-lock it is always one
+  -memory MB          (own) With -choose-guides or a server: how much the program may hold (default 2048, or half
+                      of what the machine or container has if that is less). Files or requests wait until there is
+                      room, and what was not used for the longest time is dropped. What needs more than this is done
+                      by itself. A server ends a request that needs most of the machine. docs/SERVER.md says more
+  -separate           (own) Do not make the files available to each other. Java always does: a profile among them
+                      applies to the others, and replaces the one of a guide
+  -best-practice L    How to report advice about good practice: ignore, hint, warning (the default) or error
+  -questionnaire M    Whether to check responses against their questionnaires: none, check (the default) or
+                      required
+  -level L            Only report hints (the default), warnings or errors, and what is worse
+  -assumeValidRestReferences
+                      Take the types of resources from the URLs in references
+  -allow-example-urls true Accept references to example.org
+  -extension DOMAIN   Accept unknown extensions with this start of their URL, or 'any'. Repeatable
+  -usage CODE=VALUE   A use context that applies, such as SYSTEM#age=Quantity:65:SYSTEM#a. Repeatable
+  -launch-context NAME:FILE
+                      A resource for questionnaires that use it. Repeatable
+  -bundle RULE PROFILE
+                      A profile for the entries of a bundle that RULE names, such as Composition:0. Repeatable
+  -resource-id-rule R Whether resources need an id: optional (the default), required or prohibited
+  -codesystem-validation-size-limit N
+                      Do not check the codes of larger code systems (default 1000; 0 for no limit)
+  -max-validation-messages N, -validation-timeout MS
+                      Stop working on a file after this many messages, or this time
+  -cert FILE          A certificate or key for checking signatures. Repeatable
+  -forPublication, -no-invariants, -want-invariants-in-messages, -unknown-codesystems-cause-errors,
+  -no_unicode_bidi_control_chars, -hintAboutNonMustSupport, -showReferenceMessages, -security-checks,
+  -no-experimental-content, -display-issues-are-warnings, -no-extensible-binding-warnings,
+  -html-in-markdown L, -implicit-fhirpath-string-conversions, -fhirpath-types-case-insensitive,
+  -allow-double-quotes-in-fhirpath
+                      As in Java
+
+What is written
+  -output FILE        Write the results to this file: as JSON if its name ends with .json, or else as XML. For one
+                      file this is an OperationOutcome, and for several a Bundle of them. THE EXIT STATUS IS THEN
+                      0 FOR SEVERAL FILES EVEN IF THERE ARE ERRORS, as in Java; see -fail-on-errors
+  -output-style S     json, xml, csv, compact, compact-split (a file for each source in the folder -output, which
+                      has to exist) or eslint-compact. The usual one is text for people
+  -output-style json-lines
+                      (own) One JSON object for each file, on a line of its own, and nothing else on the standard
+                      output: {"file":...,"issues":[...]}, or {"file":...,"error":...} for what could not be
+                      validated. Best for programs, and the only form that is written while the program works
+  -html-output FILE   Also write a page with all messages
+  -fail-on-errors     (own) Exit with 1 whenever a file has an error or could not be validated, whatever the form is
+  -show-times         Show how many milliseconds each file took. With json-lines and several threads, the standard error
+                      says how many had to run again because of what a file before them had found
+  -verbose            Show more: the id of each message, the profiles that were used, and why slices do not fit
+  -advisor-file FILE  A .json or .txt file with the messages that should not be shown
+  -watch-mode MODE    Go on, and validate files again when they change: 'single' for those that did, or 'all'
+  -watch-scan-delay MS, -watch-settle-time MS
+                      The time between two looks at the files (default 1000), and before one that has changed is
+                      read (default 100)
+
+A server
+  server PORT         Answer requests like 'validator_cli server' of the Java validator: /validateResource and
+                      others, which /docs describes. With 0, the system chooses a free port, and the line
+                      'started on' names it. All options above say what it works with; those about how to
+                      validate do not apply to /validateResource, as in Java, whose requests say it themselves
+                      (?profile=...). With a -lock and without -ig, a request can name guides of it with ?ig=...,
+                      and with -choose-guides it gets those that it needs. Without -online and -tx the server
+                      opens no connection, whatever a request asks for. WITH -tx, CODES FROM EVERY REQUEST ARE
+                      SENT TO THAT SERVER. It listens on this machine only, unless told otherwise
+  -follow HOURS       (own) How often to ask the package servers again what names without a fixed version stand for,
+                      and for new releases of the guides in the lock (default 24 with -fetch-guides, else never;
+                      0 for never). Another process does this, and the server goes on with the result
+  -refresh-memory MB  (own) How much this process may hold (default 1024). If it needs more, it ends, and the server
+                      keeps what it has. 'packages update' has -memory for this, without a limit unless it is given
+  -examples DIR       (own) Files that have to work with the new packages. Otherwise the server keeps the old ones
+  -allowNetworkAccess Let other machines use it. There are no users and no encryption, so put something in front
+                      of it that has them
+  -no-admin           (own) Leave out /stop and /loadIG, which change what everybody gets
+  -autoLoadPackages   Let /canonical load the package that defines an unknown URL, for all later requests
+  -nonce TEXT         Return this in the header X-Validator-Nonce, so that whoever starts the server knows it
+  -threads N          How many requests to work on at once
+  -max-request-size MB, -max-connections N
+                      (own) Refuse larger bodies (default 64) and more connections (default 256)
+  -max-response-size MB
+                      (own) Refuse a request whose answer would be larger, with status 413. There is no limit by
+                      default, as in Java
+  -max-request-time SECONDS
+                      (own) End a request that takes longer, with status 503 and without any result. There is no
+                      limit by default, as in Java. While others wait and all threads are busy, what has taken more
+                      than 15 seconds is ended, the longest first
+  -max-wait SECONDS   (own) Refuse a request that has waited so long for room in memory or for its turn, with status
+                      503. Without this, it waits up to 120 seconds from when its turn has come
+  -visitor-requests N (own) For a server that strangers use, behind a proxy that says in X-Visitor who asks: work on
+                      N requests of one visitor at a time, while his others wait. What takes more than 5 seconds
+                      goes on with a lower priority, and is ended when its client has gone
+  -show-memory        (own) Print every second what is in use of -memory, and for what
+  -health             (own) Do not start a server, but ask the one on this port whether it is ready, and tell by
+                      the exit status
+
+Other commands
+  fhirpath EXPRESSION FILE
+                      Print what a FHIRPath expression gives for a resource
+  snapshot FILE... -output FILE, or -outputSuffix SUFFIX
+                      Write a StructureDefinition with its snapshot, or one for each FILE to FILE.SUFFIX. For R4,
+                      R5 and R6
+  version             (own) Say which validator this is
+  Java's commands to-version, convert, narrative, transform, compile, factory and txTests are not part of the first
+  release of this validator, and neither are the operations of the server that do the same.
+
+Settings
+  -config FILE        (own) Read options from a file: one on each line, with its value after a space. Lines that
+                      begin with # are ignored. Names of files in it are relative to its folder. What comes later
+                      on the command line counts more
+  -fhir-settings FILE A fhir-settings.json as Java reads it: servers with credentials, and servers that may use
+                      http or be on a private network. It is not read from ~/.fhir unless you name it
+  -ssrf-protection-enabled false
+                      Allow http and private addresses everywhere. Only for content that you trust

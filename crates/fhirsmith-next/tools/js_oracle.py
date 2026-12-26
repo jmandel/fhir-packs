@@ -149,6 +149,8 @@ def prepare(
     attached = []
     editions = []
     native_unii_omop = os.environ.get("JS_NATIVE_UNII_OMOP", "").lower() in ("1", "true", "on", "yes")
+    lib_js = js / "tx/library.js"
+    js_supports_cpt_v2 = lib_js.is_file() and "'cpt-v2'" in lib_js.read_text(errors="ignore")
     for ref in cfg["editions"]:
         if "receipt" in ref:
             receipt = Path(ref["receipt"])
@@ -166,7 +168,9 @@ def prepare(
                     kind = "icd11"  # a FHIRsmith ICD-11 database
                 else:
                     system, version = db.execute("select uri,version from code_system where served = 1").fetchone()
-                    if native_unii_omop and system in NATIVE_OPTIONAL:
+                    if js_supports_cpt_v2 and system == "http://www.ama-assn.org/go/cpt":
+                        kind = "cpt-v2"
+                    elif native_unii_omop and system in NATIVE_OPTIONAL:
                         kind = NATIVE_OPTIONAL[system]
                         js_file, provenance = converted_from(db, path)
                     else:

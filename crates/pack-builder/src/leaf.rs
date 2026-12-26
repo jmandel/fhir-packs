@@ -1,8 +1,5 @@
 //! Deterministic `fhir-pkg-leaf/v1` package leaf compiler and `tx-terminology/1` edition SQZ writer.
-//!
-//! Strictly implements `COMPOSABLE-PACK-SPEC.md` §2 & §4:
-//! - Exact 21-table DDL (`manifest`, `entry`, `body`, `edge`, `route`, `listed` + frozen `tx-wt`
-//!   `PACKAGE_SCHEMA` importer 11 + `VALUE_SET_SCHEMA` v4 omitting duplicate `meta`).
+//! Composite leaves using the shared FHIRsmith package schema and importer.
 //! - `PRAGMA page_size=4096; PRAGMA encoding='UTF-8'; PRAGMA user_version=1; PRAGMA journal_mode=DELETE; VACUUM; PRAGMA integrity_check;`
 //! - Exact original JSON bytes in `body.raw` (no narrative stripping, no cross-package pins).
 //! - Deterministic `tree-v1` source hashing and deterministic insertion order.
@@ -19,21 +16,20 @@ use pack_trust::{
 };
 use regex::Regex;
 use rusqlite::{params, Connection, OpenFlags};
-use rust_stemmers::{Algorithm, Stemmer};
 use serde::Serialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, OnceLock};
+use std::sync::OnceLock;
 use std::time::Instant;
-use unicode_normalization::UnicodeNormalization;
 
 pub const LEAF_PAGE_SIZE: u32 = 4096;
-pub const CS_IMPORTER_REV: u32 = 11;
-pub const VS_IMPORTER_REV: u32 = 4;
+pub use fhirsmith_next::package_store::{
+    IMPORTER_VERSION as CS_IMPORTER_REV, VALUE_SET_STORE_VERSION as VS_IMPORTER_REV,
+};
 pub const LARGE_LISTED_THRESHOLD: usize = 200;
 
 const FHIR_SD_PREFIX: &str = "http://hl7.org/fhir/StructureDefinition/";
@@ -45,20 +41,18 @@ const DEFAULT_TYPE_EXT: &str =
     "http://hl7.org/fhir/StructureDefinition/elementdefinition-defaulttype";
 const FHIR_TYPE_EXT: &str = "http://hl7.org/fhir/StructureDefinition/structuredefinition-fhir-type";
 
-/// Exact §2 21-table `fhir-pkg-leaf/v1` DDL ordered HOT-BEFORE-COLD so `VACUUM` packs
-/// hot mount/dispatch/terminology-header tables contiguously at the very front of the file,
-/// followed by hot-clustered `body`, followed by cold concept/word/listed tables!
-pub const LEAF_HOT_COLD_SCHEMA: &str = "
--- Tier 1: Hottest mount, dispatch, and graph metadata
+use fhirsmith_next::package_store::{schema, writer};
+const LEAF_SCHEMA: &[&str] = &[
+    "-- Tier 1: Hottest mount, dispatch, and graph metadata
 CREATE TABLE manifest(
  singleton INTEGER PRIMARY KEY CHECK(singleton=1), format TEXT NOT NULL,
  vid TEXT NOT NULL, fhir TEXT NOT NULL, source_sha BLOB NOT NULL CHECK(length(source_sha)=32),
  package_json TEXT NOT NULL, entry_count INTEGER NOT NULL, cs_rev INTEGER NOT NULL,
  vs_rev INTEGER NOT NULL, complete INTEGER NOT NULL CHECK(complete=1));
 CREATE TABLE compose_graph(
- part INTEGER PRIMARY KEY, plain_len INTEGER NOT NULL, raw_deflate BLOB NOT NULL);
-CREATE TABLE meta (key TEXT PRIMARY KEY,value TEXT NOT NULL) WITHOUT ROWID;
-CREATE TABLE route(
+ part INTEGER PRIMARY KEY, plain_len INTEGER NOT NULL, raw_deflate BLOB NOT NULL);",
+    schema::META,
+    "CREATE TABLE route(
  rid INTEGER PRIMARY KEY, kind TEXT NOT NULL, url TEXT NOT NULL, version TEXT,
  cs_idx INTEGER, vs_row INTEGER);
 CREATE TABLE entry(
@@ -68,69 +62,23 @@ CREATE TABLE entry(
  source_sha BLOB NOT NULL CHECK(length(source_sha)=32), cs_idx INTEGER, vs_row INTEGER);
 CREATE TABLE edge(
  rid INTEGER NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL, target TEXT NOT NULL,
- path TEXT NOT NULL, flags INTEGER NOT NULL, PRIMARY KEY(rid,seq)) WITHOUT ROWID;
-
--- Tier 2: Hot terminology startup headers
-CREATE TABLE p_header (cs_idx INTEGER PRIMARY KEY,file TEXT NOT NULL,slot INTEGER NOT NULL,
-  count INTEGER NOT NULL,resource TEXT NOT NULL,languages TEXT NOT NULL,declared TEXT NOT NULL,word_languages TEXT NOT NULL,
-  dynamic_known INTEGER NOT NULL);
-CREATE TABLE p_complete (file TEXT PRIMARY KEY) WITHOUT ROWID;
-CREATE TABLE value_set(row INTEGER PRIMARY KEY, file TEXT NOT NULL,
-  id TEXT,url TEXT,version TEXT,name TEXT,title TEXT,status TEXT,description TEXT,publisher TEXT,date TEXT,
-  defined INTEGER NOT NULL,costly INTEGER NOT NULL,contains_at INTEGER,summary INTEGER NOT NULL,
-  extra TEXT,imports TEXT,include_systems TEXT);
-
--- Tier 3: Deflated original JSON bodies (clustered with ubiquitous FHIR core SDs at front rids)
-CREATE TABLE body(rid INTEGER PRIMARY KEY, raw BLOB NOT NULL);
-
--- Tier 4: Cold terminology bodies, enumerations, and concept/word indices
-CREATE TABLE value_set_body(row INTEGER PRIMARY KEY, metadata TEXT NOT NULL, definition TEXT);
-CREATE TABLE listed(
+ path TEXT NOT NULL, flags INTEGER NOT NULL, PRIMARY KEY(rid,seq)) WITHOUT ROWID;",
+    schema::CS_HEADER,
+    schema::VS_HEADER,
+    "CREATE TABLE body(rid INTEGER PRIMARY KEY, raw BLOB NOT NULL);",
+    schema::VS_BODY,
+    "CREATE TABLE listed(
  vs_row INTEGER NOT NULL, origin INTEGER NOT NULL, clause INTEGER NOT NULL,
  system TEXT NOT NULL, version TEXT NOT NULL, code TEXT NOT NULL, ordinal INTEGER NOT NULL,
  display TEXT, flags INTEGER NOT NULL, detail TEXT,
- PRIMARY KEY(vs_row,origin,clause,system,version,code,ordinal)) WITHOUT ROWID;
-CREATE TABLE p_source (cs_idx INTEGER PRIMARY KEY,json TEXT NOT NULL);
-CREATE TABLE p_concept (cs_idx INTEGER NOT NULL,ord INTEGER NOT NULL,nest INTEGER,code TEXT NOT NULL,
-  active INTEGER NOT NULL,PRIMARY KEY (cs_idx,ord)) WITHOUT ROWID;
-CREATE TABLE p_node (cs_idx INTEGER NOT NULL,ord INTEGER NOT NULL,json TEXT NOT NULL,
-  PRIMARY KEY (cs_idx,ord)) WITHOUT ROWID;
-CREATE TABLE p_parent (cs_idx INTEGER NOT NULL,ord INTEGER NOT NULL,seq INTEGER NOT NULL,code TEXT NOT NULL,
-  PRIMARY KEY (cs_idx,ord,seq)) WITHOUT ROWID;
-CREATE TABLE p_child (cs_idx INTEGER NOT NULL,ord INTEGER NOT NULL,seq INTEGER NOT NULL,code TEXT NOT NULL,
-  PRIMARY KEY (cs_idx,ord,seq)) WITHOUT ROWID;
-CREATE TABLE p_value (cs_idx INTEGER NOT NULL,name TEXT NOT NULL,value TEXT NOT NULL,ord INTEGER NOT NULL,derived INTEGER NOT NULL);
-CREATE TABLE p_word (cs_idx INTEGER NOT NULL,lang TEXT NOT NULL,word TEXT NOT NULL,stem TEXT NOT NULL,ids BLOB NOT NULL,
-  PRIMARY KEY (cs_idx,lang,word)) WITHOUT ROWID;
-CREATE TABLE p_code (cs_idx INTEGER NOT NULL,lc TEXT NOT NULL,ord INTEGER NOT NULL,
-  PRIMARY KEY (cs_idx,lc,ord)) WITHOUT ROWID;
-CREATE TABLE p_known (cs_idx INTEGER NOT NULL,ord INTEGER NOT NULL,not_selectable TEXT,status TEXT,inactive INTEGER NOT NULL,
-  deprecated INTEGER NOT NULL,PRIMARY KEY (cs_idx,ord)) WITHOUT ROWID;
-CREATE TABLE p_walk (cs_idx INTEGER PRIMARY KEY,value TEXT NOT NULL);
-";
-
-/// All 4 secondary indexes placed at the tail of sqlite_schema so hot primary tables stay contiguous at the front.
-pub const LEAF_COLD_INDEXES: &str = "
-CREATE INDEX entry_url ON entry(kind,url,version,rid);
-CREATE INDEX p_value_name ON p_value(cs_idx,name,value,derived,ord);
-CREATE INDEX p_word_stem ON p_word(cs_idx,lang,stem);
-";
-
-const REST_COLUMNS: [&str; 9] = [
-    "id",
-    "url",
-    "version",
-    "name",
-    "title",
-    "status",
-    "description",
-    "publisher",
-    "date",
+ PRIMARY KEY(vs_row,origin,clause,system,version,code,ordinal)) WITHOUT ROWID;",
+    schema::CS_BODY,
+    "CREATE TABLE source_manifest(singleton INTEGER PRIMARY KEY CHECK(singleton=1),raw BLOB NOT NULL);",
 ];
 
-/// Pinned deterministic builder digest for reproducible builds (v4: include canonical example Questionnaires).
+/// Pinned deterministic builder digest for reproducible builds (shared writer and verbatim manifest).
 pub fn builder_sha_hex() -> String {
-    sha256_hex(b"pack-builder/fhir-pkg-leaf-v1/cs11/vs4/sqlite-page4096/sqz2-projection-v2")
+    sha256_hex(b"pack-builder/fhir-pkg-leaf-v1/cs11/vs4/sqlite-page4096/sqz2-projection-v2/shared-writer-v1")
 }
 
 /// Resolve a NIST Post-Quantum Hybrid `Ed25519 + ML-DSA-65` signing key (128-hex 64-byte seed)
@@ -465,11 +413,11 @@ pub fn build_package_leaf(
     let t_start = Instant::now();
     let cpu_start = metrics::cpu_snapshot();
 
-    let pkg_sub = pkg_dir_root.join("package");
+    let pkg_sub = if pkg_dir_root.join("package.json").is_file(){pkg_dir_root.to_owned()}else{pkg_dir_root.join("package")};
     let manifest_path = pkg_sub.join("package.json");
     if !manifest_path.is_file() {
         return Err(format!(
-            "Package directory missing package/package.json: {}",
+            "Missing package.json or package/package.json in {}",
             pkg_dir_root.display()
         ));
     }
@@ -523,7 +471,8 @@ pub fn build_package_leaf(
     if other_dir.is_dir() {
         collect_package_json_files(&other_dir, "other/", 1, &mut files)?;
     }
-    files.sort_by_cached_key(|(name, path, _)| (pack_builder::projection::tier(path), name.clone()));
+    files
+        .sort_by_cached_key(|(name, path, _)| (crate::projection::tier(path), name.clone()));
     // Referenced example Questionnaires are executable definitions. Never
     // let them shadow the main package or feed clinical examples into TX.
     let example = pkg_sub.join("example");
@@ -534,17 +483,10 @@ pub fn build_package_leaf(
     }
     let mut questionnaires = std::collections::HashSet::new();
 
-    // 4. Create temp SQLite DB in `<cas>/.tmp/`
-    let tmp_dir = cas_dir.join(".tmp");
-    fs::create_dir_all(&tmp_dir).map_err(|e| format!("mkdir {}: {e}", tmp_dir.display()))?;
-    let tmp_path = tmp_dir.join(format!(
-        "leaf-{}-{}.sqlite.tmp",
-        vid.replace(['/', '#', ':'], "_"),
-        std::process::id()
-    ));
-    if tmp_path.exists() {
-        let _ = fs::remove_file(&tmp_path);
-    }
+    // Stage on the destination filesystem. Drop cleans up journals and failed builds.
+    fs::create_dir_all(cas_dir).map_err(|e| e.to_string())?;
+    let staging = tempfile::tempdir_in(cas_dir).map_err(|e| e.to_string())?;
+    let tmp_path = staging.path().join("leaf.sqlite");
 
     let mut entry_count = 0usize;
     let mut route_count = 0usize;
@@ -568,8 +510,9 @@ pub fn build_package_leaf(
         ))
         .map_err(|e| format!("pragmas: {e}"))?;
 
-        db.execute_batch(LEAF_HOT_COLD_SCHEMA)
-            .map_err(|e| format!("LEAF_HOT_COLD_SCHEMA: {e}"))?;
+        for sql in LEAF_SCHEMA {
+            db.execute_batch(sql).map_err(|e| e.to_string())?;
+        }
 
         let tx = db
             .transaction()
@@ -607,14 +550,6 @@ pub fn build_package_leaf(
                      VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
                 )
                 .map_err(|e| format!("prepare listed: {e}"))?;
-            let mut stmt_vs = tx
-                .prepare(
-                    "INSERT INTO value_set VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)",
-                )
-                .map_err(|e| format!("prepare value_set: {e}"))?;
-            let mut stmt_vs_body = tx
-                .prepare("INSERT INTO value_set_body VALUES(?1,?2,?3)")
-                .map_err(|e| format!("prepare value_set_body: {e}"))?;
 
             let mut next_rid: i64 = 0;
             let mut next_cs_idx: i64 = 0;
@@ -673,27 +608,22 @@ pub fn build_package_leaf(
                 let mut edges_buf: Vec<EdgeRec> = Vec::new();
                 extract_edges(&rt, &val, &mut edges_buf);
 
-                // Populate frozen package_store tables for CodeSystem (non-supplement) & ValueSet
+                // Populate shared package_store tables for CodeSystem (non-supplement) & ValueSet
                 if rt == "CodeSystem" && supplements.is_none() {
                     next_cs_idx += 1;
                     let cs_idx = next_cs_idx;
                     cs_idx_opt = Some(cs_idx);
                     cs_count += 1;
-                    let added = insert_package_code_system(&tx, cs_idx, rel_file, 0, &val)?;
+                    let added = writer::code_system(&tx, cs_idx, rel_file, 0, val, true)
+                        .map_err(|e| e.message)?;
                     cs_concepts_total += added;
                 } else if rt == "ValueSet" {
                     next_vs_row += 1;
                     let vs_row = next_vs_row;
                     vs_row_opt = Some(vs_row);
                     vs_count += 1;
-                    let (listed_n, clause_edges) = insert_package_value_set(
-                        &mut stmt_vs,
-                        &mut stmt_vs_body,
-                        &mut stmt_listed,
-                        vs_row,
-                        rel_file,
-                        &val,
-                    )?;
+                    let (listed_n, clause_edges) =
+                        insert_package_value_set(&tx, &mut stmt_listed, vs_row, rel_file, val)?;
                     listed_total += listed_n;
                     edges_buf.extend(clause_edges);
                 }
@@ -769,8 +699,14 @@ pub fn build_package_leaf(
         cg_plain_bytes = p_plain;
         cg_deflated_bytes = p_defl;
 
-        tx.execute_batch(LEAF_COLD_INDEXES)
-            .map_err(|e| format!("LEAF_COLD_INDEXES: {e}"))?;
+        tx.execute("INSERT INTO source_manifest VALUES(1,?)", [&manifest_raw])
+            .map_err(|e| e.to_string())?;
+        for sql in [
+            "CREATE INDEX entry_url ON entry(kind,url,version,rid);",
+            schema::CS_INDEXES,
+        ] {
+            tx.execute_batch(sql).map_err(|e| e.to_string())?;
+        }
 
         tx.commit().map_err(|e| format!("commit leaf tx: {e}"))?;
 
@@ -953,7 +889,7 @@ pub fn build_edition_descriptor(
     })
 }
 
-fn fhir_release_label(fhir_ver: &str) -> String {
+pub fn fhir_release_label(fhir_ver: &str) -> String {
     if fhir_ver.starts_with("4.0") {
         "R4".into()
     } else if fhir_ver.starts_with("4.3") {
@@ -1403,70 +1339,12 @@ fn collect_expansion_systems(items: &[Value], systems: &mut BTreeSet<String>) {
     }
 }
 
-// =============================================================================
-// Frozen tx-wt `package_store` ValueSet population (vs_importer = 4) + `listed`
-// =============================================================================
-
-fn value_set_summary(metadata: &Value) -> Option<serde_json::Map<String, Value>> {
-    let fields = metadata.as_object()?;
-    if fields.contains_key("contained") {
-        return None;
-    }
-    let kept = fields
-        .iter()
-        .filter(|(name, value)| match name.as_str() {
-            "purpose" | "copyright" => false,
-            "identifier" | "jurisdiction" | "versionAlgorithmCoding" => true,
-            _ => !(value.is_object() || value.is_array()),
-        })
-        .map(|(name, value)| (name.clone(), value.clone()))
-        .collect();
-    Some(kept)
-}
-
-fn costly_filter(filter: &Value) -> bool {
-    let value = filter
-        .get("value")
-        .and_then(Value::as_str)
-        .unwrap_or("")
-        .trim();
-    match filter.get("op").and_then(Value::as_str).unwrap_or("") {
-        "regex" => true,
-        "=" if filter.get("property").and_then(Value::as_str) == Some("constraint") => {
-            let concept = value
-                .strip_prefix("<<")
-                .or_else(|| value.strip_prefix('<'))
-                .unwrap_or(value)
-                .trim();
-            value != "*" && (concept.is_empty() || !concept.bytes().all(|b| b.is_ascii_digit()))
-        }
-        _ => false,
-    }
-}
-
-fn costly_compose(vs: &Value) -> bool {
-    ["include", "exclude"].iter().any(|part| {
-        vs.get("compose")
-            .and_then(|c| c.get(*part))
-            .and_then(Value::as_array)
-            .is_some_and(|clauses| {
-                clauses.iter().any(|clause| {
-                    clause
-                        .get("filter")
-                        .and_then(Value::as_array)
-                        .is_some_and(|fs| fs.iter().any(costly_filter))
-                })
-            })
-    })
-}
-
 fn insert_package_value_set(
-    stmt_vs: &mut rusqlite::Statement<'_>,
-    stmt_vs_body: &mut rusqlite::Statement<'_>,
+    tx: &Connection,
     stmt_listed: &mut rusqlite::Statement<'_>,
     vs_row: i64,
     file: &str,
-    source: &Value,
+    source: Value,
 ) -> Result<(usize, Vec<EdgeRec>), String> {
     let mut listed_count = 0usize;
     let mut clause_edges = Vec::new();
@@ -1550,135 +1428,7 @@ fn insert_package_value_set(
         }
     }
 
-    // 2. Populate frozen `value_set` and `value_set_body` verbatim matching `tx-wt/src/package_store/value_sets.rs`
-    let has_compose = source.get("compose").is_some_and(Value::is_object);
-    let imports: Vec<String> = ["include", "exclude"]
-        .iter()
-        .flat_map(|part| {
-            source
-                .get("compose")
-                .and_then(|c| c.get(*part))
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-        })
-        .flat_map(|clause| {
-            clause
-                .get("valueSet")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-        })
-        .filter_map(Value::as_str)
-        .map(|s| s.split('|').next().unwrap_or(s).to_owned())
-        .collect();
-
-    let include_systems: Vec<(String, Option<String>)> = source
-        .get("compose")
-        .and_then(|c| c.get("include"))
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|inc| {
-            let sys = inc
-                .get("system")
-                .and_then(Value::as_str)
-                .filter(|s| !s.is_empty())?;
-            Some((
-                sys.to_owned(),
-                inc.get("version")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned),
-            ))
-        })
-        .collect();
-
-    let costly = costly_compose(source);
-
-    // Match `detach_stored_contains` + `defer_compose` semantics in tx-wt:
-    // If compose is an object, detach `expansion.contains` (recording `contains_at`),
-    // then `definition` = resource with compose (without expansion.contains),
-    // and `metadata` = resource without compose (and without expansion.contains).
-    let mut working = source.clone();
-    let mut contains_at: Option<i64> = None;
-    if has_compose {
-        if let Some(exp) = working.get_mut("expansion").and_then(Value::as_object_mut) {
-            if let Some(pos) = exp.keys().position(|k| k == "contains") {
-                exp.shift_remove("contains");
-                contains_at = Some(pos as i64);
-            }
-        }
-    }
-    let definition: Option<String> = if has_compose {
-        Some(working.to_string())
-    } else {
-        None
-    };
-    if has_compose {
-        if let Some(obj) = working.as_object_mut() {
-            obj.shift_remove("compose");
-        }
-    }
-    // Strip HTML narrative (`text`) from `value_set_body.metadata` ONLY — exact original JSON stays in `body.raw`!
-    if let Some(obj) = working.as_object_mut() {
-        obj.shift_remove("text");
-    }
-    let metadata = working;
-
-    let mut extra = definition
-        .as_ref()
-        .and_then(|_| value_set_summary(&metadata));
-    let columns = REST_COLUMNS.map(|name| metadata.get(name).and_then(Value::as_str));
-    let extra_json = if let Some(fields) = &mut extra {
-        fields.shift_remove("resourceType");
-        for (name, text) in REST_COLUMNS.into_iter().zip(columns) {
-            if text.is_some() {
-                fields.shift_remove(name);
-            }
-        }
-        (!fields.is_empty())
-            .then(|| serde_json::to_string(fields))
-            .transpose()
-            .map_err(|e| format!("serialize vs extra: {e}"))?
-    } else {
-        None
-    };
-    let imports_json = (!imports.is_empty())
-        .then(|| serde_json::to_string(&imports))
-        .transpose()
-        .map_err(|e| format!("serialize vs imports: {e}"))?;
-    let systems_json = (!include_systems.is_empty())
-        .then(|| serde_json::to_string(&include_systems))
-        .transpose()
-        .map_err(|e| format!("serialize vs include_systems: {e}"))?;
-
-    let defined = definition.is_some();
-    stmt_vs_body
-        .execute(params![vs_row, metadata.to_string(), definition])
-        .map_err(|e| format!("insert value_set_body {file}: {e}"))?;
-
-    stmt_vs
-        .execute(params![
-            vs_row,
-            file,
-            columns[0],
-            columns[1],
-            columns[2],
-            columns[3],
-            columns[4],
-            columns[5],
-            columns[6],
-            columns[7],
-            columns[8],
-            defined,
-            costly,
-            contains_at,
-            extra.is_some(),
-            extra_json,
-            imports_json,
-            systems_json,
-        ])
-        .map_err(|e| format!("insert value_set {file}: {e}"))?;
+    writer::leaf_value_set(tx, vs_row, file, source).map_err(|e| e.message)?;
 
     Ok((listed_count, clause_edges))
 }
@@ -1755,470 +1505,6 @@ fn without_keys(val: &Value, keys: &[&str]) -> Value {
     )
 }
 
-// =============================================================================
-// Frozen tx-wt `package_store` CodeSystem population (importer = 11)
-// =============================================================================
-
-fn cs_field<'a>(v: &'a Value, key: &str) -> &'a str {
-    v.get(key).and_then(Value::as_str).unwrap_or("")
-}
-
-fn cs_list<'a>(v: &'a Value, key: &str) -> &'a [Value] {
-    v.get(key)
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-        .unwrap_or(&[])
-}
-
-fn primary_lang(lang: &str) -> String {
-    lang.split('-')
-        .next()
-        .filter(|s| !s.is_empty())
-        .unwrap_or("en")
-        .to_ascii_lowercase()
-}
-
-fn extract_words(text: &str) -> Vec<String> {
-    if text.is_ascii() {
-        return text
-            .split(|c: char| !c.is_ascii_alphanumeric())
-            .filter(|s| !s.is_empty())
-            .map(str::to_ascii_lowercase)
-            .collect();
-    }
-    static ACCENTS: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"([\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}])\p{M}+").unwrap()
-    });
-    static WORDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{L}\p{M}\p{N}]+").unwrap());
-    let lowered = text.to_lowercase();
-    let normalized: String = lowered.nfd().collect();
-    let folded: String = ACCENTS.replace_all(&normalized, "$1").nfc().collect();
-    WORDS
-        .find_iter(&folded)
-        .map(|m| m.as_str().to_owned())
-        .collect()
-}
-
-fn stem_word(word: &str, lang: &str) -> String {
-    let alg = match primary_lang(lang).as_str() {
-        "en" => Some(Algorithm::English),
-        "de" => Some(Algorithm::German),
-        "es" => Some(Algorithm::Spanish),
-        "fr" => Some(Algorithm::French),
-        "it" => Some(Algorithm::Italian),
-        "nl" => Some(Algorithm::Dutch),
-        "nb" | "nn" | "no" => Some(Algorithm::Norwegian),
-        "pt" => Some(Algorithm::Portuguese),
-        "ru" => Some(Algorithm::Russian),
-        "sv" => Some(Algorithm::Swedish),
-        _ => None,
-    };
-    match alg {
-        Some(a) => Stemmer::create(a).stem(word).into_owned(),
-        None => word.to_owned(),
-    }
-}
-
-fn ids_blob(ids: &[usize]) -> Vec<u8> {
-    ids.iter().flat_map(|&i| (i as u32).to_le_bytes()).collect()
-}
-
-fn js_primitive(p: &Value) -> Option<String> {
-    const TYPES: [&str; 20] = [
-        "valueString",
-        "valueCode",
-        "valueUri",
-        "valueUrl",
-        "valueCanonical",
-        "valueBoolean",
-        "valueInteger",
-        "valueDecimal",
-        "valueDate",
-        "valueDateTime",
-        "valueTime",
-        "valueInstant",
-        "valueId",
-        "valueOid",
-        "valueUuid",
-        "valueMarkdown",
-        "valueBase64Binary",
-        "valuePositiveInt",
-        "valueUnsignedInt",
-        "valueInteger64",
-    ];
-    TYPES.iter().find_map(|t| match p.get(*t)? {
-        Value::Null => None,
-        Value::String(s) => Some(s.clone()),
-        v => Some(v.to_string()),
-    })
-}
-
-fn concept_is_inactive(node: &Value) -> bool {
-    if let Some(inact) = node.get("inactive").and_then(Value::as_bool) {
-        return inact;
-    }
-    cs_list(node, "property")
-        .iter()
-        .any(|p| match cs_field(p, "code") {
-            "inactive" => p["valueBoolean"] == true || p["valueCode"] == "true",
-            "status" => matches!(
-                p["valueCode"]
-                    .as_str()
-                    .or_else(|| p["valueString"].as_str()),
-                Some("inactive" | "retired")
-            ),
-            _ => false,
-        })
-        || cs_list(node, "extension").iter().any(|ext| {
-            ext["url"]
-                == "http://hl7.org/fhir/StructureDefinition/structuredefinition-standards-status"
-                && ext["valueCode"] == "withdrawn"
-        })
-}
-
-struct FlatConcept<'a> {
-    ord: usize,
-    nest: Option<u32>,
-    code: &'a str,
-    node: &'a Value,
-}
-
-fn flatten_cs_concepts<'a>(
-    concepts: &'a [Value],
-    nest: Option<u32>,
-    out: &mut Vec<FlatConcept<'a>>,
-    seen: &mut HashMap<&'a str, usize>,
-) {
-    for c in concepts {
-        let code = cs_field(c, "code");
-        if code.is_empty() {
-            continue;
-        }
-        let my_ord = if let Some(&existing) = seen.get(code) {
-            existing
-        } else {
-            let ord = out.len();
-            seen.insert(code, ord);
-            out.push(FlatConcept {
-                ord,
-                nest,
-                code,
-                node: c,
-            });
-            ord
-        };
-        let children = cs_list(c, "concept");
-        if !children.is_empty() {
-            flatten_cs_concepts(children, Some(my_ord as u32), out, seen);
-        }
-    }
-}
-
-fn insert_package_code_system(
-    tx: &rusqlite::Transaction<'_>,
-    cs_idx: i64,
-    file: &str,
-    slot: i64,
-    source: &Value,
-) -> Result<usize, String> {
-    tx.prepare_cached("INSERT INTO p_source VALUES(?1,?2)")
-        .map_err(|e| format!("prepare p_source: {e}"))?
-        .execute(params![cs_idx, source.to_string()])
-        .map_err(|e| format!("insert p_source: {e}"))?;
-
-    let mut flat: Vec<FlatConcept<'_>> = Vec::new();
-    let mut code_to_ord: HashMap<&str, usize> = HashMap::new();
-    flatten_cs_concepts(
-        cs_list(source, "concept"),
-        None,
-        &mut flat,
-        &mut code_to_ord,
-    );
-
-    let default_lang = source["language"].as_str().unwrap_or("en");
-    let prop_defs = cs_list(source, "property");
-    let mut declared: BTreeSet<String> = prop_defs
-        .iter()
-        .map(|p| cs_field(p, "code"))
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
-        .collect();
-    let mut text_languages: BTreeSet<String> = BTreeSet::new();
-
-    // Build parent/child links from both nesting and parent/child properties
-    let parent_prop_codes: Vec<&str> = prop_defs
-        .iter()
-        .filter(|p| cs_field(p, "uri") == "http://hl7.org/fhir/concept-properties#parent")
-        .map(|p| cs_field(p, "code"))
-        .collect();
-    let child_prop_codes: Vec<&str> = prop_defs
-        .iter()
-        .filter(|p| cs_field(p, "uri") == "http://hl7.org/fhir/concept-properties#child")
-        .map(|p| cs_field(p, "code"))
-        .collect();
-
-    let mut parents_map: BTreeMap<usize, Vec<String>> = BTreeMap::new();
-    let mut children_map: BTreeMap<usize, Vec<String>> = BTreeMap::new();
-    let mut has_prop_hierarchy = false;
-
-    for fc in &flat {
-        if let Some(nest_ord) = fc.nest {
-            let p_code = flat[nest_ord as usize].code.to_string();
-            let p_list = parents_map.entry(fc.ord).or_default();
-            if !p_list.contains(&p_code) {
-                p_list.push(p_code);
-            }
-            let c_list = children_map.entry(nest_ord as usize).or_default();
-            let c_code = fc.code.to_string();
-            if !c_list.contains(&c_code) {
-                c_list.push(c_code);
-            }
-        }
-        for p in cs_list(fc.node, "property") {
-            let pcode = cs_field(p, "code");
-            if !pcode.is_empty() {
-                declared.insert(pcode.to_string());
-            }
-            if let Some(target) = p["valueCode"].as_str().filter(|s| !s.is_empty()) {
-                if pcode == "parent" || parent_prop_codes.contains(&pcode) {
-                    has_prop_hierarchy = true;
-                    let p_list = parents_map.entry(fc.ord).or_default();
-                    if !p_list.iter().any(|x| x == target) {
-                        p_list.push(target.to_string());
-                    }
-                    if let Some(&p_ord) = code_to_ord.get(target) {
-                        let c_list = children_map.entry(p_ord).or_default();
-                        if !c_list.iter().any(|x| x == fc.code) {
-                            c_list.push(fc.code.to_string());
-                        }
-                    }
-                } else if pcode == "child" || child_prop_codes.contains(&pcode) {
-                    has_prop_hierarchy = true;
-                    let c_list = children_map.entry(fc.ord).or_default();
-                    if !c_list.iter().any(|x| x == target) {
-                        c_list.push(target.to_string());
-                    }
-                    if let Some(&c_ord) = code_to_ord.get(target) {
-                        let p_list = parents_map.entry(c_ord).or_default();
-                        if !p_list.iter().any(|x| x == fc.code) {
-                            p_list.push(fc.code.to_string());
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    let mut stmt_concept = tx
-        .prepare_cached("INSERT INTO p_concept VALUES(?1,?2,?3,?4,?5)")
-        .map_err(|e| format!("prepare p_concept: {e}"))?;
-    let mut stmt_node = tx
-        .prepare_cached("INSERT INTO p_node VALUES(?1,?2,?3)")
-        .map_err(|e| format!("prepare p_node: {e}"))?;
-    let mut stmt_parent = tx
-        .prepare_cached("INSERT INTO p_parent VALUES(?1,?2,?3,?4)")
-        .map_err(|e| format!("prepare p_parent: {e}"))?;
-    let mut stmt_child = tx
-        .prepare_cached("INSERT INTO p_child VALUES(?1,?2,?3,?4)")
-        .map_err(|e| format!("prepare p_child: {e}"))?;
-    let mut stmt_value = tx
-        .prepare_cached("INSERT INTO p_value VALUES(?1,?2,?3,?4,?5)")
-        .map_err(|e| format!("prepare p_value: {e}"))?;
-    let mut stmt_code = tx
-        .prepare_cached("INSERT INTO p_code VALUES(?1,?2,?3)")
-        .map_err(|e| format!("prepare p_code: {e}"))?;
-    let mut stmt_known = tx
-        .prepare_cached("INSERT INTO p_known VALUES(?1,?2,?3,?4,?5,?6)")
-        .map_err(|e| format!("prepare p_known: {e}"))?;
-
-    // lang -> word -> Vec<ord>
-    let mut word_postings: BTreeMap<String, BTreeMap<String, Vec<usize>>> = BTreeMap::new();
-    let mut dynamic_known = false;
-
-    for fc in &flat {
-        let ord = fc.ord;
-        let is_inact = concept_is_inactive(fc.node);
-        stmt_concept
-            .execute(params![
-                cs_idx,
-                ord as i64,
-                fc.nest.map(|n| n as i64),
-                fc.code,
-                !is_inact
-            ])
-            .map_err(|e| format!("insert p_concept: {e}"))?;
-
-        let own_json = without_key(fc.node, "concept").to_string();
-        stmt_node
-            .execute(params![cs_idx, ord as i64, own_json])
-            .map_err(|e| format!("insert p_node: {e}"))?;
-
-        stmt_code
-            .execute(params![cs_idx, fc.code.to_lowercase(), ord as i64])
-            .map_err(|e| format!("insert p_code: {e}"))?;
-
-        // Known properties
-        let mut not_selectable: Option<String> = None;
-        let mut status: Option<String> = None;
-        let mut deprecated = false;
-        for p in cs_list(fc.node, "property") {
-            let pcode = cs_field(p, "code");
-            if p["valueDateTime"].is_string() {
-                dynamic_known = true;
-            }
-            if let Some(val_str) = js_primitive(p) {
-                stmt_value
-                    .execute(params![cs_idx, pcode, val_str, ord as i64, 0i64])
-                    .map_err(|e| format!("insert p_value: {e}"))?;
-                if matches!(pcode, "notSelectable" | "abstract" | "not-selectable") {
-                    not_selectable = Some(val_str);
-                } else if pcode == "status" {
-                    if val_str == "deprecated" {
-                        deprecated = true;
-                    }
-                    status = Some(val_str);
-                } else if matches!(pcode, "deprecated" | "deprecationDate")
-                    && (p["valueBoolean"] == true)
-                {
-                    deprecated = true;
-                }
-            }
-        }
-        if let Some(nest_ord) = fc.nest {
-            let p_code = flat[nest_ord as usize].code;
-            stmt_value
-                .execute(params![cs_idx, "parent", p_code, ord as i64, 0i64])
-                .map_err(|e| format!("insert p_value parent: {e}"))?;
-        }
-
-        if not_selectable.is_some() || status.is_some() || is_inact || deprecated {
-            stmt_known
-                .execute(params![
-                    cs_idx,
-                    ord as i64,
-                    not_selectable,
-                    status,
-                    is_inact,
-                    deprecated
-                ])
-                .map_err(|e| format!("insert p_known: {e}"))?;
-        }
-
-        if let Some(ps) = parents_map.get(&ord) {
-            for (seq, pcode) in ps.iter().enumerate() {
-                stmt_parent
-                    .execute(params![cs_idx, ord as i64, seq as i64, pcode])
-                    .map_err(|e| format!("insert p_parent: {e}"))?;
-            }
-        }
-        if let Some(cs) = children_map.get(&ord) {
-            for (seq, ccode) in cs.iter().enumerate() {
-                stmt_child
-                    .execute(params![cs_idx, ord as i64, seq as i64, ccode])
-                    .map_err(|e| format!("insert p_child: {e}"))?;
-                stmt_value
-                    .execute(params![cs_idx, "child", ccode, ord as i64, 1i64])
-                    .map_err(|e| format!("insert p_value child: {e}"))?;
-            }
-        }
-
-        // Words & text languages
-        let disp = cs_field(fc.node, "display");
-        if !disp.is_empty() {
-            let pl = primary_lang(default_lang);
-            text_languages.insert(pl.clone());
-            let map = word_postings.entry(pl).or_default();
-            for w in extract_words(disp) {
-                let ids = map.entry(w).or_default();
-                if ids.last() != Some(&ord) {
-                    ids.push(ord);
-                }
-            }
-        }
-        for d in cs_list(fc.node, "designation") {
-            let val = cs_field(d, "value");
-            if !val.is_empty() {
-                let dlang = d["language"]
-                    .as_str()
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or(default_lang);
-                let pl = primary_lang(dlang);
-                text_languages.insert(pl.clone());
-                let map = word_postings.entry(pl).or_default();
-                for w in extract_words(val) {
-                    let ids = map.entry(w).or_default();
-                    if ids.last() != Some(&ord) {
-                        ids.push(ord);
-                    }
-                }
-            }
-        }
-    }
-
-    let mut stmt_word = tx
-        .prepare_cached("INSERT INTO p_word VALUES(?1,?2,?3,?4,?5)")
-        .map_err(|e| format!("prepare p_word: {e}"))?;
-    let mut word_languages: Vec<String> = Vec::new();
-    for (lang, words_map) in &word_postings {
-        if !words_map.is_empty() {
-            word_languages.push(lang.clone());
-        }
-        for (word, ids) in words_map {
-            let stem = stem_word(word, lang);
-            stmt_word
-                .execute(params![cs_idx, lang, word, stem, ids_blob(ids)])
-                .map_err(|e| format!("insert p_word: {e}"))?;
-        }
-    }
-
-    // p_walk: null when no property-based hierarchy exists (matching tx-wt compute_walk)
-    let walk_json = if !has_prop_hierarchy {
-        "null".to_string()
-    } else {
-        let mut ch_obj = serde_json::Map::new();
-        for (&ord, cs) in &children_map {
-            ch_obj.insert(flat[ord].code.to_string(), json!(cs));
-        }
-        let order: Vec<&str> = flat.iter().map(|f| f.code).collect();
-        json!({
-            "order": order,
-            "children": ch_obj,
-            "reached": {}
-        })
-        .to_string()
-    };
-    tx.prepare_cached("INSERT INTO p_walk VALUES(?1,?2)")
-        .map_err(|e| format!("prepare p_walk: {e}"))?
-        .execute(params![cs_idx, walk_json])
-        .map_err(|e| format!("insert p_walk: {e}"))?;
-
-    let languages_vec: Vec<&String> = text_languages.iter().collect();
-    let declared_vec: Vec<&String> = declared.iter().collect();
-    tx.prepare_cached("INSERT INTO p_header VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)")
-        .map_err(|e| format!("prepare p_header: {e}"))?
-        .execute(params![
-            cs_idx,
-            file,
-            slot,
-            flat.len() as i64,
-            // Strip BOTH `concept` AND HTML narrative `text` from `p_header.resource` ONLY
-            // (cuts THO v3-ActCode header from 725 KiB -> ~11 KiB while exact original JSON stays in `body.raw`!)
-            without_keys(source, &["concept", "text"]).to_string(),
-            serde_json::to_string(&languages_vec).map_err(|e| format!("languages: {e}"))?,
-            serde_json::to_string(&declared_vec).map_err(|e| format!("declared: {e}"))?,
-            serde_json::to_string(&word_languages).map_err(|e| format!("word_languages: {e}"))?,
-            dynamic_known,
-        ])
-        .map_err(|e| format!("insert p_header: {e}"))?;
-
-    tx.prepare_cached("INSERT OR IGNORE INTO p_complete VALUES(?1)")
-        .map_err(|e| format!("prepare p_complete: {e}"))?
-        .execute(params![file])
-        .map_err(|e| format!("insert p_complete: {e}"))?;
-
-    Ok(flat.len())
-}
-
 #[test]
 fn questionnaire_example_is_addressable_without_shadowing_the_package() {
     let root = std::env::temp_dir().join(format!("questionnaire-test-{}", std::process::id()));
@@ -2255,8 +1541,13 @@ fn questionnaire_example_is_addressable_without_shadowing_the_package() {
 }
 
 // SQLite inputs and the inventory stay private. Only sqz/ is published.
-fn encode(root: &Path, input: &Path, edition: bool) -> Result<(String, pack_trust::sqz::Info), String> {
-    let (meta, roots) = pack_builder::projection::prepare(input, edition).map_err(|e| e.to_string())?;
+pub fn encode(
+    root: &Path,
+    input: &Path,
+    edition: bool,
+) -> Result<(String, pack_trust::sqz::Info), String> {
+    let (meta, roots) =
+        crate::projection::prepare(input, edition).map_err(|e| e.to_string())?;
     let run = || -> std::io::Result<_> {
         let dir = root.join("sqz");
         fs::create_dir_all(&dir)?;
@@ -2278,7 +1569,11 @@ fn encode(root: &Path, input: &Path, edition: bool) -> Result<(String, pack_trus
             pack_trust::sqz::FRAME,
             &meta,
             &roots,
-            if edition { pack_trust::sqz::EDITION_PAGES } else { pack_trust::sqz::PACKAGE_PAGES },
+            if edition {
+                pack_trust::sqz::EDITION_PAGES
+            } else {
+                pack_trust::sqz::PACKAGE_PAGES
+            },
         )?;
         fs::rename(scratch, dir.join(format!("{}.sqz", info.sha256)))?;
         Ok((hex_encode(&sha.finalize()), info))
@@ -2302,4 +1597,160 @@ fn record(root: &Path, d: &LeafDescriptor) -> Result<String, String> {
         })
         .map_err(|e| e.to_string())?;
     Ok(sha256_hex(json.as_bytes()))
+}
+
+#[test]
+fn leaf_and_native_importers_agree() {
+    use fhirsmith_next::{
+        engine,
+        package_store::{CodeSystems, ValueSets},
+        Catalog,
+    };
+    use std::{
+        collections::{HashMap, HashSet},
+        sync::Arc,
+    };
+    let root = std::env::temp_dir().join(format!("leaf-differential-{}", std::process::id()));
+    let dir = root.join("package");
+    fs::create_dir_all(&dir).unwrap();
+    let raw = b"{ \"name\":\"example.lab\",\"version\":\"1.2.3\",\"fhirVersions\":[\"4.0.1\"] }\n";
+    fs::write(dir.join("package.json"), raw).unwrap();
+    let system = "http://example.org/cs";
+    let cs = json!({"resourceType":"CodeSystem","id":"lab","status":"active","url":system,"content":"complete","version":"1","language":"en",
+    "property":[{"code":"kind","type":"code"},{"code":"inactive","type":"boolean"}],
+    "concept":[{"code":"A","display":"Alpha","designation":[{"language":"fr","value":"Alphabétique"}],
+    "concept":[{"code":"B","display":"Beta","property":[{"code":"kind","valueCode":"test"},{"code":"inactive","valueBoolean":true}]}]}]});
+    let codes = (0..2200)
+        .map(|i| json!({"system":system,"code":format!("x{i}"),"display":"Long name"}))
+        .collect::<Vec<_>>();
+    let url = "http://example.org/vs";
+    let vs = json!({"resourceType":"ValueSet","url":url,"status":"active","id":"test","version":"1",
+     "compose":{"include":[{"system":system,"concept":codes.iter().map(|c|without_key(c,"system")).collect::<Vec<_>>()}]},
+     "expansion":{"total":codes.len(),"contains":codes,"timestamp":"2026-01-01"}});
+    fs::write(dir.join("cs.json"), cs.to_string()).unwrap();
+    fs::write(dir.join("vs.json"), vs.to_string()).unwrap();
+    let build = |name: &str| build_package_leaf(&root, &root.join(name), None, "test").unwrap();
+    let report = build("first");
+    let path = Path::new(&report.cas_path);
+    assert_eq!(
+        fs::read(path).unwrap(),
+        fs::read(build("second").cas_path).unwrap()
+    );
+    let db = Connection::open(path).unwrap();
+    assert_eq!(
+        db.query_row("SELECT raw FROM source_manifest", [], |r| r
+            .get::<_, Vec<u8>>(0))
+            .unwrap(),
+        raw
+    );
+    let digest = "a".repeat(64);
+    let native = CodeSystems::open_or_build(&root, &digest, |w| {
+        w.add("cs.json", 0, cs.clone())?;
+        w.complete_file("cs.json")
+    })
+    .unwrap();
+    let side = root.join(format!("csp{CS_IMPORTER_REV}-{digest}.db"));
+    db.execute("ATTACH DATABASE ? AS side", [side.to_str().unwrap()])
+        .unwrap();
+    for table in [
+        "p_header",
+        "p_source",
+        "p_complete",
+        "p_value",
+        "p_word",
+        "p_known",
+        "p_walk",
+        "p_node",
+        "p_concept",
+        "p_code",
+        "p_parent",
+        "p_child",
+    ] {
+        let sql=format!("SELECT (SELECT count(*) FROM (SELECT * FROM main.{table} EXCEPT SELECT * FROM side.{table})) + (SELECT count(*) FROM (SELECT * FROM side.{table} EXCEPT SELECT * FROM main.{table}))");
+        assert_eq!(
+            db.query_row(&sql, [], |r| r.get::<_, usize>(0)).unwrap(),
+            0,
+            "{table}"
+        );
+    }
+    let ids = HashSet::from([1i64]);
+    let idx = CodeSystems::open_leaf(path, &ids).unwrap().pop().unwrap().1;
+    let base = &native["cs.json"].indexes[0].1;
+    assert_eq!(idx.order(), base.order());
+    for code in ["A", "B"] {
+        assert_eq!(idx.fact(code), base.fact(code));
+    }
+    let (rid, len): (u32, u64) = db
+        .query_row("SELECT rid,plain_len FROM entry WHERE vs_row=1", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .unwrap();
+    assert!(len > 65536);
+    let copied = codes.clone();
+    let large = ValueSets::open_leaf(path, &ids, &HashMap::from([(1, rid)]), move |_| {
+        Ok(Value::Array(copied.clone()))
+    })
+    .unwrap()
+    .pop()
+    .unwrap()
+    .1;
+    assert!(large.listed_header().is_some());
+    let large = Arc::new(large);
+    let leaf = Arc::new(
+        Catalog::load(vec![], vec![])
+            .unwrap()
+            .bind_resources(vec![Arc::new(idx), large.clone()])
+            .with_pack_routes(HashMap::from([(
+                (0, "ValueSet".into(), url.into(), None),
+                Some(large),
+            )])),
+    );
+    let reference = Arc::new(Catalog::load(vec![], vec![cs, vs.clone()]).unwrap());
+    let view = leaf.view(vec![], &json!({}));
+    let sets = view.rest_hits("ValueSet", true, Some(url));
+    assert_eq!(sets.len(), 1);
+    let mut whole = Value::Null;
+    view.rest_with_hit_resource(&sets[0], false, true, |r| whole = r.clone());
+    assert_eq!(
+        whole["expansion"]["contains"].as_array().map(Vec::len),
+        Some(codes.len())
+    );
+    assert_eq!(whole, vs);
+    for (code, expected) in [("x2199", true), ("x2200", false)] {
+        let p = json!({"resourceType":"Parameters","parameter":[{"name":"url","valueUri":url},{"name":"system","valueUri":system},{"name":"code","valueCode":code}]});
+        let answer =
+            engine::execute(&leaf.view(vec![], &p), "ValueSet", "validate-code", &p).unwrap();
+        let params = answer["parameter"].as_array().unwrap();
+        assert!(
+            params.iter().any(|p| p["name"] == "listedMembership"),
+            "{answer}"
+        );
+        assert_eq!(
+            params.iter().find(|p| p["name"] == "result").unwrap()["valueBoolean"],
+            expected,
+            "{answer}"
+        );
+    }
+    let hits = |cat: &Arc<Catalog>| {
+        let view = cat.view(vec![], &json!({}));
+        view.rest_hits("CodeSystem", true, Some(system))
+            .iter()
+            .map(|h| view.listed_hit(h))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(hits(&leaf), hits(&reference));
+    assert_eq!(hits(&leaf).len(), 1);
+    let expand = |cat: &Arc<Catalog>| {
+        let p = json!({"resourceType":"Parameters","parameter":[{"name":"valueSet","resource":{"resourceType":"ValueSet","status":"active","compose":{"include":[{"system":system,"filter":[{"property":"concept","op":"is-a","value":"A"}]}]}}},{"name":"displayLanguage","valueCode":"fr"},{"name":"excludeNested","valueBoolean":true},{"name":"activeOnly","valueBoolean":false}]});
+        engine::execute(&cat.view(vec![], &p), "ValueSet", "expand", &p).unwrap()["expansion"]
+            ["contains"]
+            .clone()
+    };
+    let expanded = expand(&leaf);
+    assert_eq!(expanded, expand(&reference));
+    assert_eq!(expanded.as_array().unwrap().len(), 2, "{expanded}");
+    assert!(expanded.to_string().contains("Alphabétique"), "{expanded}");
+    assert!(expanded.to_string().contains("inactive"), "{expanded}");
+    drop(db);
+    fs::remove_dir_all(root).unwrap();
 }

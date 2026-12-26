@@ -427,13 +427,6 @@ impl Catalog {
                 named_only,
             } = overrides;
 
-            eprintln!(
-                "Edition {}: {} {}|{}",
-                path.display(),
-                "tx-terminology/1",
-                e.system,
-                e.version
-            );
             if !seen.insert((e.system.clone(), e.version.clone())) {
                 return Err(err(format!("Duplicate edition {}|{}", e.system, e.version)));
             }
@@ -479,6 +472,11 @@ impl Catalog {
             let mut meta = provider_metadata(&id, &e.system, &e.version, name);
             if let Some(extension) = &config.resource_extension {
                 meta["extension"] = extension.clone();
+            } else if e.system == "http://snomed.info/sct" && !e.version.is_empty() {
+                meta["extension"] = json!([{
+                    "url": "http://hl7.org/fhir/StructureDefinition/web-source",
+                    "valueUrl": e.version
+                }]);
             }
             // (names kept per language, a speed path of a search whose names are displays
             // and items: `search.names.display`)

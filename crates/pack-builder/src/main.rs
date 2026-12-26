@@ -2,8 +2,7 @@
 
 mod compose;
 mod feed_sync;
-mod leaf;
-mod metrics;
+use pack_builder::{leaf,metrics};
 mod registry;
 mod ui;
 mod wasm_stamp;

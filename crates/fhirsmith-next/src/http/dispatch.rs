@@ -277,7 +277,8 @@ pub(super) fn work(
         Err(error) => return Err(error),
     };
     for stmt in statements {
-        if let Ok(val) = HeaderValue::from_str(&fhirsmith_next::client_statements::header_value(stmt))
+        if let Ok(val) =
+            HeaderValue::from_str(&fhirsmith_next::client_statements::header_value(stmt))
         {
             response
                 .headers_mut()
@@ -388,11 +389,7 @@ fn run(
                     },
                 }
             }
-            Route::Metadata => Ok(ok_as(
-                capability_statement(&app.base_url, app.release, app.config.closure.is_some()),
-                format,
-                release,
-            )),
+            Route::Metadata => Ok(ok_as(capability_statement(app), format, release)),
             // tx/workers/metadata.js handleVersions: a Parameters resource for a client that
             // asks for FHIR (JSON or XML, or any XML response), plain JSON otherwise
             Route::Versions
@@ -407,8 +404,8 @@ fn run(
             {
                 Ok(ok_as(
                     parameters(vec![
-                        json!({"name": "version", "valueCode": version(app.release).0}),
-                        json!({"name": "default", "valueCode": version(app.release).0}),
+                        json!({"name": "version", "valueCode": version(app).0}),
+                        json!({"name": "default", "valueCode": version(app).0}),
                     ]),
                     format,
                     release,
@@ -416,8 +413,8 @@ fn run(
             }
             Route::Versions => Ok(ok_as(
                 json!({
-                    "versions": [version(app.release).0],
-                    "default": version(app.release).0
+                    "versions": [version(app).0],
+                    "default": version(app).0
                 }),
                 format,
                 release,
@@ -678,6 +675,16 @@ fn run(
     } else {
         ParameterIndex::WithoutCodeSystem
     };
+    let (visible, lazy_extra) = if lazy_extra.is_none() && !visible.is_empty() {
+        (
+            Vec::new(),
+            Some(std::rc::Rc::new(fhirsmith_next::LazyExtra::from_indexed(
+                visible,
+            ))),
+        )
+    } else {
+        (visible, lazy_extra)
+    };
     let ecosystem_forwarded = headers
         .get(&ECOSYSTEM_FORWARDED_HEADER)
         .and_then(|v| v.to_str().ok())
@@ -697,15 +704,21 @@ fn run(
             !format.is_xml(),
         )
     };
-    let output = if let Some(timing) = timing.as_deref_mut() {
+    let output_res = if let Some(timing) = timing.as_deref_mut() {
         let at = Instant::now();
         let (output, measured) = fhirsmith_next::timing::with_edition_timing(execute);
         timing.execute = at.elapsed();
         timing.edition = measured;
-        output?
+        output
     } else {
-        execute()?
+        execute()
     };
+    // Remember validated/materialized sessionless deferred tx-resources even when the
+    // operation returned a 4xx (e.g., 422), so repeat calls skip re-scanning/re-indexing.
+    if session_id.is_none() {
+        uploads::remember_sessionless(&app.catalog, &view, &uploaded);
+    }
+    let output = output_res?;
     view.check()?;
     let mut output = output;
     // (the readers go back to the pool, and their statements are explained when traced)

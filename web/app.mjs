@@ -3823,9 +3823,9 @@ const bytes=existsSync(file) ? readFileSync(file) :
 if (createHash('sha256').update(bytes).digest('hex') !== '${engineSha}') throw Error('Wrong engine')
 if (!existsSync(file)) writeFileSync(file, bytes)
 ENGINE`
-  const node = `# Run from the fhir-packs checkout
-# git clone https://github.com/jmandel/fhir-packs.git
-# cd fhir-packs
+  const node = `# Run from the fhirpack checkout
+# git clone https://github.com/jmandel/fhirpack.git
+# cd fhirpack
 ${setup}
 node <<'JS'
 ;(async () => {
@@ -3887,7 +3887,7 @@ ${cli} validate "$P" --range --editions ${eds} ${validation}
         ? 'Run in the browser console on packs.fhir.me. '
         : tab === 2 && !check?.xml
         ? 'Install once with Node.js 22+, or run the standalone script. '
-        : 'Clone github.com/jmandel/fhir-packs and run from its root with Node.js 22+. These commands resolve the current catalog. Compare the lock before relying on a match. ') +
+        : 'Clone github.com/jmandel/fhirpack and run from its root with Node.js 22+. These commands resolve the current catalog. Compare the lock before relying on a match. ') +
       (sample === null
         ? tab === 0
           ? 'Reads the current Try editor. '

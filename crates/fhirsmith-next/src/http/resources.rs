@@ -16,11 +16,12 @@ pub(super) fn read(view: &View, kind: &str, id: &str, release: Release) -> Resul
     Ok(resource)
 }
 
-pub(super) fn capability_statement(base_url: &str, release: Release, closure: bool) -> Value {
+pub(super) fn capability_statement(app: &App) -> Value {
+    let (base_url, release, closure) = (app.base_url.as_ref(), app.release, app.config.closure.is_some());
     // tx/workers/metadata.js buildCapabilityStatement, but for what this server does not
     // serve: the `transaction` interaction and the system-level operations FHIRsmith lists
     // without serving them (an open decision, AGENDA)
-    let (_, fhir_version, label) = version(release);
+    let (_, fhir_version, label) = version(app);
     let server = env!("CARGO_PKG_VERSION");
     let operation = |name: &str, definition: &str| json!({"name": name, "definition": definition});
     let core = |kind: &str, name: &str| {
@@ -41,6 +42,9 @@ pub(super) fn capability_statement(base_url: &str, release: Release, closure: bo
     // `$closure` only when the administrator has turned it on, before the others
     // (tx/workers/metadata.js)
     let mut system_operations = Vec::new();
+    if app.validator.is_some() {
+        system_operations.push(core("Resource", "validate"));
+    }
     if closure {
         system_operations.push(operation(
             "closure",
@@ -100,8 +104,8 @@ pub(super) fn terminology_capabilities(
     base_url: &str,
     release: Release,
     closure: bool,
+    label: &str,
 ) -> Value {
-    let label = version(release).2;
     let mut systems = view.systems();
     if release == Release::R4 {
         for system in &mut systems {

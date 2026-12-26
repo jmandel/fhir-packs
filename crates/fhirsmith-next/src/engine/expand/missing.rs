@@ -96,7 +96,20 @@ impl MissingListed {
         Ok(())
     }
     pub(super) fn collect(&mut self, node: &Node, visited: &mut HashSet<NodeId>) -> Tx<()> {
-        let groups = self.collect_node(node, visited)?;
+        self.collect_with_limit(node, visited, None)
+    }
+    /// Collect unknown listed codes, optionally stopping once `valid_limit` valid codes
+    /// would be exceeded on an unexcluded, unfiltered paged root expansion (matching
+    /// FHIRsmith `tx/workers/expand.js` `#checkLimit`, which stops walking once
+    /// `fullList.length >= limitCount` and the requested page is already full).
+    pub(super) fn collect_with_limit(
+        &mut self,
+        node: &Node,
+        visited: &mut HashSet<NodeId>,
+        valid_limit: Option<usize>,
+    ) -> Tx<()> {
+        let limit = valid_limit.filter(|_| node.excludes.is_empty() && !node.active);
+        let groups = self.collect_node(node, visited, limit)?;
         self.groups.extend(groups);
         Ok(())
     }
@@ -104,6 +117,7 @@ impl MissingListed {
         &mut self,
         node: &Node,
         visited: &mut HashSet<NodeId>,
+        valid_limit: Option<usize>,
     ) -> Tx<Vec<Vec<UnknownNote>>> {
         if node.stored.is_some() || !visited.insert(node.id) {
             return Ok(Vec::new());
@@ -121,18 +135,20 @@ impl MissingListed {
         // from `include`.
         for c in &node.excludes {
             for child in &c.imports {
-                imported_groups.extend(self.collect_node(child, visited)?);
+                imported_groups.extend(self.collect_node(child, visited, None)?);
             }
         }
         let mut used_unknown_idx = HashSet::new();
-        for c in node.ordered_includes() {
+        let mut valid_seen: usize = 0;
+        let mut valid_keys: HashSet<(String, String, String)> = HashSet::new();
+        'includes: for c in node.ordered_includes() {
             for (idx, n) in node.unknown_codes.iter().enumerate() {
                 if n.clause < c.index() && used_unknown_idx.insert(idx) {
                     push_own(n.clone());
                 }
             }
             for child in &c.imports {
-                imported_groups.extend(self.collect_node(child, visited)?);
+                imported_groups.extend(self.collect_node(child, visited, None)?);
             }
             if let Some(system) = c.system.as_deref()
                 && !c.concepts.is_empty()
@@ -142,6 +158,7 @@ impl MissingListed {
                 let native = node.view.uses_native_edition(system, &c.version);
                 check_walk(c.concepts.len())?;
                 let mut probed = (!native).then(HashMap::new);
+                let mut stopped_early = false;
                 for chunk in c.concepts.chunks(512) {
                     let codes = chunk
                         .iter()
@@ -162,7 +179,21 @@ impl MissingListed {
                         }
                     };
                     for code in codes {
-                        if found.contains_key(&code) {
+                        if let Some(canonical_code) = found.get(&code) {
+                            if let Some(lim) = valid_limit {
+                                let k = (
+                                    system.to_owned(),
+                                    c.version.clone(),
+                                    canonical_code.clone(),
+                                );
+                                if valid_keys.insert(k) {
+                                    if valid_seen >= lim {
+                                        stopped_early = true;
+                                        break;
+                                    }
+                                    valid_seen += 1;
+                                }
+                            }
                             continue;
                         }
                         let key = Key {
@@ -185,12 +216,19 @@ impl MissingListed {
                         }
                         push_own(note);
                     }
+                    if stopped_early {
+                        probed = None;
+                        break;
+                    }
                     if let Some(probed) = probed.as_mut() {
                         probed.extend(found);
                     }
                 }
                 if let Some(probed) = probed {
                     self.probed.insert(c.id, probed);
+                }
+                if stopped_early {
+                    break 'includes;
                 }
             } else if c.system.as_deref() == Some(crate::procedural::UCUM)
                 && c.concepts.is_empty()

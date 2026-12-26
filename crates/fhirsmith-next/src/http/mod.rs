@@ -14,7 +14,9 @@ mod route;
 mod search;
 mod serve;
 mod uploads;
+mod validation;
 mod vcl;
+pub use validation::{ValidationFactory, ValidationReply, ValidationWorker};
 
 #[cfg(test)]
 mod tests;
@@ -94,6 +96,7 @@ struct ServerConfig {
 /// Immutable snapshot of a bound endpoint's catalog and cached `TerminologyCapabilities`,
 /// swapped atomically on live reload (`SIGHUP`).
 struct EndpointSnapshot {
+    validator: Option<Arc<dyn ValidationFactory>>,
     catalog: Arc<Catalog>,
     capabilities: Arc<std::sync::OnceLock<Value>>,
 }
@@ -118,6 +121,27 @@ pub struct ReloadHandle {
 }
 
 impl ReloadHandle {
+    /// The aliases of a project share a single endpoint slot.
+    pub fn swap_project(&self, validator: Arc<dyn ValidationFactory>) -> Result<(), String> {
+        let (_, _, slot) = self.endpoints.first().ok_or("no endpoint")?;
+        let mut current = slot.write().unwrap_or_else(|e| e.into_inner());
+        if current
+            .validator
+            .as_ref()
+            .is_none_or(|v| v.release() != validator.release())
+        {
+            return Err("release change requires restart".into());
+        }
+        let catalog = validator.catalog();
+        *self.reuse.write().unwrap_or_else(|e| e.into_inner()) = catalog.reuse().clone();
+        *current = Arc::new(EndpointSnapshot {
+            catalog,
+            validator: Some(validator),
+            capabilities: Default::default(),
+        });
+        self.metrics.record_reload();
+        Ok(())
+    }
     /// Atomically replaces the active R3, R4, R5 and R6 catalogs across all bound endpoints and
     /// pre-warms fresh `TerminologyCapabilities` documents for the new catalogs.
     pub fn swap(&self, catalogs: [Arc<Catalog>; 4]) {
@@ -143,6 +167,7 @@ impl ReloadHandle {
                 Arc::clone(&caps),
             ));
             let snap = Arc::new(EndpointSnapshot {
+                validator: None,
                 catalog,
                 capabilities: caps,
             });
@@ -158,6 +183,7 @@ impl ReloadHandle {
                 &base_url,
                 release,
                 self.closure_enabled,
+                release.version_parts().2,
             ));
         }
 
@@ -186,6 +212,7 @@ impl ReloadHandle {
 
 #[derive(Clone)]
 struct App {
+    validator: Option<Arc<dyn ValidationFactory>>,
     release: Release,
     catalog: Arc<Catalog>,
     sessions: Arc<SessionStore>,
@@ -211,8 +238,11 @@ struct LiveRoute {
 
 impl LiveRoute {
     fn snapshot(&self) -> App {
-        let snap = Arc::clone(&self.live.read().unwrap_or_else(|e| e.into_inner()));
+        self.app(&self.live.read().unwrap_or_else(|e| e.into_inner()))
+    }
+    fn app(&self, snap: &EndpointSnapshot) -> App {
         App {
+            validator: snap.validator.clone(),
             release: self.release,
             catalog: Arc::clone(&snap.catalog),
             sessions: Arc::clone(&self.sessions),
@@ -228,6 +258,30 @@ pub fn router(
     sessions: [Arc<SessionStore>; 4],
     closure: Option<Arc<fhirsmith_next::closure::Closure>>,
     manifest: &Manifest,
+) -> (Router, Connections, ReloadHandle) {
+    build_router(catalogs, sessions, closure, manifest, None)
+}
+pub fn project_router(
+    v: Arc<dyn ValidationFactory>,
+    sessions: Arc<SessionStore>,
+    closure: Option<Arc<fhirsmith_next::closure::Closure>>,
+    m: &Manifest,
+) -> (Router, Connections, ReloadHandle) {
+    let catalog = v.catalog();
+    build_router(
+        std::array::from_fn(|_| catalog.clone()),
+        std::array::from_fn(|_| sessions.clone()),
+        closure,
+        m,
+        Some(v),
+    )
+}
+fn build_router(
+    catalogs: [Arc<Catalog>; 4],
+    sessions: [Arc<SessionStore>; 4],
+    closure: Option<Arc<fhirsmith_next::closure::Closure>>,
+    manifest: &Manifest,
+    validator: Option<Arc<dyn ValidationFactory>>,
 ) -> (Router, Connections, ReloadHandle) {
     let [r3_catalog, r4_catalog, r5_catalog, r6_catalog] = catalogs;
     let [r3_sessions, r4_sessions, r5_sessions, r6_sessions] = sessions;
@@ -263,6 +317,7 @@ pub fn router(
     let mut router = Router::new();
     let mut endpoints = Vec::new();
     let mut reload_slots = Vec::new();
+    let mut default_route = None;
     for (endpoint, release, catalog, endpoint_sessions) in [
         ("/r3", Release::R3, &r3_catalog, &r3_sessions),
         ("/tx/r3", Release::R3, &r3_catalog, &r3_sessions),
@@ -273,6 +328,22 @@ pub fn router(
         ("/r6", Release::R6, &r6_catalog, &r6_sessions),
         ("/tx/r6", Release::R6, &r6_catalog, &r6_sessions),
     ] {
+        let project_path;
+        let endpoint = if let Some(v) = &validator {
+            project_path = format!("/{}", v.release().to_ascii_lowercase());
+            if endpoint
+                != (if project_path == "/r4b" {
+                    "/r4"
+                } else {
+                    &project_path
+                })
+            {
+                continue;
+            }
+            project_path.as_str()
+        } else {
+            endpoint
+        };
         // public_base_url is the historical external R4 endpoint. Retain any proxy mount.
         let prefix = root_base_url
             .strip_suffix("/tx/r4")
@@ -286,6 +357,7 @@ pub fn router(
         }
         .into();
         let slot = Arc::new(RwLock::new(Arc::new(EndpointSnapshot {
+            validator: validator.clone(),
             catalog: Arc::clone(catalog),
             capabilities: Arc::default(),
         })));
@@ -299,6 +371,9 @@ pub fn router(
         };
         reload_slots.push((release, base_url, slot));
         endpoints.push(live_route.snapshot());
+        if validator.is_some() {
+            default_route = Some(live_route.clone());
+        }
         router = router
             .route(
                 &format!("{endpoint}/{{*remaining}}"),
@@ -351,12 +426,18 @@ pub fn router(
         }),
     );
     let ready_metrics = Arc::clone(&metrics);
+    let project_release = validator.as_ref().map(|v| v.release().to_ascii_lowercase());
     router = router.route(
         READYZ_PATH,
         axum::routing::get(move || {
             let m = Arc::clone(&ready_metrics);
+            let project_release = project_release.clone();
             async move {
-                let (ready, payload) = m.readyz_json();
+                let (ready, mut payload) = m.readyz_json();
+                if let Some(r) = project_release {
+                    payload["releases"] = json!([r]);
+                    payload["endpoints"] = json!([format!("/{r}"), "/tx", format!("/tx/{r}")]);
+                }
                 let status = if ready {
                     StatusCode::OK
                 } else {
@@ -401,13 +482,19 @@ pub fn router(
         idle: Duration::from_secs(manifest.connection_idle_seconds),
         max_connections: manifest.max_connections,
     };
-    let router = router.fallback(|request: Request<Body>| async move {
-        if vcl::is_vcl(&request) {
-            return vcl::answer(&request);
+    let router = router.fallback(move |request: Request<Body>| {
+        let route = default_route.clone();
+        async move {
+            if let Some(r) = route {
+                return validation::alias(r, request).await;
+            }
+            if vcl::is_vcl(&request) {
+                return vcl::answer(&request);
+            }
+            let format = negotiate_format(request.uri().query(), None, request.headers())
+                .unwrap_or(WireFormat::DEFAULT_JSON);
+            Error::new(404, "not-found", "Unknown endpoint").into_response_as(format, Release::R4)
         }
-        let format = negotiate_format(request.uri().query(), None, request.headers())
-            .unwrap_or(WireFormat::DEFAULT_JSON);
-        Error::new(404, "not-found", "Unknown endpoint").into_response_as(format, Release::R4)
     });
     let reload = ReloadHandle {
         endpoints: Arc::new(reload_slots),
@@ -418,8 +505,13 @@ pub fn router(
     (router, connections, reload)
 }
 
-fn version(release: Release) -> (&'static str, &'static str, &'static str) {
-    release.version_parts()
+fn version(app: &App) -> (&'static str, &'static str, &'static str) {
+    // R4B shares R4 TX conversions but has its own endpoint identity.
+    if app.validator.as_ref().is_some_and(|v| v.release() == "R4B") {
+        ("4.3", "4.3.0", "R4B")
+    } else {
+        app.release.version_parts()
+    }
 }
 
 struct CancelOnDrop(Arc<AtomicBool>);
@@ -433,7 +525,13 @@ async fn live_request(State(route): State<LiveRoute>, req: Request<Body>) -> Res
     let operation =
         fhirsmith_next::metrics::classify_operation(req.method(), req.uri().path(), route.release);
     let _in_flight = route.metrics.track_in_flight();
-    let response = request(State(route.snapshot()), req).await;
+    let snap = route.live.read().unwrap_or_else(|e| e.into_inner()).clone();
+    let app = route.app(&snap);
+    let response = if let Some(v) = &snap.validator {
+        validation::dispatch(app, v.clone(), req).await
+    } else {
+        request(State(app), req).await
+    };
     route
         .metrics
         .record_request(route.release, operation, response.status().as_u16());
@@ -441,6 +539,14 @@ async fn live_request(State(route): State<LiveRoute>, req: Request<Body>) -> Res
 }
 
 async fn request(State(app): State<App>, request: Request<Body>) -> Response {
+    request_with_cors(app, request, None).await
+}
+async fn request_with_cors(
+    app: App,
+    request: Request<Body>,
+    validation: Option<(Arc<dyn ValidationFactory>, Option<String>)>,
+) -> Response {
+    let validating = validation.is_some();
     static REQUESTS: AtomicU64 = AtomicU64::new(0);
     let request_id = format!("tx-{}", REQUESTS.fetch_add(1, Ordering::Relaxed) + 1);
     let preflight = request.method() == Method::OPTIONS;
@@ -471,6 +577,8 @@ async fn request(State(app): State<App>, request: Request<Body>) -> Response {
             );
         }
         response
+    } else if let Some((v, typed)) = validation {
+        validation::validate_request(app, v, typed, request).await
     } else {
         handle_request(app, request, Arc::clone(&cache_added)).await
     };
@@ -482,7 +590,11 @@ async fn request(State(app): State<App>, request: Request<Body>) -> Response {
     if !preflight {
         headers.insert(
             header::ACCESS_CONTROL_EXPOSE_HEADERS,
-            HeaderValue::from_static("X-Copyright-Statement, X-Cache-Added"),
+            HeaderValue::from_static(if validating {
+                "X-FHIR-Valid, X-FHIR-Complete, X-FHIR-Duration-Ms"
+            } else {
+                "X-Copyright-Statement, X-Cache-Added"
+            }),
         );
         if has_cache_id_header {
             headers.insert(
@@ -696,7 +808,7 @@ async fn handle_request(
             return closure_request(app, parts, body_kind, early_format, body).await;
         }
         Ok(Route::Root) => {
-            let text = format!("FHIR Terminology Server - FHIR v{}", version(app.release).0);
+            let text = format!("FHIR Terminology Server - FHIR v{}", version(&app).0);
             return ok_as(
                 json!({"resourceType":"OperationOutcome","issue":[{
                     "severity":"information","code":"informational","details":{"text":text},"diagnostics":text}]}),
@@ -910,6 +1022,7 @@ fn capabilities<'a>(app: &'a App, view: &View) -> &'a Value {
             &app.base_url,
             app.release,
             app.config.closure.is_some(),
+            version(app).2,
         )
         .clone()
     })

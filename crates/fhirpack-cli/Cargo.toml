@@ -11,16 +11,14 @@ path = "src/main.rs"
 [dependencies]
 axum = "0.8"
 clap = { version = "4", features = ["derive", "env"] }
-fhir-wasm-sqlite-runner = { path = "../wasm-runner" }
+fhir-engine = {path="../fhir-engine"}
+fhir-project = {path="../fhir-project"}
+pack-builder = {path="../pack-builder"}
 fhirsmith-next = { path = "../fhirsmith-next" }
-flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
-pack-compose = { path = "../pack-compose" }
-pack-trust = { path = "../pack-trust", default-features = false }
-serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "time", "signal"] }
 ureq = "3"
 
 [dev-dependencies]
+pack-trust = { path = "../pack-trust", default-features = false }
 tempfile = "3"

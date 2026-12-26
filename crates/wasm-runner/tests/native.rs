@@ -1,6 +1,6 @@
 //! Offline replay of the locally published signed registry. No network fallback.
 #![cfg(not(target_arch = "wasm32"))]
-use fhir_wasm_sqlite_runner::native::*;
+use fhir_engine::native::*;
 use serde_json::json;
 use std::{
     collections::HashMap,
@@ -136,7 +136,7 @@ fn signed_local_replay() {
     assert!(session.stats()["metrics"]["vfsReadCalls"].as_u64().unwrap() > 0);
     session.close();
     assert!(host.files.lock().unwrap().is_empty());
-    let mut reopened = Session::open(host.clone(), &registry, req, bind).unwrap();
+    let mut reopened = Session::open(host.clone(), &registry, req.clone(), bind).unwrap();
     assert!(
         reopened
             .validate(
@@ -146,4 +146,97 @@ fn signed_local_replay() {
             .unwrap()
             .valid
     );
+    reopened.close();
+    let mut req = req;
+    req.editions.r#use = vec!["sct-test".into()];
+    let mut seek = Session::open(host.clone(), &registry, req.clone(), bind).unwrap();
+    let expected = clinical(&mut seek);
+    let dir = tempfile::tempdir().unwrap();
+    let disk = DiskStore::new(dir.path());
+    for slot in &seek.lock().slots {
+        let d = &registry.snapshot().artifacts[&slot.descriptor_sha];
+        let path = host
+            .root
+            .join(format!("sqz/{}.sqz", d.sqz.as_ref().unwrap().sha256));
+        if d.format == "tx-terminology/1" {
+            let mut wrong = d.clone();
+            wrong.sqz.as_mut().unwrap().sha256 = "0".repeat(64);
+            assert!(disk.hydrate(&wrong, &path).is_err());
+            assert!(!dir.path().join(format!("{}.sqlite", d.file_sha)).exists());
+            let mut wrong = d.clone();
+            wrong.file_sha = "0".repeat(64);
+            assert!(disk.hydrate(&wrong, &path).is_err());
+            assert!(
+                !dir.path()
+                    .join(format!("{}.sqlite", wrong.file_sha))
+                    .exists()
+            );
+        }
+        disk.hydrate(d, &path).unwrap();
+    }
+    seek.close();
+    assert!(host.files.lock().unwrap().is_empty());
+    drop(host);
+    let mut local = Session::open_disk(&disk, &registry, req.clone()).unwrap();
+    assert_eq!(clinical(&mut local), expected);
+    let stats = local.stats();
+    assert_eq!(stats["handles"], json!([]));
+    assert_eq!(stats["metrics"]["vfsReadCalls"], 0);
+    assert_eq!(stats["metrics"]["vfsReadBytes"], 0);
+    let d = &registry.snapshot().artifacts[&local.lock().slots[0].descriptor_sha];
+    local.close();
+    let meta = dir
+        .path()
+        .join(format!("{}.meta", d.sqz.as_ref().unwrap().sha256));
+    let mut bytes = fs::read(&meta).unwrap();
+    bytes[0] ^= 1;
+    fs::write(&meta, &bytes).unwrap();
+    assert!(Session::open_disk(&disk, &registry, req.clone()).is_err());
+    bytes[0] ^= 1;
+    fs::write(meta, bytes).unwrap();
+    fs::write(
+        dir.path().join(format!("{}.sqlite", d.file_sha)),
+        b"truncated",
+    )
+    .unwrap();
+    assert!(Session::open_disk(&disk, &registry, req).is_err());
+}
+
+fn clinical(session: &mut Session) -> serde_json::Value {
+    let a = session
+        .validate(br#"{"resourceType":"Patient","id":"a","active":true}"#, &[])
+        .unwrap();
+    let b = session
+        .validate(br#"{"resourceType":"Patient","gender":"bogus"}"#, &[])
+        .unwrap();
+    assert!(a.valid && !b.valid);
+    let root = session
+        .validate_code(None, "http://snomed.info/sct", "138875005", None, None)
+        .unwrap();
+    assert_eq!(root["result"], true, "{root}");
+    let ecl = session
+        .validate_code(
+            Some("http://snomed.info/sct?fhir_vs=ecl/%3C%3C138875005"),
+            "http://snomed.info/sct",
+            "138875005",
+            None,
+            None,
+        )
+        .unwrap();
+    assert_eq!(ecl["result"], true, "{ecl}");
+    let missing = session
+        .validate_code(None, "http://loinc.org", "718-7", None, None)
+        .unwrap();
+    assert_eq!(missing["coverage"], "Uncovered");
+    json!([
+        session.lock_sha(),
+        a.outcome_json,
+        a.coverage,
+        b.outcome_json,
+        b.coverage,
+        root,
+        ecl,
+        missing,
+        session.coverage()
+    ])
 }

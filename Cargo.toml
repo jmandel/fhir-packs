@@ -11,10 +11,11 @@ members = [
     "crates/pack-trust",
     "crates/pack-compose",
     "crates/pack-builder",
+    "crates/fhir-engine",
+    "crates/fhir-project",
     "crates/wasm-runner",
     "crates/fhirpack-cli",
-    # Temporary vendored slot; swap in upstream fhir-validator-rs -> crates/fhir-validator when ready
-    "vendor/fhir-validator",
+    "crates/fhir-validator",
 ]
 
 [workspace.dependencies]

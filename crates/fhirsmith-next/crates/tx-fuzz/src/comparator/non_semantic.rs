@@ -736,11 +736,108 @@ fn matches_non_semantic_cache_closed_prose(ctx: &CompareCtx<'_>) -> bool {
     false
 }
 
+/// `NON_SEMANTIC:validate_issues_order`:
+/// Fires ONLY when BOTH Rust and JS return HTTP 200 `Parameters` whose non-`issues` parameters
+/// are strictly equal, and whose `issues` (`OperationOutcome`) parameter(s) contain the exact same
+/// multiset of `issue` objects differing only in array order.
+fn matches_non_semantic_validate_issues_order(ctx: &CompareCtx<'_>) -> bool {
+    let &CompareCtx {
+        rust_status,
+        r_doc,
+        js_status,
+        j_doc,
+        ..
+    } = ctx;
+    if rust_status != 200 || js_status != 200 {
+        return false;
+    }
+    if r_doc.get("resourceType").and_then(Value::as_str) != Some("Parameters")
+        || j_doc.get("resourceType").and_then(Value::as_str) != Some("Parameters")
+    {
+        return false;
+    }
+    if !strict_json_equal(
+        &value_without_key(r_doc, "parameter"),
+        &value_without_key(j_doc, "parameter"),
+    ) {
+        return false;
+    }
+    let (Some(r_params), Some(j_params)) = (
+        r_doc.get("parameter").and_then(Value::as_array),
+        j_doc.get("parameter").and_then(Value::as_array),
+    ) else {
+        return false;
+    };
+    if r_params.len() != j_params.len() {
+        return false;
+    }
+    let mut saw_reordered_issues = false;
+    for (rp, jp) in r_params.iter().zip(j_params.iter()) {
+        if strict_json_equal(rp, jp) {
+            continue;
+        }
+        if rp.get("name").and_then(Value::as_str) != Some("issues")
+            || jp.get("name").and_then(Value::as_str) != Some("issues")
+        {
+            return false;
+        }
+        if !strict_json_equal(
+            &value_without_key(rp, "resource"),
+            &value_without_key(jp, "resource"),
+        ) {
+            return false;
+        }
+        let (Some(r_res), Some(j_res)) = (rp.get("resource"), jp.get("resource")) else {
+            return false;
+        };
+        if r_res.get("resourceType").and_then(Value::as_str) != Some("OperationOutcome")
+            || j_res.get("resourceType").and_then(Value::as_str) != Some("OperationOutcome")
+        {
+            return false;
+        }
+        if !strict_json_equal(
+            &value_without_key(r_res, "issue"),
+            &value_without_key(j_res, "issue"),
+        ) {
+            return false;
+        }
+        let (Some(r_issues), Some(j_issues)) = (
+            r_res.get("issue").and_then(Value::as_array),
+            j_res.get("issue").and_then(Value::as_array),
+        ) else {
+            return false;
+        };
+        if r_issues.len() != j_issues.len() || r_issues.len() < 2 {
+            return false;
+        }
+        let mut r_sorted: Vec<String> = r_issues
+            .iter()
+            .map(|v| serde_json::to_string(v).unwrap_or_default())
+            .collect();
+        let mut j_sorted: Vec<String> = j_issues
+            .iter()
+            .map(|v| serde_json::to_string(v).unwrap_or_default())
+            .collect();
+        r_sorted.sort();
+        j_sorted.sort();
+        if r_sorted != j_sorted {
+            return false;
+        }
+        saw_reordered_issues = true;
+    }
+    saw_reordered_issues
+}
+
 // ---------------------------------------------------------------------------
 // Declarative accepted non-semantic variation rule table
 // ---------------------------------------------------------------------------
 
 pub(super) const NON_SEMANTIC_RULES: &[BugRule] = &[
+    BugRule {
+        id: "NON_SEMANTIC:validate_issues_order",
+        tier: Tier::KnownNonSemanticVariation,
+        matcher: matches_non_semantic_validate_issues_order,
+    },
     BugRule {
         id: "NON_SEMANTIC:ecl_parser_wording",
         tier: Tier::KnownNonSemanticVariation,

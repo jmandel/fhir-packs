@@ -312,6 +312,12 @@
 "pt": "Referência a retirado {2} {0}",
 "tl": "Reference sa withdrawn na {2} {0}"
 },
+"NO_CODE_PROVIDED": {
+"en": "No code provided for CodeSystem ''{0}''"
+},
+"NO_CODE_PROVIDED_VERSION": {
+"en": "No code provided for CodeSystem ''{0}'' version ''{1}''"
+},
 "NO_KNOWN_DISPLAY_one": {
 "en": "Wrong Display Name ''{4}'' for {1}#{2}. There is no known display for this code (for the language(s) ''{5}''), only the designation {3}"
 },

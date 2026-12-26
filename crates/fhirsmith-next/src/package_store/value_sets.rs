@@ -5,7 +5,7 @@ use super::{
     validate_digest,
 };
 use crate::TxError;
-use rusqlite::{Connection, params};
+use rusqlite::Connection;
 use serde_json::Value;
 #[cfg(not(target_arch = "wasm32"))]
 use sha2::{Digest, Sha256};
@@ -39,7 +39,7 @@ pub struct StoredValueSetRow {
     pub(crate) summary: bool,
 }
 
-const REST_COLUMNS: [&str; 9] = [
+pub(super) const REST_COLUMNS: [&str; 9] = [
     "id",
     "url",
     "version",
@@ -50,12 +50,7 @@ const REST_COLUMNS: [&str; 9] = [
     "publisher",
     "date",
 ];
-const VALUE_SET_SCHEMA: &str = "CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
-CREATE TABLE value_set(row INTEGER PRIMARY KEY, file TEXT NOT NULL,
-  id TEXT,url TEXT,version TEXT,name TEXT,title TEXT,status TEXT,description TEXT,publisher TEXT,date TEXT,
-  defined INTEGER NOT NULL,costly INTEGER NOT NULL,contains_at INTEGER,summary INTEGER NOT NULL,
-  extra TEXT,imports TEXT,include_systems TEXT);
-CREATE TABLE value_set_body(row INTEGER PRIMARY KEY, metadata TEXT NOT NULL, definition TEXT);";
+use super::schema;
 /// The version of the value-set store (part of its file name and `meta` `importer`): 4
 /// keeps the summary's strings the REST tables read as columns (`REST_COLUMNS`), the rest
 /// of the summary, the imports and the included systems as JSON (NULL when empty).
@@ -257,7 +252,9 @@ impl ValueSets {
             let mut db = Connection::open(pending).map_err(error)?;
             db.execute_batch("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;")
                 .map_err(error)?;
-            db.execute_batch(VALUE_SET_SCHEMA).map_err(error)?;
+            for sql in [schema::META, schema::VS_HEADER, schema::VS_BODY] {
+                db.execute_batch(sql).map_err(error)?;
+            }
             let tx = db.transaction().map_err(error)?;
             tx.execute(
                 "INSERT INTO meta VALUES('importer',?)",
@@ -265,66 +262,11 @@ impl ValueSets {
             )
             .map_err(error)?;
             {
-                let mut add = tx
-                    .prepare("INSERT INTO value_set VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
-                    .map_err(error)?;
-                let mut body = tx
-                    .prepare("INSERT INTO value_set_body VALUES(?,?,?)")
-                    .map_err(error)?;
                 let mut n = 0i64;
                 while let Some(rows) = next()? {
                     for (file, row) in rows {
                         n += 1;
-                        let mut extra = row
-                            .definition
-                            .as_ref()
-                            .and_then(|_| value_set_summary(&row.metadata));
-                        let columns = REST_COLUMNS.map(|name| row.metadata[name].as_str());
-                        let extra_json = if let Some(fields) = &mut extra {
-                            fields.shift_remove("resourceType");
-                            for (name, text) in REST_COLUMNS.into_iter().zip(columns) {
-                                if text.is_some() {
-                                    fields.shift_remove(name);
-                                }
-                            }
-                            (!fields.is_empty())
-                                .then(|| serde_json::to_string(fields))
-                                .transpose()
-                                .map_err(error)?
-                        } else {
-                            None
-                        };
-                        let imports = (!row.imports.is_empty())
-                            .then(|| serde_json::to_string(&row.imports))
-                            .transpose()
-                            .map_err(error)?;
-                        let systems = (!row.include_systems.is_empty())
-                            .then(|| serde_json::to_string(&row.include_systems))
-                            .transpose()
-                            .map_err(error)?;
-                        body.execute(params![n, row.metadata.to_string(), row.definition])
-                            .map_err(error)?;
-                        add.execute(params![
-                            n,
-                            file,
-                            columns[0],
-                            columns[1],
-                            columns[2],
-                            columns[3],
-                            columns[4],
-                            columns[5],
-                            columns[6],
-                            columns[7],
-                            columns[8],
-                            row.definition.is_some(),
-                            row.costly,
-                            row.contains_at,
-                            extra.is_some(),
-                            extra_json,
-                            imports,
-                            systems,
-                        ])
-                        .map_err(error)?;
+                        super::writer::value_set(&tx, n, &file, row)?;
                     }
                 }
             }
@@ -392,10 +334,13 @@ impl ValueSets {
                 // A paged expansion is not evidence of absence. When the full
                 // logical definition is available, let normal composition resolve
                 // its imports and version pins, without loading the partial page.
-                let partial = defined && listed.as_ref().is_some_and(|set| {
-                    set.clauses.iter().any(|c| c.origin == 2
-                        && set.expansion["total"].as_u64().is_some_and(|n| n > c.count))
-                });
+                let partial = defined
+                    && listed.as_ref().is_some_and(|set| {
+                        set.clauses.iter().any(|c| {
+                            c.origin == 2
+                                && set.expansion["total"].as_u64().is_some_and(|n| n > c.count)
+                        })
+                    });
                 if partial {
                     return Ok((id, idx));
                 }

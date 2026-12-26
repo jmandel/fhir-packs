@@ -1,13 +1,13 @@
-# fhir-packs — Unified Static FHIR Validation Packs
+# fhirpack — Unified Rust FHIR Validator, Terminology Server & Static Packs
 
 Live static demo & pack host: **[https://packs.fhir.me/](https://packs.fhir.me/)**  
 LLM / multi-language embedding guide: **[https://packs.fhir.me/llms.txt](https://packs.fhir.me/llms.txt)**
 
-`fhir-packs` compiles FHIR Implementation Guides and clinical terminology editions into **cryptographically verified, content-addressed SQLite leaves** served purely from static object storage (Cloudflare R2, `\$0` egress) and validated locally in the browser, Node.js, Python, Go, or Rust via a single generic SHA-256-pinned WebAssembly engine (`fhir-validator.wasm`).
+`fhirpack` is a unified Rust FHIR monorepo bringing together a standalone FHIR validator (`fhir-validator`), a full clinical terminology server (`fhirsmith-next`), a native CLI and local HTTP server (`fhirpack`), and a static-pack toolchain that compiles FHIR Implementation Guides and terminology editions into **cryptographically verified, content-addressed SQLite leaves** served purely from static object storage (Cloudflare R2, `$0` egress) and runnable in the browser, Node.js, Python, Go, or Rust via a single generic SHA-256-pinned WebAssembly engine (`fhir-validator.wasm`).
 
 ## Architecture Highlights
 
-- **One generic WASM engine (`fhir-validator.wasm`)**: `3.96 MiB` Brotli-9, zero WASI, 5 `"env"` host imports (`read_at`, `now_ms`, `sleep_us`, `random_fill`, `tz_offset`). Contains structural FHIR validation (`fhir-validator`), full terminology evaluation (`fhirsmith-next` — SNOMED ECL/SCG, LOINC filters, RxNorm, UCUM, BCP-47, MIME), SQLite 3.55.0 with a verified read-only block VFS, Ed25519 + BLAKE3 Merkle verification (`pack-trust`), and the deterministic multi-IG composer (`pack-compose`).
+- **One generic WASM engine (`fhir-validator.wasm`)**: ABI 3, zero WASI, 6 `"env"` host imports (`read_at`, `read_pair`, `now_ms`, `sleep_us`, `random_fill`, `tz_offset`). Contains structural FHIR validation (`fhir-validator`), full terminology evaluation (`fhirsmith-next` — SNOMED ECL/SCG, LOINC filters, RxNorm, UCUM, BCP-47, MIME), SQLite 3.55.0 with a verified read-only block VFS, Ed25519 + BLAKE3 Merkle verification (`pack-trust`), and the deterministic multi-IG composer (`pack-compose`).
 - **Two immutable SQLite schemas**:
   - `fhir-pkg-leaf/v1` — per-package FHIR IG leaves with hot-before-cold layout and a front-of-file `compose_graph` projection.
   - `tx-terminology/1` — byte-for-byte unmodified SQLite terminology editions straight from `tx.fhir.me` (SNOMED CT, LOINC, RxNorm, ICD-11, NDC, CPT, UNII, OMOP).
@@ -20,14 +20,15 @@ LLM / multi-language embedding guide: **[https://packs.fhir.me/llms.txt](https:/
 
 ```
 crates/
+  fhir-validator/ # Pure-Rust FHIR validator core (R2–R6, native & WASM)
   fhirsmith-next/ # Terminology engine, tx.fhir.me server, ecl-compile, tx-import and tx-fuzz
   pack-trust/     # Pure-Rust wasm32-clean Ed25519, SHA-256, BLAKE3 Merkle & registry/lock verifier
   pack-compose/   # Pure-Rust wasm32-clean deterministic multi-IG composer (shared by WASM & CLI)
   pack-builder/   # Pure-Rust leaf compiler, composer, registry generator, HL7 feed-sync & signer
-  wasm-runner/    # Shared verified SQZ engine (ABI 3 wasm32 + native Rust Session facade)
+  fhir-engine/    # Shared validation, native generations and verified disk/SQZ backends
+  fhir-project/   # Native project resolution, lock, transport and installation
+  wasm-runner/    # ABI 3 cdylib
   fhirpack-cli/   # Standalone native Rust CLI & local HTTP server (`fhirpack pull/plan/validate/serve`)
-vendor/
-  fhir-validator/ # WASM-adapted FHIR validator core
 web/              # Static web app hosted at https://packs.fhir.me/ (including llms.txt)
 cli/              # Zero-dependency Node 22+ @fhir-me/packs SDK & fhirpack CLI
 scripts/          # build-wasm.sh, sync-r2.sh, tx-r2-sync.sh
@@ -35,6 +36,70 @@ docs/             # UNIFIED-STATIC-PACKS-DESIGN.md, COMPOSABLE-PACK-SPEC.md
 ```
 
 ## Quick Start
+
+### Native projects
+
+Build once with `cargo build --locked --release -p fhirpack-cli` and put `target/release/fhirpack` on your PATH. Save this as `fhir.toml` in a new directory.
+
+```toml
+format = 1
+release = "R4"
+roots = ["hl7.fhir.uv.ips#2.0.1"]
+language = "en"
+clock = 1750000000
+
+[serve]
+listen = "127.0.0.1:8080"
+workers = 2
+queue = 64
+network = "deny"
+```
+
+```sh
+fhirpack sync
+printf '%s\n' '{"resourceType":"Patient","id":"example","active":true}' > patient.json
+fhirpack validate patient.json
+fhirpack serve
+# In a second shell
+curl -i -H 'Content-Type: application/fhir+json' --data-binary @patient.json \
+  'http://127.0.0.1:8080/r4/Patient/$validate'
+curl 'http://127.0.0.1:8080/tx/metadata'
+```
+
+Commit `fhir.toml` and `fhir.lock`. Keep `.fhir/` out of Git.
+
+Projects default to `.fhir/` beside `fhir.toml`. One-shot targets use `$XDG_CACHE_HOME/fhirpack` or `~/.cache/fhirpack`. The `--cache DIR` option overrides `FHIRPACK_CACHE`, which overrides either default. Use the same override for sync, validation, serving and export. Export always writes a self-contained `.fhir/` inside the bundle. Unset `FHIRPACK_CACHE` and omit `--cache` when restoring it.
+
+The first sync resolves dependencies and installs complete, verified SQLite files. Allow space for encoded SQZ, decoded SQLite and staging. Project validation and serving use only installed files. The release, language, ordered roots, sources and fixed validation clock belong to the composition. Without `clock`, resolution pins the current Unix time. Signature expiry always uses wall time.
+
+- `fhirpack validate patient.json` prints an OperationOutcome to stdout and a JSON summary to stderr. Add `--verbose` to include all static gaps alongside the runtime gaps.
+- `fhirpack resolve` writes a new lock. `fhirpack hydrate` installs its pinned objects. `sync` reuses a lock by default. Use `sync --update` to refresh moving selectors or recompile changed inputs.
+- `--locked` requires existing pins, `--offline` forbids network access, and `sync --frozen` verifies an installed project without downloading, compiling or writing it. `serve` defaults to frozen. Send SIGHUP after a successful sync to replace the generation. Changes to the listener, release, process clock or pool size require a restart.
+- `fhirpack export airgap` writes a relocatable directory with intent, lock, signed evidence and verified databases. Copy it and the compatible executable. Run `fhirpack validate --from airgap --frozen -i patient.json` or `fhirpack serve --from airgap`. Provision any custom trust root separately using `--trust-store`. For historical signed snapshots use explicit `--archival` with exact published roots and no CI dependencies. This mode reports evidence age and never updates live trust watermarks.
+- `GET /health`, `/healthz`, `/readyz` and `/metrics` report service state. POST JSON, XML or JSON Parameters to `/$validate` or `/Patient/$validate`, optionally prefixed by the project release. For XML, send the resource directly with `profile` and `language` in the query. XML `Parameters` returns HTTP 400. Set `Accept: application/fhir+xml` for an XML OperationOutcome. Inspect `X-FHIR-Valid` and `X-FHIR-Complete` independently. TX operations use the same catalog under the release endpoint and `/tx`. Session and closure data in the CLI are in memory.
+- `fhirpack serve --ig hl7.fhir.r4.core#4.0.1 --offline --cache ./my-packs` creates an ephemeral disk generation from cached SQZ. One-shot `validate ips patient.json` retains seekable operation.
+
+For a private guide add its exact coordinate to `roots` and declare the source. Relative paths resolve beside the TOML file. Examples of optional source declarations follow.
+
+```toml
+[sources]
+packs = "https://packs.fhir.me"
+npm = "https://packages.fhir.org"
+default = "packs"
+
+[packages."example.lab#1.0.0"]
+path = "./ig/package" # or a compiled package .sqlite
+
+[packages."example.other#1.0.0"]
+source = "npm"
+archive = "imports/example.other.tgz" # omit for an exact npm download
+
+[editions.loinc]
+source = "packs"
+version = "2.83"
+```
+
+Use `path` for an edition database, or `source` with an immutable HTTPS URL and `sha256`. A package `sha256` pins the archive, directory tree or compiled input. Treat local builds and first-use npm pins as project-controlled inputs. Review changes to their lock before trusting them. Signed registry exports retain the original envelope. Mixed compositions carry a local graph and individual digests. Use `fhirpack pack-build ./ig --output ./compiled` with `./ig/package/package.json`. `fhirpack import manifest.json` prints TOML for legacy package directories, editions and listener settings. Unsupported deployment overrides fail conversion. The standalone FHIRsmith server still handles its full manifest.
 
 ### Native Rust CLI & Local HTTP Server (`fhirpack`)
 
@@ -68,7 +133,7 @@ node cli/bin/fhirpack.mjs pull ips --offline --out ips.fhirpack
 
 ### Monorepo architecture and build commands
 
-All nine Rust packages share the root `Cargo.lock` and `target/`. The native
+All Rust packages share the root `Cargo.lock` and `target/`. The native
 server and pack tools use bundled SQLite. The WASM runner uses the same rusqlite
 version with the wasm32 backend. Build it separately to keep native features out
 of the browser engine.
@@ -85,22 +150,19 @@ cargo build --locked --release -p pack-builder
 cargo build --locked --release -p pack-trust --bin pack-verify
 cargo build --locked --release -p tx-import -p tx-fuzz
 bash scripts/build-wasm.sh dist/engine
-cargo test --locked -p pack-trust -p pack-compose -p pack-builder -p fhir-wasm-sqlite-runner -p fhirpack-cli -p ecl-compile
+cargo test --locked -p pack-trust -p pack-compose -p pack-builder -p fhir-project -p fhir-engine -p fhir-wasm-sqlite-runner -p fhirpack-cli -p ecl-compile
 cargo test --locked -p fhirsmith-next --lib
 cargo test --locked -p fhir-validator --lib
 ```
 
 Native executables land in `target/release/`. The engine and its Brotli copy land in
-`dist/engine/<sha256>/`. To replace the temporary `vendor/fhir-validator` member,
-put the upstream package in `crates/fhir-validator`, change the root member, the
-runner's path dependency and the Docker build context, then refresh the root
-lockfile. Keep profiles at the workspace root and the runner's validator default
-features disabled.
+`dist/engine/<sha256>/`. `crates/fhir-validator` tracks the upstream `fhir-validator-rs`
+engine directly inside the workspace (keeping profiles at the workspace root and the
+runner's validator default features disabled).
 
-Root commands default to the eight packages under `crates/`. The vendored
-validator includes its library tests but lacks the CLI test helpers under
-`tests/support/`. Use the explicit validator library test above until the
-full upstream test tree is restored.
+Root commands default to the packages under `crates/`. `crates/fhir-validator` includes
+its full library unit test suite (`cargo test -p fhir-validator --lib`) while excluding
+the external Java-oracle CLI fixtures under `tests/`.
 
 ### GitHub Actions Secrets (`production-publish` environment)
 

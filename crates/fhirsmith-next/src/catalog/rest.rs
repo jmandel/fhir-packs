@@ -92,7 +92,7 @@ impl Body {
             Self::Factory { read, .. } if reading => project(read),
             // A supplement held in a store keeps only its metadata in memory, an installed
             // value set its compose as text.
-            Self::Installed(index) => project(&index.resource_with_concepts()),
+            Self::Installed(index) => project(&rest_body(index).resource_with_concepts()),
             _ => project(self.resource()),
         };
         if let Self::Installed(index) = self {
@@ -104,7 +104,7 @@ impl Body {
     /// copy where it is read back from a store.
     fn listed(&self) -> Value {
         let mut value = match self {
-            Self::Installed(index) => index.resource_with_concepts().into_owned(),
+            Self::Installed(index) => rest_body(index).resource_with_concepts().into_owned(),
             _ => self.resource().clone(),
         };
         if let Self::Installed(index) = self {
@@ -2704,7 +2704,7 @@ impl Hit<'_> {
     /// The resource with its concepts and compose (`Indexed::resource_with_concepts`).
     pub fn with_concepts(&self) -> std::borrow::Cow<'_, Value> {
         match self.body {
-            Some(Body::Installed(index)) => index.resource_with_concepts(),
+            Some(Body::Installed(index)) => rest_body(index).resource_with_concepts(),
             _ => std::borrow::Cow::Borrowed(self.resource),
         }
     }
@@ -2755,7 +2755,17 @@ fn row_source_package<'a>(catalog: &'a Catalog, row: &'a Row) -> Option<&'a str>
     index.source_package.as_deref()
 }
 
-fn write_installed_uncached(index: &Indexed, id: &str, buf: &mut Vec<u8>) {
+// Keep lookup and sorting on the projection. Hydrate only emitted CodeSystems.
+fn rest_body(index: &Arc<Indexed>) -> &Indexed {
+    if index.resource["resourceType"] == "CodeSystem" {
+        index.hydrated().unwrap_or(index)
+    } else {
+        index
+    }
+}
+
+fn write_installed_uncached(index: &Arc<Indexed>, id: &str, buf: &mut Vec<u8>) {
+    let index = rest_body(index);
     if let Some(text) = index.stored_source_text()
         && compact_with_id_into(&text, id, buf)
     {
@@ -2767,7 +2777,7 @@ fn write_installed_uncached(index: &Indexed, id: &str, buf: &mut Vec<u8>) {
 fn write_installed_row_cached(
     table: &RestTable,
     row_idx: usize,
-    index: &Indexed,
+    index: &Arc<Indexed>,
     id: &str,
     buf: &mut Vec<u8>,
 ) {

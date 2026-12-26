@@ -135,7 +135,7 @@ struct State {
 
 struct Job {
     id: u64,
-    run: Box<dyn FnOnce() + Send>,
+    run: Box<dyn FnOnce(&mut super::validation::WorkerState) + Send>,
 }
 
 /// The pool's queue is full (or the pool is closed).
@@ -147,13 +147,13 @@ pub(super) struct Busy;
 pub(super) struct Failed;
 
 impl Pool {
-    /// Starts `workers` threads (at least two).
+    /// Starts `workers` threads (at least one).
     pub(super) fn new(workers: usize, queue: usize) -> Self {
-        let workers = workers.max(2);
+        let workers = workers.max(1);
         let shared = Arc::new(Shared {
             state: Mutex::default(),
             wake: (0..workers).map(|_| Condvar::new()).collect(),
-            costly_running: workers - 1,
+            costly_running: (workers - 1).max(1),
             queue,
             costly_queue: (queue / COSTLY_SHARE).max(1),
         });
@@ -174,10 +174,18 @@ impl Pool {
         class: Class,
         f: impl FnOnce() -> T + Send + 'static,
     ) -> Result<Ticket<T>, Busy> {
+        self.run_local(class, move |_| f())
+    }
+    pub(super) fn run_local<T: Send + 'static>(
+        &self,
+        class: Class,
+        f: impl FnOnce(&mut super::validation::WorkerState) -> T + Send + 'static,
+    ) -> Result<Ticket<T>, Busy> {
         let (tx, rx) = oneshot::channel();
-        let run: Box<dyn FnOnce() + Send> = Box::new(move || {
-            let _ = tx.send(f());
-        });
+        let run: Box<dyn FnOnce(&mut super::validation::WorkerState) + Send> =
+            Box::new(move |local| {
+                let _ = tx.send(f(local));
+            });
         let shared = &self.shared;
         let mut state = shared.state.lock().unwrap();
         let waiting = state.quick.len() + state.costly.len();
@@ -226,6 +234,7 @@ impl Drop for Pool {
 impl Shared {
     /// Thread `me`'s loop.
     fn work(&self, me: usize) {
+        let mut local = super::validation::WorkerState::default();
         let mut state = self.state.lock().unwrap();
         loop {
             // the request that came first, of those this thread may take
@@ -262,7 +271,11 @@ impl Shared {
             RUNNING.fetch_add(1, Ordering::Relaxed);
             ACTIVITY.fetch_add(1, Ordering::Relaxed);
             // (a panic drops the job's answer channel: its request gets a 500)
-            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job.run));
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (job.run)(&mut local)))
+                .is_err()
+            {
+                local = Default::default();
+            }
             ACTIVITY.fetch_add(1, Ordering::Relaxed);
             RUNNING.fetch_sub(1, Ordering::Relaxed);
             state = self.state.lock().unwrap();

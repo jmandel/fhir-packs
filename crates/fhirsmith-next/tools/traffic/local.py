@@ -20,7 +20,7 @@ from tx_harness import paths as harness_paths
 from tx_harness.proxy import free_port
 from tx_harness.servers import stop_proc_group
 
-SCRATCH = Path(os.getenv("GATE_SCRATCH", ROOT.parent / ".agent-scratch/fhirsmith-next"))
+SCRATCH = Path(os.getenv("GATE_SCRATCH", harness_paths.fhirsmith_scratch()))
 RUNS = Path(os.getenv("FHIRSMITH_RUNS", SCRATCH / "runs"))
 JS = Path(os.getenv("JS_CHECKOUT", harness_paths.js_repo())).resolve()
 RUST = Path(os.getenv("RUST_BIN", ROOT.parents[1] / "target/release/fhirsmith-next")).resolve()

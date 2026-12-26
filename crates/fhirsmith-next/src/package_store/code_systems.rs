@@ -4,7 +4,7 @@ use super::{
     BUILD_MILLIS, BUILT, DEFAULT_MIN_CONCEPTS, IMPORTER_VERSION, OPENED, error, note_used,
     open_or_build_file,
     pool::{ReaderKind, ReaderPool},
-    store_util::{blob_ids, ids_blob},
+    store_util::blob_ids,
     validate_digest,
 };
 use crate::{
@@ -12,9 +12,9 @@ use crate::{
     cache::LruCache,
     concept_names::NamePostings,
     field,
-    indexed::{Concepts, Indexed, Walk, inactive, str_value},
+    indexed::{Concepts, Indexed, Walk},
     layer_store::NameStore,
-    list, primitive,
+    list,
     text_search::{self, Query},
 };
 use rusqlite::OptionalExtension;
@@ -29,33 +29,7 @@ use std::{
     },
 };
 
-const PACKAGE_SCHEMA: &str = "
-CREATE TABLE meta (key TEXT PRIMARY KEY,value TEXT NOT NULL) WITHOUT ROWID;
-CREATE TABLE p_header (cs_idx INTEGER PRIMARY KEY,file TEXT NOT NULL,slot INTEGER NOT NULL,
-  count INTEGER NOT NULL,resource TEXT NOT NULL,languages TEXT NOT NULL,declared TEXT NOT NULL,word_languages TEXT NOT NULL,
-  dynamic_known INTEGER NOT NULL);
-CREATE TABLE p_complete (file TEXT PRIMARY KEY) WITHOUT ROWID;
-CREATE TABLE p_source (cs_idx INTEGER PRIMARY KEY,json TEXT NOT NULL);
-CREATE TABLE p_concept (cs_idx INTEGER NOT NULL,ord INTEGER NOT NULL,nest INTEGER,code TEXT NOT NULL,
-  active INTEGER NOT NULL,PRIMARY KEY (cs_idx,ord)) WITHOUT ROWID;
-CREATE TABLE p_node (cs_idx INTEGER NOT NULL,ord INTEGER NOT NULL,json TEXT NOT NULL,
-  PRIMARY KEY (cs_idx,ord)) WITHOUT ROWID;
-CREATE TABLE p_parent (cs_idx INTEGER NOT NULL,ord INTEGER NOT NULL,seq INTEGER NOT NULL,code TEXT NOT NULL,
-  PRIMARY KEY (cs_idx,ord,seq)) WITHOUT ROWID;
-CREATE TABLE p_child (cs_idx INTEGER NOT NULL,ord INTEGER NOT NULL,seq INTEGER NOT NULL,code TEXT NOT NULL,
-  PRIMARY KEY (cs_idx,ord,seq)) WITHOUT ROWID;
-CREATE TABLE p_value (cs_idx INTEGER NOT NULL,name TEXT NOT NULL,value TEXT NOT NULL,ord INTEGER NOT NULL,derived INTEGER NOT NULL);
-CREATE TABLE p_word (cs_idx INTEGER NOT NULL,lang TEXT NOT NULL,word TEXT NOT NULL,stem TEXT NOT NULL,ids BLOB NOT NULL,
-  PRIMARY KEY (cs_idx,lang,word)) WITHOUT ROWID;
-CREATE TABLE p_code (cs_idx INTEGER NOT NULL,lc TEXT NOT NULL,ord INTEGER NOT NULL,
-  PRIMARY KEY (cs_idx,lc,ord)) WITHOUT ROWID;
-CREATE TABLE p_known (cs_idx INTEGER NOT NULL,ord INTEGER NOT NULL,not_selectable TEXT,status TEXT,inactive INTEGER NOT NULL,
-  deprecated INTEGER NOT NULL,PRIMARY KEY (cs_idx,ord)) WITHOUT ROWID;
-CREATE TABLE p_walk (cs_idx INTEGER PRIMARY KEY,value TEXT NOT NULL);";
-
-const PACKAGE_INDEXES: &str = "
-CREATE INDEX p_value_name ON p_value(cs_idx,name,value,derived,ord);
-CREATE INDEX p_word_stem ON p_word(cs_idx,lang,stem);";
+use super::schema;
 
 /// What a start reads of a package store: the resource without its concepts, the primary
 /// languages of its names (`Indexed::text_languages`) and every property code its concepts
@@ -563,14 +537,16 @@ impl CodeSystems<'_> {
             let mut db = Connection::open(pending).map_err(error)?;
             db.execute_batch("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;")
                 .map_err(error)?;
-            db.execute_batch(PACKAGE_SCHEMA).map_err(error)?;
+            for sql in [schema::META, schema::CS_HEADER, schema::CS_BODY] {
+                db.execute_batch(sql).map_err(error)?;
+            }
             let tx = db.transaction().map_err(error)?;
             tx.execute("INSERT INTO meta VALUES('importer',?)", [IMPORTER_VERSION])
                 .map_err(error)?;
             let mut writer = CodeSystems { tx: &tx, next: 0 };
             import(&mut writer)?;
             let count = writer.next as usize;
-            tx.execute_batch(PACKAGE_INDEXES).map_err(error)?;
+            tx.execute_batch(schema::CS_INDEXES).map_err(error)?;
             tx.commit().map_err(error)?;
             db.execute_batch("ANALYZE; DROP TABLE IF EXISTS sqlite_stat4;")
                 .map_err(error)?;
@@ -712,130 +688,7 @@ impl CodeSystems<'_> {
 
     pub fn add(&mut self, file: &str, slot: usize, source: Value) -> Result<(), TxError> {
         self.next += 1;
-        let cs = self.next;
-        let tx = self.tx;
-        tx.prepare_cached("INSERT INTO p_source VALUES(?,?)")
-            .map_err(error)?
-            .execute(params![cs, source.to_string()])
-            .map_err(error)?;
-        let index = Indexed::new(source);
-        let c = index.c();
-        let resource = &index.resource;
-        let mut concept = tx
-            .prepare_cached("INSERT INTO p_concept VALUES(?,?,?,?,?)")
-            .map_err(error)?;
-        let mut node = tx
-            .prepare_cached("INSERT INTO p_node VALUES(?,?,?)")
-            .map_err(error)?;
-        let mut parents = tx
-            .prepare_cached("INSERT INTO p_parent VALUES(?,?,?,?)")
-            .map_err(error)?;
-        let mut children = tx
-            .prepare_cached("INSERT INTO p_child VALUES(?,?,?,?)")
-            .map_err(error)?;
-        let mut values = tx
-            .prepare_cached("INSERT INTO p_value VALUES(?,?,?,?,?)")
-            .map_err(error)?;
-        let mut lower_codes = tx
-            .prepare_cached("INSERT INTO p_code VALUES(?,?,?)")
-            .map_err(error)?;
-        let mut known = tx
-            .prepare_cached("INSERT INTO p_known VALUES(?,?,?,?,?,?)")
-            .map_err(error)?;
-        let mut names = HashMap::<String, NamePostings<usize>>::new();
-        let default = resource["language"].as_str().unwrap_or("en");
-        let mut dynamic_known = false;
-        for (ord, code) in c.order.iter().enumerate() {
-            let fact = index.uncached_fact(ord);
-            concept
-                .execute(params![cs, ord, c.nesting[ord], code, !inactive(&fact)])
-                .map_err(error)?;
-            let own = index.node_of(ord);
-            let own = &*own;
-            node.execute(params![cs, ord, without(own, "concept").to_string()])
-                .map_err(error)?;
-            lower_codes
-                .execute(params![cs, code.to_lowercase(), ord])
-                .map_err(error)?;
-            let k = index.known_values(&fact);
-            if k.not_selectable.is_some() || k.status.is_some() || k.inactive || k.deprecated {
-                known
-                    .execute(params![
-                        cs,
-                        ord,
-                        k.not_selectable,
-                        k.status,
-                        k.inactive,
-                        k.deprecated
-                    ])
-                    .map_err(error)?;
-            }
-            for p in list(&fact, "property") {
-                dynamic_known |= p["valueDateTime"].is_string();
-                if let Some(v) = primitive(p) {
-                    values
-                        .execute(params![
-                            cs,
-                            field(p, "code"),
-                            str_value(v),
-                            ord,
-                            p["_derived"] == true
-                        ])
-                        .map_err(error)?;
-                }
-            }
-            for (seq, parent) in c.parents.get(code).into_iter().flatten().enumerate() {
-                parents
-                    .execute(params![cs, ord, seq, parent])
-                    .map_err(error)?;
-            }
-            for (seq, child) in c.children.get(&ord).into_iter().flatten().enumerate() {
-                children
-                    .execute(params![cs, ord, seq, child])
-                    .map_err(error)?;
-            }
-            add_names(&mut names, ord, own, default);
-        }
-        let mut word = tx
-            .prepare_cached("INSERT INTO p_word VALUES(?,?,?,?,?)")
-            .map_err(error)?;
-        let mut word_languages = Vec::new();
-        for (lang, postings) in &mut names {
-            postings.finish(lang);
-            if postings.entries().next().is_some() {
-                word_languages.push(lang);
-            }
-            for (w, ids) in postings.entries() {
-                word.execute(params![
-                    cs,
-                    lang,
-                    w,
-                    text_search::stem(w, lang),
-                    ids_blob(ids)
-                ])
-                .map_err(error)?;
-            }
-        }
-        word_languages.sort_unstable();
-        tx.prepare_cached("INSERT INTO p_walk VALUES(?,?)")
-            .map_err(error)?
-            .execute(params![cs, walk_value(&index).to_string()])
-            .map_err(error)?;
-        tx.prepare_cached("INSERT INTO p_header VALUES(?,?,?,?,?,?,?,?,?)")
-            .map_err(error)?
-            .execute(params![
-                cs,
-                file,
-                slot,
-                c.order.len(),
-                without(resource, "concept").to_string(),
-                serde_json::to_string(index.text_languages()).map_err(error)?,
-                serde_json::to_string(index.declared()).map_err(error)?,
-                serde_json::to_string(&word_languages).map_err(error)?,
-                dynamic_known
-            ])
-            .map_err(error)?;
-        Ok(())
+        super::writer::code_system(self.tx, self.next, file, slot, source, false).map(|_| ())
     }
 }
 

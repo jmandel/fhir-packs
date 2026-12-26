@@ -173,6 +173,19 @@ pub enum MetaStr {
 
 impl MetaStr {
     #[inline]
+    pub fn into_owned(&self, body: &[u8]) -> Self {
+        match self {
+            Self::Static(s) => Self::Static(s),
+            Self::Span(start, end) => {
+                let s = std::str::from_utf8(&body[*start as usize..*end as usize])
+                    .expect("validated UTF-8 span");
+                Self::from_str_intern(s)
+            }
+            Self::Owned(s) => Self::Owned(s.clone()),
+        }
+    }
+
+    #[inline]
     pub fn as_str<'a>(&'a self, body: &'a [u8]) -> &'a str {
         match self {
             Self::Static(s) => s,
@@ -245,6 +258,21 @@ pub struct ResourceMeta {
 }
 
 impl ResourceMeta {
+    /// Detach any `MetaStr::Span` references from `body` so this metadata can be cached
+    /// across requests.
+    pub fn into_owned(&self, body: &[u8]) -> Self {
+        Self {
+            kind: self.kind.as_ref().map(|s| s.into_owned(body)),
+            id: self.id.as_ref().map(|s| s.into_owned(body)),
+            url: self.url.as_ref().map(|s| s.into_owned(body)),
+            version: self.version.as_ref().map(|s| s.into_owned(body)),
+            content: self.content.as_ref().map(|s| s.into_owned(body)),
+            supplements: self.supplements.as_ref().map(|s| s.into_owned(body)),
+            same_url_supplement: self.same_url_supplement,
+            complex_concepts: self.complex_concepts,
+        }
+    }
+
     pub fn from_value(r: &Value) -> Self {
         let opt = |k: &str| {
             r.get(k)
@@ -337,7 +365,9 @@ pub struct DeferredTx {
 
 /// Result of a `check_known` lookup for a large `tx-resource` or `valueSet`.
 pub struct KnownMatch {
-    pub slot: usize,
+    /// `Some(slot)` when an already-indexed `Arc<Indexed>` was attached to `known[slot]`;
+    /// `None` when only validated `ResourceMeta` was cached (for deferred `tx-resource` fast-skip).
+    pub slot: Option<usize>,
     pub meta: ResourceMeta,
     /// True when the cached resource exceeds FHIR concept/contains nesting depth (100),
     /// so it must remain in `Parameters.parameter` as a placeholder for `engine.rs`.
@@ -1303,12 +1333,20 @@ impl<'a> ByteReader<'a> {
         }
         let res_start = self.pos;
 
-        // 1) Check `uploads::KNOWN` if active and remaining bytes >= upload_bytes.
-        if state.check_known.is_some() && self.bytes.len() - res_start >= state.upload_bytes {
+        // 1) Check `uploads::KNOWN` if active and remaining bytes >= threshold.
+        // Sessionless (`defer_tx`) checks slices >= 4 KB (matching JS RawUploadCache);
+        // session requests keep `upload_bytes` (32 KB).
+        let known_min = if state.defer_tx {
+            state.upload_bytes.min(4 * 1024)
+        } else {
+            state.upload_bytes
+        };
+        if state.check_known.is_some() && self.bytes.len() - res_start >= known_min {
             let res_end = scan_container_end(self.bytes, res_start, self.depth)?;
-            if res_end - res_start >= state.upload_bytes
+            if res_end - res_start >= known_min
                 && let Some(check) = state.check_known.as_deref_mut()
                 && let Some(km) = check(&self.bytes[res_start..res_end])
+                && (km.slot.is_some() || (state.defer_tx && !km.needs_nesting_refusal))
             {
                 self.pos = res_end;
                 self.skip_ws();
@@ -1323,18 +1361,19 @@ impl<'a> ByteReader<'a> {
                         param_index,
                         range: res_start..res_end,
                         meta: km.meta,
-                        known_slot: Some(km.slot),
+                        known_slot: km.slot,
                     });
                 } else {
+                    let slot = km.slot.expect("checked above");
                     let emitted = params.len();
                     let mut obj = Map::with_capacity(2);
                     obj.insert("name".to_owned(), Value::String("tx-resource".to_owned()));
-                    obj.insert("resource".to_owned(), crate::placeholder(km.slot));
+                    obj.insert("resource".to_owned(), crate::placeholder(slot));
                     params.push(Value::Object(obj));
                     state.resource_param_indices.push(param_index);
                     state
                         .large_uploads
-                        .push((emitted, res_start..res_end, Some(km.slot)));
+                        .push((emitted, res_start..res_end, Some(slot)));
                 }
                 return Ok(Some(true));
             }
@@ -1422,15 +1461,16 @@ impl<'a> ByteReader<'a> {
                     if res_end - res_start >= state.upload_bytes
                         && let Some(check) = state.check_known.as_deref_mut()
                         && let Some(km) = check(&self.bytes[res_start..res_end])
+                        && let Some(slot) = km.slot
                     {
-                        matched_known = Some((res_end, km));
+                        matched_known = Some((res_end, slot));
                     }
                 }
-                if let Some((res_end, km)) = matched_known {
+                if let Some((res_end, slot)) = matched_known {
                     self.pos = res_end;
-                    res_info = Some((res_start..res_end, Some(km.slot), None));
+                    res_info = Some((res_start..res_end, Some(slot), None));
                     res_entry_offset = Some(self.entries.len() - start);
-                    crate::placeholder(km.slot)
+                    crate::placeholder(slot)
                 } else if param_name.is_none() && state.defer_tx {
                     let (meta, exceeds_fhir) = self.scan_tx_resource()?;
                     let res_end = self.pos;

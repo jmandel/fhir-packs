@@ -43,17 +43,23 @@ def compare(a, b, left, right):
         return ["server-error"]
     if a["kind"] == "start":
         return [] if a["status"] == b["status"] == 200 else ["start"]
+    raw_bodies = []
     for r, folder in [(a, left), (b, right)]:
+        raw = (folder / r["response_sha"]).read_bytes() if r["response_bytes"] else b""
+        raw_bodies.append(raw)
         try:
-            r["body"] = (
-                json.loads((folder / r["response_sha"]).read_bytes())
-                if r["response_bytes"]
-                else None
-            )
+            r["body"] = json.loads(raw) if raw else None
         except (ValueError, UnicodeError):
+            r["body"] = None
+    if a["body"] is None or b["body"] is None:
+        if raw_bodies[0] or raw_bodies[1]:
+            if a["status"] == b["status"] and raw_bodies[0] == raw_bodies[1]:
+                return []
             return ["non-json"]
-        if not isinstance(r["body"], dict):
-            return ["not-fhir"]
+    if (a["body"] is not None and not isinstance(a["body"], dict)) or (
+        b["body"] is not None and not isinstance(b["body"], dict)
+    ):
+        return ["not-fhir"]
     return response_aspects(
         a, b, body_key="body", check_param_order=True, recurse_bundles=True
     )

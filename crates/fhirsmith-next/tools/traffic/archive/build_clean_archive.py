@@ -92,6 +92,8 @@ IP_HEADERS = {
     "x-proxyuser-ip",
     "subscriber-ip-address",
     "ip-address",
+    "sgsnip",
+    "msip",
     "x-cluster-client-ip",
     "fastly-client-ip",
     "x-via",
@@ -455,8 +457,16 @@ class Sanitizer:
     def sanitize_url_or_target(self, target: str) -> str:
         if not target:
             return target
-        # Handle full URL (e.g. Location / Referer) or relative target
+        # Handle full URL (e.g. Location / Referer / Origin), bare IPv4 host[:port][/...], or relative target
         target = self._sanitize_url_embedded_ips(target)
+        m_bare = re.match(r"^(\d{1,3}(?:\.\d{1,3}){3})(?=$|[:/?#])", target)
+        if m_bare:
+            tok = self.tokenize_ip(m_bare.group(1), allow_server_marker=True)
+            if tok != m_bare.group(1):
+                target = tok + target[m_bare.end(1) :]
+        for sip in self._server_ips:
+            if sip in target:
+                target = target.replace(sip, "<tx-server-ip>")
         qi = target.find("?")
         if qi == -1:
             return target
@@ -491,6 +501,9 @@ class Sanitizer:
             nl = name.lower()
 
             if nl in BENIGN_HEADERS:
+                for sip in self._server_ips:
+                    if sip in val:
+                        val = val.replace(sip, "<tx-server-ip>")
                 out.append([name, val])
                 continue
 
@@ -498,7 +511,7 @@ class Sanitizer:
                 out.append([name, self.sanitize_host(val) or val])
                 continue
 
-            if nl in ("referer", "location"):
+            if nl in ("referer", "location", "origin"):
                 out.append([name, self.sanitize_url_or_target(val)])
                 continue
 
@@ -507,6 +520,9 @@ class Sanitizer:
                     self.stats["redacted_header_occurrences"] += 1
                     out.append([name, self.token("hdr:" + nl, val, "redacted_tok")])
                 else:
+                    for sip in self._server_ips:
+                        if sip in val:
+                            val = val.replace(sip, "<tx-server-ip>")
                     out.append([name, val])
                 continue
 
@@ -529,6 +545,10 @@ class Sanitizer:
                 self.stats["redacted_header_occurrences"] += 1
                 out.append([name, self.token("hdr:" + nl, val, "redacted_tok")])
                 continue
+
+            for sip in self._server_ips:
+                if sip in val:
+                    val = val.replace(sip, "<tx-server-ip>")
 
             out.append([name, val])
         return out
@@ -574,6 +594,10 @@ class Sanitizer:
                                 new_ref = self.sanitize_url_or_target(ref)
                                 if new_ref != ref:
                                     rest = rest[: q3 + 1] + new_ref + rest[q4:]
+
+        for sip in self._server_ips:
+            if sip in rest:
+                rest = rest.replace(sip, "<tx-server-ip>")
 
         return ip_tok + rest
 

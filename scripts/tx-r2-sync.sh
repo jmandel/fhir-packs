@@ -3,7 +3,7 @@
 # From the TX host a resync hook can dispatch without holding registry or R2 credentials.
 set -euo pipefail
 if [[ ${1:-} == --dispatch ]]; then
-  gh api "repos/${PACKS_GH_REPO:-jmandel/fhir-packs}/dispatches" -f event_type=tx-edition-updated
+  gh api "repos/${PACKS_GH_REPO:-jmandel/fhirpack}/dispatches" -f event_type=tx-edition-updated
   exit
 fi
 catalog=${1:?usage: tx-r2-sync.sh CATALOG TX_STAGE [BASE_SNAPSHOT]}

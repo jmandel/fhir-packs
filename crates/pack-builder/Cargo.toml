@@ -5,7 +5,7 @@ edition = "2021"
 description = "Pure-Rust streaming FHIR IG composable SQZ compiler, registry signer & WASM stamper"
 
 [dependencies]
-fhir-validator = { path = "../../vendor/fhir-validator", default-features = false }
+fhir-validator = { path = "../fhir-validator", default-features = false }
 fhirsmith-next = { path = "../fhirsmith-next" }
 clap = { version = "4", features = ["derive"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
@@ -14,11 +14,9 @@ pack-compose = { path = "../pack-compose" }
 pack-trust = { path = "../pack-trust", default-features = false }
 regex = "1"
 rusqlite = { workspace = true, features = ["bundled", "modern_sqlite", "cache"] }
-rust-stemmers = "1.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
-roaring = "0.12"
 tar = "0.4"
-unicode-normalization = "0.1"
+tempfile = "3"
 ureq = "3"

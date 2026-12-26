@@ -104,7 +104,7 @@ For native speed without Node.js or a separate terminology daemon, build `crates
 
 ## Integrate in Node.js or another host
 
-The standalone CLI needs no checkout. For the JavaScript library, use Node.js 22+ and the source at https://github.com/jmandel/fhir-packs. Run this in a module at the repository root. The Node.js tab at https://packs.fhir.me/#run includes the engine download and digest check.
+The standalone CLI needs no checkout. For the JavaScript library, use Node.js 22+ and the source at https://github.com/jmandel/fhirpack. Run this in a module at the repository root. The Node.js tab at https://packs.fhir.me/#run includes the engine download and digest check.
 
     import { openPack } from './cli/src/index.mjs'
     const pack = await openPack({

@@ -6,6 +6,7 @@ use axum::body::to_bytes;
 
 pub(super) fn app() -> App {
     App {
+        validator: None,
         release: Release::R4,
         catalog: Arc::new(Catalog::load(vec![], vec![]).unwrap()),
         sessions: Arc::new(
@@ -1985,7 +1986,8 @@ async fn terminology_capabilities_are_made_once_per_endpoint() {
             &app.catalog.view(vec![], &parameters(vec![])),
             &app.base_url,
             app.release,
-            false
+            false,
+            version(&app).2,
         )
     );
     let mut other = app.clone();

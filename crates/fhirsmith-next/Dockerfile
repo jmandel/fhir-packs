@@ -11,7 +11,6 @@ WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
 COPY .cargo ./.cargo
 COPY crates ./crates
-COPY vendor/fhir-validator ./vendor/fhir-validator
 
 # Build both the server binary and the tx-import edition/sync CLI in release mode.
 RUN CARGO_BUILD_JOBS=4 cargo build --release --locked \

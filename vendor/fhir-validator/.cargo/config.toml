@@ -1,3 +1,0 @@
-# Tests and whatever else cargo starts use no prepared packages of the user's.
-[env]
-FHIR_VALIDATOR_PREPARED = "off"

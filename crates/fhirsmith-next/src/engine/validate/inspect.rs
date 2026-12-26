@@ -242,13 +242,33 @@ fn resolve_coding_version<'a>(
                 }));
             }
         }
-        let message = field(c, "system").map_or_else(
-            || {
+        let message = match field(c, "system") {
+            None => {
                 "Coding has neither a system nor a code, so it cannot be validated. A system and a code should be provided"
                     .to_owned()
-            },
-            |system| format!("Coding has no code for system {system} and cannot be validated"),
-        );
+            }
+            Some(system) => {
+                // FHIRsmith 1.2.4 (`tx/workers/validate.js:1325-1332`): emit
+                // `NO_CODE_PROVIDED_VERSION` / `NO_CODE_PROVIDED` naming the resolved
+                // CodeSystem version (or coding version if unresolved).
+                let supplied_ver = field(c, "version").or_else(|| {
+                    if node.is_none() && named.is_some_and(|(ns, _)| ns == system) {
+                        string(p, "version")
+                    } else {
+                        None
+                    }
+                });
+                let resolved_ver = view
+                    .version(system, supplied_ver)
+                    .ok()
+                    .filter(|v| !v.is_empty())
+                    .or_else(|| supplied_ver.filter(|v| !v.is_empty()).map(str::to_owned));
+                match resolved_ver {
+                    Some(ver) => format!("No code provided for CodeSystem '{system}' version '{ver}'"),
+                    None => format!("No code provided for CodeSystem '{system}'"),
+                }
+            }
+        };
         // Nothing of a coding with no code is reported back (validate.js sets the system,
         // version and display it returns from a coding that has a code)
         let mut checked = fail_coding(&message, "input");

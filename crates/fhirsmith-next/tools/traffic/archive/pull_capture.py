@@ -324,7 +324,9 @@ def sync_file_group(
         is_seg = is_cap and (
             dst.name.startswith("capture-") or dst.name.startswith("bodies-index-")
         )
-        is_log = dst.suffix in (".log", ".jsonl") or ".log." in dst.name
+        is_log = (
+            dst.suffix in (".log", ".jsonl") or ".log." in dst.name
+        ) and dst.suffix != ".gz"
 
         if prev is not None and prev.exists():
             prev_size = prev.stat().st_size
@@ -828,6 +830,14 @@ def main() -> int:
             shlex.quote(args.fhirsmith_error_log),
         ]
     )
+    # If the capture started 2+ days ago, logrotate has already gzipped older daily nginx logs (.2.gz, .3.gz, ...)
+    days_since_start = (today_utc - start_date).days
+    rotated_gz_names: list[str] = []
+    for rot_n in range(2, max(2, days_since_start + 1)):
+        log_patterns.append(f"{nginx_q}/access.log.{rot_n}.gz")
+        log_patterns.append(f"{nginx_q}/error.log.{rot_n}.gz")
+        rotated_gz_names.append(f"access.log.{rot_n}.gz")
+        rotated_gz_names.append(f"error.log.{rot_n}.gz")
     log_sizes = remote_stat_patterns(runner, log_patterns)
     all_sizes = {**cap_sizes, **log_sizes}
     (out_dir / "sizes").write_text(
@@ -848,6 +858,21 @@ def main() -> int:
         f"[pull] Companion logs & stalls synced: {log_linked} hardlinked, {log_fetched} fetched",
         flush=True,
     )
+    # Decompress any pulled rotated nginx .N.gz logs into plain .N files so --verify & build_clean_archive cover them
+    nginx_out = out_dir / "nginx"
+    for gz_name in rotated_gz_names:
+        gz_path = nginx_out / gz_name
+        if gz_path.is_file():
+            plain_path = nginx_out / gz_name[:-3]
+            tmp_plain = plain_path.with_name(plain_path.name + ".part")
+            with gzip.open(gz_path, "rb") as fin, tmp_plain.open("wb") as fout:
+                shutil.copyfileobj(fin, fout, length=1024 * 1024)
+            tmp_plain.replace(plain_path)
+            gz_path.unlink()
+            print(
+                f"[pull] Decompressed nginx/{gz_name} -> nginx/{plain_path.name} ({plain_path.stat().st_size:,} B)",
+                flush=True,
+            )
 
     # Pull systemd journals
     since_q = shlex.quote(journal_since)

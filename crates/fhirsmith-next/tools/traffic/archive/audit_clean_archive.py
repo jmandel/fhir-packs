@@ -81,6 +81,8 @@ IP_HDR_NAMES = {
     "x-proxyuser-ip",
     "subscriber-ip-address",
     "ip-address",
+    "sgsnip",
+    "msip",
     "x-cluster-client-ip",
     "fastly-client-ip",
     "x-via",

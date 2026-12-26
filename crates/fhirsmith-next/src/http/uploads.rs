@@ -21,12 +21,24 @@ use std::{
     sync::{Arc, LazyLock, Mutex},
 };
 
-/// The texts recognised, O(1) LRU by SHA-256 text digest -> resource digest & length.
-static KNOWN: LazyLock<Mutex<LruCache<[u8; 32], crate::session::Merged>>> =
+#[derive(Clone)]
+struct KnownEntry {
+    /// Set when the resource is indexed in `Catalog`'s upload index (by compact `json_digest`).
+    merged: Option<crate::session::Merged>,
+    /// Detached `ResourceMeta` for validated deferred `tx-resource` slices (enables skipping
+    /// repeat `scan_tx_resource()` even for unmaterialized sessionless `tx-resource`s).
+    meta: Option<fhirsmith_next::json_parse::ResourceMeta>,
+}
+
+/// Minimum raw JSON slice size cached for sessionless `tx-resource` fast-skip (4 KB).
+const RAW_TX_CACHE_MIN_BYTES: usize = 4 * 1024;
+
+/// The texts recognised, O(1) LRU by SHA-256 text digest -> indexed digest and/or validated metadata.
+static KNOWN: LazyLock<Mutex<LruCache<[u8; 32], KnownEntry>>> =
     LazyLock::new(|| Mutex::new(LruCache::new(KNOWN_ENTRIES)));
 /// Fast atomic count of entries in `KNOWN`, avoiding lock/SHA-256 when empty.
 static KNOWN_LEN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-const KNOWN_ENTRIES: usize = 1024;
+const KNOWN_ENTRIES: usize = 4096;
 
 /// How many placeholders were made (for the tests).
 #[cfg(test)]
@@ -151,20 +163,35 @@ pub(super) fn prepare_fast(
     let mut known: Vec<Known> = Vec::new();
     let mut lookup_known = |slice: &[u8]| -> Option<fhirsmith_next::json_parse::KnownMatch> {
         let digest: [u8; 32] = Sha256::digest(slice).into();
-        let merged = {
+        let entry = {
             let mut memo = lock_unpoison(&KNOWN);
-            memo.get(&digest).copied()?
+            memo.get(&digest).cloned()?
         };
-        let index = catalog.uncounted_index(merged.0)?;
-        let slot = known.len();
-        let meta = fhirsmith_next::json_parse::ResourceMeta::from_value(&index.resource);
-        let needs_nesting_refusal = fhirsmith_next::needs_nesting_refusal(&index);
-        known.push(Known { index, merged });
-        Some(fhirsmith_next::json_parse::KnownMatch {
-            slot,
-            meta,
-            needs_nesting_refusal,
-        })
+        if let Some(merged) = entry.merged
+            && let Some(index) = catalog.uncounted_index(merged.0)
+        {
+            let slot = known.len();
+            let meta = entry
+                .meta
+                .unwrap_or_else(|| fhirsmith_next::json_parse::ResourceMeta::from_value(&index.resource));
+            let needs_nesting_refusal = fhirsmith_next::needs_nesting_refusal(&index);
+            known.push(Known { index, merged });
+            return Some(fhirsmith_next::json_parse::KnownMatch {
+                slot: Some(slot),
+                meta,
+                needs_nesting_refusal,
+            });
+        }
+        if !has_cache_header
+            && let Some(meta) = entry.meta
+        {
+            return Some(fhirsmith_next::json_parse::KnownMatch {
+                slot: None,
+                meta,
+                needs_nesting_refusal: false,
+            });
+        }
+        None
     };
     let parsed = fhirsmith_next::json_parse::parse_operation(
         body,
@@ -266,7 +293,9 @@ fn recognised(catalog: &Catalog, texts: &[[u8; 32]], counted: bool) -> Vec<(usiz
     let mut known: Vec<(usize, Known)> = Vec::new();
     let mut memo = lock_unpoison(&KNOWN);
     for (n, text) in texts.iter().enumerate() {
-        if let Some(&merged) = memo.get(text) {
+        if let Some(entry) = memo.get(text)
+            && let Some(merged) = entry.merged
+        {
             let index = if counted {
                 catalog.cached_index(merged.0)
             } else {
@@ -792,10 +821,87 @@ pub(super) fn remember(
     }
     let mut memo = lock_unpoison(&KNOWN);
     for (text, digest) in fresh {
-        if !merged.contains(&Some(*digest)) || memo.peek(text).is_some() {
+        if !merged.contains(&Some(*digest)) {
             continue;
         }
-        memo.insert(*text, *digest);
+        if let Some(existing) = memo.get(text) {
+            if existing.merged == Some(*digest) {
+                continue;
+            }
+            let mut updated = existing.clone();
+            updated.merged = Some(*digest);
+            memo.insert(*text, updated);
+        } else {
+            memo.insert(
+                *text,
+                KnownEntry {
+                    merged: Some(*digest),
+                    meta: None,
+                },
+            );
+        }
+    }
+    KNOWN_LEN.store(memo.len(), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Record validated (and optionally materialized) deferred `tx-resource` slices from a
+/// sessionless request in `KNOWN` so repeat calls skip `scan_tx_resource()` and re-indexing.
+pub(super) fn remember_sessionless(
+    catalog: &Catalog,
+    view: &fhirsmith_next::View,
+    uploaded: &Uploads,
+) {
+    if !catalog.reuse().upload_index.enabled() || uploaded.body.is_empty() {
+        return;
+    }
+    let materialized = view.materialized_lazy_raw_digests();
+    let mut to_insert: Vec<([u8; 32], KnownEntry)> = Vec::new();
+    let mut seen_ranges: std::collections::HashSet<(usize, usize)> =
+        std::collections::HashSet::new();
+    for (range, content_digest, meta) in materialized {
+        if range.end - range.start < RAW_TX_CACHE_MIN_BYTES {
+            continue;
+        }
+        seen_ranges.insert((range.start, range.end));
+        let slice = &uploaded.body[range.clone()];
+        let text_digest: [u8; 32] = Sha256::digest(slice).into();
+        to_insert.push((
+            text_digest,
+            KnownEntry {
+                merged: Some((content_digest, slice.len())),
+                meta: Some(meta),
+            },
+        ));
+    }
+    for d in &uploaded.deferred_tx {
+        if d.known_slot.is_some()
+            || d.range.end - d.range.start < RAW_TX_CACHE_MIN_BYTES
+            || seen_ranges.contains(&(d.range.start, d.range.end))
+        {
+            continue;
+        }
+        let slice = &uploaded.body[d.range.clone()];
+        let text_digest: [u8; 32] = Sha256::digest(slice).into();
+        to_insert.push((
+            text_digest,
+            KnownEntry {
+                merged: None,
+                meta: Some(d.meta.into_owned(&uploaded.body)),
+            },
+        ));
+    }
+    if to_insert.is_empty() {
+        return;
+    }
+    let mut memo = lock_unpoison(&KNOWN);
+    for (text_digest, entry) in to_insert {
+        if let Some(existing) = memo.get(&text_digest) {
+            if entry.merged.is_some() && existing.merged.is_none() {
+                memo.insert(text_digest, entry);
+            }
+        } else {
+            memo.insert(text_digest, entry);
+        }
     }
     KNOWN_LEN.store(memo.len(), std::sync::atomic::Ordering::Relaxed);
 }

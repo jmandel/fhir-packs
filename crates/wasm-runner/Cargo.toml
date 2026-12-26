@@ -5,32 +5,16 @@ edition = "2024"
 description = "WASM entry point for fhir-validator-rs + SQLite-in-WASM single-DB IG pack"
 
 [lib]
-crate-type = ["cdylib", "rlib"]
+crate-type = ["cdylib"]
 
 [dependencies]
-pack-compose = { path = "../pack-compose" }
-pack-trust = { path = "../pack-trust", default-features = false }
-fhirsmith-next = { path = "../fhirsmith-next" }
-fhir-validator = { path = "../../vendor/fhir-validator", default-features = false }
-flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-sha2 = "0.10"
-hashlink = "0.12"
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-rusqlite = { workspace = true, features = ["cache", "ffi-sqlite-wasm-rs", "modern_sqlite", "array", "hooks", "functions", "serialize"] }
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-getrandom = "0.4"
-rusqlite = { workspace = true, features = ["bundled", "cache", "modern_sqlite", "array", "hooks", "functions", "serialize"] }
+fhir-engine = { path = "../fhir-engine", default-features = false, features = ["seekable"] }
 
 [features]
-# A/B benchmark control, otherwise identical to release.
-bench-eager = []
+bench-eager = ["fhir-engine/bench-eager"]
 
 [dev-dependencies]
-ed25519-dalek = { version = "3", default-features = false, features = ["alloc", "fast", "zeroize"] }
-
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-pack-builder = {path="../pack-builder"}
+tempfile = "3"
+fhir-validator = { path = "../fhir-validator", default-features = false }
+serde_json = "1"
+pack-trust = { path = "../pack-trust", default-features = false }

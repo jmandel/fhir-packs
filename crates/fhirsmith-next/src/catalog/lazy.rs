@@ -232,6 +232,39 @@ impl<'a> Iterator for CanonicalChain<'a> {
 }
 
 impl LazyExtra {
+    /// The layer of already-indexed resources (such as a session's bound snapshot),
+    /// filtering out `example`/`not-present` CodeSystems into `unindexed_cs` just as
+    /// `Catalog::view_with_index_policy` does, so O(1) `View::clone()` and O(1) canonical /
+    /// supplement lookups apply to session requests too.
+    pub fn from_indexed(resources: Vec<Arc<Indexed>>) -> Self {
+        let mut unindexed_cs = Vec::new();
+        let mut entries = Vec::with_capacity(resources.len());
+        for r in resources {
+            let skip = r.resource["resourceType"] == "CodeSystem"
+                && matches!(
+                    r.resource["content"].as_str(),
+                    Some("example" | "not-present")
+                );
+            if skip {
+                if let Some(url) = r.resource["url"].as_str() {
+                    let entry = (
+                        url.to_owned(),
+                        field(&r.resource, "version").to_owned(),
+                        field(&r.resource, "content").to_owned(),
+                    );
+                    if !unindexed_cs.contains(&entry) {
+                        unindexed_cs.push(entry);
+                    }
+                }
+            } else {
+                entries.push(Rc::new(LazyEntry::from_indexed(r)));
+            }
+        }
+        Self::build(bytes::Bytes::new(), entries)
+            .0
+            .with_unindexed_cs(unindexed_cs)
+    }
+
     /// The layer of `entries`, in request order, where a resource given again moves to the
     /// end (as `View::with_params` keeps `extra`): entries the catalog indexes as one
     /// (`Catalog::index`, by content) are one, at the last place. Only entries of the same
@@ -463,6 +496,27 @@ impl View {
             for entry in &layer.entries {
                 if let Some(idx) = entry.materialized() {
                     out.push(idx.clone());
+                }
+            }
+        }
+        out
+    }
+    /// Raw byte ranges `(start..end, content_digest, owned_meta)` for deferred `tx-resource`
+    /// slices that were materialized into the catalog's upload index during this request.
+    pub fn materialized_lazy_raw_digests(
+        &self,
+    ) -> Vec<(std::ops::Range<usize>, [u8; 32], crate::json_parse::ResourceMeta)> {
+        let mut out = Vec::new();
+        for layer in &self.lazy_layers {
+            if layer.body.is_empty() {
+                continue;
+            }
+            for entry in &layer.entries {
+                if let Some((start, end)) = entry.range
+                    && let Some(idx) = entry.materialized()
+                    && let Some(&digest) = idx.content_digest.get()
+                {
+                    out.push((start..end, digest, entry.meta.into_owned(&layer.body)));
                 }
             }
         }

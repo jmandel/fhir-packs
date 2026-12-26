@@ -3284,6 +3284,67 @@ fn test_non_semantic_json_huge_number_400_wording() {
 }
 
 #[test]
+fn test_non_semantic_validate_issues_order_positive_and_negative() {
+    let mut c = default_case();
+    c.path = "/ValueSet/$validate-code".into();
+    let r = json!({
+        "resourceType": "Parameters",
+        "parameter": [
+            {"name": "result", "valueBoolean": false},
+            {"name": "issues", "resource": {
+                "resourceType": "OperationOutcome",
+                "issue": [
+                    {"severity": "information", "code": "business-rule", "details": {"text": "draft"}},
+                    {"severity": "information", "code": "code-invalid", "details": {"text": "not in vs"}}
+                ]
+            }}
+        ]
+    });
+    let j_reordered = json!({
+        "resourceType": "Parameters",
+        "parameter": [
+            {"name": "result", "valueBoolean": false},
+            {"name": "issues", "resource": {
+                "resourceType": "OperationOutcome",
+                "issue": [
+                    {"severity": "information", "code": "code-invalid", "details": {"text": "not in vs"}},
+                    {"severity": "information", "code": "business-rule", "details": {"text": "draft"}}
+                ]
+            }}
+        ]
+    });
+    let j_changed = json!({
+        "resourceType": "Parameters",
+        "parameter": [
+            {"name": "result", "valueBoolean": false},
+            {"name": "issues", "resource": {
+                "resourceType": "OperationOutcome",
+                "issue": [
+                    {"severity": "information", "code": "code-invalid", "details": {"text": "DIFFERENT"}},
+                    {"severity": "information", "code": "business-rule", "details": {"text": "draft"}}
+                ]
+            }}
+        ]
+    });
+    let res_ok = compare_responses(
+        &c,
+        &resp_json(200, &r, FHIR_CT),
+        &resp_json(200, &j_reordered, FHIR_CT),
+        &opts_strict(),
+    );
+    assert_eq!(res_ok.tier, Tier::KnownNonSemanticVariation);
+    assert_eq!(res_ok.signature, "NON_SEMANTIC:validate_issues_order");
+
+    let res_diff = compare_responses(
+        &c,
+        &resp_json(200, &r, FHIR_CT),
+        &resp_json(200, &j_changed, FHIR_CT),
+        &opts_strict(),
+    );
+    assert_eq!(res_diff.tier, Tier::SemanticDiff);
+}
+
+#[test]
 fn distinct_invalid_utf8_is_never_exact() {
     let mut a = resp(200, "�", FHIR_CT);
     a.non_utf8 = Some(vec![0xfe]);

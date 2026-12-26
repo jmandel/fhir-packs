@@ -34,12 +34,34 @@ struct BatchTarget {
     compiled: OnceCell<Compiled>,
 }
 
-/// At most two targets for one batch. Borrow the local parameter from the
-/// original request, never from the temporary merged Parameters.
+/// At most two ValueSet targets plus the last reusable CodeSystem view for one batch.
+/// Borrow the local parameter from the original request, never from the temporary merged Parameters.
 #[derive(Default)]
 pub(in crate::engine) struct BatchTargets<'a> {
     inherited: Option<Box<BatchTarget>>,
     local: Option<(&'a Value, Box<BatchTarget>)>,
+    cs_view: Option<(Vec<Value>, View)>,
+}
+
+/// Whether a `$batch-validate-code` entry parameter can change `View` bindings
+/// (mirrors `View::with_params_inner`).
+fn is_view_param(name: &str) -> bool {
+    matches!(
+        name,
+        "includeDesignations"
+            | "property"
+            | "designation"
+            | "useSupplement"
+            | "system-version"
+            | "force-system-version"
+            | "check-system-version"
+            | "default-valueset-version"
+            | "force-valueset-version"
+            | "check-valueset-version"
+            | "displayLanguage"
+            | "__Accept-Language"
+            | "__Content-Language"
+    )
 }
 
 impl<'a> BatchTargets<'a> {
@@ -52,7 +74,38 @@ impl<'a> BatchTargets<'a> {
     ) -> Tx<Answer> {
         let independent = || validate(&view.with_batch_entry(bound), kind, bound);
         if kind != "ValueSet" {
-            return independent();
+            let params = list(bound, "parameter");
+            if params.iter().any(|p| {
+                matches!(
+                    field(p, "name"),
+                    Some("tx-resource" | "valueSet" | "codeSystem")
+                ) && p.get("resource").is_some()
+            }) {
+                return independent();
+            }
+            let view_key_matches = self.cs_view.as_ref().is_some_and(|(prev, _)| {
+                let mut cur = params
+                    .iter()
+                    .filter(|p| field(p, "name").is_some_and(is_view_param));
+                let mut prev_it = prev.iter();
+                loop {
+                    match (cur.next(), prev_it.next()) {
+                        (Some(a), Some(b)) if a == b => {}
+                        (None, None) => return true,
+                        _ => return false,
+                    }
+                }
+            });
+            if !view_key_matches {
+                let key: Vec<Value> = params
+                    .iter()
+                    .filter(|p| field(p, "name").is_some_and(is_view_param))
+                    .cloned()
+                    .collect();
+                self.cs_view = Some((key, view.with_batch_entry(bound)));
+            }
+            let cached = &self.cs_view.as_ref().expect("set above").1;
+            return validate(cached, kind, bound);
         }
         // Any other option (language, version rule, supplement, tx-resource,
         // duplicate target, etc.) gets an independent view and compilation.
@@ -1926,6 +1979,13 @@ impl CodingDiagnostics<'_> {
             let id = match (system, submitted_code) {
                 (None, None) => "Coding_has_no_system_or_code__cannot_validate",
                 (None, Some(_)) => "Coding_has_no_system__cannot_validate",
+                (Some(_), None) => {
+                    if message.contains("' version '") {
+                        "NO_CODE_PROVIDED_VERSION"
+                    } else {
+                        "NO_CODE_PROVIDED"
+                    }
+                }
                 _ => "",
             };
             diagnostics.push(

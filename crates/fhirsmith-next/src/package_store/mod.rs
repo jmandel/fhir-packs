@@ -20,6 +20,8 @@
 //! this server, named `x_fsn_*` (see docs/package-store.md): the hierarchy as those rules order it
 //! (parents and children by ordinal, the nesting of each concept), property values by
 //! ordinal, the rules' word index and the walk's details.
+pub mod schema;
+pub mod writer;
 mod code_systems;
 mod pool;
 mod standalone;

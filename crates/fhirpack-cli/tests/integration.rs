@@ -5,16 +5,10 @@
 //!   route-type mismatch 400, language switch, `GET /r4/metadata`, `POST /r4/CodeSystem/$lookup`,
 //!   `POST /tx/CodeSystem/$validate-code`, concurrent requests across 2 workers, clean shutdown)
 
-use fhir_wasm_sqlite_runner::native::{
+use fhir_engine::native::{
     ClockPolicy, ComposeRequest, EditionSelection, verify_registry_head, verify_registry_snapshot,
 };
-use fhirpack_cli::{
-    http,
-    store::PackStore,
-    targets,
-    transport::SqzTransport,
-    workers::WorkerPool,
-};
+use fhir_project::{store::PackStore, targets, transport::SqzTransport};
 use serde_json::{Value, json};
 use std::{fs, path::PathBuf, sync::Arc};
 
@@ -70,15 +64,18 @@ fn offline_missing_registry_fails_closed() {
     let dir = tempfile::tempdir().unwrap();
     let store = PackStore::resolve(Some(dir.path())).unwrap();
     let tr = SqzTransport::offline(store);
-    let err = fhirpack_cli::registry::load_verified_registry(
+    let err = fhir_project::registry::load_verified_registry(
         &tr,
-        fhirpack_cli::trust::DEFAULT_TRUST_STORE_BYTES.to_vec(),
+        fhir_project::trust::DEFAULT_TRUST_STORE_BYTES.to_vec(),
         None,
         false,
     )
     .err()
     .expect("must fail closed offline without local registry");
-    assert!(err.contains("OFFLINE_REGISTRY_MISSING"), "unexpected: {err}");
+    assert!(
+        err.contains("OFFLINE_REGISTRY_MISSING"),
+        "unexpected: {err}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -100,8 +97,8 @@ async fn multi_worker_http_validate_and_tx() {
         },
     )
     .unwrap();
-    let vh = verify_registry_head(&head_bytes, &trust, "stable", 0, head_unverified.issued_at)
-        .unwrap();
+    let vh =
+        verify_registry_head(&head_bytes, &trust, "stable", 0, head_unverified.issued_at).unwrap();
     let snap_sha = &vh.payload().snapshot_sha;
     let snap_bytes = fs::read(cat.join(format!("registry/{snap_sha}.json"))).unwrap();
     let sig_bytes = fs::read(cat.join(format!("registry/{snap_sha}.json.sig"))).unwrap();
@@ -138,8 +135,20 @@ async fn multi_worker_http_validate_and_tx() {
         allow_ci: false,
     };
 
-    let pool = Arc::new(WorkerPool::start(2, 16, reg, tr, req).unwrap());
-    let app = http::router(pool.clone());
+    let tmp = tempfile::tempdir().unwrap();
+    let mut store = tr.store().clone();
+    store.root = tmp.path().into();
+    std::os::unix::fs::symlink(
+        cat.join("sqz").canonicalize().unwrap(),
+        store.root.join("sqz"),
+    )
+    .unwrap();
+    let generation =
+        fhir_project::ephemeral(&reg, Arc::new(SqzTransport::offline(store)), req).unwrap();
+    let mut settings = fhirsmith_next::manifest::Manifest::default();
+    settings.workers = 2;
+    settings.queue = 16;
+    let (app, _, reload) = fhirpack_cli::router(generation.clone(), &settings).unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
@@ -256,6 +265,7 @@ async fn multi_worker_http_validate_and_tx() {
 
             let lookup: Value = serde_json::from_str(
                 &ureq::post(&format!("{base}/r4/CodeSystem/$lookup"))
+                    .header("Content-Type", "application/fhir+json")
                     .send(
                         json!({
                             "resourceType": "Parameters",
@@ -283,6 +293,7 @@ async fn multi_worker_http_validate_and_tx() {
 
             let vc: Value = serde_json::from_str(
                 &ureq::post(&format!("{base}/tx/CodeSystem/$validate-code"))
+                    .header("Content-Type", "application/fhir+json")
                     .send(
                         json!({
                             "resourceType": "Parameters",
@@ -311,6 +322,126 @@ async fn multi_worker_http_validate_and_tx() {
     .await
     .unwrap();
 
+    // A new factory invalidates both language caches even when the signed bytes are unchanged.
+    reload
+        .swap_project(Arc::new(fhirpack_cli::Service {
+            generation: generation.clone(),
+            workers: 2,
+        }))
+        .unwrap();
     server.abort();
-    pool.shutdown();
+
+    settings.workers = 1;
+    let (app, _, _) = fhirpack_cli::router(generation.clone(), &settings).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let calls = tokio::task::spawn_blocking(move || {
+        let client = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .timeout_global(Some(std::time::Duration::from_secs(30)))
+            .build()
+            .new_agent();
+        for path in [
+            "/$validate",
+            "/r4/$validate?language=fr",
+            "/r4/Patient/$validate?language=it",
+            "/Patient/$validate?language=de",
+        ] {
+            let res = client
+                .post(format!("{base}{path}"))
+                .header("Content-Type", "application/fhir+json")
+                .send(r#"{"resourceType":"Patient","gender":"male"}"#)
+                .unwrap();
+            assert_eq!(res.status(), 200);
+            assert_eq!(res.headers()["x-fhir-valid"], "true");
+            assert_eq!(res.headers()["x-fhir-complete"], "true");
+        }
+        let mut xml = client
+            .post(format!("{base}/Patient/$validate"))
+            .header("Accept", "application/fhir+xml")
+            .header("Content-Type", "application/fhir+json")
+            .send(r#"{"resourceType":"Patient","gender":"male"}"#)
+            .unwrap();
+        assert_eq!(xml.status(), 200);
+        assert_eq!(xml.headers()["access-control-allow-origin"], "*");
+        assert_eq!(xml.headers()["x-fhir-valid"], "true");
+        assert!(
+            xml.headers()["content-type"]
+                .to_str()
+                .unwrap()
+                .starts_with("application/fhir+xml")
+        );
+        let text = xml.body_mut().read_to_string().unwrap();
+        assert!(text.contains("<OperationOutcome"), "{text}");
+        let res=client.post(format!("{base}/$validate?language=it")).send(r#"{"resourceType":"Parameters","parameter":[{"name":"resource","resource":{"resourceType":"Patient"}},{"name":"language","valueCode":"fr"}]}"#).unwrap();
+        assert_eq!(res.status(), 400);
+        assert_eq!(
+            client
+                .get(format!("{base}/r4b/metadata"))
+                .call()
+                .unwrap()
+                .status(),
+            404
+        );
+    });
+    calls.await.unwrap();
+    server.abort();
+    // Missing evidence must stay local even while the workers share the same catalog.
+    std::thread::scope(|scope| {
+        for (system, code, covered) in [
+            ("http://loinc.org", "718-7", true),
+            ("http://snomed.info/sct", "138875005", false),
+        ] {
+            let generation = generation.clone();
+            scope.spawn(move || {
+                let worker = generation.worker("en");
+                for _ in 0..3 {
+                    let reply = worker
+                        .validate_code(None, system, code, None, None)
+                        .unwrap();
+                    assert_eq!(reply["coverage"] != "Uncovered", covered, "{reply}");
+                    assert_eq!(worker.coverage()["complete"], covered);
+                }
+            });
+        }
+    });
+}
+
+#[test]
+fn validate_stderr_is_one_json_summary_even_with_an_edition() {
+    let Some(cat) = local_catalog_dir() else {
+        return;
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("patient.json");
+    fs::write(&file, r#"{"resourceType":"Patient","gender":"male"}"#).unwrap();
+    for verbose in [false, true] {
+        let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_fhirpack"));
+        cmd.args(["validate", "hl7.fhir.r4.core#4.0.1"])
+            .arg(&file)
+            .args(["--editions", "loinc", "--offline", "--cache"])
+            .arg(&cat)
+            .arg("--trust-store")
+            .arg(cat.join("releases/v1/trust.json"));
+        if verbose {
+            cmd.arg("--verbose");
+        }
+        let out = cmd.output().unwrap();
+        let stderr = String::from_utf8(out.stderr).unwrap();
+        assert!(out.status.success(), "{stderr}");
+        let summary: Value = serde_json::from_str(&stderr).expect(&stderr);
+        let c = &summary["coverage"];
+        assert!(
+            c["runtimeGaps"].is_array() && c["staticGapCount"].is_u64(),
+            "{stderr}"
+        );
+        assert_eq!(c.get("staticGaps").is_some(), verbose);
+        if verbose {
+            assert_eq!(
+                c["staticGapCount"],
+                c["staticGaps"].as_array().unwrap().len()
+            );
+        }
+    }
 }

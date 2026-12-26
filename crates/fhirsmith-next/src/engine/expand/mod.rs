@@ -1311,6 +1311,7 @@ fn direct_list(
     count: usize,
     text: Option<&str>,
     missing: &mut MissingListed,
+    stop: Option<usize>,
 ) -> Tx<Option<(Selection, usize)>> {
     let [c] = n.includes.as_slice() else {
         return Ok(None);
@@ -1353,7 +1354,17 @@ fn direct_list(
         looked.note("missing", index.missing.len());
     }
     drop(looked);
+    // Match FHIRsmith `expand.js` `#checkLimit`: when paging (`count > 0`, no text filter)
+    // and `index.present.len() > stop`, the loop stops before adding the `(stop + 1)`-th
+    // valid code (`index.present[stop]`), so unknown codes listed after that ordinal are not
+    // emitted as `VALUESET_EXPANSION_INCLUDE_UNKNOWN_CODE` warnings.
+    let missing_cutoff = stop
+        .filter(|_| text.is_none() && count > 0)
+        .and_then(|lim| index.present.get(lim).copied());
     for ordinal in index.missing.iter().copied() {
+        if missing_cutoff.is_some_and(|cut| ordinal > cut) {
+            break;
+        }
         missing.listed(&n.view, key(ordinal), c.index())?;
     }
     let member = |ordinal: usize| Member {
@@ -2954,13 +2965,13 @@ fn select_page(req: &ExpandRequest, orig_p: &Value) -> Tx<SelectedPage> {
         TxError::new(422, "too-costly", message)
             .with_terminology("too-costly", "VALUESET_TOO_COSTLY")
     };
+    let stop = paging.then(|| offset.saturating_add(count).max(limit));
     let mut missing = MissingListed::default();
     let indexed = if ui || active || node.active || cpt {
         None
     } else {
-        direct_list(node, offset, count, text, &mut missing)?
+        direct_list(node, offset, count, text, &mut missing, stop)?
     };
-    let stop = paging.then(|| offset.saturating_add(count).max(limit));
     let can_defer_missing = indexed.is_none()
         && !cpt
         && !ui
@@ -2975,8 +2986,21 @@ fn select_page(req: &ExpandRequest, orig_p: &Value) -> Tx<SelectedPage> {
                 && c.system.as_deref() != Some(crate::procedural::UCUM)
         });
     let mut missing_collected = false;
+    let missing_valid_limit = (text.is_none()
+        && !active
+        && !ui
+        && !cpt
+        && count > 0
+        && node.ordered_includes().iter().all(|c| {
+            c.system.is_some()
+                && !c.concepts.is_empty()
+                && c.filters.is_empty()
+                && c.imports.is_empty()
+        }))
+    .then_some(stop)
+    .flatten();
     if indexed.is_none() && !can_defer_missing {
-        missing.collect(node, &mut HashSet::new())?;
+        missing.collect_with_limit(node, &mut HashSet::new(), missing_valid_limit)?;
         missing_collected = true;
     }
     let mut cap_cut = None;
@@ -3424,14 +3448,25 @@ fn build_row<'a>(
             .any(|d| crate::catalog::explicit_preference(d, fact.display())),
     };
     // the language of the code system's display designation, where its designations say it
-    // (an internal provider's English `preferredForLanguage` display; see `vs_display_swap`)
+    // (an internal provider's `preferredForLanguage` display, or for native editions like
+    // SNOMED CT whose items carry `en` while `code_system.default_language` is `en-US`,
+    // the matching designation's own language; see `vs_display_swap`)
     let listed_display_language: Option<Option<String>> = fact.display().and_then(|display| {
-        fact.expansion_designations
+        let mut all = fact
+            .expansion_designations
             .as_deref()
             .into_iter()
             .flatten()
-            .chain(fact.designations())
+            .chain(fact.designations());
+        all.clone()
             .find(|d| d.use_code() == Some("preferredForLanguage") && d.value() == Some(display))
+            .or_else(|| {
+                all.find(|d| {
+                    d.value() == Some(display)
+                        && d.language().is_some_and(|l| !l.is_empty())
+                        && d.use_code() != Some("900000000000003001")
+                })
+            })
             .map(|d| d.language().filter(|l| !l.is_empty()).map(str::to_owned))
     });
     // the designations a row lists, moved out of its facts (nothing below reads them
